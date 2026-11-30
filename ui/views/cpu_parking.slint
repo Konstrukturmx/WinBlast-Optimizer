@@ -6,6 +6,7 @@ import { ParkingStore } from "../stores/sensors.slint";
 import { WbButton } from "../components/button.slint";
 import { WbPill, WbPanel } from "../components/toggle.slint";
 import { WbProgressBar } from "../components/progress_bar.slint";
+import { WbImpactDots } from "../components/impact.slint";
 
 component StatCell inherits VerticalLayout {
     in property <string> label;
@@ -52,9 +53,11 @@ export component CpuParkingView inherits Rectangle {
                     text: ParkingStore.inflight ? Tr.s("BusyWorking") : Tr.s("UnparkAllCores");
                     enabled: !ParkingStore.inflight && !ParkingStore.rolling-back;
                     loading: ParkingStore.inflight;
+                    tooltip: ParkingStore.unpark-tip;
                     clicked => { ParkingStore.unpark-all(); }
                 }
-                WbButton { variant: "secondary"; text: Tr.s("RestoreStockParking"); enabled: !ParkingStore.inflight && !ParkingStore.rolling-back; clicked => { ParkingStore.restore-stock(); } }
+                WbButton { variant: "secondary"; text: Tr.s("RestoreStockParking"); tooltip: Tr.s("ParkingRestoreTip"); enabled: !ParkingStore.inflight && !ParkingStore.rolling-back; clicked => { ParkingStore.restore-stock(); } }
+                WbImpactDots { heat: ParkingStore.unpark-heat; fan: ParkingStore.unpark-fan; speed: ParkingStore.unpark-speed; }
                 WbButton { variant: "secondary"; text: Tr.s("RefreshCoresBtn"); clicked => { ParkingStore.refresh(); } }
             }
 

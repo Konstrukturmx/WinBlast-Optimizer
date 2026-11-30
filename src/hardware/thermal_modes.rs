@@ -1,0 +1,886 @@
+//! Thermal & fan modes (v1.7.2): five user-mode cooling/performance modes.
+//!
+//! WinBlast0 has no kernel driver, so it cannot set fan RPM directly. Instead every mode moves
+//! the Windows/driver/firmware settings that decide how much heat the CPU and GPU make; less heat
+//! means the existing fan curve spins the fans slower. Where a supported vendor firmware interface
+//! exists (ASUS ATK, Lenovo Legion GameZone) its own fan mode is switched too.
+//!
+//! Levers run in order of their effect on CPU temperature, biggest first. The value each lever had
+//! before WinBlast first touched it is written to the change ledger once (\`thermal_mode\`), so
+//! "Balanced (your settings)" and Undo always restore the user's real originals.
+
+use serde::{Deserialize, Serialize};
+
+use crate::backup::state_ledger::StateLedger;
+use crate::core::backend::SystemBackend;
+use crate::core::error::{Result, WinBlastError};
+use crate::hardware::parking;
+
+/// Ledger tweak id for every thermal-mode lever change.
+pub const LEDGER_ID: &str = "thermal_mode";
+/// Ledger action-type prefix (\`ThermalLever:<lever>[@scheme]\`).
+pub const ACTION_KIND: &str = "ThermalLever";
+
+pub const PERFBOOSTMODE: &str = "be337238-0d82-4146-a960-4f3749d470c7";
+pub const PROCTHROTTLEMAX: &str = "bc5038f7-23e0-4960-96da-33abaf5935ec";
+pub const PERFEPP: &str = "36687f9e-e3a5-4dbf-b1dc-15eb381c6863";
+pub const SYSCOOLPOL: &str = "94d3a615-a899-4ac5-ae2b-e4d8f634367f";
+
+/// Windows 10/11 power-mode overlays (Settings → Power mode). OEM firmware often maps its fan
+/// tables to these. Only honoured while the Balanced plan is active.
+pub const OVERLAY_BEST_EFFICIENCY: &str = "961cc777-2547-4f9d-8174-7d86181b8a7a";
+pub const OVERLAY_BALANCED: &str = "00000000-0000-0000-0000-000000000000";
+pub const OVERLAY_BETTER_PERF: &str = "3af9b8d9-7c97-431d-ad78-34a8bfea439f";
+pub const OVERLAY_BEST_PERF: &str = "ded574b5-45a0-4f42-8737-46345c09c238";
+
+/// The five modes, coolest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum ThermalMode {
+    Silent = 0,
+    Cool = 1,
+    Balanced = 2,
+    Performance = 3,
+    Max = 4,
+}
+
+impl ThermalMode {
+    pub const ALL: [ThermalMode; 5] = [
+        ThermalMode::Silent,
+        ThermalMode::Cool,
+        ThermalMode::Balanced,
+        ThermalMode::Performance,
+        ThermalMode::Max,
+    ];
+
+    pub fn from_index(i: i32) -> Option<Self> {
+        Self::ALL.get(usize::try_from(i).ok()?).copied()
+    }
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
+
+    /// i18n key stem (\`ThermalMode<Key>\` / \`ThermalMode<Key>Tip\`).
+    pub fn key(self) -> &'static str {
+        match self {
+            ThermalMode::Silent => "Silent",
+            ThermalMode::Cool => "Cool",
+            ThermalMode::Balanced => "Balanced",
+            ThermalMode::Performance => "Performance",
+            ThermalMode::Max => "Max",
+        }
+    }
+
+    pub fn cooler(self) -> Self {
+        Self::ALL[self.index().saturating_sub(1)]
+    }
+
+    pub fn hotter(self) -> Self {
+        Self::ALL[(self.index() + 1).min(4)]
+    }
+
+    /// Catalog tweaks whose estimated heat impact is at least this get reverted (manual modes).
+    pub fn revert_heat_threshold(self) -> Option<i8> {
+        match self {
+            ThermalMode::Silent => Some(1),
+            ThermalMode::Cool => Some(2),
+            _ => None,
+        }
+    }
+}
+
+/// One adjustable setting. Order of [\`Lever::ALL\`] = effect on CPU temperature, biggest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Lever {
+    /// Processor turbo boost mode.
+    Boost,
+    /// Maximum processor state (%).
+    MaxState,
+    /// Windows power mode overlay (OEM fan tables).
+    PowerMode,
+    /// Energy-performance preference.
+    Epp,
+    /// Core parking minimum cores.
+    Parking,
+    /// System cooling policy (fans first vs. slow down first).
+    CoolingPolicy,
+    /// NVIDIA GPU board power limit.
+    GpuPower,
+    /// Vendor firmware fan mode (ASUS / Lenovo Legion).
+    VendorFan,
+}
+
+impl Lever {
+    pub const ALL: [Lever; 8] = [
+        Lever::Boost,
+        Lever::MaxState,
+        Lever::PowerMode,
+        Lever::Epp,
+        Lever::Parking,
+        Lever::GpuPower,
+        Lever::VendorFan,
+        Lever::CoolingPolicy,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Lever::Boost => "Boost",
+            Lever::MaxState => "MaxState",
+            Lever::PowerMode => "PowerMode",
+            Lever::Epp => "Epp",
+            Lever::Parking => "Parking",
+            Lever::CoolingPolicy => "CoolingPolicy",
+            Lever::GpuPower => "GpuPower",
+            Lever::VendorFan => "VendorFan",
+        }
+    }
+
+    /// Estimated (heat, fan, speed) effect of moving this lever toward Silent, -3..=3; shown as dots.
+    pub fn impact(self) -> (i8, i8, i8) {
+        match self {
+            Lever::Boost => (-3, -3, -2),
+            Lever::MaxState => (-3, -2, -2),
+            Lever::PowerMode => (-2, -2, -1),
+            Lever::Epp => (-2, -1, -1),
+            Lever::Parking => (-1, -1, 0),
+            Lever::CoolingPolicy => (0, -2, -1),
+            Lever::GpuPower => (-1, -2, -1),
+            Lever::VendorFan => (-1, -3, -1),
+        }
+    }
+
+    /// Power-setting GUID for plan-based levers.
+    pub fn power_setting(self) -> Option<&'static str> {
+        match self {
+            Lever::Boost => Some(PERFBOOSTMODE),
+            Lever::MaxState => Some(PROCTHROTTLEMAX),
+            Lever::Epp => Some(PERFEPP),
+            Lever::Parking => Some(parking::CPMINCORES),
+            Lever::CoolingPolicy => Some(SYSCOOLPOL),
+            _ => None,
+        }
+    }
+}
+
+/// Target (AC, DC) value of a plan-based lever in a mode; \`None\` = Balanced (restore original).
+pub fn power_target(lever: Lever, mode: ThermalMode) -> Option<(u32, u32)> {
+    use ThermalMode::*;
+    let v = match (lever, mode) {
+        (_, Balanced) => return None,
+        // 0 = boost off, 3 = efficient boost, 2 = aggressive boost.
+        (Lever::Boost, Silent) => 0,
+        (Lever::Boost, Cool) => 3,
+        (Lever::Boost, Performance | Max) => 2,
+        (Lever::MaxState, Silent) => 70,
+        (Lever::MaxState, Cool) => 85,
+        (Lever::MaxState, Performance | Max) => 100,
+        // EPP: 0 = all-out performance, 100 = maximum efficiency.
+        (Lever::Epp, Silent) => 85,
+        (Lever::Epp, Cool) => 60,
+        (Lever::Epp, Performance) => 15,
+        (Lever::Epp, Max) => 0,
+        (Lever::Parking, Silent) => 0,
+        (Lever::Parking, Cool) => 10,
+        (Lever::Parking, Performance) => 50,
+        (Lever::Parking, Max) => 100,
+        // 0 = passive (slow the CPU before spinning fans up), 1 = active (fans first).
+        (Lever::CoolingPolicy, Silent | Cool) => 0,
+        (Lever::CoolingPolicy, Performance | Max) => 1,
+        _ => return None,
+    };
+    Some((v, v))
+}
+
+pub fn overlay_target(mode: ThermalMode) -> Option<&'static str> {
+    match mode {
+        ThermalMode::Silent | ThermalMode::Cool => Some(OVERLAY_BEST_EFFICIENCY),
+        ThermalMode::Balanced => None,
+        ThermalMode::Performance => Some(OVERLAY_BETTER_PERF),
+        ThermalMode::Max => Some(OVERLAY_BEST_PERF),
+    }
+}
+
+/// NVIDIA board power limits in watts as reported by the driver.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct GpuPowerLimits {
+    pub min_w: f32,
+    pub default_w: f32,
+    pub max_w: f32,
+    pub current_w: f32,
+}
+
+pub fn gpu_target_watts(l: &GpuPowerLimits, mode: ThermalMode) -> Option<u32> {
+    let w = match mode {
+        ThermalMode::Silent => l.default_w * 0.70,
+        ThermalMode::Cool => l.default_w * 0.85,
+        ThermalMode::Balanced => return None,
+        ThermalMode::Performance => l.default_w,
+        ThermalMode::Max => l.max_w,
+    };
+    if !w.is_finite() || l.min_w <= 0.0 || l.max_w < l.min_w {
+        return None;
+    }
+    Some(w.clamp(l.min_w, l.max_w).round() as u32)
+}
+
+/// A firmware fan interface that WinBlast0 can drive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum VendorKind {
+    /// ASUS ATK WMI throttle thermal policy: 0 balanced, 1 turbo, 2 silent.
+    Asus,
+    /// Lenovo Legion GameZone smart fan mode: 1 quiet, 2 balanced, 3 performance.
+    LenovoLegion,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VendorFan {
+    pub kind: VendorKind,
+    pub mode: u32,
+}
+
+pub fn vendor_target(kind: VendorKind, mode: ThermalMode) -> Option<u32> {
+    match (kind, mode) {
+        (_, ThermalMode::Balanced) => None,
+        (VendorKind::Asus, ThermalMode::Silent | ThermalMode::Cool) => Some(2),
+        (VendorKind::Asus, ThermalMode::Performance) => Some(0),
+        (VendorKind::Asus, ThermalMode::Max) => Some(1),
+        (VendorKind::LenovoLegion, ThermalMode::Silent | ThermalMode::Cool) => Some(1),
+        (VendorKind::LenovoLegion, ThermalMode::Performance) => Some(2),
+        (VendorKind::LenovoLegion, ThermalMode::Max) => Some(3),
+    }
+}
+
+/// Original value of one lever, as stored in the ledger.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t")]
+pub enum LeverValue {
+    Power { scheme: String, setting: String, ac: u32, dc: u32 },
+    Overlay { guid: String },
+    GpuWatts { watts: u32 },
+    Vendor { kind: VendorKind, mode: u32 },
+}
+
+impl LeverValue {
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+
+    pub fn from_json(s: &str) -> Option<Self> {
+        serde_json::from_str(s).ok()
+    }
+}
+
+/// Write a lever value back through the backend.
+pub fn write_lever(backend: &dyn SystemBackend, v: &LeverValue) -> Result<()> {
+    match v {
+        LeverValue::Power { scheme, setting, ac, dc } => backend.write_power_setting_index(
+            Some(scheme),
+            parking::SUB_PROCESSOR,
+            setting,
+            Some(*ac),
+            Some(*dc),
+            false,
+        ),
+        LeverValue::Overlay { guid } => backend.set_power_overlay(guid),
+        LeverValue::GpuWatts { watts } => backend.set_gpu_power_limit(*watts),
+        LeverValue::Vendor { kind, mode } => backend.set_vendor_fan_mode(*kind, *mode),
+    }
+}
+
+/// Ledger rollback entry point (\`ThermalLever:*\`).
+pub fn restore_from_ledger(backend: &dyn SystemBackend, original: &str) -> Result<()> {
+    let v = LeverValue::from_json(original).ok_or_else(|| {
+        WinBlastError::Rollback("Thermal mode entry has no readable original value".to_string())
+    })?;
+    write_lever(backend, &v)
+}
+
+/// What happened to one lever when a mode was applied.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StepStatus {
+    Applied,
+    Restored,
+    AlreadyOriginal,
+    Unsupported(String),
+    Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Step {
+    /// Lever key, or \`tweak:<id>\` for a catalog tweak.
+    pub what: String,
+    pub status: StepStatus,
+}
+
+fn open_entries(ledger: &StateLedger) -> Vec<crate::backup::state_ledger::LedgerEntry> {
+    ledger
+        .get_history()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|e| e.tweak_id == LEDGER_ID && !e.rolled_back)
+        .collect()
+}
+
+/// Change one lever: the first time, record the original in the ledger; later changes reuse it.
+fn change_lever(
+    backend: &dyn SystemBackend,
+    ledger: &StateLedger,
+    action_type: &str,
+    current: LeverValue,
+    target: LeverValue,
+) -> StepStatus {
+    if current == target {
+        return StepStatus::Applied;
+    }
+    let recorded = open_entries(ledger).iter().any(|e| e.action_type == action_type);
+    let result = if recorded {
+        let _lock = crate::executor::engine::mutation_guard();
+        write_lever(backend, &target).map_err(|e| e.to_string())
+    } else {
+        crate::executor::engine::record_then_change(
+            Some(ledger),
+            LEDGER_ID,
+            action_type,
+            &current.to_json(),
+            &target.to_json(),
+            || write_lever(backend, &target),
+        )
+    };
+    match result {
+        Ok(()) => StepStatus::Applied,
+        Err(e) => StepStatus::Failed(e),
+    }
+}
+
+/// Apply one lever for `mode` on the plan `scheme` (the active plan). Balanced is handled by
+/// [`restore_originals`].
+pub fn apply_lever(
+    backend: &dyn SystemBackend,
+    ledger: &StateLedger,
+    mode: ThermalMode,
+    lever: Lever,
+    scheme: Option<&str>,
+) -> StepStatus {
+    if mode == ThermalMode::Balanced {
+        return StepStatus::AlreadyOriginal;
+    }
+    let simple = format!("{ACTION_KIND}:{}", lever.key());
+    match lever {
+        Lever::PowerMode => match (scheme, overlay_target(mode)) {
+            (Some(s), _) if !s.eq_ignore_ascii_case(parking::BALANCED_SCHEME) => {
+                StepStatus::Unsupported("needs the Balanced power plan".into())
+            }
+            (_, Some(target)) => match backend.get_power_overlay() {
+                Ok(cur) => change_lever(
+                    backend,
+                    ledger,
+                    &simple,
+                    LeverValue::Overlay { guid: cur },
+                    LeverValue::Overlay { guid: target.to_string() },
+                ),
+                Err(e) => StepStatus::Unsupported(e.to_string()),
+            },
+            _ => StepStatus::AlreadyOriginal,
+        },
+        Lever::GpuPower => match backend.gpu_power_limits() {
+            Ok(l) => match gpu_target_watts(&l, mode) {
+                Some(w) => change_lever(
+                    backend,
+                    ledger,
+                    &simple,
+                    LeverValue::GpuWatts { watts: l.current_w.round() as u32 },
+                    LeverValue::GpuWatts { watts: w },
+                ),
+                None => StepStatus::Unsupported("power limit not adjustable".into()),
+            },
+            Err(e) => StepStatus::Unsupported(e.to_string()),
+        },
+        Lever::VendorFan => match backend.vendor_fan_control() {
+            Some(vf) => match vendor_target(vf.kind, mode) {
+                Some(m) => change_lever(
+                    backend,
+                    ledger,
+                    &simple,
+                    LeverValue::Vendor { kind: vf.kind, mode: vf.mode },
+                    LeverValue::Vendor { kind: vf.kind, mode: m },
+                ),
+                None => StepStatus::AlreadyOriginal,
+            },
+            None => StepStatus::Unsupported("no supported vendor fan interface".into()),
+        },
+        _ => {
+            let (Some(setting), Some(scheme)) = (lever.power_setting(), scheme) else {
+                return StepStatus::Unsupported("no active power plan".into());
+            };
+            match (
+                backend.read_power_setting_index(Some(scheme), parking::SUB_PROCESSOR, setting),
+                power_target(lever, mode),
+            ) {
+                (Ok((ac, dc)), Some((tac, tdc))) => change_lever(
+                    backend,
+                    ledger,
+                    &format!("{simple}@{scheme}"),
+                    LeverValue::Power { scheme: scheme.into(), setting: setting.into(), ac, dc },
+                    LeverValue::Power { scheme: scheme.into(), setting: setting.into(), ac: tac, dc: tdc },
+                ),
+                (Err(e), _) => StepStatus::Unsupported(e.to_string()),
+                (_, None) => StepStatus::AlreadyOriginal,
+            }
+        }
+    }
+}
+
+/// Apply every lever for a mode, biggest CPU-heat effect first. Balanced restores the originals.
+pub fn apply_levers(backend: &dyn SystemBackend, ledger: &StateLedger, mode: ThermalMode) -> Vec<Step> {
+    if mode == ThermalMode::Balanced {
+        return restore_originals(backend, ledger);
+    }
+    let scheme = backend.get_active_power_scheme().ok();
+    Lever::ALL
+        .iter()
+        .map(|&lever| Step {
+            what: lever.key().into(),
+            status: apply_lever(backend, ledger, mode, lever, scheme.as_deref()),
+        })
+        .collect()
+}
+
+/// Roll back every recorded thermal-mode lever change (newest first) to the user's originals.
+pub fn restore_originals(backend: &dyn SystemBackend, ledger: &StateLedger) -> Vec<Step> {
+    let mut entries = open_entries(ledger);
+    entries.sort_by_key(|e| std::cmp::Reverse(e.id));
+    let mut steps = Vec::new();
+    for e in &entries {
+        let what = e
+            .action_type
+            .split_once(':')
+            .map(|(_, t)| t.split('@').next().unwrap_or(t).to_string())
+            .unwrap_or_default();
+        let status = match crate::executor::engine::rollback_entry_with(e, ledger, backend) {
+            Ok(()) => StepStatus::Restored,
+            Err(err) => StepStatus::Failed(err.to_string()),
+        };
+        steps.push(Step { what, status });
+    }
+    if steps.is_empty() {
+        steps.push(Step { what: "All".into(), status: StepStatus::AlreadyOriginal });
+    }
+    steps
+}
+
+/// Catalog tweaks to revert for a cooling mode: applied ones whose heat impact meets the mode's
+/// threshold, hottest first (ties broken by id for a stable order).
+pub fn heat_tweaks_to_revert(
+    mode: ThermalMode,
+    applied: &[String],
+    heat: impl Fn(&str) -> i8,
+) -> Vec<String> {
+    let Some(min) = mode.revert_heat_threshold() else {
+        return Vec::new();
+    };
+    let mut v: Vec<(i8, String)> = applied
+        .iter()
+        .map(|id| (heat(id), id.clone()))
+        .filter(|(h, _)| *h >= min)
+        .collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    v.into_iter().map(|(_, id)| id).collect()
+}
+
+// ── Automatic mode ──────────────────────────────────────────────────────────
+
+/// Input used by the automatic governor, shown to the user.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AutoInput {
+    /// A trustworthy CPU temperature (°C) plus smoothed load (%).
+    Temperature { cpu_c: f32, load_pct: f32 },
+    /// No trustworthy CPU sensor: smoothed CPU load (%) only.
+    Load { load_pct: f32 },
+}
+
+/// A CPU temperature is trusted only inside a physically plausible working range; an ACPI zone
+/// that reports e.g. 17 °C under load is a board sensor, not the CPU.
+pub fn trusted_cpu_temp(c: f32) -> Option<f32> {
+    (c.is_finite() && (28.0..=110.0).contains(&c)).then_some(c)
+}
+
+/// Mode the governor wants, never above \`ceiling\`. Load picks the base mode; a hot CPU forces a
+/// step cooler than the current mode, a warm CPU blocks stepping up.
+pub fn decide(current: ThermalMode, input: AutoInput, ceiling: ThermalMode) -> ThermalMode {
+    let load = match input {
+        AutoInput::Temperature { load_pct, .. } | AutoInput::Load { load_pct } => load_pct,
+    };
+    let by_load = if load >= 70.0 {
+        ThermalMode::Performance
+    } else if load >= 35.0 {
+        ThermalMode::Balanced
+    } else if load >= 8.0 {
+        ThermalMode::Cool
+    } else {
+        ThermalMode::Silent
+    };
+    let mut target = by_load.min(ceiling);
+    if let AutoInput::Temperature { cpu_c, .. } = input {
+        if cpu_c >= 90.0 {
+            target = target.min(current.cooler());
+        } else if cpu_c >= 82.0 {
+            target = target.min(current);
+        }
+    }
+    target
+}
+
+/// Hysteresis: switch only when the same target was wanted for \`confirmations\` evaluations in a
+/// row and at least \`min_dwell_s\` seconds passed since the last switch.
+#[derive(Debug, Clone, Default)]
+pub struct AutoGovernor {
+    pending: Option<(ThermalMode, u32)>,
+    pub load_ema: Option<f32>,
+}
+
+impl AutoGovernor {
+    pub const CONFIRMATIONS: u32 = 3;
+    pub const MIN_DWELL_S: u64 = 30;
+
+    /// Feed one CPU load sample (%); returns the smoothed load.
+    pub fn push_load(&mut self, pct: f32) -> f32 {
+        let pct = if pct.is_finite() { pct.clamp(0.0, 100.0) } else { 0.0 };
+        let v = match self.load_ema {
+            Some(prev) => prev * 0.8 + pct * 0.2,
+            None => pct,
+        };
+        self.load_ema = Some(v);
+        v
+    }
+
+    pub fn evaluate(
+        &mut self,
+        current: ThermalMode,
+        input: AutoInput,
+        ceiling: ThermalMode,
+        secs_since_switch: u64,
+    ) -> Option<ThermalMode> {
+        let want = decide(current, input, ceiling);
+        if want == current {
+            self.pending = None;
+            return None;
+        }
+        let n = match self.pending {
+            Some((m, n)) if m == want => n + 1,
+            _ => 1,
+        };
+        self.pending = Some((want, n));
+        let urgent = matches!(input, AutoInput::Temperature { cpu_c, .. } if cpu_c >= 90.0);
+        if (n >= Self::CONFIRMATIONS || urgent) && (secs_since_switch >= Self::MIN_DWELL_S || urgent) {
+            self.pending = None;
+            Some(want)
+        } else {
+            None
+        }
+    }
+}
+
+// ── Real (Win32 / driver / firmware) implementations ─────────────────────────
+
+// Not in the SDK import library (exported by powrprof.dll since Windows 10 1709), so link by name.
+#[link(name = "powrprof", kind = "raw-dylib")]
+extern "system" {
+    fn PowerGetEffectiveOverlayScheme(overlay: *mut windows::core::GUID) -> u32;
+    fn PowerSetActiveOverlayScheme(overlay: windows::core::GUID) -> u32;
+}
+
+pub fn real_get_power_overlay() -> Result<String> {
+    let mut g = windows::core::GUID::zeroed();
+    let rc = unsafe { PowerGetEffectiveOverlayScheme(&mut g) };
+    if rc != 0 {
+        return Err(WinBlastError::Hardware(format!("Power mode is not available (error {rc})")));
+    }
+    let d = g.data4;
+    Ok(format!(
+        "{:08x}-{:04x}-{:04x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        g.data1, g.data2, g.data3, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]
+    ))
+}
+
+pub fn real_set_power_overlay(guid: &str) -> Result<()> {
+    let g = crate::hardware::power::parse_guid(guid)?;
+    let rc = unsafe { PowerSetActiveOverlayScheme(g) };
+    if rc != 0 {
+        return Err(WinBlastError::Hardware(format!("Could not set the power mode (error {rc})")));
+    }
+    Ok(())
+}
+
+fn nvidia_smi(args: &[&str]) -> Result<String> {
+    let out = crate::core::process::SilentCommand::new("nvidia-smi")
+        .timeout(std::time::Duration::from_secs(20))
+        .args(args)
+        .output()
+        .map_err(|e| WinBlastError::Hardware(format!("nvidia-smi unavailable: {e}")))?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(WinBlastError::Hardware(format!(
+            "nvidia-smi failed: {}",
+            if err.is_empty() { text } else { err }
+        )));
+    }
+    Ok(text)
+}
+
+/// Parse \`min, default, max, current\` (watts) from nvidia-smi CSV; \`[N/A]\` = not adjustable.
+pub fn parse_gpu_power_limits(csv: &str) -> Option<GpuPowerLimits> {
+    let line = csv.lines().next()?;
+    let v: Vec<f32> = line.split(',').map(|s| s.trim().parse::<f32>().ok()).collect::<Option<_>>()?;
+    let [min_w, default_w, max_w, current_w] = <[f32; 4]>::try_from(v).ok()?;
+    (min_w > 0.0 && max_w >= min_w && default_w > 0.0).then_some(GpuPowerLimits { min_w, default_w, max_w, current_w })
+}
+
+pub fn real_gpu_power_limits() -> Result<GpuPowerLimits> {
+    let csv = nvidia_smi(&[
+        "-i",
+        "0",
+        "--query-gpu=power.min_limit,power.default_limit,power.max_limit,power.limit",
+        "--format=csv,noheader,nounits",
+    ])?;
+    parse_gpu_power_limits(&csv)
+        .ok_or_else(|| WinBlastError::Hardware("This GPU does not allow changing its power limit".into()))
+}
+
+pub fn real_set_gpu_power_limit(watts: u32) -> Result<()> {
+    nvidia_smi(&["-i", "0", "-pl", &watts.to_string()]).map(|_| ())
+}
+
+fn powershell(script: &str) -> Result<String> {
+    let out = crate::core::process::SilentCommand::new("powershell.exe")
+        .timeout(std::time::Duration::from_secs(20))
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+        .output()
+        .map_err(|e| WinBlastError::Hardware(e.to_string()))?;
+    if !out.status.success() {
+        return Err(WinBlastError::Hardware(String::from_utf8_lossy(&out.stderr).trim().to_string()));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+const ASUS_THROTTLE_POLICY: u32 = 0x0012_0075;
+
+/// Detect a supported firmware fan interface and read its current mode.
+pub fn real_vendor_fan_control() -> Option<VendorFan> {
+    // ASUS: DSTS returns 0x0001xxxx when the device exists; low bits hold the policy.
+    let asus = format!(
+        "$o=Get-CimInstance -Namespace root/wmi -ClassName AsusAtkWmi_WMNB -ErrorAction Stop | Select-Object -First 1; (Invoke-CimMethod -InputObject $o -MethodName DSTS -Arguments @{{Device_ID=[uint32]{ASUS_THROTTLE_POLICY}}}).device_status"
+    );
+    if let Ok(s) = powershell(&asus) {
+        if let Ok(v) = s.lines().last().unwrap_or("").trim().parse::<u32>() {
+            if v & 0x0001_0000 != 0 && (v & 0xFF) <= 2 {
+                return Some(VendorFan { kind: VendorKind::Asus, mode: v & 0xFF });
+            }
+        }
+    }
+    let lenovo = "$o=Get-CimInstance -Namespace root/wmi -ClassName LENOVO_GAMEZONE_DATA -ErrorAction Stop | Select-Object -First 1; (Invoke-CimMethod -InputObject $o -MethodName GetSmartFanMode).Data";
+    if let Ok(s) = powershell(lenovo) {
+        if let Ok(v) = s.lines().last().unwrap_or("").trim().parse::<u32>() {
+            if (1..=3).contains(&v) {
+                return Some(VendorFan { kind: VendorKind::LenovoLegion, mode: v });
+            }
+        }
+    }
+    None
+}
+
+pub fn real_set_vendor_fan_mode(kind: VendorKind, mode: u32) -> Result<()> {
+    let script = match kind {
+        VendorKind::Asus if mode <= 2 => format!(
+            "$o=Get-CimInstance -Namespace root/wmi -ClassName AsusAtkWmi_WMNB -ErrorAction Stop | Select-Object -First 1; Invoke-CimMethod -InputObject $o -MethodName DEVS -Arguments @{{Device_ID=[uint32]{ASUS_THROTTLE_POLICY}; Control_status=[uint32]{mode}}} | Out-Null"
+        ),
+        VendorKind::LenovoLegion if (1..=3).contains(&mode) => format!(
+            "$o=Get-CimInstance -Namespace root/wmi -ClassName LENOVO_GAMEZONE_DATA -ErrorAction Stop | Select-Object -First 1; Invoke-CimMethod -InputObject $o -MethodName SetSmartFanMode -Arguments @{{Data=[uint32]{mode}}} | Out-Null"
+        ),
+        _ => return Err(WinBlastError::invalid_input(format!("Invalid vendor fan mode {mode}"))),
+    };
+    powershell(&script).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn modes_order_and_steps() {
+        assert_eq!(ThermalMode::Silent.cooler(), ThermalMode::Silent);
+        assert_eq!(ThermalMode::Max.hotter(), ThermalMode::Max);
+        assert_eq!(ThermalMode::from_index(3), Some(ThermalMode::Performance));
+        assert_eq!(ThermalMode::from_index(9), None);
+        assert_eq!(ThermalMode::from_index(-1), None);
+    }
+
+    #[test]
+    fn levers_are_ordered_by_heat_impact() {
+        let heats: Vec<i8> = Lever::ALL.iter().map(|l| l.impact().0).collect();
+        for w in heats.windows(2) {
+            assert!(w[0] <= w[1], "levers must run biggest CPU-heat effect first: {heats:?}");
+        }
+    }
+
+    #[test]
+    fn power_targets_monotonic_in_heat() {
+        // Cooler modes never allow more boost / max state / less efficiency than hotter ones.
+        let ms = |m| power_target(Lever::MaxState, m).unwrap().0;
+        assert!(ms(ThermalMode::Silent) < ms(ThermalMode::Cool));
+        assert!(ms(ThermalMode::Cool) <= ms(ThermalMode::Performance));
+        let epp = |m| power_target(Lever::Epp, m).unwrap().0;
+        assert!(epp(ThermalMode::Silent) > epp(ThermalMode::Cool));
+        assert!(epp(ThermalMode::Performance) > epp(ThermalMode::Max));
+        for l in Lever::ALL {
+            assert!(power_target(l, ThermalMode::Balanced).is_none());
+        }
+    }
+
+    #[test]
+    fn gpu_targets_clamped() {
+        let l = GpuPowerLimits { min_w: 100.0, default_w: 200.0, max_w: 250.0, current_w: 200.0 };
+        assert_eq!(gpu_target_watts(&l, ThermalMode::Silent), Some(140));
+        assert_eq!(gpu_target_watts(&l, ThermalMode::Max), Some(250));
+        assert_eq!(gpu_target_watts(&l, ThermalMode::Balanced), None);
+        let tight = GpuPowerLimits { min_w: 180.0, ..l };
+        assert_eq!(gpu_target_watts(&tight, ThermalMode::Silent), Some(180));
+        assert!(parse_gpu_power_limits("[N/A], [N/A], [N/A], [N/A]").is_none());
+        assert_eq!(
+            parse_gpu_power_limits("100.00, 200.00, 250.00, 190.50").unwrap().current_w,
+            190.5
+        );
+    }
+
+    #[test]
+    fn decide_respects_ceiling_and_heat() {
+        use ThermalMode::*;
+        assert_eq!(decide(Balanced, AutoInput::Load { load_pct: 90.0 }, Performance), Performance);
+        assert_eq!(decide(Balanced, AutoInput::Load { load_pct: 90.0 }, Cool), Cool);
+        assert_eq!(decide(Balanced, AutoInput::Load { load_pct: 2.0 }, Max), Silent);
+        // Hot CPU: one step cooler than now even under heavy load.
+        assert_eq!(
+            decide(Performance, AutoInput::Temperature { cpu_c: 93.0, load_pct: 95.0 }, Max),
+            Balanced
+        );
+        // Warm CPU: no stepping up.
+        assert_eq!(
+            decide(Cool, AutoInput::Temperature { cpu_c: 84.0, load_pct: 95.0 }, Max),
+            Cool
+        );
+        assert!(trusted_cpu_temp(17.0).is_none());
+        assert_eq!(trusted_cpu_temp(55.0), Some(55.0));
+        assert!(trusted_cpu_temp(f32::NAN).is_none());
+    }
+
+    #[test]
+    fn governor_hysteresis() {
+        let mut g = AutoGovernor::default();
+        let i = AutoInput::Load { load_pct: 90.0 };
+        assert_eq!(g.evaluate(ThermalMode::Cool, i, ThermalMode::Max, 999), None);
+        assert_eq!(g.evaluate(ThermalMode::Cool, i, ThermalMode::Max, 999), None);
+        assert_eq!(g.evaluate(ThermalMode::Cool, i, ThermalMode::Max, 999), Some(ThermalMode::Performance));
+        // Dwell time blocks a non-urgent switch.
+        for _ in 0..5 {
+            assert_eq!(g.evaluate(ThermalMode::Cool, i, ThermalMode::Max, 5), None);
+        }
+        // Urgent heat switches at once.
+        let hot = AutoInput::Temperature { cpu_c: 95.0, load_pct: 95.0 };
+        assert_eq!(g.evaluate(ThermalMode::Performance, hot, ThermalMode::Max, 0), Some(ThermalMode::Balanced));
+        assert!((g.push_load(100.0) - 100.0).abs() < f32::EPSILON);
+        assert!((g.push_load(0.0) - 80.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn heat_tweak_order() {
+        let applied = vec!["a".to_string(), "b".to_string(), "c".to_string(), "d".to_string()];
+        let heat = |id: &str| match id {
+            "a" => 1,
+            "b" => 3,
+            "c" => 2,
+            _ => 0,
+        };
+        assert_eq!(heat_tweaks_to_revert(ThermalMode::Silent, &applied, heat), vec!["b", "c", "a"]);
+        assert_eq!(heat_tweaks_to_revert(ThermalMode::Cool, &applied, heat), vec!["b", "c"]);
+        assert!(heat_tweaks_to_revert(ThermalMode::Max, &applied, heat).is_empty());
+    }
+
+    fn sbx_ledger() -> (crate::core::backend::SandboxEnv, StateLedger) {
+        (crate::core::backend::SandboxEnv::new(), StateLedger::in_memory().unwrap())
+    }
+
+    #[test]
+    fn silent_then_balanced_restores_exact_originals() {
+        let (sbx, ledger) = sbx_ledger();
+        let scheme = sbx.get_active_power_scheme().unwrap();
+        for s in [PERFBOOSTMODE, PROCTHROTTLEMAX, PERFEPP, SYSCOOLPOL, parking::CPMINCORES] {
+            sbx.write_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, s, Some(2), Some(1), false)
+                .unwrap();
+        }
+        let before: Vec<_> = [PERFBOOSTMODE, PROCTHROTTLEMAX, PERFEPP, SYSCOOLPOL, parking::CPMINCORES]
+            .iter()
+            .map(|s| sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, s).unwrap())
+            .collect();
+        let gpu_before = sbx.gpu_power_limits().unwrap().current_w;
+        let overlay_before = sbx.get_power_overlay().unwrap();
+
+        let steps = apply_levers(&sbx, &ledger, ThermalMode::Silent);
+        assert!(steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{steps:?}");
+        assert_eq!(
+            sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX).unwrap(),
+            (70, 70)
+        );
+        assert_eq!(sbx.gpu_power_limits().unwrap().current_w, 140.0);
+        assert_eq!(sbx.get_power_overlay().unwrap(), OVERLAY_BEST_EFFICIENCY);
+
+        // A second mode must not overwrite the recorded originals.
+        apply_levers(&sbx, &ledger, ThermalMode::Max);
+        assert_eq!(
+            sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PERFEPP).unwrap(),
+            (0, 0)
+        );
+        let open = ledger.get_history().unwrap().into_iter().filter(|e| !e.rolled_back).count();
+        assert_eq!(open, 7, "one original per lever, recorded once");
+
+        let restored = apply_levers(&sbx, &ledger, ThermalMode::Balanced);
+        assert!(restored.iter().all(|s| s.status == StepStatus::Restored), "{restored:?}");
+        let after: Vec<_> = [PERFBOOSTMODE, PROCTHROTTLEMAX, PERFEPP, SYSCOOLPOL, parking::CPMINCORES]
+            .iter()
+            .map(|s| sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, s).unwrap())
+            .collect();
+        assert_eq!(before, after);
+        assert_eq!(sbx.gpu_power_limits().unwrap().current_w, gpu_before);
+        assert_eq!(sbx.get_power_overlay().unwrap(), overlay_before);
+        // Nothing left to restore.
+        assert_eq!(restore_originals(&sbx, &ledger)[0].status, StepStatus::AlreadyOriginal);
+    }
+
+    #[test]
+    fn overlay_skipped_off_balanced_and_vendor_unsupported_is_honest() {
+        let (sbx, ledger) = sbx_ledger();
+        let st = apply_lever(&sbx, &ledger, ThermalMode::Silent, Lever::PowerMode, Some("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"));
+        assert!(matches!(st, StepStatus::Unsupported(_)));
+        let st = apply_lever(&sbx, &ledger, ThermalMode::Silent, Lever::VendorFan, None);
+        assert!(matches!(st, StepStatus::Unsupported(_)));
+        assert!(ledger.get_history().unwrap().is_empty());
+    }
+
+    #[test]
+    fn failed_write_is_reported_and_not_recorded() {
+        let (sbx, ledger) = sbx_ledger();
+        let scheme = sbx.get_active_power_scheme().unwrap();
+        sbx.write_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PERFBOOSTMODE, Some(2), Some(2), false)
+            .unwrap();
+        sbx.state_write().inject_next_error = Some("denied".into());
+        let st = apply_lever(&sbx, &ledger, ThermalMode::Silent, Lever::Boost, Some(&scheme));
+        assert!(matches!(st, StepStatus::Failed(_)), "{st:?}");
+        assert!(ledger.get_history().unwrap().iter().all(|e| e.rolled_back || e.tweak_id != LEDGER_ID));
+    }
+
+    #[test]
+    fn lever_value_json_roundtrip() {
+        let v = LeverValue::Power { scheme: "s".into(), setting: PERFEPP.into(), ac: 1, dc: 2 };
+        assert_eq!(LeverValue::from_json(&v.to_json()), Some(v));
+        assert!(LeverValue::from_json("garbage").is_none());
+    }
+}

@@ -102,6 +102,8 @@ mod tests {
         let face = ttf_parser::Face::parse(&data, 0).unwrap();
         let mut missing = std::collections::BTreeSet::new();
         let mut files = vec![];
+        // Tweak explanations (assets/explain) are shown in the Chinese UI as well.
+        files.push(root.join("assets/explain/tweaks.json"));
         for dir in ["src", "ui"] {
             let mut stack = vec![root.join(dir)];
             while let Some(d) = stack.pop() {

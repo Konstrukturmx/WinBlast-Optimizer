@@ -2,9 +2,12 @@
 // Thermal & fan monitor (port of v1.6.1) with honest "no sensors" fallback.
 import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr } from "../theme.slint";
-import { ThermalStore } from "../stores/sensors.slint";
+import { ThermalStore, ThermalModeStore } from "../stores/sensors.slint";
 import { WbButton } from "../components/button.slint";
-import { WbPill, WbPanel } from "../components/toggle.slint";
+import { WbPill, WbPanel, WbToggle } from "../components/toggle.slint";
+import { WbChip } from "../components/chip.slint";
+import { WbTip } from "../components/fx.slint";
+import { WbImpactDots } from "../components/impact.slint";
 
 component Gauge inherits WbPanel {
     in property <string> icon;
@@ -73,6 +76,80 @@ export component ThermalMonitorView inherits Rectangle {
                     font-size: Scale.font-xs;
                     color: ThermalStore.sensors-available ? Theme.success : Theme.warning;
                     wrap: word-wrap;
+                }
+            }
+
+            // ---- Cooling & fan modes (v1.7.2) ----
+            WbPanel {
+                VerticalLayout {
+                    padding: Scale.px(Theme.card-padding);
+                    spacing: Scale.px(8px);
+                    Text { text: Tr.s("ThermalModesTitle"); font-size: Scale.font-lg; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
+                    Text { text: Tr.s("ThermalModesSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                    FlexboxLayout {
+                        spacing: Scale.px(6px);
+                        for m in ThermalModeStore.modes : WbButton {
+                            variant: m.active ? "primary" : "secondary";
+                            text: m.name;
+                            tooltip: m.tip;
+                            enabled: !ThermalModeStore.busy;
+                            loading: ThermalModeStore.busy && m.active;
+                            clicked => { ThermalModeStore.select(m.index); }
+                        }
+                    }
+                    FlexboxLayout {
+                        spacing: Scale.px(8px);
+                        cross-axis-alignment: center;
+                        Rectangle {
+                            WbToggle {
+                                on: ThermalModeStore.auto;
+                                accessible-name: Tr.s("ThermalAutoLabel");
+                                clicked => { ThermalModeStore.set-auto(!ThermalModeStore.auto); }
+                            }
+                            Tooltip { WbTip { text: Tr.s("ThermalAutoTip"); } }
+                        }
+                        Text { text: Tr.s("ThermalAutoLabel"); font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; }
+                        if ThermalModeStore.auto : Text { text: Tr.s("ThermalAutoCeiling") + ":"; font-size: Scale.font-xs; color: Theme.text-muted; vertical-alignment: center; }
+                        if ThermalModeStore.auto : FlexboxLayout {
+                            spacing: Scale.px(4px);
+                            for m in ThermalModeStore.modes : WbChip {
+                                text: m.name;
+                                active: ThermalModeStore.ceiling == m.index;
+                                clicked => { ThermalModeStore.set-ceiling(m.index); }
+                            }
+                        }
+                    }
+                    if ThermalModeStore.auto && ThermalModeStore.auto-input != "" : Text { text: ThermalModeStore.auto-input; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+                    HorizontalLayout {
+                        alignment: start;
+                        WbButton {
+                            variant: "secondary";
+                            text: Tr.s("ThermalRestoreBtn");
+                            tooltip: Tr.s("ThermalRestoreTip");
+                            enabled: !ThermalModeStore.busy;
+                            clicked => { ThermalModeStore.restore(); }
+                        }
+                    }
+                    if ThermalModeStore.steps.length > 0 : Text { text: Tr.s("ThermalStepsTitle"); font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
+                    for st in ThermalModeStore.steps : Rectangle {
+                        border-radius: Scale.px(Theme.btn-radius);
+                        background: Theme.bg-primary;
+                        if st.tip != "" : Tooltip { WbTip { text: st.tip; } }
+                        FlexboxLayout {
+                            padding: Scale.px(8px);
+                            spacing: Scale.px(10px);
+                            alignment: stretch;
+                            cross-axis-alignment: center;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                min-width: Scale.px(200px);
+                                Text { text: st.name; font-size: Scale.font-sm; color: Theme.text-primary; wrap: word-wrap; }
+                                if st.detail != "" : Text { text: st.detail; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
+                            }
+                            WbImpactDots { heat: st.heat; fan: st.fan; speed: st.speed; }
+                            WbPill { text: st.status; tone: st.tone; }
+                        }
+                    }
                 }
             }
 

@@ -22,6 +22,12 @@ pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
     s.set_theme_style(cfg.theme_style);
     s.set_telemetry_interval_ms(cfg.telemetry_interval_ms);
     s.sidebar_open = cfg.sidebar_open;
+    use crate::hardware::thermal_modes::ThermalMode;
+    s.thermal_mode = ThermalMode::from_index(cfg.thermal_mode as i32).unwrap_or(ThermalMode::Balanced);
+    s.thermal_auto = cfg.thermal_auto;
+    s.thermal_auto_ceiling =
+        ThermalMode::from_index(cfg.thermal_auto_ceiling as i32).unwrap_or(ThermalMode::Performance);
+    s.thermal_reverted_tweaks = cfg.thermal_reverted_tweaks.clone();
 }
 
 pub struct SlintBridge {

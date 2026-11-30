@@ -432,6 +432,98 @@ pub(crate) fn run_parking_action(
     .map_err(|e| format!("{err_prefix}: {e}"))
 }
 
+/// Result of applying a thermal mode.
+#[derive(Debug, Clone, Default)]
+pub struct ThermalOutcome {
+    pub steps: Vec<crate::hardware::thermal_modes::Step>,
+    /// Catalog tweaks switched off by this run.
+    pub reverted: Vec<String>,
+    /// Catalog tweaks switched back on by this run.
+    pub reapplied: Vec<String>,
+}
+
+/// Apply a thermal mode: power/driver/firmware levers (biggest CPU-heat effect first) and, for a
+/// manual cooling mode, switch off applied catalog tweaks that add heat (hottest first). Leaving a
+/// cooling mode switches those tweaks back on. Every change goes through the change ledger.
+pub(crate) fn run_thermal_mode(
+    backend: &dyn SystemBackend,
+    ledger_path: &std::path::Path,
+    tweaks: &[TweakDefinition],
+    mode: crate::hardware::thermal_modes::ThermalMode,
+    manual: bool,
+    applied: &[String],
+    reverted_before: &[String],
+) -> ThermalOutcome {
+    use crate::hardware::thermal_modes::{self as tm, Step, StepStatus, ThermalMode};
+    let mut out = ThermalOutcome::default();
+    let ledger = match StateLedger::new(ledger_path) {
+        Ok(l) => l,
+        Err(e) => {
+            out.steps.push(Step {
+                what: "All".into(),
+                status: StepStatus::Failed(format!(
+                    "Undo history is unavailable, so nothing was changed ({e})"
+                )),
+            });
+            return out;
+        }
+    };
+    let revert = |ids: &[String], out: &mut ThermalOutcome| {
+        for id in ids {
+            let status = match crate::executor::engine::undo_tweak_with(id, &ledger, backend) {
+                Ok(Some(_)) => {
+                    out.reverted.push(id.clone());
+                    StepStatus::Applied
+                }
+                Ok(None) => StepStatus::Unsupported("not changed by WinBlast0, left as is".into()),
+                Err(e) => StepStatus::Failed(e.to_string()),
+            };
+            out.steps.push(Step { what: format!("tweak:{id}"), status });
+        }
+    };
+    let reapply = |out: &mut ThermalOutcome| {
+        for id in reverted_before {
+            let status = match tweaks.iter().find(|t| &t.id == id) {
+                Some(t) => match crate::executor::engine::apply_tweak_with(t, &ledger, backend) {
+                    Ok(_) => {
+                        out.reapplied.push(id.clone());
+                        StepStatus::Restored
+                    }
+                    Err(e) => StepStatus::Failed(e.to_string()),
+                },
+                None => {
+                    // Tweak no longer in the catalog: nothing to switch back on.
+                    out.reapplied.push(id.clone());
+                    StepStatus::Unsupported("no longer in the catalog".into())
+                }
+            };
+            out.steps.push(Step { what: format!("tweak:{id}"), status });
+        }
+    };
+    let heat = |id: &str| crate::core::tweak_explain::impact(id).heat;
+    if !manual {
+        out.steps = tm::apply_levers(backend, &ledger, mode);
+        return out;
+    }
+    if mode.revert_heat_threshold().is_some() {
+        let list = tm::heat_tweaks_to_revert(mode, applied, heat);
+        let (big, small): (Vec<String>, Vec<String>) = list.into_iter().partition(|id| heat(id) >= 2);
+        // Plan-switching tweaks (heat >= 2) go first so the levers land on the resulting plan.
+        revert(&big, &mut out);
+        let levers = tm::apply_levers(backend, &ledger, mode);
+        out.steps.extend(levers);
+        revert(&small, &mut out);
+    } else if mode == ThermalMode::Balanced {
+        out.steps = tm::apply_levers(backend, &ledger, mode);
+        reapply(&mut out);
+    } else {
+        reapply(&mut out);
+        let levers = tm::apply_levers(backend, &ledger, mode);
+        out.steps.extend(levers);
+    }
+    out
+}
+
 /// Post-rollback platform snapshot gathered off the UI thread.
 #[derive(Debug, Clone)]
 pub struct RollbackRefreshData {
@@ -491,6 +583,14 @@ pub enum WorkerEvent {
     LatencyBenchmarkCompleted(LatencyBenchmarkSnapshot),
     LatencyBenchmarkFailed(String),
     CoreParkingUpdated(CoreParkingState),
+    /// A thermal mode finished applying.
+    ThermalModeApplied {
+        mode: crate::hardware::thermal_modes::ThermalMode,
+        manual: bool,
+        outcome: ThermalOutcome,
+    },
+    /// CPU temperature sample for the automatic thermal mode (raw, untrusted).
+    ThermalAutoSample(Option<f32>),
     /// A refresh worker died; clears the in-flight flag so parking buttons never stay locked.
     CoreParkingRefreshFailed(String),
     CoreParkingActionCompleted {
@@ -730,6 +830,18 @@ pub struct AppState {
     pub core_parking_inflight: bool,
     /// An unpark/restore worker is running (refreshes alone do not lock the buttons).
     pub core_parking_action_inflight: bool,
+    /// Current thermal & fan mode.
+    pub thermal_mode: crate::hardware::thermal_modes::ThermalMode,
+    pub thermal_auto: bool,
+    pub thermal_auto_ceiling: crate::hardware::thermal_modes::ThermalMode,
+    pub thermal_busy: bool,
+    pub thermal_steps: Vec<crate::hardware::thermal_modes::Step>,
+    pub thermal_reverted_tweaks: Vec<String>,
+    pub thermal_governor: crate::hardware::thermal_modes::AutoGovernor,
+    pub thermal_auto_input: Option<crate::hardware::thermal_modes::AutoInput>,
+    pub thermal_last_switch: std::time::Instant,
+    pub thermal_last_eval: std::time::Instant,
+    pub thermal_sample_inflight: bool,
     /// Parking action clicked while a refresh was running; started when it finishes.
     pub pending_parking_action: Option<ParkingAction>,
     pub power_scheme_inflight: bool,
@@ -1024,6 +1136,17 @@ impl AppState {
             gpu_msi_inflight: HashSet::new(),
             core_parking_inflight: false,
             core_parking_action_inflight: false,
+            thermal_mode: crate::hardware::thermal_modes::ThermalMode::Balanced,
+            thermal_auto: false,
+            thermal_auto_ceiling: crate::hardware::thermal_modes::ThermalMode::Performance,
+            thermal_busy: false,
+            thermal_steps: Vec::new(),
+            thermal_reverted_tweaks: Vec::new(),
+            thermal_governor: Default::default(),
+            thermal_auto_input: None,
+            thermal_last_switch: std::time::Instant::now(),
+            thermal_last_eval: std::time::Instant::now(),
+            thermal_sample_inflight: false,
             pending_parking_action: None,
             power_scheme_inflight: false,
             hibernation_inflight: false,
@@ -1583,6 +1706,7 @@ impl AppState {
                 }
             }
             WorkerEvent::MetricsSnapshot(metrics) => {
+                self.tick_thermal_auto(metrics.cpu_usage);
                 // O(1) in-place rolling sparkline update without memory reallocation
                 if self.cpu_sparkline.len() >= 35 {
                     self.cpu_sparkline.rotate_left(1);
@@ -1723,6 +1847,63 @@ impl AppState {
                 self.core_parking = state;
                 self.refresh_ledger();
                 self.run_pending_parking_action();
+            }
+            WorkerEvent::ThermalModeApplied { mode, manual, outcome } => {
+                use crate::hardware::thermal_modes::StepStatus;
+                self.thermal_busy = false;
+                let failed = outcome.steps.iter().any(|s| matches!(s.status, StepStatus::Failed(_)));
+                let all_failed = !outcome.steps.is_empty()
+                    && outcome.steps.iter().all(|s| matches!(s.status, StepStatus::Failed(_)));
+                if !all_failed {
+                    self.thermal_mode = mode;
+                }
+                if manual {
+                    let mut list: Vec<String> = self
+                        .thermal_reverted_tweaks
+                        .iter()
+                        .filter(|id| !outcome.reapplied.contains(id))
+                        .cloned()
+                        .collect();
+                    list.extend(outcome.reverted.iter().cloned());
+                    list.sort();
+                    list.dedup();
+                    self.thermal_reverted_tweaks = list;
+                }
+                let tweaks_changed = !outcome.reverted.is_empty() || !outcome.reapplied.is_empty();
+                self.thermal_steps = outcome.steps;
+                self.refresh_ledger();
+                if tweaks_changed {
+                    self.force_scan();
+                }
+                if !self.core_parking_inflight {
+                    self.refresh_core_parking();
+                }
+                let name = self.tr_x(&format!("ThermalMode{}", mode.key()), &[]);
+                self.set_status_spec(StatusMessageSpec::Raw(if failed {
+                    self.tr_x("ThermalModePartly", &[&name])
+                } else {
+                    self.tr_x("ThermalModeDone", &[&name])
+                }));
+            }
+            WorkerEvent::ThermalAutoSample(raw) => {
+                use crate::hardware::thermal_modes::{trusted_cpu_temp, AutoInput};
+                self.thermal_sample_inflight = false;
+                self.thermal_last_eval = std::time::Instant::now();
+                if self.thermal_auto {
+                    let load = self.thermal_governor.load_ema.unwrap_or(0.0);
+                    let input = match raw.and_then(trusted_cpu_temp) {
+                        Some(c) => AutoInput::Temperature { cpu_c: c, load_pct: load },
+                        None => AutoInput::Load { load_pct: load },
+                    };
+                    self.thermal_auto_input = Some(input);
+                    let since = self.thermal_last_switch.elapsed().as_secs();
+                    if let Some(m) =
+                        self.thermal_governor.evaluate(self.thermal_mode, input, self.thermal_auto_ceiling, since)
+                    {
+                        self.thermal_last_switch = std::time::Instant::now();
+                        self.start_thermal_mode(m, false);
+                    }
+                }
             }
             WorkerEvent::CoreParkingRefreshFailed(err) => {
                 self.core_parking_inflight = false;
@@ -3120,6 +3301,103 @@ impl AppState {
                 let result = run_parking_action(backend.as_ref(), &ledger_path, action);
                 let state = result.as_ref().ok().map(|_| backend.detect_core_parking_sampled());
                 let _ = tx.send(WorkerEvent::CoreParkingActionCompleted { state, msg: result });
+            },
+        );
+    }
+
+    /// User picked a thermal mode: switches automatic mode off and applies it.
+    pub fn select_thermal_mode(&mut self, mode: crate::hardware::thermal_modes::ThermalMode) {
+        self.thermal_auto = false;
+        self.start_thermal_mode(mode, true);
+    }
+
+    /// Turn automatic thermal mode switching on or off.
+    pub fn set_thermal_auto(&mut self, on: bool) {
+        self.thermal_auto = on;
+        self.thermal_governor = Default::default();
+        self.thermal_auto_input = None;
+        if on {
+            // First evaluation after the dwell time, from fresh samples.
+            self.thermal_last_eval = std::time::Instant::now();
+        }
+    }
+
+    pub fn set_thermal_auto_ceiling(&mut self, mode: crate::hardware::thermal_modes::ThermalMode) {
+        self.thermal_auto_ceiling = mode;
+    }
+
+    /// Restore every setting a thermal mode changed, then switch reverted tweaks back on.
+    pub fn restore_thermal_originals(&mut self) {
+        self.thermal_auto = false;
+        self.start_thermal_mode(crate::hardware::thermal_modes::ThermalMode::Balanced, true);
+    }
+
+    fn start_thermal_mode(&mut self, mode: crate::hardware::thermal_modes::ThermalMode, manual: bool) {
+        if self.thermal_busy || self.is_rolling_back || self.is_applying {
+            return;
+        }
+        self.thermal_busy = true;
+        let backend = Arc::clone(&self.backend);
+        let ledger_path = self.ledger_path.clone();
+        let tweaks = Arc::clone(&self.tweaks);
+        let applied: Vec<String> = if manual {
+            self.scan_results
+                .iter()
+                .filter(|r| r.current_state == TweakState::AlreadyOptimized)
+                .map(|r| r.tweak_id.clone())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let reverted_before = if manual { self.thermal_reverted_tweaks.clone() } else { Vec::new() };
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            move |msg| WorkerEvent::ThermalModeApplied {
+                mode,
+                manual,
+                outcome: ThermalOutcome {
+                    steps: vec![crate::hardware::thermal_modes::Step {
+                        what: "All".into(),
+                        status: crate::hardware::thermal_modes::StepStatus::Failed(msg),
+                    }],
+                    ..Default::default()
+                },
+            },
+            move |tx| {
+                let outcome = run_thermal_mode(
+                    backend.as_ref(),
+                    &ledger_path,
+                    &tweaks,
+                    mode,
+                    manual,
+                    &applied,
+                    &reverted_before,
+                );
+                let _ = tx.send(WorkerEvent::ThermalModeApplied { mode, manual, outcome });
+            },
+        );
+    }
+
+    /// Called on every metrics sample: feeds the governor and, every 10 s, samples CPU temperature.
+    fn tick_thermal_auto(&mut self, cpu_usage: f32) {
+        if !self.thermal_auto {
+            return;
+        }
+        self.thermal_governor.push_load(cpu_usage);
+        if self.thermal_busy
+            || self.thermal_sample_inflight
+            || self.thermal_last_eval.elapsed() < std::time::Duration::from_secs(10)
+        {
+            return;
+        }
+        self.thermal_sample_inflight = true;
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            |_| WorkerEvent::ThermalAutoSample(None),
+            move |tx| {
+                let _ = tx.send(WorkerEvent::ThermalAutoSample(crate::hardware::thermal::read_cpu_temp()));
             },
         );
     }

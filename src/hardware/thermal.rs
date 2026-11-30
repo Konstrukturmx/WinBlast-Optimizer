@@ -210,6 +210,21 @@ impl SystemThermalSnapshot {
     }
 }
 
+/// Lightweight CPU temperature read for the automatic thermal mode (no GPU / disk probes).
+/// Returns the raw reading; callers decide whether it is trustworthy
+/// ([`crate::hardware::thermal_modes::trusted_cpu_temp`]).
+pub fn read_cpu_temp() -> Option<f32> {
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    if let Ok(tz_key) = hklm.open_subkey("HARDWARE\\DESCRIPTION\\System\\ThermalZone") {
+        if let Ok(v) = tz_key.get_value::<u32, _>("CurrentTemperature") {
+            if v > 2732 && v < 3800 {
+                return Some((v as f32 - 2732.0) / 10.0);
+            }
+        }
+    }
+    probe_acpi_wmi_and_perf().map(|(c, _)| c)
+}
+
 /// Query WMI MSAcpi_ThermalZoneTemperature or Windows Performance Counter for ACPI temperatures.
 fn probe_acpi_wmi_and_perf() -> Option<(f32, bool)> {
     let wmi_state = WMI_ACPI_STATUS.load(Ordering::Relaxed);

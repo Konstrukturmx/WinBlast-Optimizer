@@ -1,0 +1,37 @@
+// ui/components/impact.slint
+// Estimated heat / fan / speed impact as dots (v1.7.2). Red = warmer / louder / slower,
+// green = cooler / quieter / faster; more dots = bigger effect. Values are estimates (-3..3).
+import { Scale, Theme, Tr } from "../theme.slint";
+import { WbTip } from "fx.slint";
+
+component DotTrio inherits HorizontalLayout {
+    in property <string> label;
+    in property <int> value;
+    in property <bool> worse;
+    private property <int> mag: root.value < 0 ? -root.value : root.value;
+    spacing: Scale.px(2px);
+    Text { text: root.label; font-size: Scale.font-2xs; color: Theme.text-muted; vertical-alignment: center; }
+    for i in 3 : Rectangle {
+        width: Scale.px(7px);
+        height: Scale.px(7px);
+        y: (parent.height - self.height) / 2;
+        border-radius: Scale.px(3.5px);
+        background: i < root.mag ? (root.worse ? Theme.danger : Theme.success) : Theme.border;
+    }
+}
+
+export component WbImpactDots inherits Rectangle {
+    in property <int> heat;
+    in property <int> fan;
+    in property <int> speed;
+    accessible-role: text;
+    accessible-label: Tr.s("ImpactHeat") + " " + root.heat + ", " + Tr.s("ImpactFan") + " " + root.fan + ", " + Tr.s("ImpactSpeed") + " " + root.speed;
+    HorizontalLayout {
+        spacing: Scale.px(8px);
+        alignment: start;
+        DotTrio { label: Tr.s("ImpactHeat"); value: root.heat; worse: root.heat > 0; }
+        DotTrio { label: Tr.s("ImpactFan"); value: root.fan; worse: root.fan > 0; }
+        DotTrio { label: Tr.s("ImpactSpeed"); value: root.speed; worse: root.speed < 0; }
+    }
+    Tooltip { WbTip { text: Tr.s("ImpactLegend"); } }
+}

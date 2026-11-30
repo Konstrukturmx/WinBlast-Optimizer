@@ -13,7 +13,11 @@ use crate::hardware::thermal::ThermalHealth;
 
 use super::super::ctx::Ctx;
 use super::super::models::{new_model, sync_vec};
-use super::super::{CoreCard, DiskStore, DriveCard, MainWindow, ParkingStore, ThermalRow, ThermalStore};
+use super::super::{
+    CoreCard, DiskStore, DriveCard, MainWindow, ModeCard, ModeStep, ParkingStore, ThermalModeStore, ThermalRow,
+    ThermalStore,
+};
+use crate::hardware::thermal_modes::{AutoInput, Lever, StepStatus, ThermalMode};
 
 const DASH: &str = "—";
 
@@ -31,6 +35,8 @@ pub struct SensorsView {
     cores: Rc<VecModel<CoreCard>>,
     thermals: Rc<VecModel<ThermalRow>>,
     drives: Rc<VecModel<DriveCard>>,
+    modes: Rc<VecModel<ModeCard>>,
+    steps: Rc<VecModel<ModeStep>>,
 }
 
 impl SensorsView {
@@ -38,10 +44,14 @@ impl SensorsView {
         let (cores, a) = new_model();
         let (thermals, b) = new_model();
         let (drives, c) = new_model();
+        let (modes, m) = new_model();
+        let (steps, n) = new_model();
+        window.global::<ThermalModeStore>().set_modes(m);
+        window.global::<ThermalModeStore>().set_steps(n);
         window.global::<ParkingStore>().set_cores(a);
         window.global::<ThermalStore>().set_components(b);
         window.global::<DiskStore>().set_drives(c);
-        Self { cores, thermals, drives }
+        Self { cores, thermals, drives, modes, steps }
     }
 
     pub fn bind(&self, window: &MainWindow, ctx: &Ctx) {
@@ -61,6 +71,27 @@ impl SensorsView {
         let c = ctx.clone();
         window.global::<ThermalStore>().on_refresh(move || {
             c.act(|s| s.scan_thermal_snapshot_async());
+        });
+        let tm = window.global::<ThermalModeStore>();
+        let c = ctx.clone();
+        tm.on_select(move |i| {
+            if let Some(m) = ThermalMode::from_index(i) {
+                c.act(move |s| s.select_thermal_mode(m));
+            }
+        });
+        let c = ctx.clone();
+        tm.on_set_auto(move |on| {
+            c.act(move |s| s.set_thermal_auto(on));
+        });
+        let c = ctx.clone();
+        tm.on_set_ceiling(move |i| {
+            if let Some(m) = ThermalMode::from_index(i) {
+                c.act(move |s| s.set_thermal_auto_ceiling(m));
+            }
+        });
+        let c = ctx.clone();
+        tm.on_restore(move || {
+            c.act(|s| s.restore_thermal_originals());
         });
         let d = window.global::<DiskStore>();
         let c = ctx.clone();
@@ -99,6 +130,11 @@ impl SensorsView {
             String::new()
         };
         st.set_hint(hint.into());
+        let imp = crate::core::tweak_explain::impact("cpu_unpark_all");
+        st.set_unpark_tip(crate::core::tweak_explain::text("cpu_unpark_all", s.language).unwrap_or("").into());
+        st.set_unpark_heat(imp.heat as i32);
+        st.set_unpark_fan(imp.fan as i32);
+        st.set_unpark_speed(imp.speed as i32);
         st.set_inflight(s.core_parking_action_inflight || s.pending_parking_action.is_some());
         st.set_rolling_back(s.is_rolling_back);
         sync_vec(
@@ -123,7 +159,95 @@ impl SensorsView {
         );
     }
 
+    /// Cooling & fan modes card on the Thermal page.
+    pub fn sync_thermal_modes(&self, window: &MainWindow, s: &AppState) {
+        let st = window.global::<ThermalModeStore>();
+        st.set_current(s.thermal_mode.index() as i32);
+        st.set_auto(s.thermal_auto);
+        st.set_ceiling(s.thermal_auto_ceiling.index() as i32);
+        st.set_busy(s.thermal_busy);
+        st.set_auto_input(
+            match s.thermal_auto_input {
+                Some(AutoInput::Temperature { cpu_c, load_pct }) => s.tr_x(
+                    "ThermalAutoInputTemp",
+                    &[&format!("{cpu_c:.0}"), &format!("{load_pct:.0}")],
+                ),
+                Some(AutoInput::Load { load_pct }) => {
+                    s.tr_x("ThermalAutoInputLoad", &[&format!("{load_pct:.0}")])
+                }
+                None => s.tr_x("ThermalAutoWaiting", &[]),
+            }
+            .into(),
+        );
+        sync_vec(
+            &self.modes,
+            ThermalMode::ALL
+                .iter()
+                .map(|m| ModeCard {
+                    index: m.index() as i32,
+                    name: s.tr_x(&format!("ThermalMode{}", m.key()), &[]).into(),
+                    tip: s.tr_x(&format!("ThermalMode{}Tip", m.key()), &[]).into(),
+                    active: *m == s.thermal_mode,
+                })
+                .collect(),
+        );
+        sync_vec(
+            &self.steps,
+            s.thermal_steps
+                .iter()
+                .map(|step| {
+                    let (status, tone, detail) = match &step.status {
+                        StepStatus::Applied if step.what.starts_with("tweak:") => {
+                            (s.tr_x("StepTweakOff", &[]), "success", String::new())
+                        }
+                        StepStatus::Restored if step.what.starts_with("tweak:") => {
+                            (s.tr_x("StepTweakOn", &[]), "success", String::new())
+                        }
+                        StepStatus::Applied => (s.tr_x("StepApplied", &[]), "success", String::new()),
+                        StepStatus::Restored => (s.tr_x("StepRestored", &[]), "success", String::new()),
+                        StepStatus::AlreadyOriginal => (s.tr_x("StepOriginal", &[]), "muted", String::new()),
+                        StepStatus::Unsupported(why) => (s.tr_x("StepUnsupported", &[]), "muted", why.clone()),
+                        StepStatus::Failed(why) => (s.tr_x("StepFailed", &[]), "danger", why.clone()),
+                    };
+                    let (name, tip, imp) = if let Some(id) = step.what.strip_prefix("tweak:") {
+                        let title = s
+                            .tweaks
+                            .iter()
+                            .find(|t| t.id == id)
+                            .map(|t| s.tweak_title(id, &t.title).to_string())
+                            .unwrap_or_else(|| id.to_string());
+                        let i = crate::core::tweak_explain::impact(id);
+                        (
+                            title,
+                            crate::core::tweak_explain::text(id, s.language).unwrap_or("").to_string(),
+                            (i.heat, i.fan, i.speed),
+                        )
+                    } else {
+                        let lever = Lever::ALL.iter().find(|l| l.key() == step.what);
+                        let key = lever.map(|l| l.key()).unwrap_or("All");
+                        (
+                            s.tr_x(&format!("Lever{key}"), &[]),
+                            lever.map(|_| s.tr_x(&format!("Lever{key}Tip"), &[])).unwrap_or_default(),
+                            lever.map(|l| l.impact()).unwrap_or_default(),
+                        )
+                    };
+                    ModeStep {
+                        name: name.into(),
+                        tip: tip.into(),
+                        status: status.into(),
+                        detail: detail.into(),
+                        tone: tone.into(),
+                        heat: imp.0 as i32,
+                        fan: imp.1 as i32,
+                        speed: imp.2 as i32,
+                    }
+                })
+                .collect(),
+        );
+    }
+
     pub fn sync_thermal(&self, window: &MainWindow, s: &AppState) {
+        self.sync_thermal_modes(window, s);
         let st = window.global::<ThermalStore>();
         st.set_scanning(s.is_thermal_scanning);
         let t = s.thermal_snapshot.clone().unwrap_or_default();

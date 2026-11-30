@@ -18,3 +18,4 @@ pub mod storage;
 pub mod tbw;
 pub mod sys_inventory;
 pub mod thermal;
+pub mod thermal_modes;

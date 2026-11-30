@@ -260,6 +260,31 @@ pub trait SystemBackend: Send + Sync + 'static {
     }
     fn unpark_all_cores(&self) -> Result<()>;
     fn restore_stock_parking(&self) -> Result<()>;
+    /// Windows power-mode overlay GUID (Settings → Power mode).
+    fn get_power_overlay(&self) -> Result<String> {
+        Err(WinBlastError::Hardware("Power mode is not available".into()))
+    }
+    fn set_power_overlay(&self, _guid: &str) -> Result<()> {
+        Err(WinBlastError::Hardware("Power mode is not available".into()))
+    }
+    /// NVIDIA board power limits (watts).
+    fn gpu_power_limits(&self) -> Result<crate::hardware::thermal_modes::GpuPowerLimits> {
+        Err(WinBlastError::Hardware("No adjustable GPU power limit".into()))
+    }
+    fn set_gpu_power_limit(&self, _watts: u32) -> Result<()> {
+        Err(WinBlastError::Hardware("No adjustable GPU power limit".into()))
+    }
+    /// Supported firmware fan interface (ASUS ATK / Lenovo Legion), if present.
+    fn vendor_fan_control(&self) -> Option<crate::hardware::thermal_modes::VendorFan> {
+        None
+    }
+    fn set_vendor_fan_mode(
+        &self,
+        _kind: crate::hardware::thermal_modes::VendorKind,
+        _mode: u32,
+    ) -> Result<()> {
+        Err(WinBlastError::Hardware("No supported vendor fan interface".into()))
+    }
     /// Exact pre-change parking thresholds of the active plan (with its GUID); fails closed.
     fn capture_parking_snapshot(&self) -> Result<parking::ParkingSnapshot> {
         let scheme = self.get_active_power_scheme()?;
@@ -867,6 +892,34 @@ impl SystemBackend for RealBackend {
         parking::capture_parking_snapshot()
     }
 
+    fn get_power_overlay(&self) -> Result<String> {
+        crate::hardware::thermal_modes::real_get_power_overlay()
+    }
+
+    fn set_power_overlay(&self, guid: &str) -> Result<()> {
+        crate::hardware::thermal_modes::real_set_power_overlay(guid)
+    }
+
+    fn gpu_power_limits(&self) -> Result<crate::hardware::thermal_modes::GpuPowerLimits> {
+        crate::hardware::thermal_modes::real_gpu_power_limits()
+    }
+
+    fn set_gpu_power_limit(&self, watts: u32) -> Result<()> {
+        crate::hardware::thermal_modes::real_set_gpu_power_limit(watts)
+    }
+
+    fn vendor_fan_control(&self) -> Option<crate::hardware::thermal_modes::VendorFan> {
+        crate::hardware::thermal_modes::real_vendor_fan_control()
+    }
+
+    fn set_vendor_fan_mode(
+        &self,
+        kind: crate::hardware::thermal_modes::VendorKind,
+        mode: u32,
+    ) -> Result<()> {
+        crate::hardware::thermal_modes::real_set_vendor_fan_mode(kind, mode)
+    }
+
     fn apply_parking_snapshot(&self, snap: &parking::ParkingSnapshot) -> Result<()> {
         parking::apply_parking_snapshot(snap)
     }
@@ -1159,6 +1212,9 @@ pub struct SandboxState {
     pub reg_raw: HashMap<(String, String, String), RegRawSnapshot>,
     pub reg_trees: HashMap<(String, String), RegTreeSnapshot>,
     pub active_power_scheme: String,
+    pub power_overlay: String,
+    pub gpu_power: Option<crate::hardware::thermal_modes::GpuPowerLimits>,
+    pub vendor_fan: Option<crate::hardware::thermal_modes::VendorFan>,
     pub power_schemes: Vec<PowerSchemeInfo>,
     pub power_settings: HashMap<(String, String, String), (u32, u32)>,
     pub total_ram_kb: u64,
@@ -1260,6 +1316,14 @@ impl Default for SandboxState {
             reg_raw: HashMap::new(),
             reg_trees: HashMap::new(),
             active_power_scheme: "381b4222-f694-41f0-9685-ff5bb260df2e".to_string(),
+            power_overlay: crate::hardware::thermal_modes::OVERLAY_BALANCED.to_string(),
+            gpu_power: Some(crate::hardware::thermal_modes::GpuPowerLimits {
+                min_w: 100.0,
+                default_w: 200.0,
+                max_w: 250.0,
+                current_w: 200.0,
+            }),
+            vendor_fan: None,
             power_schemes: vec![
                 PowerSchemeInfo {
                     guid: "381b4222-f694-41f0-9685-ff5bb260df2e".to_string(),
@@ -1272,7 +1336,21 @@ impl Default for SandboxState {
                     is_active: false,
                 },
             ],
-            power_settings: HashMap::new(),
+            // Parking thresholds of the active (Balanced) plan, matching `core_parking` below, so a
+            // fail-closed snapshot can be taken exactly as on a real system.
+            power_settings: {
+                let scheme = "381b4222-f694-41f0-9685-ff5bb260df2e".to_string();
+                let sub = parking::SUB_PROCESSOR.to_string();
+                [
+                    (parking::CPMINCORES, (50, 10)),
+                    (parking::CPMAXCORES, (100, 100)),
+                    (parking::CPMINCORES1, (50, 10)),
+                    (parking::CPMAXCORES1, (100, 100)),
+                ]
+                .into_iter()
+                .map(|(set, v)| ((scheme.clone(), sub.clone(), set.to_string()), v))
+                .collect()
+            },
             total_ram_kb: 33_554_432,
             logical_cores: 8,
             hibernation: HibernationStatus {
@@ -3057,6 +3135,58 @@ impl SystemBackend for SandboxEnv {
 
     fn detect_core_parking(&self) -> CoreParkingState {
         self.state_read().core_parking.clone()
+    }
+
+    fn get_power_overlay(&self) -> Result<String> {
+        Ok(self.state_read().power_overlay.clone())
+    }
+
+    fn set_power_overlay(&self, guid: &str) -> Result<()> {
+        self.take_injected_error()?;
+        let _ = power::parse_guid(guid)?;
+        self.state_write().power_overlay = power::normalize_guid_str(guid);
+        Ok(())
+    }
+
+    fn gpu_power_limits(&self) -> Result<crate::hardware::thermal_modes::GpuPowerLimits> {
+        self.state_read()
+            .gpu_power
+            .ok_or_else(|| WinBlastError::Hardware("No adjustable GPU power limit".into()))
+    }
+
+    fn set_gpu_power_limit(&self, watts: u32) -> Result<()> {
+        self.take_injected_error()?;
+        let mut st = self.state_write();
+        let l = st
+            .gpu_power
+            .as_mut()
+            .ok_or_else(|| WinBlastError::Hardware("No adjustable GPU power limit".into()))?;
+        let w = watts as f32;
+        if w < l.min_w || w > l.max_w {
+            return Err(WinBlastError::invalid_input(format!("{watts} W is outside the GPU's range")));
+        }
+        l.current_w = w;
+        Ok(())
+    }
+
+    fn vendor_fan_control(&self) -> Option<crate::hardware::thermal_modes::VendorFan> {
+        self.state_read().vendor_fan
+    }
+
+    fn set_vendor_fan_mode(
+        &self,
+        kind: crate::hardware::thermal_modes::VendorKind,
+        mode: u32,
+    ) -> Result<()> {
+        self.take_injected_error()?;
+        let mut st = self.state_write();
+        match st.vendor_fan.as_mut() {
+            Some(v) if v.kind == kind => {
+                v.mode = mode;
+                Ok(())
+            }
+            _ => Err(WinBlastError::Hardware("No supported vendor fan interface".into())),
+        }
     }
 
     fn unpark_all_cores(&self) -> Result<()> {

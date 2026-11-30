@@ -33,6 +33,14 @@ pub struct UserSettings {
     pub text_rendering: String,
     /// Text contrast 0-100.
     pub text_contrast: u8,
+    /// Thermal & fan mode (0 Silent … 4 Max); 2 = Balanced (your own settings).
+    pub thermal_mode: u8,
+    /// Automatic thermal mode switching.
+    pub thermal_auto: bool,
+    /// Hottest mode the automatic switching may pick.
+    pub thermal_auto_ceiling: u8,
+    /// Catalog tweaks a cooling mode switched off; switched back on when leaving it.
+    pub thermal_reverted_tweaks: Vec<String>,
 }
 
 impl Default for UserSettings {
@@ -49,6 +57,10 @@ impl Default for UserSettings {
             ui_font: crate::core::text_render::DEFAULT_UI_FONT.to_string(),
             text_rendering: crate::core::text_render::DEFAULT_TEXT_RENDERING.to_string(),
             text_contrast: crate::core::text_render::DEFAULT_TEXT_CONTRAST,
+            thermal_mode: 2,
+            thermal_auto: false,
+            thermal_auto_ceiling: 3,
+            thermal_reverted_tweaks: Vec::new(),
         }
     }
 }
@@ -59,6 +71,10 @@ impl UserSettings {
         self.ui_font = crate::core::text_render::resolve_font(&self.ui_font).to_string();
         self.text_rendering = crate::core::text_render::resolve_mode(&self.text_rendering).id().to_string();
         self.text_contrast = self.text_contrast.min(100);
+        self.thermal_mode = self.thermal_mode.min(4);
+        self.thermal_auto_ceiling = self.thermal_auto_ceiling.min(4);
+        self.thermal_reverted_tweaks.sort();
+        self.thermal_reverted_tweaks.dedup();
         self.ui_zoom = if self.ui_zoom.is_finite() {
             self.ui_zoom.clamp(MIN_ZOOM, MAX_ZOOM)
         } else {

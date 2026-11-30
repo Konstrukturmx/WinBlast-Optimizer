@@ -29,6 +29,12 @@ fonttools varLib.instancer Subset.ttf wght=400:800 [wdth=100] -o Family-UI.ttf
 # then set name IDs 1/2/4/6 to the family above and drop IDs 16/17/21/22
 ```
 
-For Noto Sans SC add the CJK characters found in `src/**/*.rs` and `ui/**/*.slint` (U+2E80-9FFF,
+For Noto Sans SC add the CJK characters found in `src/**/*.rs`, `ui/**/*.slint` and `assets/explain/tweaks.json` (U+2E80-9FFF,
 U+3000-30FF, U+F900-FAFF, U+FF00-FFEF) and U+2460-24FF to the unicodes, then copy the outlines of
 the symbols it lacks from `Inter-UI.ttf` (wght 400, scaled by 1000/2048) into new glyphs.
+
+v1.7.2 appended 127 characters (new Chinese/Japanese strings and tweak explanations) to the
+existing subset instead of rebuilding it: the source font was subset to just those code points,
+instanced to `wght=400:800`, and the glyphs (outlines, metrics, `gvar` deltas) were copied in
+under `m_`-prefixed names with cmap entries added. Rebuilding from scratch as above gives the same
+coverage.

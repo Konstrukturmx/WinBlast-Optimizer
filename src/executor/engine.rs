@@ -1944,6 +1944,9 @@ pub fn rollback_entry_with(
                 )));
             }
         },
+        "ThermalLever" => {
+            crate::hardware::thermal_modes::restore_from_ledger(backend, &entry.original_value)?;
+        }
         "HostsBlock" | "GpuHags" | "GpuMpo" | "GpuMsi" | "CoreParking" => match kind {
             "HostsBlock" => match entry.new_value.strip_prefix("hosts:") {
                 Some(list) => {

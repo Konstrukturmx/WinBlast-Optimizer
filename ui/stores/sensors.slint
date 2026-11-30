@@ -14,12 +14,48 @@ export global ParkingStore {
     in-out property <string> min-ac-dc;
     in-out property <string> plan;
     in-out property <string> hint;
+    in-out property <string> unpark-tip;
+    in-out property <int> unpark-heat;
+    in-out property <int> unpark-fan;
+    in-out property <int> unpark-speed;
     in-out property <[CoreCard]> cores: [];
     in-out property <bool> inflight;
     in-out property <bool> rolling-back;
     callback unpark-all();
     callback restore-stock();
     callback refresh();
+}
+
+export struct ModeCard {
+    index: int,
+    name: string,
+    tip: string,
+    active: bool,
+}
+
+export struct ModeStep {
+    name: string,
+    tip: string,
+    status: string,
+    detail: string,
+    tone: string,     // "success" | "warning" | "danger" | "muted"
+    heat: int,
+    fan: int,
+    speed: int,
+}
+
+export global ThermalModeStore {
+    in-out property <[ModeCard]> modes: [];
+    in-out property <int> current: 2;
+    in-out property <bool> auto;
+    in-out property <int> ceiling: 3;
+    in-out property <string> auto-input;
+    in-out property <bool> busy;
+    in-out property <[ModeStep]> steps: [];
+    callback select(int);
+    callback set-auto(bool);
+    callback set-ceiling(int);
+    callback restore();
 }
 
 export global ThermalStore {

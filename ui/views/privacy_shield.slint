@@ -6,6 +6,8 @@ import { PrivacyStore } from "../stores/privacy.slint";
 import { MatrixStore } from "../stores/matrix.slint";
 import { WbButton } from "../components/button.slint";
 import { WbToggle, WbRiskBadge, WbPill, WbPanel } from "../components/toggle.slint";
+import { WbTip } from "../components/fx.slint";
+import { WbImpactDots } from "../components/impact.slint";
 
 component Stat inherits VerticalLayout {
     in property <int> value;
@@ -101,6 +103,7 @@ export component PrivacyShieldView inherits Rectangle {
             }
             for r in PrivacyStore.rows : WbPanel {
                 border-color: r.active ? Theme.accent.with-alpha(0.35) : Theme.border;
+                if r.explain != "" : Tooltip { WbTip { text: r.explain; } }
                 FlexboxLayout {
                     padding: Scale.px(10px);
                     spacing: Scale.px(10px);
@@ -118,6 +121,7 @@ export component PrivacyShieldView inherits Rectangle {
                         min-width: Scale.px(200px);
                         Text { text: r.title; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
                         Text { text: r.category-label; font-size: Scale.font-2xs; color: Theme.text-muted; }
+                        WbImpactDots { heat: r.heat; fan: r.fan; speed: r.speed; }
                     }
                     WbRiskBadge { level: r.risk-level; label: r.risk-label; }
                     VerticalLayout {

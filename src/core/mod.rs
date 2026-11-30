@@ -15,6 +15,7 @@ pub mod process;
 pub mod reg_helpers;
 pub mod risk;
 pub mod status_i18n;
+pub mod tweak_explain;
 pub mod tweak_i18n;
 pub mod updater;
 pub mod view_i18n;

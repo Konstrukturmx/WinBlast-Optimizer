@@ -30,6 +30,11 @@ export struct MatrixRow {
     active: bool,
     in-flight: bool,
     not-applicable: bool,
+    // plain-language hover explanation + estimated impact (-3..3)
+    explain: string,
+    heat: int,
+    fan: int,
+    speed: int,
 }
 
 export global MatrixStore {
