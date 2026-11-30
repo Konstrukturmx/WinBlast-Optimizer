@@ -1,0 +1,623 @@
+//! Windows settings catalog ("wintune"): choices and power values that have no single
+//! "optimized" state. Kept apart from the tweak catalog so Easy Mode, Select All and Auto-Tune
+//! never change personal preferences.
+//!
+//! The catalog is compiled into the exe for the same reason as the tweak rules (F-1).
+
+use std::collections::{BTreeMap, HashSet};
+use std::sync::OnceLock;
+
+use serde::{Deserialize, Serialize};
+
+use crate::core::error::{Result, WinBlastError};
+use crate::core::reg_helpers::{decode_hex, validate_registry_mutation_path};
+use crate::core::risk::{
+    normalize_reg_value_name, OsRequirement, Reversibility, RiskLevel, RiskValuation, TweakAction,
+    TweakDefinition,
+};
+
+/// Ledger owner prefix of a setting (`setting:<id>`).
+pub const LEDGER_PREFIX: &str = "setting:";
+/// Reserved override owner prefix inside a `WBP1` preset package.
+pub const PRESET_PREFIX: &str = "wintune.";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Page {
+    Update,
+    Power,
+    Privacy,
+    Notify,
+    Sound,
+    Gaming,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Choice,
+    Power,
+}
+
+/// `Expert` and `Security` settings need a confirm dialog and are skipped by bulk actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SettingRisk {
+    #[default]
+    Normal,
+    Expert,
+    Security,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Restart {
+    #[default]
+    None,
+    Explorer,
+    Signout,
+    Reboot,
+}
+
+/// Inclusive Windows build range.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BuildRange {
+    pub min: u32,
+    #[serde(default)]
+    pub max: Option<u32>,
+}
+
+/// What a PC must have for a setting to be offered. Empty = everything.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Requires {
+    /// The build must fall in one of these ranges.
+    pub builds: Vec<BuildRange>,
+    pub editions: Vec<String>,
+    pub battery: bool,
+    pub lid: bool,
+    pub gpu: Option<String>,
+}
+
+/// How one operation is checked and applied.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct OpFlags {
+    /// A missing value also counts as this option ("0 or not set").
+    pub absent_ok: bool,
+    /// Written, but not used to tell which option is active.
+    pub write_only: bool,
+    /// Ignore this operation when the registry key does not exist; never create the key.
+    pub only_if_key_exists: bool,
+}
+
+/// One operation of an option. Registry keys are written `HKLM\...` or `HKCU\...`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
+pub enum SettingOp {
+    Dword {
+        key: String,
+        name: String,
+        value: u32,
+        #[serde(default)]
+        flags: OpFlags,
+    },
+    Text {
+        key: String,
+        name: String,
+        value: String,
+        #[serde(default)]
+        expand: bool,
+        #[serde(default)]
+        flags: OpFlags,
+    },
+    /// Remove the value (a missing value stays missing).
+    Absent {
+        key: String,
+        name: String,
+        #[serde(default)]
+        flags: OpFlags,
+    },
+    /// One `entry=value;` pair inside a text value.
+    Entry {
+        key: String,
+        name: String,
+        entry: String,
+        value: String,
+        #[serde(default)]
+        flags: OpFlags,
+    },
+    /// Bits of a binary value. `template` is the Windows default used when the value is missing.
+    Bit {
+        key: String,
+        name: String,
+        byte: usize,
+        min_length: usize,
+        mask: u8,
+        bits: u8,
+        #[serde(default)]
+        template: Option<String>,
+        #[serde(default)]
+        flags: OpFlags,
+    },
+    /// Service start type (2 automatic, 3 manual, 4 disabled). Ignored if not installed.
+    Service {
+        service: String,
+        start: u32,
+        #[serde(default)]
+        flags: OpFlags,
+    },
+    /// Scheduled task. Ignored if it does not exist.
+    Task {
+        task: String,
+        enabled: bool,
+        #[serde(default)]
+        flags: OpFlags,
+    },
+}
+
+impl SettingOp {
+    pub fn flags(&self) -> OpFlags {
+        match self {
+            SettingOp::Dword { flags, .. }
+            | SettingOp::Text { flags, .. }
+            | SettingOp::Absent { flags, .. }
+            | SettingOp::Entry { flags, .. }
+            | SettingOp::Bit { flags, .. }
+            | SettingOp::Service { flags, .. }
+            | SettingOp::Task { flags, .. } => *flags,
+        }
+    }
+
+    /// `(hive, path, value name)` of a registry operation with a valid key.
+    pub fn registry(&self) -> Option<(&str, &str, &str)> {
+        match self {
+            SettingOp::Dword { key, name, .. }
+            | SettingOp::Text { key, name, .. }
+            | SettingOp::Absent { key, name, .. }
+            | SettingOp::Entry { key, name, .. }
+            | SettingOp::Bit { key, name, .. } => {
+                let (hive, path) = split_key(key)?;
+                Some((hive, path, name.as_str()))
+            }
+            SettingOp::Service { .. } | SettingOp::Task { .. } => None,
+        }
+    }
+
+    /// Identity of what is changed; equal strings mean the same target.
+    fn target(&self) -> String {
+        match self {
+            SettingOp::Service { service, .. } => format!("svc|{}", service.trim().to_lowercase()),
+            SettingOp::Task { task, .. } => format!("task|{}", task.trim().to_lowercase()),
+            SettingOp::Dword { key, name, .. }
+            | SettingOp::Text { key, name, .. }
+            | SettingOp::Absent { key, name, .. } => value_target(key, name),
+            SettingOp::Entry { key, name, entry, .. } => {
+                format!("{}#{}", value_target(key, name), entry.trim().to_lowercase())
+            }
+            SettingOp::Bit { key, name, byte, mask, .. } => {
+                format!("{}@{byte}/{mask}", value_target(key, name))
+            }
+        }
+    }
+
+    /// True when the operation may be ignored on a PC that lacks its key, service or task.
+    fn conditional(&self) -> bool {
+        self.flags().only_if_key_exists
+            || matches!(self, SettingOp::Service { .. } | SettingOp::Task { .. })
+    }
+
+    /// Required content (`None` = absent) and whether a missing value satisfies it.
+    fn constraint(&self) -> (Option<String>, bool) {
+        let absent = self.flags().absent_ok;
+        match self {
+            SettingOp::Dword { value, .. } => (Some(format!("d:{value}")), absent),
+            SettingOp::Text { value, expand, .. } => {
+                (Some(format!("s{}:{value}", u8::from(*expand))), absent)
+            }
+            SettingOp::Absent { .. } => (None, true),
+            SettingOp::Entry { value, .. } => (Some(format!("e:{value}")), absent),
+            SettingOp::Bit { mask, bits, .. } => (Some(format!("b:{}", bits & mask)), absent),
+            SettingOp::Service { start, .. } => (Some(format!("v:{start}")), false),
+            SettingOp::Task { enabled, .. } => (Some(format!("t:{enabled}")), false),
+        }
+    }
+}
+
+fn value_target(key: &str, name: &str) -> String {
+    format!(
+        "reg|{}|{}",
+        key.trim().trim_end_matches('\\').to_lowercase(),
+        normalize_reg_value_name(name).to_lowercase()
+    )
+}
+
+/// Split `HKLM\path` / `HKCU\path`. Any other hive is refused.
+pub fn split_key(key: &str) -> Option<(&str, &str)> {
+    let (hive, path) = key.split_once('\\')?;
+    let path = path.trim_end_matches('\\');
+    (matches!(hive, "HKLM" | "HKCU") && !path.is_empty()).then_some((hive, path))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettingOption {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub ops: Vec<SettingOp>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PowerRef {
+    pub subgroup: String,
+    pub setting: String,
+    #[serde(default)]
+    pub recommended_ac: Option<u32>,
+    #[serde(default)]
+    pub recommended_dc: Option<u32>,
+}
+
+/// A policy value that overrides the setting when present.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolicyRef {
+    pub key: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettingDefinition {
+    pub id: String,
+    pub title: String,
+    pub text: String,
+    #[serde(default)]
+    pub warning: Option<String>,
+    pub page: Page,
+    pub group: String,
+    pub kind: Kind,
+    #[serde(default)]
+    pub risk: SettingRisk,
+    #[serde(default)]
+    pub restart: Restart,
+    #[serde(default)]
+    pub requires: Requires,
+    /// Windows default option, when known.
+    #[serde(default)]
+    pub default: Option<String>,
+    #[serde(default)]
+    pub recommended: Option<String>,
+    /// Choosing an option also removes every registry value that only other options set.
+    #[serde(default)]
+    pub exclusive: bool,
+    #[serde(default)]
+    pub unattend_safe: bool,
+    /// Tweak that bundles this setting, if any.
+    #[serde(default)]
+    pub member_of: Option<String>,
+    #[serde(default)]
+    pub policies: Vec<PolicyRef>,
+    #[serde(default)]
+    pub options: Vec<SettingOption>,
+    #[serde(default)]
+    pub power: Option<PowerRef>,
+}
+
+impl SettingDefinition {
+    pub fn ledger_id(&self) -> String {
+        format!("{LEDGER_PREFIX}{}", self.id)
+    }
+
+    pub fn option(&self, id: &str) -> Option<&SettingOption> {
+        self.options.iter().find(|o| o.id == id)
+    }
+
+    /// Operations of an option, including the removals an `exclusive` setting implies.
+    pub fn effective_ops(&self, option: &SettingOption) -> Vec<SettingOp> {
+        let mut out = Vec::new();
+        if self.exclusive {
+            let mut seen: HashSet<String> = option.ops.iter().map(SettingOp::target).collect();
+            for op in self.options.iter().flat_map(|o| &o.ops) {
+                if let SettingOp::Dword { key, name, flags, .. }
+                | SettingOp::Text { key, name, flags, .. }
+                | SettingOp::Absent { key, name, flags } = op
+                {
+                    if seen.insert(op.target()) {
+                        out.push(SettingOp::Absent {
+                            key: key.clone(),
+                            name: name.clone(),
+                            flags: *flags,
+                        });
+                    }
+                }
+            }
+        }
+        out.extend(option.ops.iter().cloned());
+        out
+    }
+
+    /// True when any option touches the per-user hive.
+    pub fn touches_hkcu(&self) -> bool {
+        self.options
+            .iter()
+            .flat_map(|o| &o.ops)
+            .any(|op| op.registry().is_some_and(|(h, _, _)| h == "HKCU"))
+    }
+
+    /// Structural problems of this definition (empty = valid).
+    pub fn problems(&self) -> Vec<String> {
+        let mut p = Vec::new();
+        let id_ok = |s: &str| {
+            !s.is_empty()
+                && s.len() <= 64
+                && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        };
+        if !id_ok(&self.id) {
+            p.push(format!("invalid id '{}'", self.id));
+        }
+        if self.title.trim().is_empty() || self.text.trim().is_empty() {
+            p.push("title and text are required".into());
+        }
+        if self.risk != SettingRisk::Normal
+            && self.warning.as_deref().is_none_or(|w| w.trim().is_empty())
+        {
+            p.push("expert and security settings need a warning".into());
+        }
+        for r in &self.requires.builds {
+            if r.max.is_some_and(|m| m < r.min) {
+                p.push(format!("empty build range starting at {}", r.min));
+            }
+        }
+        for pol in &self.policies {
+            if split_key(&pol.key).is_none() {
+                p.push(format!("invalid policy key '{}'", pol.key));
+            }
+        }
+        match self.kind {
+            Kind::Power => {
+                if !self.options.is_empty() || self.default.is_some() || self.recommended.is_some()
+                {
+                    p.push("a power setting has no options".into());
+                }
+                match &self.power {
+                    None => p.push("power GUIDs missing".into()),
+                    Some(r) => {
+                        for g in [&r.subgroup, &r.setting] {
+                            if crate::hardware::power::parse_guid(g).is_err() {
+                                p.push(format!("invalid GUID '{g}'"));
+                            }
+                        }
+                    }
+                }
+            }
+            Kind::Choice => {
+                if self.power.is_some() {
+                    p.push("a choice setting has no power GUIDs".into());
+                }
+                if self.options.len() < 2 {
+                    p.push("a choice needs at least two options".into());
+                }
+                let mut ids = HashSet::new();
+                for o in &self.options {
+                    if !id_ok(&o.id) || !ids.insert(o.id.as_str()) {
+                        p.push(format!("invalid or duplicate option id '{}'", o.id));
+                    }
+                    if o.title.trim().is_empty() {
+                        p.push(format!("option '{}' has no title", o.id));
+                    }
+                    self.check_ops(o, &mut p);
+                }
+                for (what, v) in [("default", &self.default), ("recommended", &self.recommended)] {
+                    if v.as_deref().is_some_and(|v| self.option(v).is_none()) {
+                        p.push(format!("{what} is not one of the options"));
+                    }
+                }
+                for (i, a) in self.options.iter().enumerate() {
+                    for b in &self.options[i + 1..] {
+                        if !self.distinguishable(a, b) {
+                            p.push(format!(
+                                "options '{}' and '{}' can match the same state",
+                                a.id, b.id
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        p
+    }
+
+    fn check_ops(&self, o: &SettingOption, p: &mut Vec<String>) {
+        let ops = self.effective_ops(o);
+        if ops.iter().all(|op| op.flags().write_only) {
+            p.push(format!("option '{}' cannot be read back", o.id));
+        }
+        let mut seen = HashSet::new();
+        for op in &ops {
+            if !seen.insert(op.target()) {
+                p.push(format!("option '{}' changes {} twice", o.id, op.target()));
+            }
+            match op {
+                SettingOp::Service { service, start, .. } => {
+                    if !matches!(start, 2..=4) {
+                        p.push(format!("service '{service}' has start type {start}"));
+                    }
+                    if crate::tools::startup::is_protected_core_service(service) {
+                        p.push(format!("service '{service}' is protected"));
+                    }
+                }
+                SettingOp::Task { task, .. } => {
+                    if !task.starts_with('\\') {
+                        p.push(format!("task path '{task}' must start with a backslash"));
+                    }
+                }
+                _ => match op.registry() {
+                    None => p.push(format!("option '{}' uses an invalid registry key", o.id)),
+                    Some((hive, path, _)) => {
+                        if let Err(e) = validate_registry_mutation_path(hive, path, false) {
+                            p.push(e.to_string());
+                        }
+                    }
+                },
+            }
+            if let SettingOp::Bit { byte, min_length, mask, bits, template, .. } = op {
+                if *mask == 0 || bits & !mask != 0 || byte >= min_length {
+                    p.push(format!("option '{}' has an invalid bit range", o.id));
+                }
+                if template
+                    .as_deref()
+                    .is_some_and(|t| decode_hex(t).map_or(true, |b| b.len() < *min_length))
+                {
+                    p.push(format!("option '{}' has an invalid template", o.id));
+                }
+            }
+        }
+    }
+
+    /// No state of the PC may satisfy both options, with or without the conditional operations.
+    fn distinguishable(&self, a: &SettingOption, b: &SettingOption) -> bool {
+        let readable = |o: &SettingOption| -> Vec<SettingOp> {
+            self.effective_ops(o)
+                .into_iter()
+                .filter(|op| !op.flags().write_only)
+                .collect()
+        };
+        let (a, b) = (readable(a), readable(b));
+        let disjoint = |skip_conditional: bool| {
+            let usable = |op: &&SettingOp| !(skip_conditional && op.conditional());
+            a.iter().filter(usable).any(|x| {
+                let (xv, x_absent) = x.constraint();
+                b.iter().filter(usable).filter(|y| y.target() == x.target()).any(|y| {
+                    let (yv, y_absent) = y.constraint();
+                    !(xv.is_some() && xv == yv) && !(x_absent && y_absent)
+                })
+            })
+        };
+        let all_conditional = a.iter().chain(&b).all(SettingOp::conditional);
+        disjoint(false) && (all_conditional || disjoint(true))
+    }
+
+    /// Definition used to feed the tweak engine (ledger, undo, setup file).
+    pub(crate) fn synthetic_tweak(&self, actions: Vec<TweakAction>) -> TweakDefinition {
+        TweakDefinition {
+            id: self.ledger_id(),
+            title: self.title.clone(),
+            category: "Windows settings".into(),
+            description: self.text.clone(),
+            easy_mode_included: false,
+            os_req: OsRequirement {
+                min_build: 0,
+                max_build: None,
+                editions: self.requires.editions.clone(),
+            },
+            valuation: RiskValuation {
+                stability_risk: RiskLevel::Safe,
+                performance_gain: 0,
+                privacy_gain: 0,
+                reversibility: match self.restart {
+                    Restart::Reboot => Reversibility::RequiresReboot,
+                    Restart::Signout => Reversibility::RequiresLogoff,
+                    Restart::None | Restart::Explorer => Reversibility::Instant,
+                },
+                broken_features: Vec::new(),
+            },
+            actions,
+            gpu_vendor: self.requires.gpu.clone(),
+            sub_category: None,
+            unattend_safe: self.unattend_safe,
+            source_attribution: None,
+            fallbacks: Vec::new(),
+            prerequisites: Vec::new(),
+            conflicts_with: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SettingFile {
+    settings: Vec<SettingDefinition>,
+}
+
+/// Parse and validate catalog text. Any problem rejects the whole text.
+pub fn parse_catalog(texts: &[&str]) -> Result<Vec<SettingDefinition>> {
+    let mut all = Vec::new();
+    for t in texts {
+        all.extend(toml::from_str::<SettingFile>(t)?.settings);
+    }
+    let mut seen = HashSet::new();
+    let mut problems = Vec::new();
+    for s in &all {
+        if !seen.insert(s.id.as_str()) {
+            problems.push(format!("{}: duplicate id", s.id));
+        }
+        problems.extend(s.problems().into_iter().map(|p| format!("{}: {p}", s.id)));
+    }
+    if problems.is_empty() {
+        Ok(all)
+    } else {
+        Err(WinBlastError::invalid_input(problems.join("; ")))
+    }
+}
+
+/// Compiled-in catalog texts.
+pub const EMBEDDED: &[&str] = &[
+    include_str!("../../assets/wintune/update.toml"),
+    include_str!("../../assets/wintune/power.toml"),
+];
+
+/// The compiled-in settings catalog. An invalid catalog is empty (and fails the tests).
+pub fn catalog() -> &'static [SettingDefinition] {
+    static C: OnceLock<Vec<SettingDefinition>> = OnceLock::new();
+    C.get_or_init(|| {
+        parse_catalog(EMBEDDED).unwrap_or_else(|e| {
+            tracing::error!("settings catalog rejected: {e}");
+            Vec::new()
+        })
+    })
+}
+
+pub fn find(id: &str) -> Option<&'static SettingDefinition> {
+    catalog().iter().find(|s| s.id == id)
+}
+
+/// Title of a `setting:<id>` ledger owner; `None` when it is not a setting. A setting that a
+/// newer catalog no longer has keeps its id as the title.
+pub fn ledger_title(owner: &str) -> Option<&str> {
+    let id = owner.strip_prefix(LEDGER_PREFIX)?;
+    Some(find(id).map_or(id, |s| s.title.as_str()))
+}
+
+/// Value of a setting: an option, or plugged-in / on-battery power values.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SettingValue {
+    Option(String),
+    Power {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ac: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dc: Option<u32>,
+    },
+}
+
+pub type SettingValues = BTreeMap<String, SettingValue>;
+
+/// Split imported values into those this version knows and those it does not. A known setting
+/// with an unknown option or the wrong kind of value counts as unknown.
+pub fn split_known(
+    catalog: &[SettingDefinition],
+    values: &SettingValues,
+) -> (SettingValues, SettingValues) {
+    values.clone().into_iter().partition(|(id, v)| {
+        catalog.iter().find(|s| &s.id == id).is_some_and(|s| match v {
+            SettingValue::Option(o) => s.kind == Kind::Choice && s.option(o).is_some(),
+            SettingValue::Power { ac, dc } => {
+                s.kind == Kind::Power && (ac.is_some() || dc.is_some())
+            }
+        })
+    })
+}

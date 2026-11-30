@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+use crate::core::wintune_catalog::SettingValues;
+
 /// A user's saved tweak profile.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TweakProfile {
@@ -11,6 +13,9 @@ pub struct TweakProfile {
     pub created_at: String,
     pub winblast_version: String,
     pub selected_tweak_ids: Vec<String>,
+    /// Windows settings (absent in profiles written before they existed).
+    #[serde(default, skip_serializing_if = "SettingValues::is_empty")]
+    pub settings: SettingValues,
 }
 
 impl TweakProfile {
@@ -22,17 +27,28 @@ impl TweakProfile {
             created_at: chrono::Utc::now().to_rfc3339(),
             winblast_version: env!("CARGO_PKG_VERSION").to_string(),
             selected_tweak_ids: selected_ids,
+            settings: SettingValues::new(),
         }
     }
 }
 
 /// Export the current tweak selection to a `.wb0` profile file.
 pub fn export_profile(path: &Path, selected_ids: &[String]) -> crate::core::error::Result<()> {
-    let profile = TweakProfile::new(
+    export_profile_with_settings(path, selected_ids, &SettingValues::new())
+}
+
+/// Export tweaks and Windows settings to a `.wb0` profile file.
+pub fn export_profile_with_settings(
+    path: &Path,
+    selected_ids: &[String],
+    settings: &SettingValues,
+) -> crate::core::error::Result<()> {
+    let mut profile = TweakProfile::new(
         "WinBlast0 Custom Profile".to_string(),
         "Exported user tweak profile".to_string(),
         selected_ids.to_vec(),
     );
+    profile.settings = settings.clone();
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             std::fs::create_dir_all(parent).map_err(crate::core::error::WinBlastError::Io)?;
@@ -46,10 +62,15 @@ pub fn export_profile(path: &Path, selected_ids: &[String]) -> crate::core::erro
 
 /// Import a `.wb0` profile file and return the selected tweak IDs.
 pub fn import_profile(path: &Path) -> crate::core::error::Result<Vec<String>> {
+    Ok(import_profile_with_settings(path)?.selected_tweak_ids)
+}
+
+/// Import a `.wb0` profile file with its Windows settings.
+pub fn import_profile_with_settings(path: &Path) -> crate::core::error::Result<TweakProfile> {
     let content = std::fs::read_to_string(path).map_err(crate::core::error::WinBlastError::Io)?;
     let profile: TweakProfile = serde_json::from_str(&content)?;
     tracing::info!("Profile imported from {:?}: {}", path, profile.name);
-    Ok(profile.selected_tweak_ids)
+    Ok(profile)
 }
 
 #[cfg(test)]

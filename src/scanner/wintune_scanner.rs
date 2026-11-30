@@ -1,0 +1,280 @@
+//! Reads the live state of Windows settings (`wintune`). A state that matches no option is
+//! reported as `Custom`; a value that cannot be read is never guessed.
+
+use serde::{Deserialize, Serialize};
+
+use crate::core::backend::{is_unsupported_power_guid_error, SystemBackend};
+use crate::core::reg_helpers::{decode_hex, read_composite_entry, RegRawSnapshot};
+use crate::core::risk::is_edition_allowed;
+use crate::core::wintune_catalog::{split_key, Kind, SettingDefinition, SettingOp};
+
+/// Live state of a setting.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SettingState {
+    /// Exactly one option matches.
+    Option(String),
+    /// Readable, but matches no option.
+    Custom,
+    /// Plugged-in / on-battery values of the active plan; `None` = that side cannot be read.
+    Power { ac: Option<u32>, dc: Option<u32> },
+    /// Cannot be read (access denied or a failing API).
+    Unreadable(String),
+    /// This PC does not have it.
+    NotApplicable(NotApplicable),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NotApplicable {
+    Build,
+    Edition,
+    NoBattery,
+    NoLid,
+    Gpu,
+    /// The key, service, task or power setting does not exist here.
+    Missing,
+}
+
+/// Why a setting may not be changed right now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Blocked {
+    /// A policy value overrides it (`HKLM\...\Name`).
+    ManagedByPolicy(String),
+    /// WinBlast runs as another user, so per-user settings would go to the wrong account.
+    OtherUser,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SettingScan {
+    pub id: String,
+    pub state: SettingState,
+    pub blocked: Option<Blocked>,
+}
+
+/// Result of comparing one operation with the live system.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum OpMatch {
+    Yes,
+    No,
+    /// The key, service or task is not present on this PC.
+    Missing,
+    Denied(String),
+}
+
+/// True when the operation's key, service or task exists here (other operations always apply).
+pub(crate) fn op_present(op: &SettingOp, backend: &dyn SystemBackend) -> bool {
+    match op {
+        SettingOp::Service { service, .. } => backend.get_service_start_type(service).is_some(),
+        SettingOp::Task { task, .. } => backend.get_task_enabled(task).is_some(),
+        _ if op.flags().only_if_key_exists => op
+            .registry()
+            .is_some_and(|(hive, path, _)| super::key_present(backend, hive, path, None)),
+        _ => true,
+    }
+}
+
+fn raw_text(raw: &RegRawSnapshot) -> Option<String> {
+    if !matches!(raw.reg_type, 1 | 2) {
+        return None;
+    }
+    let bytes = decode_hex(&raw.hex_bytes).ok()?;
+    let units: Vec<u16> =
+        bytes.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+    Some(String::from_utf16(&units).ok()?.trim_end_matches('\0').to_string())
+}
+
+fn raw_dword(raw: &RegRawSnapshot) -> Option<u32> {
+    match raw.reg_type {
+        4 => {
+            let b = decode_hex(&raw.hex_bytes).ok()?;
+            Some(u32::from_le_bytes(<[u8; 4]>::try_from(b.as_slice()).ok()?))
+        }
+        // Windows keeps some numbers as text (Control Panel values).
+        1 | 2 => {
+            let t = raw_text(raw)?;
+            let t = t.trim();
+            t.parse::<u32>().ok().or_else(|| t.parse::<i32>().ok().map(|i| i as u32))
+        }
+        _ => None,
+    }
+}
+
+fn value_matches(op: &SettingOp, raw: Option<&RegRawSnapshot>) -> bool {
+    let Some(raw) = raw else {
+        return matches!(op, SettingOp::Absent { .. }) || op.flags().absent_ok;
+    };
+    match op {
+        SettingOp::Dword { value, .. } => raw_dword(raw) == Some(*value),
+        SettingOp::Text { value, expand, .. } => {
+            raw.reg_type == if *expand { 2 } else { 1 } && raw_text(raw).as_deref() == Some(value)
+        }
+        SettingOp::Entry { entry, value, flags, .. } => match raw_text(raw) {
+            Some(t) => match read_composite_entry(&t, entry, ";", "=") {
+                Some(v) => v == *value,
+                None => flags.absent_ok,
+            },
+            None => false,
+        },
+        SettingOp::Bit { byte, mask, bits, .. } => {
+            raw.reg_type == 3
+                && decode_hex(&raw.hex_bytes)
+                    .is_ok_and(|b| b.get(*byte).is_some_and(|v| v & mask == bits & mask))
+        }
+        SettingOp::Absent { .. } | SettingOp::Service { .. } | SettingOp::Task { .. } => false,
+    }
+}
+
+fn match_op(op: &SettingOp, backend: &dyn SystemBackend) -> OpMatch {
+    match op {
+        SettingOp::Service { service, start, .. } => match backend.get_service_start_type(service) {
+            None => OpMatch::Missing,
+            Some(s) if s == *start => OpMatch::Yes,
+            Some(_) => OpMatch::No,
+        },
+        SettingOp::Task { task, enabled, .. } => match backend.get_task_enabled(task) {
+            None => OpMatch::Missing,
+            Some(e) if e == *enabled => OpMatch::Yes,
+            Some(_) => OpMatch::No,
+        },
+        _ => {
+            let Some((hive, path, name)) = op.registry() else {
+                return OpMatch::Missing;
+            };
+            let paths = match backend.reg_resolve_paths(hive, path, None, false) {
+                Ok(p) if !p.is_empty() => p,
+                _ => return OpMatch::Missing,
+            };
+            for p in &paths {
+                let raw = backend.reg_get_raw(hive, p, name);
+                if raw.is_none() && backend.reg_read_denied(hive, p) {
+                    return OpMatch::Denied(format!("{hive}\\{p}"));
+                }
+                if op.flags().only_if_key_exists && !backend.reg_key_exists(hive, p) {
+                    return OpMatch::Missing;
+                }
+                if !value_matches(op, raw.as_ref()) {
+                    return OpMatch::No;
+                }
+            }
+            OpMatch::Yes
+        }
+    }
+}
+
+fn not_applicable(def: &SettingDefinition, backend: &dyn SystemBackend) -> Option<SettingState> {
+    let na = |r| Some(SettingState::NotApplicable(r));
+    let req = &def.requires;
+    if !req.builds.is_empty() || !req.editions.is_empty() {
+        let os = match backend.detect_os() {
+            Ok(os) => os,
+            Err(e) => return Some(SettingState::Unreadable(e.to_string())),
+        };
+        let b = os.build_number;
+        if !req.builds.is_empty()
+            && !req.builds.iter().any(|r| b >= r.min && r.max.is_none_or(|m| b <= m))
+        {
+            return na(NotApplicable::Build);
+        }
+        if !is_edition_allowed(&req.editions, &os.edition) {
+            return na(NotApplicable::Edition);
+        }
+    }
+    if req.battery || req.lid {
+        let Some(caps) = backend.power_capabilities() else {
+            return Some(SettingState::Unreadable(
+                "power capabilities could not be read".into(),
+            ));
+        };
+        if req.battery && !caps.battery {
+            return na(NotApplicable::NoBattery);
+        }
+        if req.lid && !caps.lid {
+            return na(NotApplicable::NoLid);
+        }
+    }
+    if req.gpu.is_some() {
+        let vendors: Vec<_> = backend.detect_gpus().into_iter().map(|g| g.vendor).collect();
+        if !def.synthetic_tweak(Vec::new()).is_gpu_vendor_compatible(&vendors) {
+            return na(NotApplicable::Gpu);
+        }
+    }
+    None
+}
+
+fn read_choice(def: &SettingDefinition, backend: &dyn SystemBackend) -> SettingState {
+    let mut matches = Vec::new();
+    let mut any_present = false;
+    for o in &def.options {
+        let mut all = true;
+        let mut checked = 0usize;
+        for op in def.effective_ops(o).iter().filter(|op| !op.flags().write_only) {
+            match match_op(op, backend) {
+                OpMatch::Yes => checked += 1,
+                OpMatch::No => {
+                    checked += 1;
+                    all = false;
+                }
+                OpMatch::Missing => {}
+                OpMatch::Denied(what) => {
+                    return SettingState::Unreadable(format!("access denied: {what}"));
+                }
+            }
+        }
+        any_present |= checked > 0;
+        if all && checked > 0 {
+            matches.push(o.id.as_str());
+        }
+    }
+    match matches.as_slice() {
+        _ if !any_present => SettingState::NotApplicable(NotApplicable::Missing),
+        [one] => SettingState::Option((*one).to_string()),
+        [] => SettingState::Custom,
+        many => {
+            tracing::error!("setting '{}' matches several options: {many:?}", def.id);
+            SettingState::Custom
+        }
+    }
+}
+
+fn read_power(def: &SettingDefinition, backend: &dyn SystemBackend) -> SettingState {
+    let Some(r) = &def.power else {
+        return SettingState::NotApplicable(NotApplicable::Missing);
+    };
+    match backend.read_power_setting_exact(None, &r.subgroup, &r.setting) {
+        Ok((ac, dc)) => SettingState::Power { ac, dc },
+        Err(e) if is_unsupported_power_guid_error(&e) => {
+            SettingState::NotApplicable(NotApplicable::Missing)
+        }
+        Err(e) => SettingState::Unreadable(e.to_string()),
+    }
+}
+
+fn blocked(def: &SettingDefinition, backend: &dyn SystemBackend) -> Option<Blocked> {
+    if def.touches_hkcu() && backend.hkcu_is_session_user() == Some(false) {
+        return Some(Blocked::OtherUser);
+    }
+    def.policies.iter().find_map(|p| {
+        let (hive, path) = split_key(&p.key)?;
+        backend
+            .reg_get_raw(hive, path, &p.name)
+            .map(|_| Blocked::ManagedByPolicy(format!("{}\\{}", p.key, p.name)))
+    })
+}
+
+/// Read one setting.
+pub fn scan_setting(def: &SettingDefinition, backend: &dyn SystemBackend) -> SettingScan {
+    let state = not_applicable(def, backend).unwrap_or_else(|| match def.kind {
+        Kind::Choice => read_choice(def, backend),
+        Kind::Power => read_power(def, backend),
+    });
+    let blocked = if matches!(state, SettingState::NotApplicable(_)) {
+        None
+    } else {
+        blocked(def, backend)
+    };
+    SettingScan { id: def.id.clone(), state, blocked }
+}
+
+/// Read every setting of a catalog.
+pub fn scan_settings(defs: &[SettingDefinition], backend: &dyn SystemBackend) -> Vec<SettingScan> {
+    defs.iter().map(|d| scan_setting(d, backend)).collect()
+}

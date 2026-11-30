@@ -55,42 +55,45 @@ New files: `src/core/wintune_catalog.rs` (schema, loader, validation), `src/scan
 ```toml
 [[settings]]
 id = "wu_metered_download"
+title = "..."                   # English; 8 languages in Phase 2
+text = "..."
 page = "update"                 # update | power | privacy | notify | sound | gaming
 group = "behavior"
-kind = "choice"                 # choice | number | power
-risk = "normal"                 # normal | expert | security
+kind = "choice"                 # choice | power
+risk = "normal"                 # normal | expert | security (both need `warning`)
 restart = "none"                # none | explorer | signout | reboot
-requires = { min_build = 19041 } # also: max_build, editions, battery, lid, gpu, win11_only
+requires = { builds = [{ min = 26100, max = 26100 }, { min = 26300 }] } # also editions, battery, lid, gpu
 default = "off"
 recommended = "off"
+exclusive = false               # true: an option removes the values only other options set
 
 [[settings.options]]
 id = "off"
-[[settings.options.checks]]     # optional; defaults to the actions
-absent_ok = true                # "0 or not set"
-[[settings.options.actions]]    # existing TweakAction variants
-type = "RegistryDword"
-hive = "HKLM"
-path = "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings"
+title = "Off"
+[[settings.options.ops]]        # dword | text | absent | entry | bit | service | task
+type = "dword"
+key = "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings"
 name = "AllowAutoWindowsUpdateDownloadOverMeteredNetwork"
-optimized_value = 0
-default_value = 0
+value = 0
+flags = { absent_ok = true }    # also write_only, only_if_key_exists
 ```
 
-- [ ] Schema, loader with `include_str!`, validation: unique ids; default and recommended exist; no two options indistinguishable; no HKCR; paths pass `validate_registry_mutation_path`
-- [ ] Option matcher: all checks match = that option; none = Custom; more than one = catalog error. Per-check `absent_ok` and `write_only` (written but not read)
-- [ ] `apply_setting(id, option | number | ac/dc)` and `undo_setting(id)`. Undo rolls back every open row, so several changes in a row return to the original
-- [ ] Build gates as a list of ranges, e.g. 26100, 26200, 26300+ (PS-8, PS-9). `OsRequirement` today has only one min and one max
-- [ ] `only_if_key_exists` on an action (CPSS mirrors P-PS3..5); no existing `TweakAction` can express it
-- [ ] Per-monitor placeholder in `reg_resolve_paths` (GP-13): only connected monitors, one ledger row each
-- [ ] Read back after every write; access denied or a silently reverted value is reported as failed, never shown as applied
-- [ ] `RegistryDelete` as a reset that leaves a missing value missing
-- [ ] **Shared target guard.** A setting and a tweak can touch the same value. Before undoing a row, look for a newer open row on the same target from another owner. If found, refuse and name it. Today rollback has no such check
-- [ ] **Policy awareness.** If a policy overrides the user value, show "Managed by policy" and which one
-- [ ] **Elevated as another user.** No check was found for this; HKCU would then be the admin's profile. Compare the process SID with the interactive session user; if different, disable HKCU settings with an explanation
-- [ ] Ledger titles and "Undo" rows for `setting:*` ids, including ids removed from a later catalog
-- [ ] Presets: carry `setting id -> option` in `parameter_overrides` of WBP1; old packages still load; unknown ids are listed, not dropped. Profiles likewise
-- [ ] Windows Setup file: `unattend_safe` per setting, default false
+- [x] Schema, loader with `include_str!`, validation: unique ids; default and recommended exist; no two options indistinguishable; no HKCR; paths pass `validate_registry_mutation_path`
+- [x] Option matcher: all checks match = that option; none = Custom; more than one = catalog error. Per-check `absent_ok` and `write_only` (written but not read)
+- [x] `apply_setting(id, option | number | ac/dc)` and `undo_setting(id)`. Undo rolls back every open row, so several changes in a row return to the original
+- [x] Build gates as a list of ranges, e.g. 26100, 26200, 26300+ (PS-8, PS-9). `OsRequirement` today has only one min and one max
+- [x] `only_if_key_exists` on an action (CPSS mirrors P-PS3..5); no existing `TweakAction` can express it
+- [x] Per-monitor placeholder in `reg_resolve_paths` (GP-13): only connected monitors, one ledger row each
+- [x] Read back after every write; access denied or a silently reverted value is reported as failed, never shown as applied
+- [x] `RegistryDelete` as a reset that leaves a missing value missing
+- [x] **Shared target guard.** A setting and a tweak can touch the same value. Before undoing a row, look for a newer open row on the same target from another owner. If found, refuse and name it. Today rollback has no such check
+- [x] **Policy awareness.** If a policy overrides the user value, show "Managed by policy" and which one
+- [x] **Elevated as another user.** No check was found for this; HKCU would then be the admin's profile. Compare the process SID with the interactive session user; if different, disable HKCU settings with an explanation
+- [x] Ledger titles and "Undo" rows for `setting:*` ids, including ids removed from a later catalog
+- [x] Presets: carry `setting id -> option` in `parameter_overrides` of WBP1; old packages still load; unknown ids are listed, not dropped. Profiles likewise
+- [x] Windows Setup file: `unattend_safe` per setting, default false
+
+**As built (differs from the first draft):** operations have their own compact form instead of raw `TweakAction`s, so a typo in the catalog is an error. Kind "number" was dropped: every gap is a choice or a power value. The catalog holds two pilot settings (WU-7, PW-1); the app does not show settings yet, and profiles and presets can carry them but the buttons are wired in Phase 2. `P-PS3..5` use the new `only_if_key_exists` in Phase 5. Two monitors of the same model cannot be told apart by store name, so both stores are written. Service tab, thermal and parking rows are covered by the shared target guard only where they use the same ledger kinds; thermal and parking are handled in Phase 4.
 
 **Tests:** every option of every setting in `SandboxEnv`: apply, scan shows that option, undo is byte-exact, including absent values and foreign types. Property test for any sequence of options then undo. Shared target guard. Failure halfway restores everything.
 
@@ -105,6 +108,11 @@ default_value = 0
 - [ ] Follow the layout rule; no glyphs missing from the embedded fonts
 - [ ] `assets/wintune/i18n.json`: title, explanation, option labels, warnings in 8 languages. A test fails on any missing string
 - [ ] Coverage tests for new glyphs and layout at narrow width
+
+- [ ] Profile export and import use `export_profile_with_settings` / `import_profile_with_settings`; `apply_imported` shows applied, failed and unknown ids
+- [ ] Preset packages carry settings (`set_settings` / `settings`); the dry run and the diff preview cover them (today they ignore settings)
+- [ ] Windows Setup tab includes `unattend_tweaks`
+- [ ] Localize the engine's messages (refused undo, managed by policy, other user, value not kept)
 
 **Done when:** one pilot setting per kind (choice, number, power) works end to end.
 
@@ -142,6 +150,7 @@ WU-1, in POL\AU unless noted. Every option first removes the values of the other
 
 - [ ] `read_power_setting_exact`: AC and DC as `Option`. Today a failed read copies the other side; the editor must not show an invented value
 - [ ] Enumerate with PowerEnumerate, PowerReadFriendlyName, PowerReadPossibleFriendlyName/Value, PowerReadValueMin/Max/Increment/UnitsSpecifier, PowerReadSettingAttributes. Catalog holds only GUID, group and recommended values
+- [ ] List settings (buttons, lid, battery actions) have no range, so the engine accepts any number today: check against PowerReadPossibleValue before any of them enters the catalog
 - [ ] Gates: battery, lid and power buttons from system power capabilities; GPU settings only when the GUID exists
 - [ ] Editor with Plugged in and On battery columns (one column on desktops), for the active plan; shows the plan name
 - [ ] Hidden settings: read without unhiding; if a write needs unhiding, record Attributes in the ledger and restore on undo. Expert confirm

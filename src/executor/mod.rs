@@ -8,3 +8,4 @@ pub mod ps_runner;
 pub mod reg_mutator;
 pub mod svc_mutator;
 pub mod sysprep_engine;
+pub mod wintune_engine;

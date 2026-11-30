@@ -8,6 +8,7 @@ pub mod registry_scanner;
 pub mod service_scanner;
 pub mod task_scanner;
 pub mod telemetry_scanner;
+pub mod wintune_scanner;
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -245,6 +246,18 @@ fn make_scan_result(
 }
 
 /// Evaluate a single [`TweakAction`] returning its optimization state and structured diagnostic.
+/// True when every concrete key a catalog path resolves to exists.
+pub(crate) fn key_present(
+    backend: &dyn SystemBackend,
+    hive: &str,
+    path: &str,
+    vendor: Option<&str>,
+) -> bool {
+    backend
+        .reg_resolve_paths(hive, path, vendor, false)
+        .is_ok_and(|ps| !ps.is_empty() && ps.iter().all(|p| backend.reg_key_exists(hive, p)))
+}
+
 fn evaluate_single_action(
     cached: &CachedScanBackend<'_>,
     action: &TweakAction,
@@ -257,7 +270,14 @@ fn evaluate_single_action(
             name,
             optimized_value,
             default_value,
+            only_if_key_exists,
         } => {
+            if *only_if_key_exists && !key_present(cached.inner(), hive, path, vendor_ref) {
+                return ActionEval::SkippedPower {
+                    detail: "Not present on this PC".to_string(),
+                    kind: ScanDetailKind::RegNotConfiguredStock,
+                };
+            }
             let current = cached.inner().reg_get_dword_for_vendor(hive, path, name, vendor_ref);
             if current.is_none() && cached.inner().reg_read_denied(hive, path) {
                 return ActionEval::FeatureAuthRequired(format!(
@@ -1150,6 +1170,7 @@ mod tests {
                     name: "DwordOpt".to_string(),
                     optimized_value: 1,
                     default_value: 0,
+                    only_if_key_exists: false,
                 },
                 ScanDetailKind::DwordOptimized { value: 1 },
             ),
@@ -1459,6 +1480,7 @@ mod tests {
                     name: "DwordOpt".to_string(),
                     optimized_value: 1,
                     default_value: 0,
+                    only_if_key_exists: false,
                 },
                 TweakAction::ServiceState {
                     service_name: "DiagTrack".to_string(),

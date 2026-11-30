@@ -250,6 +250,8 @@ pub fn generate_autounattend_xml(
             }
             for action in &tweak.actions {
                 match action {
+                    // Setup cannot know whether the key will exist, so it is left alone.
+                    TweakAction::RegistryDword { only_if_key_exists: true, .. } => {}
                     TweakAction::RegistryDword {
                         hive,
                         path,
@@ -575,6 +577,7 @@ mod tests {
                     name: "AllowA&B".to_string(),
                     optimized_value: 0,
                     default_value: 1,
+                    only_if_key_exists: false,
                 },
                 TweakAction::RegistryString {
                     hive: "HKCU".to_string(),

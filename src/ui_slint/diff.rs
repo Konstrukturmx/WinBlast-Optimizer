@@ -104,6 +104,7 @@ fn rows_for(pending: &[(TweakAction, bool)], s: &AppState) -> Vec<DiffRow> {
                     name,
                     default_value,
                     optimized_value,
+                    ..
                 } => {
                     let (left, right) = directed_pair(
                         s,

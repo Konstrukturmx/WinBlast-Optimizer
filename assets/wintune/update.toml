@@ -1,0 +1,32 @@
+# Windows settings catalog (wintune): Windows Update.
+# A setting is a choice between options, not an "optimized / default" tweak. Easy Mode and
+# Select All never touch these. Schema: src/core/wintune_catalog.rs.
+
+[[settings]]
+id = "wu_metered_download"
+title = "Download updates over metered connections"
+text = "Lets Windows download updates while you use a phone hotspot or another connection with a data limit."
+page = "update"
+group = "behavior"
+kind = "choice"
+default = "off"
+recommended = "off"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings"
+name = "AllowAutoWindowsUpdateDownloadOverMeteredNetwork"
+value = 1
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings"
+name = "AllowAutoWindowsUpdateDownloadOverMeteredNetwork"
+value = 0
+flags = { absent_ok = true }

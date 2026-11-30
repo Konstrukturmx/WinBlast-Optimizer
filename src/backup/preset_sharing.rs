@@ -19,6 +19,7 @@ use sha2::{Digest, Sha256};
 use crate::backup::state_ledger::StateLedger;
 use crate::core::backend::{SandboxEnv, SystemBackend};
 use crate::core::risk::{TweakAction, TweakDefinition};
+use crate::core::wintune_catalog::{self, SettingValue, SettingValues};
 use crate::executor::engine::apply_tweak_with;
 
 /// Canonical binary package header magic (`WBP1`).
@@ -401,6 +402,63 @@ pub struct PresetPackage {
 }
 
 impl PresetPackage {
+    /// Adds Windows settings (choices and power values) to the package.
+    pub fn set_settings(&mut self, values: &SettingValues) -> Result<(), PresetError> {
+        self.parameter_overrides
+            .retain(|k, _| !k.tweak_id.starts_with(wintune_catalog::PRESET_PREFIX));
+        for (id, v) in values {
+            let owner = format!("{}{id}", wintune_catalog::PRESET_PREFIX);
+            let mut put = |param: &str, value: ParamValue| {
+                self.parameter_overrides.insert(OverrideKey::new(owner.clone(), param), value);
+            };
+            match v {
+                SettingValue::Option(o) => put("option", ParamValue::Str(o.clone())),
+                SettingValue::Power { ac, dc } => {
+                    if let Some(a) = ac {
+                        put("ac", ParamValue::U64(u64::from(*a)));
+                    }
+                    if let Some(d) = dc {
+                        put("dc", ParamValue::U64(u64::from(*d)));
+                    }
+                }
+            }
+        }
+        self.refresh_digest().map(|_| ())
+    }
+
+    /// Windows settings carried by the package, including ids this version does not know. A
+    /// malformed value is returned with an empty option, so importing lists it as unknown.
+    pub fn settings(&self) -> SettingValues {
+        let mut out = SettingValues::new();
+        for (key, value) in &self.parameter_overrides {
+            let Some(id) = key.tweak_id.strip_prefix(wintune_catalog::PRESET_PREFIX) else {
+                continue;
+            };
+            let number = match value {
+                ParamValue::U64(n) => u32::try_from(*n).ok(),
+                _ => None,
+            };
+            let parsed = match (key.param_name.as_str(), value, number) {
+                ("option", ParamValue::Str(s), _) => SettingValue::Option(s.clone()),
+                ("ac", _, Some(n)) => SettingValue::Power { ac: Some(n), dc: None },
+                ("dc", _, Some(n)) => SettingValue::Power { ac: None, dc: Some(n) },
+                _ => SettingValue::Option(String::new()),
+            };
+            match (out.get_mut(id), parsed) {
+                (None, p) => {
+                    out.insert(id.to_string(), p);
+                }
+                (Some(SettingValue::Power { ac, dc }), SettingValue::Power { ac: a, dc: d }) => {
+                    *ac = ac.or(a);
+                    *dc = dc.or(d);
+                }
+                // Mixed kinds for one id: not something this version writes.
+                (Some(slot), _) => *slot = SettingValue::Option(String::new()),
+            }
+        }
+        out
+    }
+
     /// Constructs a validated unsigned `WBP1` package and computes its canonical SHA-256 digest.
     pub fn new(
         metadata: PresetMetadata,
@@ -491,7 +549,9 @@ impl PresetPackage {
             validate_identifier("override.tweak_id", &key.tweak_id, MAX_TWEAK_ID_LEN)?;
             validate_identifier("override.param_name", &key.param_name, MAX_PARAM_KEY_LEN)?;
 
-            if !seen_tweaks.contains(key.tweak_id.as_str()) {
+            // Windows settings are carried under a reserved prefix and are not tweak ids.
+            let is_setting = key.tweak_id.starts_with(wintune_catalog::PRESET_PREFIX);
+            if !is_setting && !seen_tweaks.contains(key.tweak_id.as_str()) {
                 return Err(PresetError::OrphanedOverride {
                     tweak_id: key.tweak_id.clone(),
                     param_name: key.param_name.clone(),

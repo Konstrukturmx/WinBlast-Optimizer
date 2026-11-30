@@ -491,6 +491,7 @@ fn test_catalog_integrity_audit() {
                     name,
                     optimized_value,
                     default_value,
+                    ..
                 } => {
                     assert!(
                         !hive.trim().eq_ignore_ascii_case("HKCR"),
@@ -2166,6 +2167,7 @@ fn test_atomic_partial_failure_rollback_and_partially_optimized_lifecycle() {
                 name: "FirstValue".into(),
                 optimized_value: 1,
                 default_value: 0,
+                only_if_key_exists: false,
             },
             TweakAction::RegistryString {
                 hive: "HKCU".into(),
@@ -2183,6 +2185,7 @@ fn test_atomic_partial_failure_rollback_and_partially_optimized_lifecycle() {
                 name: "ThirdValue".into(),
                 optimized_value: 99,
                 default_value: 10,
+                only_if_key_exists: false,
             },
         ],
     );
@@ -2240,6 +2243,7 @@ fn test_atomic_partial_failure_rollback_and_partially_optimized_lifecycle() {
                 name: "StepOne".into(),
                 optimized_value: 42,
                 default_value: 7,
+                only_if_key_exists: false,
             },
             TweakAction::ServiceState {
                 service_name: "RpcSs".into(),
@@ -4116,6 +4120,7 @@ fn test_tools_appx_hosts_and_autounattend_edge_cases() {
                 name: "MenuShowDelay".into(),
                 optimized_value: 0,
                 default_value: 400,
+                only_if_key_exists: false,
             },
             TweakAction::RegistryDword {
                 hive: "HKCU".into(),
@@ -4123,6 +4128,7 @@ fn test_tools_appx_hosts_and_autounattend_edge_cases() {
                 name: "BorderWidth".into(),
                 optimized_value: (-15i32) as u32,
                 default_value: (-15i32) as u32,
+                only_if_key_exists: false,
             },
         ],
     );
@@ -4840,6 +4846,7 @@ fn dword_tweak(id: &str, path: &str, name: &str) -> TweakDefinition {
             name: name.into(),
             optimized_value: 1,
             default_value: 0,
+            only_if_key_exists: false,
         }],
     )
 }

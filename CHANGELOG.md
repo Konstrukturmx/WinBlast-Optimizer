@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ---
 ## [Unreleased]
 
+### Added
+- Engine for Windows settings with several choices or power values (no page yet): own catalog that Easy Mode and Select All never touch, exact undo, every write read back, policies and "running as another user" detected, values carried in presets and profiles.
+
+### Changed
+- Undo is refused, and nothing is changed, when another tweak or setting changed the same value later; the message names it. Undoing several tweaks together works in any order.
+- A registry write that Windows refuses no longer leaves an undo entry behind.
+
 ### Fixed
 - `disable_wpbt_execution` wrote the misspelled value `DisableWpbExecution`, so it had no effect. It now writes `DisableWpbtExecution`, the name Windows (smss.exe) reads. PCs where it was applied show it as not applied until it is applied again.
 - `enable_windowed_game_optimizations` replaced the DirectX text setting `DirectXUserGlobalSettings` with a number, which dropped the user's VRR and Auto HDR choices. It now changes only `SwapEffectUpgradeEnable` inside that text; applying it again repairs a value broken by an older version.

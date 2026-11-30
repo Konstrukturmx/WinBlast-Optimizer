@@ -2607,6 +2607,7 @@ impl AppState {
     pub fn tweak_title<'a>(&self, id: &str, fallback: &'a str) -> &'a str {
         crate::core::tweak_i18n::localize_tweak(self.language, id)
             .map(|lt| lt.title)
+            .or_else(|| crate::core::wintune_catalog::ledger_title(fallback))
             .unwrap_or(fallback)
     }
 

@@ -19,6 +19,7 @@ pub mod tweak_explain;
 pub mod tweak_i18n;
 pub mod updater;
 pub mod view_i18n;
+pub mod wintune_catalog;
 pub mod theme;
 pub mod window_icon;
 pub mod settings;

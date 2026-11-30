@@ -193,6 +193,29 @@ pub trait SystemBackend: Send + Sync + 'static {
         dc: Option<u32>,
         unhide: bool,
     ) -> Result<()>;
+    /// Effective values per side; a side that cannot be read is `None` (never invented).
+    fn read_power_setting_exact(
+        &self,
+        scheme_guid: Option<&str>,
+        subgroup_guid: &str,
+        setting_guid: &str,
+    ) -> Result<(Option<u32>, Option<u32>)> {
+        let _ = (scheme_guid, subgroup_guid, setting_guid);
+        Err(WinBlastError::Hardware("Power values are not readable here".into()))
+    }
+    /// Range a numeric power setting accepts, if Windows defines one.
+    fn power_setting_range(&self, subgroup_guid: &str, setting_guid: &str) -> Option<(u32, u32)> {
+        let _ = (subgroup_guid, setting_guid);
+        None
+    }
+    /// Battery and lid presence; `None` = unknown.
+    fn power_capabilities(&self) -> Option<power::PowerCapabilities> {
+        None
+    }
+    /// Whether `HKCU` belongs to the signed-in user; `None` = unknown.
+    fn hkcu_is_session_user(&self) -> Option<bool> {
+        None
+    }
     fn query_hibernation_status(&self) -> HibernationStatus;
     fn set_hibernation_enabled(&self, enable: bool) -> Result<HibernationStatus>;
     fn set_usb_root_hub_power_saving(&self, disable_power_saving: bool) -> Result<usize>;
@@ -767,6 +790,27 @@ impl SystemBackend for RealBackend {
         power::read_power_setting_index(scheme_guid, subgroup_guid, setting_guid)
     }
 
+    fn read_power_setting_exact(
+        &self,
+        scheme_guid: Option<&str>,
+        subgroup_guid: &str,
+        setting_guid: &str,
+    ) -> Result<(Option<u32>, Option<u32>)> {
+        power::read_power_setting_exact(scheme_guid, subgroup_guid, setting_guid)
+    }
+
+    fn power_setting_range(&self, subgroup_guid: &str, setting_guid: &str) -> Option<(u32, u32)> {
+        power::power_setting_range(subgroup_guid, setting_guid)
+    }
+
+    fn power_capabilities(&self) -> Option<power::PowerCapabilities> {
+        power::query_power_capabilities()
+    }
+
+    fn hkcu_is_session_user(&self) -> Option<bool> {
+        crate::core::elevation::is_session_user()
+    }
+
     fn write_power_setting_index(
         &self,
         scheme_guid: Option<&str>,
@@ -1204,6 +1248,17 @@ impl Drop for SandboxTempDir {
 /// Mutable state container inside [`SandboxEnv`].
 #[derive(Debug, Clone)]
 pub struct SandboxState {
+    /// Whether the simulated process runs as the signed-in user.
+    pub session_user: Option<bool>,
+    pub power_caps: Option<power::PowerCapabilities>,
+    /// Setting GUID -> accepted range.
+    pub power_ranges: HashMap<String, (u32, u32)>,
+    /// Setting GUID -> (AC unreadable, DC unreadable).
+    pub power_unreadable: HashMap<String, (bool, bool)>,
+    pub monitor_stores: Vec<String>,
+    pub connected_monitors: Vec<String>,
+    /// Values whose DWORD writes "succeed" without effect, as under Tamper Protection.
+    pub ignored_writes: HashSet<(String, String, String)>,
     pub elevated: bool,
     pub os_info: WindowsInfo,
     pub registry: HashMap<(String, String, String), u32>,
@@ -1317,6 +1372,13 @@ impl Default for SandboxState {
             reg_trees: HashMap::new(),
             active_power_scheme: "381b4222-f694-41f0-9685-ff5bb260df2e".to_string(),
             power_overlay: crate::hardware::thermal_modes::OVERLAY_BALANCED.to_string(),
+            session_user: Some(true),
+            power_caps: Some(power::PowerCapabilities { battery: true, lid: true }),
+            power_ranges: HashMap::new(),
+            power_unreadable: HashMap::new(),
+            monitor_stores: Vec::new(),
+            connected_monitors: Vec::new(),
+            ignored_writes: HashSet::new(),
             gpu_power: Some(crate::hardware::thermal_modes::GpuPowerLimits {
                 min_w: 100.0,
                 default_w: 200.0,
@@ -1663,6 +1725,9 @@ impl SandboxEnv {
     fn write_dword_in_state(st: &mut SandboxState, hive: &str, path: &str, name: &str, value: u32) {
         let norm_name = normalize_reg_value_name(name);
         let key = Self::reg_key(hive, path, name);
+        if st.ignored_writes.contains(&key) {
+            return;
+        }
         let (existing_numeric_sz, existing_expand_sz, existing_neg) = match st.reg_strings.get(&key)
         {
             Some(s) => {
@@ -1847,6 +1912,10 @@ impl SandboxEnv {
         let (is_net, net_paths) = Self::resolve_net_interface_paths_in_state(st, hive, path);
         if is_net {
             return Ok(net_paths);
+        }
+        use crate::scanner::registry_scanner::{monitor_paths, MONITOR_PLACEHOLDER};
+        if path.contains(MONITOR_PLACEHOLDER) {
+            return Ok(monitor_paths(path, &st.monitor_stores, &st.connected_monitors));
         }
 
         const DISPLAY_CLASS_LOWER: &str =
@@ -2765,6 +2834,34 @@ impl SystemBackend for SandboxEnv {
                 subgroup_guid, setting_guid
             ))
         })
+    }
+
+    fn read_power_setting_exact(
+        &self,
+        scheme_guid: Option<&str>,
+        subgroup_guid: &str,
+        setting_guid: &str,
+    ) -> Result<(Option<u32>, Option<u32>)> {
+        let (ac, dc) = self.read_power_setting_index(scheme_guid, subgroup_guid, setting_guid)?;
+        let st = self.state_read();
+        let (no_ac, no_dc) = st
+            .power_unreadable
+            .get(&power::normalize_guid_str(setting_guid))
+            .copied()
+            .unwrap_or((false, false));
+        Ok(((!no_ac).then_some(ac), (!no_dc).then_some(dc)))
+    }
+
+    fn power_setting_range(&self, _subgroup_guid: &str, setting_guid: &str) -> Option<(u32, u32)> {
+        self.state_read().power_ranges.get(&power::normalize_guid_str(setting_guid)).copied()
+    }
+
+    fn power_capabilities(&self) -> Option<power::PowerCapabilities> {
+        self.state_read().power_caps
+    }
+
+    fn hkcu_is_session_user(&self) -> Option<bool> {
+        self.state_read().session_user
     }
 
     fn write_power_setting_index(

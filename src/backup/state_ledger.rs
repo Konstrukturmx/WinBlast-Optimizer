@@ -248,6 +248,11 @@ impl StateLedger {
         Ok(n)
     }
 
+    /// Id of the newest row (0 = empty).
+    pub fn last_id(&self) -> crate::core::error::Result<i64> {
+        Ok(self.conn.query_row("SELECT COALESCE(MAX(id), 0) FROM ledger", [], |r| r.get(0))?)
+    }
+
     /// Number of rows still waiting for [`Self::commit_change`].
     pub fn pending_count(&self) -> crate::core::error::Result<usize> {
         let n: i64 = self

@@ -136,6 +136,7 @@ proptest! {
                 name: val_name.clone(),
                 optimized_value: opt_val,
                 default_value: orig_val,
+                only_if_key_exists: false,
             }],
             gpu_vendor: None,
             sub_category: None,
@@ -217,6 +218,7 @@ fn test_compound_mutation_atomic_rollback_on_partial_failure() {
                 name: "Val1".to_string(),
                 optimized_value: 99,
                 default_value: 10,
+                only_if_key_exists: false,
             },
             TweakAction::RegistryDword {
                 hive: "HKLM".to_string(),
@@ -224,6 +226,7 @@ fn test_compound_mutation_atomic_rollback_on_partial_failure() {
                 name: "Val2".to_string(),
                 optimized_value: 199,
                 default_value: 20,
+                only_if_key_exists: false,
             },
         ],
         gpu_vendor: None,

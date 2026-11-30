@@ -1,0 +1,13 @@
+# Windows settings catalog (wintune): power. Values, ranges and units come from Windows.
+
+[[settings]]
+id = "power_display_off"
+title = "Turn off the display after"
+text = "How long the PC waits without input before the screen turns off."
+page = "power"
+group = "display"
+kind = "power"
+
+[settings.power]
+subgroup = "7516b95f-f776-4464-8c53-06167f40cc99"
+setting = "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e"

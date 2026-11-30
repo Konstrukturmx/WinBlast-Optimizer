@@ -141,6 +141,9 @@ pub enum TweakAction {
         optimized_value: u32,
         /// Original Windows default value.
         default_value: u32,
+        /// Skip this action when the key does not exist, instead of creating the key.
+        #[serde(default)]
+        only_if_key_exists: bool,
     },
     /// Set, clear, or remove a string (`REG_SZ`/`REG_EXPAND_SZ`) registry value.
     RegistryString {
@@ -339,6 +342,11 @@ fn matches_edition(rule_edition: &str, detected_edition: &str) -> bool {
     false
 }
 
+/// True when `allowed` is empty or names the detected edition.
+pub fn is_edition_allowed(allowed: &[String], detected: &str) -> bool {
+    allowed.is_empty() || allowed.iter().any(|e| matches_edition(e, detected))
+}
+
 impl TweakDefinition {
     /// Check if this tweak is compatible with the given OS build and edition.
     pub fn is_compatible(&self, build: u32, edition: &str) -> bool {
@@ -350,12 +358,7 @@ impl TweakDefinition {
                 return false;
             }
         }
-        self.os_req.editions.is_empty()
-            || self
-                .os_req
-                .editions
-                .iter()
-                .any(|e| matches_edition(e, edition))
+        is_edition_allowed(&self.os_req.editions, edition)
     }
 
     /// Check if this tweak is compatible with the detected GPU vendors.

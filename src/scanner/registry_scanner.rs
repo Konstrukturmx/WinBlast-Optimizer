@@ -8,6 +8,9 @@ use crate::core::error::{Result, WinBlastError};
 const NET_INTERFACES_LOWER: &str =
     "system\\currentcontrolset\\services\\tcpip\\parameters\\interfaces";
 const NET_PLACEHOLDER_LOWER: &str = "<net_interface_guid>";
+const MONITOR_STORE: &str = "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\MonitorDataStore";
+/// Stands for the colour store key of every connected monitor.
+pub const MONITOR_PLACEHOLDER: &str = "<MONITOR_DATA_STORE>";
 const DISPLAY_CLASS_LOWER: &str =
     "system\\currentcontrolset\\control\\class\\{4d36e968-e325-11ce-bfc1-08002be10318}";
 
@@ -111,6 +114,66 @@ pub fn resolve_net_interface_paths(
     }
 }
 
+/// Model ids (`SAM79AB`) of the monitors attached to the desktop right now.
+fn connected_monitor_ids() -> Vec<String> {
+    use windows::Win32::Graphics::Gdi::{
+        EnumDisplayDevicesW, DISPLAY_DEVICEW, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP,
+    };
+    let wide = |s: &[u16]| String::from_utf16_lossy(s).trim_end_matches('\0').to_string();
+    let new_dev = || DISPLAY_DEVICEW {
+        cb: std::mem::size_of::<DISPLAY_DEVICEW>() as u32,
+        ..Default::default()
+    };
+    let mut ids: Vec<String> = Vec::new();
+    for i in 0..64 {
+        let mut adapter = new_dev();
+        // SAFETY: `adapter` is a valid DISPLAY_DEVICEW with its size set.
+        if !unsafe { EnumDisplayDevicesW(None, i, &mut adapter, 0) }.as_bool() {
+            break;
+        }
+        if !adapter.StateFlags.contains(DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) {
+            continue;
+        }
+        for j in 0..16 {
+            let mut mon = new_dev();
+            // SAFETY: DeviceName is NUL-terminated by Windows and outlives the call.
+            let more = unsafe {
+                EnumDisplayDevicesW(
+                    windows::core::PCWSTR(adapter.DeviceName.as_ptr()),
+                    j,
+                    &mut mon,
+                    0,
+                )
+            };
+            if !more.as_bool() {
+                break;
+            }
+            // DeviceID is "MONITOR\SAM79AB\{class guid}\0001".
+            if let Some(id) = wide(&mon.DeviceID).split('\\').nth(1) {
+                if !id.is_empty() && !ids.iter().any(|x| x.eq_ignore_ascii_case(id)) {
+                    ids.push(id.to_string());
+                }
+            }
+        }
+    }
+    ids
+}
+
+/// Expand the monitor placeholder to the stores of connected models. Store names start with the
+/// model id (`SAM79AB<serial>_...`). A second, unplugged monitor of the same model is included,
+/// because the store name does not say which one is connected.
+pub(crate) fn monitor_paths(path: &str, stores: &[String], connected: &[String]) -> Vec<String> {
+    stores
+        .iter()
+        .filter(|s| {
+            connected.iter().any(|id| {
+                s.get(..id.len()).is_some_and(|prefix| prefix.eq_ignore_ascii_case(id))
+            })
+        })
+        .map(|s| replace_placeholder_ci(path, MONITOR_PLACEHOLDER, s))
+        .collect()
+}
+
 /// Resolve dynamic `<NET_INTERFACE_GUID>` and multi-GPU Display Class registry paths,
 /// failing explicitly if a vendor-targeted GPU tweak has no matching GPU adapter installed.
 pub(crate) fn resolve_target_paths(
@@ -127,6 +190,13 @@ pub(crate) fn resolve_target_paths(
     let is_hklm = hive.trim().eq_ignore_ascii_case("HKLM")
         || hive.trim().eq_ignore_ascii_case("HKEY_LOCAL_MACHINE");
     let lower = path.trim().to_ascii_lowercase();
+    if is_hklm && lower.contains(&MONITOR_PLACEHOLDER.to_ascii_lowercase()) {
+        let stores: Vec<String> =
+            open_subkey_read_64(&RegKey::predef(HKEY_LOCAL_MACHINE), MONITOR_STORE)
+                .map(|k| k.enum_keys().filter_map(|n| n.ok()).collect())
+                .unwrap_or_default();
+        return Ok((true, monitor_paths(path, &stores, &connected_monitor_ids())));
+    }
     if is_hklm && lower.starts_with(DISPLAY_CLASS_LOWER) {
         if let Some(wanted) = crate::hardware::gpu::parse_target_vendor(gpu_vendor) {
             let gpus = crate::hardware::gpu::detect_gpus();

@@ -285,6 +285,73 @@ pub fn read_power_setting_index(
     Ok((ac_val, dc_val))
 }
 
+/// Read the effective plugged-in / on-battery values. Unlike [`read_power_setting_index`], a side
+/// that cannot be read stays `None`; it is never filled from the other side.
+pub fn read_power_setting_exact(
+    scheme_guid: Option<&str>,
+    subgroup_guid: &str,
+    setting_guid: &str,
+) -> Result<(Option<u32>, Option<u32>)> {
+    let (scheme, _, _) = resolve_scheme(scheme_guid)?;
+    let (sub, set) = (parse_guid(subgroup_guid)?, parse_guid(setting_guid)?);
+    let (mut ac, mut dc) = (0u32, 0u32);
+    // SAFETY: all GUID pointers and out-parameters are valid for the duration of each call.
+    let (ac_rc, dc_rc) = unsafe {
+        let mut a = PowerReadACValueIndex(None, Some(&scheme), Some(&sub), Some(&set), &mut ac).0;
+        if a != 0 && PowerReadACDefaultIndex(None, &scheme, Some(&sub), &set, &mut ac) == 0 {
+            a = 0;
+        }
+        let mut d = PowerReadDCValueIndex(None, Some(&scheme), Some(&sub), Some(&set), &mut dc);
+        if d != 0 && PowerReadDCDefaultIndex(None, &scheme, Some(&sub), &set, &mut dc) == 0 {
+            d = 0;
+        }
+        (a, d)
+    };
+    if ac_rc != 0 && dc_rc != 0 {
+        return Err(map_win32_err("PowerReadAC/DCValueIndex", WIN32_ERROR(ac_rc)));
+    }
+    Ok(((ac_rc == 0).then_some(ac), (dc_rc == 0).then_some(dc)))
+}
+
+/// Range a numeric power setting accepts; `None` when Windows defines no range (a value list).
+pub fn power_setting_range(subgroup_guid: &str, setting_guid: &str) -> Option<(u32, u32)> {
+    let (sub, set) = (parse_guid(subgroup_guid).ok()?, parse_guid(setting_guid).ok()?);
+    let (mut min, mut max) = (0u32, 0u32);
+    // SAFETY: both GUIDs and out-parameters are valid for the duration of the calls.
+    let ok = unsafe {
+        PowerReadValueMin(None, Some(&sub), Some(&set), &mut min) == WIN32_ERROR(0)
+            && PowerReadValueMax(None, Some(&sub), Some(&set), &mut max) == WIN32_ERROR(0)
+    };
+    (ok && min <= max).then_some((min, max))
+}
+
+/// Power hardware this PC reports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PowerCapabilities {
+    pub battery: bool,
+    pub lid: bool,
+}
+
+/// Battery and lid presence from Windows; `None` when the query fails.
+pub fn query_power_capabilities() -> Option<PowerCapabilities> {
+    let mut caps = SYSTEM_POWER_CAPABILITIES::default();
+    // SAFETY: the output buffer is a live SYSTEM_POWER_CAPABILITIES of exactly the given size.
+    let status: NTSTATUS = unsafe {
+        CallNtPowerInformation(
+            SystemPowerCapabilities,
+            None,
+            0,
+            Some((&mut caps as *mut SYSTEM_POWER_CAPABILITIES).cast()),
+            std::mem::size_of::<SYSTEM_POWER_CAPABILITIES>() as u32,
+        )
+    };
+    // A UPS also counts as "system batteries", but those are flagged short-term.
+    (status.0 == 0).then_some(PowerCapabilities {
+        battery: caps.SystemBatteriesPresent && !caps.BatteriesAreShortTerm,
+        lid: caps.LidPresent,
+    })
+}
+
 /// Read a setting's factory default AC/DC indices for a scheme (`PowerReadAC/DCDefaultIndex`).
 /// Both must succeed: a default is never invented.
 pub fn read_power_setting_default(

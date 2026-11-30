@@ -33,6 +33,63 @@ pub fn is_elevated() -> bool {
     }
 }
 
+/// Closes a Win32 handle on drop.
+struct OwnedHandle(HANDLE);
+
+impl Drop for OwnedHandle {
+    fn drop(&mut self) {
+        // SAFETY: the handle was returned by a successful Win32 call and is closed once.
+        unsafe {
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
+
+/// User SID bytes of a process token.
+fn token_user_sid(process: HANDLE) -> Option<Vec<u8>> {
+    use windows::Win32::Security::{GetLengthSid, TokenUser, TOKEN_USER};
+    let mut raw = HANDLE::default();
+    // SAFETY: `process` is a valid process handle; `raw` receives an owned token handle.
+    unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut raw) }.ok()?;
+    let token = OwnedHandle(raw);
+    let mut len = 0u32;
+    // SAFETY: the sizing call writes only `len`; it fails with "buffer too small" by design.
+    let _ = unsafe { GetTokenInformation(token.0, TokenUser, None, 0, &mut len) };
+    if (len as usize) < std::mem::size_of::<TOKEN_USER>() {
+        return None;
+    }
+    // u64 elements keep the buffer aligned for TOKEN_USER.
+    let mut buf = vec![0u64; (len as usize).div_ceil(8)];
+    // SAFETY: `buf` holds at least `len` bytes. The SID pointer lies inside `buf`, which outlives
+    // its use, and GetLengthSid returns the size of that SID.
+    unsafe {
+        GetTokenInformation(token.0, TokenUser, Some(buf.as_mut_ptr().cast()), len, &mut len).ok()?;
+        let sid = (*buf.as_ptr().cast::<TOKEN_USER>()).User.Sid;
+        let n = GetLengthSid(sid) as usize;
+        Some(std::slice::from_raw_parts(sid.0.cast::<u8>(), n).to_vec())
+    }
+}
+
+/// True when this process runs as the user whose desktop it is on. `Some(false)` means it was
+/// elevated with another account, so `HKCU` is not the signed-in user's. `None` = unknown (no
+/// shell, or its token cannot be read).
+pub fn is_session_user() -> Option<bool> {
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    use windows::Win32::UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId};
+    let mut pid = 0u32;
+    // SAFETY: a null shell window leaves `pid` 0, which is checked before use.
+    unsafe { GetWindowThreadProcessId(GetShellWindow(), Some(&mut pid)) };
+    if pid == 0 {
+        return None;
+    }
+    // SAFETY: the returned handle is owned and closed by OwnedHandle.
+    let shell =
+        OwnedHandle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?);
+    // SAFETY: GetCurrentProcess returns a pseudo handle that needs no closing.
+    let mine = token_user_sid(unsafe { GetCurrentProcess() })?;
+    Some(mine == token_user_sid(shell.0)?)
+}
+
 /// Returns an error if the process is not elevated.
 ///
 /// Call this early in startup to fail fast with a clear message.

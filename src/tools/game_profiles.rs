@@ -151,6 +151,7 @@ impl GameProfile {
                 name: "CpuPriorityClass".to_string(),
                 optimized_value: 3,
                 default_value: 2,
+                only_if_key_exists: false,
             }],
             gpu_vendor: None,
             sub_category: None,

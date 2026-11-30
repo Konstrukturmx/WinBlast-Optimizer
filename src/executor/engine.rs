@@ -105,10 +105,170 @@ pub fn undo_tweak_with(
     if entries.is_empty() {
         return Ok(None);
     }
-    for entry in &entries {
-        rollback_entry_with(entry, ledger, backend)?;
+    undo_entries(entries, ledger, backend).map(Some)
+}
+
+/// Roll back a set of entries newest first. All of them are checked before any is undone, so a
+/// refused undo changes nothing.
+fn undo_entries(
+    mut entries: Vec<LedgerEntry>,
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> Result<usize> {
+    entries.sort_by_key(|e| std::cmp::Reverse(e.id));
+    let history = ledger.get_history()?;
+    let going: std::collections::HashSet<i64> = entries.iter().map(|e| e.id).collect();
+    for e in &entries {
+        refuse_if_changed_later(e, &history, &going)?;
     }
-    Ok(Some(entries.len()))
+    for e in &entries {
+        rollback_entry_unchecked(e, ledger, backend)?;
+    }
+    Ok(entries.len())
+}
+
+/// What a ledger row changed. Two rows conflict when their targets overlap.
+#[derive(Debug, PartialEq, Eq)]
+struct LedgerTarget {
+    base: String,
+    /// Entry of a composite text value.
+    entry: Option<String>,
+    /// `(byte, mask)` of a binary value; mask 0xff when unknown.
+    bits: Option<(usize, u8)>,
+    /// A whole key tree.
+    tree: bool,
+}
+
+impl LedgerTarget {
+    fn whole(base: String) -> Self {
+        Self { base: base.to_lowercase(), entry: None, bits: None, tree: false }
+    }
+
+    fn parse(e: &LedgerEntry) -> Option<Self> {
+        let raw = e.action_type.strip_prefix("Revert:").unwrap_or(&e.action_type);
+        let (kind, target) = raw.split_once(':')?;
+        let reg = |t: &str| {
+            let t = t.rsplit_once("|vendor=").map_or(t, |(l, _)| l);
+            parse_pipe_reg_target(t).ok().map(|(h, p, n)| {
+                Self::whole(format!(
+                    "reg|{}\\{}|{}",
+                    h.trim(),
+                    p.trim().trim_matches('\\'),
+                    crate::core::risk::normalize_reg_value_name(&n)
+                ))
+            })
+        };
+        match kind {
+            "RegistryValue" | "RegistryString" | "RegistryDelete" | "RegistryDynamicDword" => {
+                reg(target)
+            }
+            "RegistryDword" if target.contains('|') => reg(target),
+            "RegistryDword" => {
+                let (hp, n) = target.rsplit_once('\\')?;
+                Some(Self::whole(format!("reg|{hp}|{n}")))
+            }
+            "RegistryBinaryBit" => {
+                let mut segs = target.splitn(3, '|');
+                let (a, b) = (segs.next()?, segs.next()?);
+                let byte = segs.next().and_then(|s| s.parse::<usize>().ok());
+                let mask = e.new_value.split_once('|').and_then(|(m, _)| m.parse::<u8>().ok());
+                let mut t = reg(&format!("{a}|{b}"))?;
+                t.bits = byte.map(|b| (b, mask.unwrap_or(0xff)));
+                Some(t)
+            }
+            "CompositeStringKey" => {
+                let mut segs = target.split('|');
+                let left = format!("{}|{}", segs.next()?, segs.next()?);
+                let (base, entry) = left.split_once('#')?;
+                let mut t = reg(base)?;
+                t.entry = Some(unescape_pipe(entry).to_lowercase());
+                Some(t)
+            }
+            "RegistryDeleteTree" => {
+                let (h, p) = target.split_once('\\')?;
+                let mut t =
+                    Self::whole(format!("reg|{}\\{}", h.trim(), unescape_pipe(p).trim_matches('\\')));
+                t.tree = true;
+                Some(t)
+            }
+            "PowerCfgSetting" => Some(Self::whole(format!("power|{target}"))),
+            "ServiceState" => Some(Self::whole(format!("svc|{}", target.trim()))),
+            "ScheduledTask" => Some(Self::whole(format!("task|{}", target.trim()))),
+            _ => None,
+        }
+    }
+
+    fn overlaps(&self, o: &Self) -> bool {
+        let inside = |tree: &Self, v: &Self| {
+            v.base
+                .strip_prefix(&tree.base)
+                .is_some_and(|r| r.is_empty() || r.starts_with('\\') || r.starts_with('|'))
+        };
+        if self.tree || o.tree {
+            return (self.tree && inside(self, o)) || (o.tree && inside(o, self));
+        }
+        if self.base != o.base {
+            return false;
+        }
+        if let (Some(a), Some(b)) = (&self.entry, &o.entry) {
+            return a == b;
+        }
+        if let (Some((b1, m1)), Some((b2, m2))) = (self.bits, o.bits) {
+            return b1 == b2 && m1 & m2 != 0;
+        }
+        true
+    }
+}
+
+/// Undoing a row restores the value from before it. If something else changed the same value
+/// later and is still active, that would silently destroy the newer change, so it is refused.
+fn refuse_if_changed_later(
+    entry: &LedgerEntry,
+    history: &[LedgerEntry],
+    also_undone: &std::collections::HashSet<i64>,
+) -> Result<()> {
+    let Some(target) = LedgerTarget::parse(entry) else {
+        return Ok(());
+    };
+    let newer = history.iter().find(|h| {
+        h.id > entry.id
+            && !h.rolled_back
+            && h.tweak_id != entry.tweak_id
+            && !also_undone.contains(&h.id)
+            && LedgerTarget::parse(h).is_some_and(|t| t.overlaps(&target))
+    });
+    match newer {
+        Some(n) => Err(WinBlastError::Rollback(format!(
+            "'{}' changed the same value later (entry #{}). Undo that first.",
+            crate::core::wintune_catalog::ledger_title(&n.tweak_id).unwrap_or(&n.tweak_id),
+            n.id
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// Undo what `owner` recorded after entry `since`, newest first. Returns how many rows failed.
+pub(crate) fn rollback_entries_since(
+    owner: &str,
+    since: i64,
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> usize {
+    let Ok(history) = ledger.get_history() else {
+        return 1;
+    };
+    let mut rows: Vec<&LedgerEntry> =
+        history.iter().filter(|e| e.id > since && e.tweak_id == owner && !e.rolled_back).collect();
+    rows.sort_by_key(|e| std::cmp::Reverse(e.id));
+    rows.into_iter()
+        .filter(|e| match rollback_entry_unchecked(e, ledger, backend) {
+            Ok(()) => false,
+            Err(err) => {
+                tracing::warn!("undo of entry {} failed: {err}", e.id);
+                true
+            }
+        })
+        .count()
 }
 
 /// Turn tweaks off: undo what WinBlast recorded, or — when nothing is recorded (the setting was
@@ -120,15 +280,19 @@ pub fn undo_or_reset_tweaks_by_id_with(
     backend: &dyn SystemBackend,
 ) -> Result<usize> {
     let _lock = mutation_guard();
-    let mut count = 0usize;
-    for id in ids {
-        match undo_tweak_with(id, ledger, backend)? {
-            Some(n) => count += n,
-            None => {
-                if let Some(t) = tweaks.iter().find(|t| &t.id == id) {
-                    count += revert_tweak_with(t, ledger, backend)?;
-                }
-            }
+    // Undo all recorded rows together in one newest-first order: tweaks of the same batch that
+    // changed the same value must not block each other.
+    let rows: Vec<LedgerEntry> = ledger
+        .get_history()?
+        .into_iter()
+        .filter(|e| !e.rolled_back && e.is_reversible() && ids.contains(&e.tweak_id))
+        .collect();
+    let recorded: std::collections::HashSet<String> =
+        rows.iter().map(|e| e.tweak_id.clone()).collect();
+    let mut count = undo_entries(rows, ledger, backend)?;
+    for id in ids.iter().filter(|id| !recorded.contains(*id)) {
+        if let Some(t) = tweaks.iter().find(|t| &t.id == id) {
+            count += revert_tweak_with(t, ledger, backend)?;
         }
     }
     Ok(count)
@@ -351,7 +515,7 @@ fn rollback_recorded_ids(
     if let Ok(history) = ledger.get_history() {
         for id in recorded_ids.into_iter().rev() {
             if let Some(entry) = history.iter().find(|e| e.id == id && !e.rolled_back) {
-                if let Err(e) = rollback_entry_with(entry, ledger, backend) {
+                if let Err(e) = rollback_entry_unchecked(entry, ledger, backend) {
                     tracing::warn!("compensating rollback of ledger entry {id} failed: {e}");
                 }
             }
@@ -407,8 +571,14 @@ fn apply_action_slice_with(
                     path,
                     name,
                     optimized_value,
+                    only_if_key_exists,
                     ..
                 } => {
+                    if *only_if_key_exists
+                        && !crate::scanner::key_present(backend, hive, path, vendor_ref)
+                    {
+                        continue;
+                    }
                     applied += apply_registry_value(
                         RegChange { tweak_id: &tweak.id, prefix: "", hive, path, name, vendor: vendor_ref },
                         RegDesired::Dword(*optimized_value),
@@ -1020,8 +1190,14 @@ pub fn revert_tweak_with(
                     path,
                     name,
                     default_value,
+                    only_if_key_exists,
                     ..
                 } => {
+                    if *only_if_key_exists
+                        && !crate::scanner::key_present(backend, hive, path, vendor_ref)
+                    {
+                        continue;
+                    }
                     // An absent value already reads as the Windows default (scanner rule), so
                     // a reset never creates keys or policies that did not exist (F-6).
                     reverted += apply_registry_value(
@@ -1521,6 +1697,19 @@ pub fn rollback_entry_with(
     if entry.rolled_back {
         return Ok(());
     }
+    refuse_if_changed_later(entry, &ledger.get_history()?, &Default::default())?;
+    rollback_entry_unchecked(entry, ledger, backend)
+}
+
+/// [`rollback_entry_with`] without the check for newer changes; callers made it already.
+fn rollback_entry_unchecked(
+    entry: &LedgerEntry,
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> Result<()> {
+    if entry.rolled_back {
+        return Ok(());
+    }
 
     let raw_action = entry
         .action_type
@@ -1546,9 +1735,13 @@ pub fn rollback_entry_with(
                 ))
             })?;
             let prior: RegValuePrior = serde_json::from_str(json)?;
-            match &prior.raw {
-                Some(raw) => backend.reg_set_raw(&hive, &path, &name, raw)?,
-                None => backend.reg_delete_value_literal(&hive, &path, &name)?,
+            // Already as it was (a write Windows refused): nothing to restore, and trying would
+            // fail again and leave an undo row for a change that never happened.
+            if backend.reg_get_raw(&hive, &path, &name) != prior.raw {
+                match &prior.raw {
+                    Some(raw) => backend.reg_set_raw(&hive, &path, &name, raw)?,
+                    None => backend.reg_delete_value_literal(&hive, &path, &name)?,
+                }
             }
             if let Some(top) = &prior.created_key {
                 delete_created_keys(backend, &hive, &path, top)?;
@@ -2132,6 +2325,7 @@ mod tests {
                 name: "TransientKey".into(),
                 optimized_value: 1,
                 default_value: 0,
+                only_if_key_exists: false,
             }],
             gpu_vendor: None,
             sub_category: None,
@@ -2216,6 +2410,7 @@ mod tests {
                 name: "Val".into(),
                 optimized_value: 1,
                 default_value: 0,
+                only_if_key_exists: false,
             }],
         );
         assert!(matches!(
@@ -2232,6 +2427,7 @@ mod tests {
                 name: "EnableUlps".into(),
                 optimized_value: 0,
                 default_value: 1,
+                only_if_key_exists: false,
             }],
         );
         assert!(matches!(
@@ -2251,6 +2447,7 @@ mod tests {
                     name: "Step0".into(),
                     optimized_value: 1,
                     default_value: 0,
+                    only_if_key_exists: false,
                 },
                 TweakAction::WindowsFeature {
                     feature_name: "NonExistentFeature".into(),
@@ -2383,6 +2580,7 @@ mod tests {
                     name: "Pipe|Dword#Name".into(),
                     optimized_value: 7,
                     default_value: 3,
+                    only_if_key_exists: false,
                 },
             ],
         );
@@ -2590,6 +2788,7 @@ mod tests {
             name: "FallbackApplied".to_string(),
             optimized_value: 42,
             default_value: 0,
+            only_if_key_exists: false,
         };
 
         let tweak = TweakDefinition {

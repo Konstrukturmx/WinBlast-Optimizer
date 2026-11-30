@@ -932,3 +932,40 @@ fn test_real_windows_disk_and_thermal_telemetry() {
         );
     }
 }
+
+/// Read-only: the Windows calls behind the settings engine answer plausibly and agree with the
+/// older readers. Changes nothing.
+#[test]
+#[cfg_attr(not(feature = "vm-tests"), ignore = "reads the real host")]
+fn wintune_real_readers_are_consistent() {
+    use winblast0::core::backend::{RealBackend, SystemBackend};
+    use winblast0::scanner::wintune_scanner::{scan_settings, SettingState};
+    let b = RealBackend;
+    println!("session user: {:?}", b.hkcu_is_session_user());
+    println!("power capabilities: {:?}", b.power_capabilities());
+    assert!(b.power_capabilities().is_some());
+    let (sub, set) = (
+        "7516b95f-f776-4464-8c53-06167f40cc99",
+        "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e",
+    );
+    let exact = b.read_power_setting_exact(None, sub, set).unwrap();
+    let old = b.read_power_setting_index(None, sub, set).unwrap();
+    println!("display off: {exact:?}, range {:?}", b.power_setting_range(sub, set));
+    if let (Some(ac), Some(dc)) = exact {
+        assert_eq!((ac, dc), old);
+    }
+    let monitors = b
+        .reg_resolve_paths(
+            "HKLM",
+            r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MonitorDataStore\<MONITOR_DATA_STORE>",
+            None,
+            false,
+        )
+        .unwrap();
+    println!("monitor stores: {monitors:?}");
+    assert!(monitors.iter().all(|m| !m.contains('<')));
+    for s in scan_settings(winblast0::core::wintune_catalog::catalog(), &b) {
+        println!("{s:?}");
+        assert!(!matches!(s.state, SettingState::Unreadable(_)), "{s:?}");
+    }
+}

@@ -1,0 +1,802 @@
+//! Windows settings engine (`wintune`): every change is applied, read back and undone in the
+//! sandbox. Nothing here touches the real system.
+
+use proptest::prelude::*;
+use std::collections::BTreeMap;
+
+use winblast0::backup::preset_sharing::{
+    PresetCategory, PresetGuards, PresetMetadata, PresetPackage, SignaturePolicy,
+};
+use winblast0::backup::profile_io::{
+    export_profile_with_settings, import_profile, import_profile_with_settings,
+};
+use winblast0::backup::state_ledger::StateLedger;
+use winblast0::core::backend::{SandboxEnv, SystemBackend};
+use winblast0::core::reg_helpers::RegRawSnapshot;
+use winblast0::core::risk::{
+    OsRequirement, Reversibility, RiskLevel, RiskValuation, TweakAction, TweakDefinition,
+};
+use winblast0::core::wintune_catalog::{
+    catalog, ledger_title, parse_catalog, split_known, Kind, SettingDefinition, SettingValue,
+    SettingValues, EMBEDDED,
+};
+use winblast0::executor::engine::{
+    apply_tweak_with, rollback_entry_with, undo_or_reset_tweaks_by_id_with, undo_tweak_with,
+};
+use winblast0::executor::wintune_engine::{
+    apply_imported, apply_setting, undo_setting, unattend_tweaks,
+};
+use winblast0::scanner::wintune_scanner::{scan_setting, Blocked, NotApplicable, SettingState};
+use winblast0::scanner::{scan_single_tweak_with, TweakState};
+use winblast0::tools::autounattend::{generate_autounattend_xml, UnattendOptions};
+
+const KEY: &str = r"Software\WinBlast0Test\Tune";
+const DISPLAY_SUB: &str = "7516b95f-f776-4464-8c53-06167f40cc99";
+const DISPLAY_SET: &str = "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e";
+const BALANCED: &str = "381b4222-f694-41f0-9685-ff5bb260df2e";
+
+fn head(id: &str, extra: &str) -> String {
+    format!(
+        "[[settings]]\nid = \"{id}\"\ntitle = \"T {id}\"\ntext = \"x\"\npage = \"privacy\"\ngroup = \"g\"\nkind = \"choice\"\n{extra}\n"
+    )
+}
+
+fn option(id: &str, ops: &[&str]) -> String {
+    let mut s = format!("[[settings.options]]\nid = \"{id}\"\ntitle = \"{id}\"\n");
+    for op in ops {
+        s += &format!("[[settings.options.ops]]\n{op}\n");
+    }
+    s
+}
+
+fn dword(name: &str, v: u32, flags: &str) -> String {
+    format!("type = \"dword\"\nkey = 'HKCU\\{KEY}'\nname = \"{name}\"\nvalue = {v}\n{flags}")
+}
+
+fn one(toml: &str) -> SettingDefinition {
+    parse_catalog(&[toml]).expect("valid catalog").remove(0)
+}
+
+fn opt(id: &str) -> SettingValue {
+    SettingValue::Option(id.to_string())
+}
+
+fn ledger() -> StateLedger {
+    StateLedger::in_memory().unwrap()
+}
+
+/// Rows that could still be undone, as the next start of the app would see them: unconfirmed
+/// rows become undo entries there.
+fn open_rows(l: &StateLedger) -> usize {
+    l.reconcile_pending().unwrap();
+    l.get_history().unwrap().iter().filter(|e| !e.rolled_back).count()
+}
+
+/// Everything a setting can change, in a comparable form.
+fn snapshot(s: &SandboxEnv) -> BTreeMap<String, String> {
+    let st = s.state_read();
+    let mut m = BTreeMap::new();
+    for (k, v) in &st.registry {
+        m.insert(format!("d {k:?}"), format!("{v}"));
+    }
+    for (k, v) in &st.reg_strings {
+        m.insert(format!("s {k:?}"), format!("{v:?}"));
+    }
+    for (k, v) in &st.reg_binaries {
+        m.insert(format!("b {k:?}"), format!("{v:?}"));
+    }
+    for (k, v) in &st.reg_raw {
+        m.insert(format!("r {k:?}"), format!("{v:?}"));
+    }
+    for (k, v) in &st.services {
+        m.insert(format!("svc {k}"), format!("{v}"));
+    }
+    for (k, v) in &st.tasks {
+        m.insert(format!("task {k:?}"), format!("{v:?}"));
+    }
+    for (k, v) in &st.power_settings {
+        m.insert(format!("p {k:?}"), format!("{v:?}"));
+    }
+    m
+}
+
+fn all_kinds() -> SettingDefinition {
+    let text = |v: &str| {
+        format!("type = \"text\"\nkey = 'HKCU\\{KEY}'\nname = \"Txt\"\nvalue = \"{v}\"")
+    };
+    let entry = |v: u8| {
+        format!("type = \"entry\"\nkey = 'HKCU\\{KEY}'\nname = \"Pairs\"\nentry = \"Auto\"\nvalue = \"{v}\"")
+    };
+    let bit = |v: u8| {
+        format!("type = \"bit\"\nkey = 'HKCU\\{KEY}'\nname = \"Mask\"\nbyte = 1\nmin_length = 2\nmask = 4\nbits = {v}\ntemplate = \"0000\"")
+    };
+    let svc = |v: u32| format!("type = \"service\"\nservice = \"DiagTrack\"\nstart = {v}");
+    let task = |v: bool| format!("type = \"task\"\ntask = '\\Test\\Task'\nenabled = {v}");
+    let abs = format!("type = \"absent\"\nkey = 'HKCU\\{KEY}'\nname = \"Gone\"");
+    one(&(head("kinds", "")
+        + &option("a", &[&dword("Num", 1, ""), &text("a"), &entry(1), &bit(4), &svc(4), &task(false), &abs])
+        + &option("b", &[&dword("Num", 2, ""), &text("b"), &entry(0), &bit(0), &svc(3), &task(true), &dword("Gone", 9, "")])
+        + &option("c", &[&dword("Num", 3, ""), &text("c"), &entry(2), &bit(0), &svc(2), &task(true), &dword("Gone", 8, "")])))
+}
+
+fn kinds_sandbox() -> SandboxEnv {
+    let s = SandboxEnv::new();
+    s.state_write().tasks.insert(r"\test\task".to_string(), true);
+    s
+}
+
+fn simple(id: &str) -> SettingDefinition {
+    one(&(head(id, "default = \"off\"")
+        + &option("on", &[&dword("V", 1, "")])
+        + &option("off", &[&dword("V", 0, "flags = { absent_ok = true }")])))
+}
+
+fn tweak(id: &str, name: &str, v: u32) -> TweakDefinition {
+    TweakDefinition {
+        id: id.into(),
+        title: id.into(),
+        category: "t".into(),
+        description: "t".into(),
+        easy_mode_included: false,
+        os_req: OsRequirement { min_build: 0, max_build: None, editions: vec![] },
+        valuation: RiskValuation {
+            stability_risk: RiskLevel::Safe,
+            performance_gain: 0,
+            privacy_gain: 0,
+            reversibility: Reversibility::Instant,
+            broken_features: vec![],
+        },
+        actions: vec![TweakAction::RegistryDword {
+            hive: "HKCU".into(),
+            path: KEY.into(),
+            name: name.into(),
+            optimized_value: v,
+            default_value: 0,
+            only_if_key_exists: false,
+        }],
+        gpu_vendor: None,
+        sub_category: None,
+        unattend_safe: false,
+        source_attribution: None,
+        fallbacks: vec![],
+        prerequisites: vec![],
+        conflicts_with: vec![],
+    }
+}
+
+// ── Catalog ─────────────────────────────────────────────────────────────────
+
+#[test]
+fn embedded_catalog_is_valid() {
+    let c = parse_catalog(EMBEDDED).expect("embedded settings catalog");
+    assert!(!c.is_empty());
+    assert_eq!(catalog().len(), c.len());
+    for s in &c {
+        assert_eq!(ledger_title(&s.ledger_id()), Some(s.title.as_str()));
+    }
+    // A setting a newer catalog dropped keeps its id; other owners are not settings.
+    assert_eq!(ledger_title("setting:retired"), Some("retired"));
+    assert_eq!(ledger_title("disable_diagtrack"), None);
+}
+
+#[test]
+fn invalid_catalogs_are_rejected() {
+    let on = option("on", &[&dword("V", 1, "")]);
+    let off = option("off", &[&dword("V", 0, "")]);
+    let bad: Vec<(&str, String)> = vec![
+        ("one option", head("x", "") + &on),
+        ("duplicate setting", head("x", "") + &on + &off + &head("x", "") + &on + &off),
+        ("duplicate option", head("x", "") + &on + &on),
+        ("unknown default", head("x", "default = \"nope\"") + &on + &off),
+        ("unknown recommended", head("x", "recommended = \"nope\"") + &on + &off),
+        ("risk without warning", head("x", "risk = \"security\"") + &on + &off),
+        ("unknown field", head("x", "recomended = \"on\"") + &on + &off),
+        ("bad id", head("Bad:Id", "") + &on + &off),
+        ("empty option", head("x", "") + &on + &option("off", &[])),
+        ("empty build range", head("x", "requires = { builds = [{ min = 5, max = 4 }] }") + &on + &off),
+        ("write-only", head("x", "") + &on + &option("off", &[&dword("V", 0, "flags = { write_only = true }")])),
+        ("both match absent", head("x", "")
+            + &option("on", &[&dword("V", 1, "flags = { absent_ok = true }")])
+            + &option("off", &[&dword("V", 0, "flags = { absent_ok = true }")])),
+        ("subset of another option", head("x", "")
+            + &on
+            + &option("more", &[&dword("V", 1, ""), &dword("W", 1, "")])),
+        ("told apart only by a conditional value", head("x", "")
+            + &option("on", &[&dword("V", 1, ""), &dword("C", 1, "flags = { only_if_key_exists = true }")])
+            + &option("off", &[&dword("V", 1, ""), &dword("C", 0, "flags = { only_if_key_exists = true }")])),
+        ("same value twice", head("x", "") + &off + &option("on", &[&dword("V", 1, ""), &dword("v", 2, "")])),
+        ("HKCR", head("x", "") + &off + &option("on", &["type = \"dword\"\nkey = 'HKCR\\a\\b'\nname = \"V\"\nvalue = 1"])),
+        ("parent path", head("x", "") + &off + &option("on", &["type = \"dword\"\nkey = 'HKLM\\a\\..\\b'\nname = \"V\"\nvalue = 1"])),
+        ("protected service", head("x", "")
+            + &option("on", &["type = \"service\"\nservice = \"RpcSs\"\nstart = 2"])
+            + &option("off", &["type = \"service\"\nservice = \"RpcSs\"\nstart = 4"])),
+        ("power without GUIDs", head("x", "").replace("choice", "power")),
+    ];
+    for (what, toml) in bad {
+        assert!(parse_catalog(&[&toml]).is_err(), "accepted: {what}");
+    }
+    assert!(parse_catalog(&[&(head("x", "") + &on + &off)]).is_ok());
+}
+
+// ── Round trips ─────────────────────────────────────────────────────────────
+
+#[test]
+fn every_embedded_option_round_trips() {
+    for def in catalog() {
+        let s = SandboxEnv::new();
+        if let Some(p) = &def.power {
+            s.write_power_setting_index(None, &p.subgroup, &p.setting, Some(600), Some(300), false)
+                .unwrap();
+        }
+        let before = snapshot(&s);
+        let values: Vec<SettingValue> = match def.kind {
+            Kind::Choice => def.options.iter().map(|o| opt(&o.id)).collect(),
+            Kind::Power => vec![SettingValue::Power { ac: Some(120), dc: Some(60) }],
+        };
+        for v in values {
+            let l = ledger();
+            let changed = apply_setting(def, &v, &l, &s).unwrap_or_else(|e| panic!("{}: {e}", def.id));
+            match (&v, scan_setting(def, &s).state) {
+                (SettingValue::Option(id), SettingState::Option(now)) => assert_eq!(*id, now),
+                (SettingValue::Power { ac, dc }, SettingState::Power { ac: a, dc: d }) => {
+                    assert_eq!((*ac, *dc), (a, d));
+                }
+                other => panic!("{}: {other:?}", def.id),
+            }
+            assert_eq!(open_rows(&l) > 0, changed > 0);
+            undo_setting(def, &l, &s).unwrap();
+            assert_eq!(snapshot(&s), before, "{} not restored", def.id);
+            assert_eq!(open_rows(&l), 0);
+        }
+    }
+}
+
+#[test]
+fn all_operation_kinds_round_trip_byte_exact() {
+    let def = all_kinds();
+    for pre in 0..3 {
+        let s = kinds_sandbox();
+        match pre {
+            // Values missing altogether.
+            0 => {}
+            // Plain values the user set.
+            1 => {
+                s.reg_set_dword("HKCU", KEY, "Num", 77).unwrap();
+                s.reg_set_dword("HKCU", KEY, "Gone", 5).unwrap();
+                s.reg_set_string("HKCU", KEY, "Txt", "mine", false, None).unwrap();
+                s.reg_set_string("HKCU", KEY, "Pairs", "Other=7;Auto=9;", false, None).unwrap();
+                s.reg_set_binary("HKCU", KEY, "Mask", &[0xff, 0xf0, 0x0f]).unwrap();
+            }
+            // Foreign types.
+            _ => {
+                let q = RegRawSnapshot { reg_type: 11, hex_bytes: "0102030405060708".into() };
+                for n in ["Num", "Gone", "Txt"] {
+                    s.reg_set_raw("HKCU", KEY, n, &q).unwrap();
+                }
+            }
+        }
+        let before = snapshot(&s);
+        for id in ["a", "b", "c"] {
+            let l = ledger();
+            apply_setting(&def, &opt(id), &l, &s).unwrap();
+            assert_eq!(scan_setting(&def, &s).state, SettingState::Option(id.into()));
+            // Applying again changes nothing.
+            assert_eq!(apply_setting(&def, &opt(id), &l, &s).unwrap(), 0);
+            undo_setting(&def, &l, &s).unwrap();
+            assert_eq!(snapshot(&s), before, "start state {pre}, option {id}");
+            assert_eq!(undo_setting(&def, &l, &s).unwrap(), None);
+        }
+    }
+}
+
+#[test]
+fn other_entries_and_bits_are_left_alone() {
+    let def = all_kinds();
+    let s = kinds_sandbox();
+    s.reg_set_string("HKCU", KEY, "Pairs", "Other=7;Auto=9;", false, None).unwrap();
+    s.reg_set_binary("HKCU", KEY, "Mask", &[0xff, 0xf0, 0x0f]).unwrap();
+    apply_setting(&def, &opt("a"), &ledger(), &s).unwrap();
+    assert_eq!(s.reg_get_string("HKCU", KEY, "Pairs", None).unwrap().value, "Other=7;Auto=1;");
+    assert_eq!(s.reg_get_binary("HKCU", KEY, "Mask").unwrap(), vec![0xff, 0xf4, 0x0f]);
+}
+
+#[test]
+fn editing_part_of_a_foreign_value_is_refused() {
+    let def = all_kinds();
+    let s = kinds_sandbox();
+    s.reg_set_dword("HKCU", KEY, "Pairs", 1).unwrap();
+    let before = snapshot(&s);
+    let l = ledger();
+    assert!(apply_setting(&def, &opt("a"), &l, &s).is_err());
+    assert_eq!(snapshot(&s), before);
+    assert_eq!(l.get_history().unwrap().len(), 0);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: std::env::var("PROPTEST_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(60),
+        ..ProptestConfig::default()
+    })]
+
+    /// Any sequence of choices, then one undo, is the state before the first choice.
+    #[test]
+    fn any_sequence_then_undo_restores(
+        picks in prop::collection::vec(0usize..3, 1..8),
+        num in prop::option::of(any::<u32>()),
+        txt in prop::option::of("[a-z]{0,6}"),
+    ) {
+        let def = all_kinds();
+        let s = kinds_sandbox();
+        if let Some(n) = num { s.reg_set_dword("HKCU", KEY, "Num", n).unwrap(); }
+        if let Some(t) = &txt { s.reg_set_string("HKCU", KEY, "Txt", t, false, None).unwrap(); }
+        let before = snapshot(&s);
+        let l = ledger();
+        for p in picks {
+            let id = ["a", "b", "c"][p];
+            apply_setting(&def, &opt(id), &l, &s).unwrap();
+            prop_assert_eq!(scan_setting(&def, &s).state, SettingState::Option(id.into()));
+        }
+        undo_setting(&def, &l, &s).unwrap();
+        prop_assert_eq!(snapshot(&s), before);
+        prop_assert_eq!(open_rows(&l), 0);
+    }
+}
+
+// ── Reading ─────────────────────────────────────────────────────────────────
+
+#[test]
+fn unknown_values_are_custom_and_missing_is_the_default() {
+    let def = simple("x");
+    let s = SandboxEnv::new();
+    assert_eq!(scan_setting(&def, &s).state, SettingState::Option("off".into()));
+    s.reg_set_dword("HKCU", KEY, "V", 5).unwrap();
+    assert_eq!(scan_setting(&def, &s).state, SettingState::Custom);
+    s.reg_set_string("HKCU", KEY, "V", "hello", false, None).unwrap();
+    assert_eq!(scan_setting(&def, &s).state, SettingState::Custom);
+}
+
+#[test]
+fn resetting_leaves_a_missing_value_missing() {
+    let def = one(&(head("x", "")
+        + &option("on", &[&dword("V", 1, "")])
+        + &option("unset", &[&format!("type = \"absent\"\nkey = 'HKCU\\{KEY}'\nname = \"V\"")])));
+    let s = SandboxEnv::new();
+    let l = ledger();
+    assert_eq!(apply_setting(&def, &opt("unset"), &l, &s).unwrap(), 0);
+    assert!(!s.reg_key_exists("HKCU", KEY), "no key may be created");
+    assert_eq!(l.get_history().unwrap().len(), 0);
+}
+
+#[test]
+fn exclusive_options_remove_each_others_values() {
+    let def = one(&(head("x", "exclusive = true\ndefault = \"normal\"")
+        + &option("normal", &[&format!("type = \"absent\"\nkey = 'HKCU\\{KEY}'\nname = \"A\"")])
+        + &option("notify", &[&dword("A", 2, "")])
+        + &option("pause", &[&dword("A", 1, ""), &dword("B", 1, "")])));
+    let s = SandboxEnv::new();
+    let l = ledger();
+    for id in ["pause", "notify", "pause", "normal"] {
+        apply_setting(&def, &opt(id), &l, &s).unwrap();
+        assert_eq!(scan_setting(&def, &s).state, SettingState::Option(id.into()));
+        assert_eq!(s.reg_get_dword("HKCU", KEY, "B").is_some(), id == "pause");
+    }
+    undo_setting(&def, &l, &s).unwrap();
+    assert_eq!(scan_setting(&def, &s).state, SettingState::Option("normal".into()));
+}
+
+#[test]
+fn conditional_keys_are_never_created() {
+    let cond = r"Software\WinBlast0Test\Cond";
+    let c = |v: u32| {
+        format!("type = \"dword\"\nkey = 'HKCU\\{cond}'\nname = \"C\"\nvalue = {v}\nflags = {{ only_if_key_exists = true }}")
+    };
+    let def = one(&(head("x", "")
+        + &option("on", &[&dword("V", 1, ""), &c(1)])
+        + &option("off", &[&dword("V", 0, ""), &c(0)])));
+    let s = SandboxEnv::new();
+    apply_setting(&def, &opt("off"), &ledger(), &s).unwrap();
+    assert!(!s.reg_key_exists("HKCU", cond));
+    assert_eq!(scan_setting(&def, &s).state, SettingState::Option("off".into()));
+    // Once the key exists it counts.
+    s.reg_set_dword("HKCU", cond, "C", 1).unwrap();
+    assert_eq!(scan_setting(&def, &s).state, SettingState::Custom);
+    apply_setting(&def, &opt("off"), &ledger(), &s).unwrap();
+    assert_eq!(s.reg_get_dword("HKCU", cond, "C"), Some(0));
+
+    // A setting made only of conditional operations is not available without the key.
+    let only = one(&(head("y", "") + &option("on", &[&c(1)]) + &option("off", &[&c(0)])));
+    let s = SandboxEnv::new();
+    assert_eq!(scan_setting(&only, &s).state, SettingState::NotApplicable(NotApplicable::Missing));
+    assert!(apply_setting(&only, &opt("on"), &ledger(), &s).is_err());
+}
+
+#[test]
+fn conditional_tweak_action_is_skipped_without_its_key() {
+    let cond = r"Software\WinBlast0Test\Cond";
+    let mut t = tweak("cond_tweak", "V", 1);
+    t.actions.push(TweakAction::RegistryDword {
+        hive: "HKCU".into(),
+        path: cond.into(),
+        name: "C".into(),
+        optimized_value: 1,
+        default_value: 0,
+        only_if_key_exists: true,
+    });
+    let s = SandboxEnv::new();
+    let l = ledger();
+    assert_eq!(apply_tweak_with(&t, &l, &s).unwrap(), 1);
+    assert!(!s.reg_key_exists("HKCU", cond));
+    assert_eq!(scan_single_tweak_with(&s, &t, 26100, "Pro").current_state, TweakState::AlreadyOptimized);
+    s.reg_set_dword("HKCU", cond, "C", 0).unwrap();
+    assert_eq!(scan_single_tweak_with(&s, &t, 26100, "Pro").current_state, TweakState::PartiallyOptimized);
+    assert_eq!(apply_tweak_with(&t, &l, &s).unwrap(), 1);
+    undo_tweak_with(&t.id, &l, &s).unwrap();
+    assert_eq!(s.reg_get_dword("HKCU", cond, "C"), Some(0));
+}
+
+#[test]
+fn missing_service_or_task_is_not_available() {
+    let svc = |v: u32| format!("type = \"service\"\nservice = \"NoSuchSvc\"\nstart = {v}");
+    let def = one(&(head("x", "") + &option("off", &[&svc(4)]) + &option("manual", &[&svc(3)])));
+    let s = SandboxEnv::new();
+    assert_eq!(scan_setting(&def, &s).state, SettingState::NotApplicable(NotApplicable::Missing));
+    assert!(apply_setting(&def, &opt("off"), &ledger(), &s).is_err());
+}
+
+#[test]
+fn build_battery_and_lid_gates() {
+    let s = SandboxEnv::new();
+    let build = s.detect_os().unwrap().build_number;
+    let gated = |extra: &str| {
+        one(&(head("x", extra)
+            + &option("on", &[&dword("V", 1, "")])
+            + &option("off", &[&dword("V", 0, "flags = { absent_ok = true }")])))
+    };
+    let state = |d: &SettingDefinition| scan_setting(d, &s).state;
+    let inside = gated(&format!(
+        "requires = {{ builds = [{{ min = 1, max = 2 }}, {{ min = {build}, max = {build} }}] }}"
+    ));
+    assert_eq!(state(&inside), SettingState::Option("off".into()));
+    // A gap between two ranges is outside.
+    let gap = gated(&format!(
+        "requires = {{ builds = [{{ min = 1, max = {} }}, {{ min = {} }}] }}",
+        build - 1,
+        build + 1
+    ));
+    assert_eq!(state(&gap), SettingState::NotApplicable(NotApplicable::Build));
+    let lid = gated("requires = { lid = true }");
+    let bat = gated("requires = { battery = true }");
+    assert_eq!(state(&lid), SettingState::Option("off".into()));
+    s.state_write().power_caps =
+        Some(winblast0::hardware::power::PowerCapabilities { battery: false, lid: false });
+    assert_eq!(state(&lid), SettingState::NotApplicable(NotApplicable::NoLid));
+    assert_eq!(state(&bat), SettingState::NotApplicable(NotApplicable::NoBattery));
+    // Unknown hardware is reported as unknown, not as absent.
+    s.state_write().power_caps = None;
+    assert!(matches!(state(&bat), SettingState::Unreadable(_)));
+    assert!(apply_setting(&bat, &opt("on"), &ledger(), &s).is_err());
+}
+
+#[test]
+fn policy_and_other_user_block_changes() {
+    let pol = r"Software\Policies\WinBlast0Test";
+    let def = one(&(head("x", &format!("policies = [{{ key = 'HKLM\\{pol}', name = \"P\" }}]"))
+        + &option("on", &[&dword("V", 1, "")])
+        + &option("off", &[&dword("V", 0, "flags = { absent_ok = true }")])));
+    let s = SandboxEnv::new();
+    let l = ledger();
+    assert_eq!(scan_setting(&def, &s).blocked, None);
+    s.reg_set_dword("HKLM", pol, "P", 1).unwrap();
+    assert!(matches!(scan_setting(&def, &s).blocked, Some(Blocked::ManagedByPolicy(p)) if p.ends_with("\\P")));
+    assert!(apply_setting(&def, &opt("on"), &l, &s).is_err());
+    s.reg_delete_value("HKLM", pol, "P").unwrap();
+
+    apply_setting(&def, &opt("on"), &l, &s).unwrap();
+    s.state_write().session_user = Some(false);
+    assert_eq!(scan_setting(&def, &s).blocked, Some(Blocked::OtherUser));
+    assert!(apply_setting(&def, &opt("off"), &l, &s).is_err());
+    assert!(undo_setting(&def, &l, &s).is_err());
+    assert_eq!(s.reg_get_dword("HKCU", KEY, "V"), Some(1));
+    // Unknown is not treated as "another user".
+    s.state_write().session_user = None;
+    undo_setting(&def, &l, &s).unwrap();
+}
+
+#[test]
+fn monitor_settings_touch_only_connected_monitors() {
+    let base = r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MonitorDataStore";
+    let op = |v: u32, f: &str| {
+        format!("type = \"dword\"\nkey = 'HKLM\\{base}\\<MONITOR_DATA_STORE>'\nname = \"Acm\"\nvalue = {v}\n{f}")
+    };
+    let def = one(&(head("x", "")
+        + &option("on", &[&op(1, "")])
+        + &option("off", &[&op(0, "flags = { absent_ok = true }")])));
+    let s = SandboxEnv::new();
+    assert_eq!(scan_setting(&def, &s).state, SettingState::NotApplicable(NotApplicable::Missing));
+    {
+        let mut st = s.state_write();
+        st.monitor_stores = ["SAM79ABHNAL1_00", "DELA0B1X_01", "NOEDID"].map(String::from).to_vec();
+        st.connected_monitors = ["sam79ab", "DELA0B1", "GSM0001"].map(String::from).to_vec();
+    }
+    let at = |m: &str| s.reg_get_dword("HKLM", &format!("{base}\\{m}"), "Acm");
+    let l = ledger();
+    assert_eq!(apply_setting(&def, &opt("on"), &l, &s).unwrap(), 2);
+    assert_eq!(open_rows(&l), 2, "one ledger row per monitor");
+    assert_eq!((at("SAM79ABHNAL1_00"), at("DELA0B1X_01"), at("NOEDID")), (Some(1), Some(1), None));
+    // Monitors that differ are neither on nor off.
+    s.reg_set_dword("HKLM", &format!("{base}\\DELA0B1X_01"), "Acm", 0).unwrap();
+    assert_eq!(scan_setting(&def, &s).state, SettingState::Custom);
+    undo_setting(&def, &l, &s).unwrap();
+    assert_eq!((at("SAM79ABHNAL1_00"), at("DELA0B1X_01")), (None, None));
+}
+
+// ── Failures ────────────────────────────────────────────────────────────────
+
+#[test]
+fn a_value_windows_ignores_is_reported_and_undone() {
+    let def = one(&(head("x", "")
+        + &option("on", &[&dword("First", 1, ""), &dword("V", 1, "")])
+        + &option("off", &[&dword("First", 0, ""), &dword("V", 0, "")])));
+    let s = SandboxEnv::new();
+    s.reg_set_dword("HKCU", KEY, "First", 0).unwrap();
+    s.reg_set_dword("HKCU", KEY, "V", 0).unwrap();
+    s.state_write().ignored_writes.insert(SandboxEnv::reg_key("HKCU", KEY, "V"));
+    let before = snapshot(&s);
+    let l = ledger();
+    let err = apply_setting(&def, &opt("on"), &l, &s).unwrap_err().to_string();
+    assert!(err.contains("did not keep"), "{err}");
+    assert_eq!(snapshot(&s), before);
+    assert_eq!(open_rows(&l), 0);
+}
+
+#[test]
+fn a_failure_halfway_restores_everything() {
+    let bit = "type = \"bit\"\nkey = 'HKCU\\Software\\WinBlast0Test\\Tune'\nname = \"Mask\"\nbyte = 9\nmin_length = 10\nmask = 1\nbits = 1";
+    let nobit = bit.replace("bits = 1", "bits = 0");
+    let def = one(&(head("x", "")
+        + &option("on", &[&dword("V", 1, ""), bit])
+        + &option("off", &[&dword("V", 0, ""), &nobit])));
+    let s = SandboxEnv::new();
+    s.reg_set_dword("HKCU", KEY, "V", 0).unwrap();
+    s.reg_set_binary("HKCU", KEY, "Mask", &[0, 0]).unwrap(); // too short: second step fails
+    let before = snapshot(&s);
+    let l = ledger();
+    assert!(apply_setting(&def, &opt("on"), &l, &s).is_err());
+    assert_eq!(snapshot(&s), before);
+    assert_eq!(open_rows(&l), 0);
+}
+
+#[test]
+fn a_refused_write_leaves_no_undo_row() {
+    let def = simple("x");
+    let s = SandboxEnv::new();
+    let l = ledger();
+    s.state_write().inject_next_error = Some("access denied".into());
+    assert!(apply_setting(&def, &opt("on"), &l, &s).is_err());
+    assert_eq!(open_rows(&l), 0);
+    assert_eq!(scan_setting(&def, &s).state, SettingState::Option("off".into()));
+}
+
+#[test]
+fn wrong_values_are_refused() {
+    let def = simple("x");
+    let s = SandboxEnv::new();
+    let l = ledger();
+    assert!(apply_setting(&def, &opt("nope"), &l, &s).is_err());
+    assert!(apply_setting(&def, &SettingValue::Power { ac: Some(1), dc: None }, &l, &s).is_err());
+    let power = catalog().iter().find(|d| d.kind == Kind::Power).unwrap();
+    s.write_power_setting_index(None, DISPLAY_SUB, DISPLAY_SET, Some(600), Some(300), false).unwrap();
+    assert!(apply_setting(power, &opt("on"), &l, &s).is_err());
+    assert!(apply_setting(power, &SettingValue::Power { ac: None, dc: None }, &l, &s).is_err());
+    assert_eq!(l.get_history().unwrap().len(), 0);
+}
+
+// ── Power ───────────────────────────────────────────────────────────────────
+
+#[test]
+fn power_values_per_side_range_and_plan() {
+    let def = catalog().iter().find(|d| d.id == "power_display_off").unwrap();
+    let s = SandboxEnv::new();
+    let l = ledger();
+    assert_eq!(scan_setting(def, &s).state, SettingState::NotApplicable(NotApplicable::Missing));
+    s.write_power_setting_index(None, DISPLAY_SUB, DISPLAY_SET, Some(600), Some(300), false).unwrap();
+    let before = snapshot(&s);
+    let ac_only = |v| SettingValue::Power { ac: Some(v), dc: None };
+
+    s.state_write().power_ranges.insert(DISPLAY_SET.into(), (0, 18000));
+    assert!(apply_setting(def, &ac_only(18001), &l, &s).is_err(), "limits are never widened");
+    assert_eq!(snapshot(&s), before);
+
+    apply_setting(def, &ac_only(900), &l, &s).unwrap();
+    assert_eq!(scan_setting(def, &s).state, SettingState::Power { ac: Some(900), dc: Some(300) });
+
+    // A side that cannot be read is not shown as the other side and cannot be changed.
+    s.state_write().power_unreadable.insert(DISPLAY_SET.into(), (false, true));
+    assert_eq!(scan_setting(def, &s).state, SettingState::Power { ac: Some(900), dc: None });
+    assert!(apply_setting(def, &SettingValue::Power { ac: None, dc: Some(60) }, &l, &s).is_err());
+    s.state_write().power_unreadable.clear();
+
+    // Undo goes to the plan that was changed, even if another plan is active now.
+    s.set_active_power_scheme("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c").unwrap();
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(s.read_power_setting_index(Some(BALANCED), DISPLAY_SUB, DISPLAY_SET).unwrap(), (600, 300));
+}
+
+// ── Shared values ───────────────────────────────────────────────────────────
+
+#[test]
+fn undo_refuses_to_destroy_a_newer_change_of_another_owner() {
+    let s = SandboxEnv::new();
+    let l = ledger();
+    let t = tweak("a_tweak", "V", 1);
+    let def = simple("x");
+
+    apply_tweak_with(&t, &l, &s).unwrap(); // absent -> 1
+    apply_setting(&def, &opt("off"), &l, &s).unwrap(); // 1 -> 0
+    let err = undo_tweak_with(&t.id, &l, &s).unwrap_err().to_string();
+    assert!(err.contains("T x") || err.contains('x'), "names the owner: {err}");
+    assert_eq!(s.reg_get_dword("HKCU", KEY, "V"), Some(0), "nothing was undone");
+    let first = l.get_history().unwrap().into_iter().find(|e| e.tweak_id == t.id).unwrap();
+    assert!(rollback_entry_with(&first, &l, &s).is_err(), "single rows are guarded too");
+
+    // In the right order both come off.
+    undo_setting(&def, &l, &s).unwrap();
+    assert_eq!(s.reg_get_dword("HKCU", KEY, "V"), Some(1));
+    undo_tweak_with(&t.id, &l, &s).unwrap();
+    assert_eq!(s.reg_get_dword("HKCU", KEY, "V"), None);
+
+    // The other way round: a tweak on top of a setting.
+    apply_setting(&def, &opt("on"), &l, &s).unwrap();
+    let t2 = tweak("b_tweak", "v", 7); // value names are case-insensitive
+    apply_tweak_with(&t2, &l, &s).unwrap();
+    assert!(undo_setting(&def, &l, &s).is_err());
+    undo_tweak_with(&t2.id, &l, &s).unwrap();
+    undo_setting(&def, &l, &s).unwrap();
+    assert_eq!(s.reg_get_dword("HKCU", KEY, "V"), None);
+}
+
+#[test]
+fn a_refused_undo_changes_nothing_at_all() {
+    let s = SandboxEnv::new();
+    let l = ledger();
+    let mut t = tweak("two", "V", 1);
+    t.actions.extend(tweak("two", "W", 1).actions);
+    apply_tweak_with(&t, &l, &s).unwrap();
+    apply_tweak_with(&tweak("later", "V", 5), &l, &s).unwrap();
+    let before = snapshot(&s);
+    assert!(undo_tweak_with("two", &l, &s).is_err());
+    assert_eq!(snapshot(&s), before, "the unrelated value W must not be undone either");
+}
+
+#[test]
+fn undoing_a_batch_that_shares_a_value_works_in_any_order() {
+    for order in [["one", "two"], ["two", "one"]] {
+        let s = SandboxEnv::new();
+        let l = ledger();
+        s.reg_set_dword("HKCU", KEY, "V", 42).unwrap();
+        for (id, v) in [("one", 1), ("two", 2), ("one", 3)] {
+            apply_tweak_with(&tweak(id, "V", v), &l, &s).unwrap();
+        }
+        let ids: Vec<String> = order.map(String::from).to_vec();
+        assert_eq!(undo_or_reset_tweaks_by_id_with(&ids, &[], &l, &s).unwrap(), 3);
+        assert_eq!(s.reg_get_dword("HKCU", KEY, "V"), Some(42));
+    }
+}
+
+#[test]
+fn different_entries_bits_and_values_do_not_block_each_other() {
+    let entry = |e: &str, v: u8| {
+        format!("type = \"entry\"\nkey = 'HKCU\\{KEY}'\nname = \"Pairs\"\nentry = \"{e}\"\nvalue = \"{v}\"")
+    };
+    let bit = |mask: u8, on: bool| {
+        format!("type = \"bit\"\nkey = 'HKCU\\{KEY}'\nname = \"Mask\"\nbyte = 0\nmin_length = 1\nmask = {mask}\nbits = {}", if on { mask } else { 0 })
+    };
+    let make = |id: &str, e: &str, mask: u8| {
+        one(&(head(id, "")
+            + &option("on", &[&entry(e, 1), &bit(mask, true)])
+            + &option("off", &[&entry(e, 0), &bit(mask, false)])))
+    };
+    let (a, b) = (make("aa", "A", 1), make("bb", "B", 2));
+    let s = SandboxEnv::new();
+    s.reg_set_string("HKCU", KEY, "Pairs", "A=0;B=0;", false, None).unwrap();
+    s.reg_set_binary("HKCU", KEY, "Mask", &[0]).unwrap();
+    let l = ledger();
+    apply_setting(&a, &opt("on"), &l, &s).unwrap();
+    apply_setting(&b, &opt("on"), &l, &s).unwrap();
+    undo_setting(&a, &l, &s).unwrap();
+    assert_eq!(s.reg_get_string("HKCU", KEY, "Pairs", None).unwrap().value, "A=0;B=1;");
+    assert_eq!(s.reg_get_binary("HKCU", KEY, "Mask").unwrap(), vec![2]);
+    // The same entry from another owner does block.
+    let a2 = make("cc", "a", 4);
+    apply_setting(&a, &opt("on"), &l, &s).unwrap();
+    apply_setting(&a2, &opt("off"), &l, &s).unwrap();
+    assert!(undo_setting(&a, &l, &s).is_err());
+}
+
+// ── Sharing ─────────────────────────────────────────────────────────────────
+
+fn sample_values() -> SettingValues {
+    [
+        ("wu_metered_download".to_string(), opt("on")),
+        ("power_display_off".to_string(), SettingValue::Power { ac: Some(900), dc: Some(120) }),
+        ("from_the_future".to_string(), opt("x")),
+        ("wu_bad_option".to_string(), opt("")),
+    ]
+    .into_iter()
+    .collect()
+}
+
+#[test]
+fn preset_packages_carry_settings() {
+    let meta = PresetMetadata {
+        title: "t".into(),
+        author: "a".into(),
+        description: String::new(),
+        created_at: 0,
+        category: PresetCategory::Gaming,
+    };
+    let mut pkg =
+        PresetPackage::new(meta, PresetGuards::default(), vec!["disable_diagtrack".into()], BTreeMap::new())
+            .unwrap();
+    let old = pkg.encode().unwrap();
+    assert!(PresetPackage::decode(&old, SignaturePolicy::AllowUnsigned).unwrap().settings().is_empty());
+    pkg.set_settings(&sample_values()).unwrap();
+    let back = PresetPackage::decode(&pkg.encode().unwrap(), SignaturePolicy::AllowUnsigned).unwrap();
+    assert_eq!(back.settings(), sample_values());
+    assert_eq!(back.tweak_ids, pkg.tweak_ids);
+    // Setting again replaces, not adds.
+    pkg.set_settings(&SettingValues::new()).unwrap();
+    assert!(pkg.settings().is_empty());
+}
+
+#[test]
+fn profiles_carry_settings_and_old_profiles_still_load() {
+    let dir = std::env::temp_dir();
+    let p = dir.join(format!("wintune_{}.wb0", uuid::Uuid::new_v4()));
+    export_profile_with_settings(&p, &["t1".to_string()], &sample_values()).unwrap();
+    let back = import_profile_with_settings(&p).unwrap();
+    assert_eq!(back.settings, sample_values());
+    assert_eq!(import_profile(&p).unwrap(), vec!["t1".to_string()]);
+    std::fs::write(
+        &p,
+        r#"{"name":"n","description":"","created_at":"","winblast_version":"1.7.2","selected_tweak_ids":["t2"]}"#,
+    )
+    .unwrap();
+    let old = import_profile_with_settings(&p).unwrap();
+    assert!(old.settings.is_empty() && old.selected_tweak_ids == ["t2"]);
+    let _ = std::fs::remove_file(&p);
+}
+
+#[test]
+fn importing_lists_unknown_values_and_applies_the_rest() {
+    let (known, unknown) = split_known(catalog(), &sample_values());
+    assert_eq!(known.len(), 2);
+    assert_eq!(unknown.len(), 2);
+    let s = SandboxEnv::new();
+    let l = ledger();
+    // The display setting does not exist in this sandbox: it fails, the other one is applied.
+    let r = apply_imported(catalog(), &sample_values(), &l, &s);
+    assert_eq!(r.applied, ["wu_metered_download"]);
+    assert_eq!(r.failed.len(), 1);
+    assert_eq!(r.unknown, ["from_the_future", "wu_bad_option"]);
+}
+
+#[test]
+fn only_marked_settings_reach_the_setup_file() {
+    let hklm = |v: u32| {
+        format!("type = \"dword\"\nkey = 'HKLM\\SOFTWARE\\WinBlast0Test'\nname = \"SetupV\"\nvalue = {v}")
+    };
+    let make = |safe: bool| {
+        one(&(head("x", &format!("unattend_safe = {safe}"))
+            + &option("on", &[&hklm(1)])
+            + &option("off", &[&hklm(0)])))
+    };
+    let values: SettingValues = [("x".to_string(), opt("on"))].into_iter().collect();
+    assert!(unattend_tweaks(&[make(false)], &values).is_empty());
+    let tweaks = unattend_tweaks(&[make(true)], &values);
+    let refs: Vec<&TweakDefinition> = tweaks.iter().collect();
+    let xml = generate_autounattend_xml(&UnattendOptions::default(), &refs);
+    assert!(xml.contains("SetupV"));
+    // No shipped setting is marked yet.
+    assert!(unattend_tweaks(catalog(), &sample_values()).is_empty());
+}
