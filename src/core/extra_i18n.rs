@@ -64,7 +64,7 @@ pub static EXTRA: &[Entry] = &[
         "Opciones y valores de energía. El modo fácil y «Seleccionar todo» no cambian nada aquí, y cada cambio se puede deshacer.",
         "Варианты и параметры питания. Простой режим и «Выбрать всё» здесь ничего не меняют, а любое изменение можно отменить.",
         "选项与电源数值。简易模式和“全选”不会更改这里的任何内容，每项更改都可以撤销。",
-        "選択肢と電源の値です。かんたんモードや「すべて選択」では変更されず、どの変更も元に戻せます。",
+        "オプションと電源の値です。かんたんモードや「すべて選択」では変更されず、どの変更も元に戻せます。",
     ]),
     ("WtPageUpdate", [
         "Windows Update",
@@ -333,8 +333,8 @@ pub static EXTRA: &[Entry] = &[
         "Modifier « {0} » ?",
         "¿Cambiar «{0}»?",
         "Изменить «{0}»?",
-        "要更改“{0}”吗？",
-        "「{0}」を変更しますか？",
+        "更改“{0}”",
+        "「{0}」を変更します",
     ]),
     ("WtConfirmTo", [
         "New value: {0}",

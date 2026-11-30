@@ -104,6 +104,7 @@ mod tests {
         let mut files = vec![];
         // Tweak explanations (assets/explain) are shown in the Chinese UI as well.
         files.push(root.join("assets/explain/tweaks.json"));
+        files.push(root.join("assets/wintune/i18n.json"));
         for dir in ["src", "ui"] {
             let mut stack = vec![root.join(dir)];
             while let Some(d) = stack.pop() {

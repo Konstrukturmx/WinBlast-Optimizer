@@ -121,6 +121,7 @@ flags = { absent_ok = true }    # also write_only, only_if_key_exists
 ## 6. Phase 3: Windows Update (M)
 
 First (the engine today has risk per setting only):
+- [ ] Rebuild `NotoSansSC-UI.ttf` from the Noto Sans SC source (download needs the user's OK): the subset has only characters the app already used, so most new Chinese and Japanese texts fail the font test. Phase 2 worked around it by rewording; afterwards restore 従量制課金接続 (Windows' own term) in WU-7
 - [ ] `risk` and `warning` per option, with the setting's as the fallback; validation, translations, confirm dialog and row badge use them. Needed by WU-1 (Paused, Disabled), WU-5 (none), GP-4, GP-9: choosing "Normal" must not warn, "Disabled" must
 - [ ] Profile import applies normal values in bulk; each expert or security value goes through its own confirmation or is left for the user. Today one confirmation covers all of them
 

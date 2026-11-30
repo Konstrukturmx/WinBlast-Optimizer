@@ -29,7 +29,7 @@ fonttools varLib.instancer Subset.ttf wght=400:800 [wdth=100] -o Family-UI.ttf
 # then set name IDs 1/2/4/6 to the family above and drop IDs 16/17/21/22
 ```
 
-For Noto Sans SC add the CJK characters found in `src/**/*.rs`, `ui/**/*.slint` and `assets/explain/tweaks.json` (U+2E80-9FFF,
+For Noto Sans SC add the CJK characters found in `src/**/*.rs`, `ui/**/*.slint`, `assets/explain/tweaks.json` and `assets/wintune/i18n.json` (U+2E80-9FFF,
 U+3000-30FF, U+F900-FAFF, U+FF00-FFEF) and U+2460-24FF to the unicodes, then copy the outlines of
 the symbols it lacks from `Inter-UI.ttf` (wght 400, scaled by 1000/2048) into new glyphs.
 
