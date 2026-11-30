@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed: core parking could not be reverted
 - Undo restored values into whichever plan was active later, and a failed read was recorded as "already 100 %", so reverting did nothing. Snapshots now carry the power plan GUID and are taken fail-closed: if the current values cannot be read, nothing is changed.
-- "Restore Stock Parking" writes Windows' own Balanced defaults to the active plan, so cores can rest even on a performance plan, and it is undoable.
+- "Restore Stock Parking" writes Windows' own Balanced factory defaults to the active plan (read from Windows, never invented) and is undoable. On many PCs that default keeps all cores awake on mains power (e.g. 100 % / 10 %); the Cool and Silent modes let idle cores rest.
 - A click during a background refresh is queued instead of ignored; a crashed refresh no longer leaves the buttons locked.
 - The page shows the active power plan and explains why cores can all look awake (performance plan, or Windows only parks when idle).
 

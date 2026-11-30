@@ -723,12 +723,12 @@ default_value = 0
 
 // ── v1.7.2: core parking undo and thermal modes against the real power APIs ──────────────
 
-/// `powercfg /q <scheme> SUB_PROCESSOR <setting>` read back independently of WinBlast0's own
+/// `powercfg /qh <scheme> SUB_PROCESSOR <setting>` (/qh also lists hidden settings) read back independently of WinBlast0's own
 /// reader: (AC, DC) or None if the setting is absent.
 fn powercfg_q(scheme: &str, setting: &str) -> Option<(u32, u32)> {
     let exe = std::path::Path::new(&std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()))
         .join(r"System32\powercfg.exe");
-    let out = Command::new(exe).args(["/q", scheme, "54533251-82be-4824-96c1-47b60b740d00", setting]).output().ok()?;
+    let out = Command::new(exe).args(["/qh", scheme, "54533251-82be-4824-96c1-47b60b740d00", setting]).output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     // Language-independent: every "...: 0x…" line is a hex value; the current AC and DC index
     // are the last two (after the min/max/increment lines).
@@ -782,7 +782,14 @@ fn vm_core_parking_unpark_undo_restore_is_exact() {
     if let Ok(d) = defaults {
         assert_eq!(powercfg_q(&scheme, PARKING_SETTINGS[0]), Some(d), "stock = Balanced defaults");
     }
-    assert!(!b.detect_core_parking().is_fully_unparked, "stock must allow parking");
+    // Windows' own default may itself keep all cores awake on AC (e.g. 100/10); only assert
+    // that parking is allowed when the default allows it.
+    if let Ok((ac, _)) = defaults {
+        let on_ac = b.detect_core_parking().on_ac_power;
+        if ac < 100 || !on_ac {
+            assert!(!b.detect_core_parking().is_fully_unparked, "stock must allow parking");
+        }
+    }
     assert!(rollback_all(&ledger, &b).is_empty());
     assert_eq!(read_set(&scheme, &PARKING_SETTINGS), before, "undo of stock + unpark must be exact");
     drop(ledger);
