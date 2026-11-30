@@ -4,6 +4,12 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+## [Unreleased]
+
+### Fixed
+- `disable_wpbt_execution` wrote the misspelled value `DisableWpbExecution`, so it had no effect. It now writes `DisableWpbtExecution`, the name Windows (smss.exe) reads. PCs where it was applied show it as not applied until it is applied again.
+- `enable_windowed_game_optimizations` replaced the DirectX text setting `DirectXUserGlobalSettings` with a number, which dropped the user's VRR and Auto HDR choices. It now changes only `SwapEffectUpgradeEnable` inside that text; applying it again repairs a value broken by an older version.
+
 ## [v1.7.2] - 2026-11-30
 
 ### Cooling & fan modes (feedback: high fan speed and CPU temperature)

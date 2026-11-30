@@ -324,15 +324,15 @@
     "semantic_hash": ""
   },
   "tests/tweak_sandbox_e2e.rs": {
-    "mtime": 1795610523.5207672,
-    "seen": 1795625156.1509933,
-    "ast_hash": "5b3adb340a2e47d896a72b6342a1a0a1",
+    "mtime": 1796067345.0290966,
+    "seen": 1796068877.7898679,
+    "ast_hash": "56d40bfae85f5b440243475e17b98310",
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796061361.5571146,
-    "seen": 1796063028.9409897,
-    "ast_hash": "bd2e88f26d7949e7c12b7f1589cac1ab",
+    "mtime": 1796067345.1005027,
+    "seen": 1796068877.7898896,
+    "ast_hash": "89722e962f814f0893a227cd43eb888e",
     "semantic_hash": ""
   },
   "DEVELOPMENT.md": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796061361.9796538,
-    "seen": 1796063028.9409926,
-    "ast_hash": "fcc84b333a09fb951e73c884f9f428d7",
+    "mtime": 1796063969.7665975,
+    "seen": 1796068877.7898924,
+    "ast_hash": "59ae1d28aab4468455a0f82face123b1",
     "semantic_hash": ""
   },
   "src/graph/astar.rs": {
@@ -1239,6 +1239,18 @@
     "mtime": 1796055881.768243,
     "seen": 1796057275.5420346,
     "ast_hash": "1aaf51ea2c05db91099bf53f4ca9b721",
+    "semantic_hash": ""
+  },
+  "docs/winhance-gap-list.md": {
+    "mtime": 1796067394.1826832,
+    "seen": 1796068877.789902,
+    "ast_hash": "184024c6ebaa0989658b4ce9431307df",
+    "semantic_hash": ""
+  },
+  "docs/winhance-parity-plan.md": {
+    "mtime": 1796067781.6192727,
+    "seen": 1796068877.7899036,
+    "ast_hash": "5ce2b57ef1d69edae1587c3c0e53f57d",
     "semantic_hash": ""
   }
 }

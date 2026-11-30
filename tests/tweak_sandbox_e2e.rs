@@ -4975,3 +4975,72 @@ fn a7_ledger_migration_and_foreign_schema() {
     assert!(StateLedger::new(&foreign).is_err(), "foreign ledger layout must be refused");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Windows (smss.exe) reads `DisableWpbtExecution`; v1.7.2 and older wrote a misspelled name.
+#[test]
+fn wpbt_tweak_writes_the_value_windows_reads() {
+    let tweaks = load_embedded_rules();
+    let tweak = tweaks
+        .iter()
+        .find(|t| t.id == "disable_wpbt_execution")
+        .unwrap();
+    let path = r"SYSTEM\CurrentControlSet\Control\Session Manager";
+    let sbx = SandboxEnv::new();
+    let ledger = StateLedger::in_memory().unwrap();
+
+    apply_tweak_with(tweak, &ledger, &sbx).unwrap();
+    assert_eq!(sbx.reg_get_dword("HKLM", path, "DisableWpbtExecution"), Some(1));
+    assert_eq!(sbx.reg_get_dword("HKLM", path, "DisableWpbExecution"), None);
+
+    for e in ledger.get_history().unwrap() {
+        rollback_entry_with(&e, &ledger, &sbx).unwrap();
+    }
+    assert_eq!(sbx.reg_get_dword("HKLM", path, "DisableWpbtExecution"), None);
+}
+
+/// `DirectXUserGlobalSettings` is text shared by VRR, Auto HDR and flip-model; the tweak must
+/// touch only its own entry, and repair the DWORD that v1.7.2 and older left behind.
+#[test]
+fn windowed_games_tweak_keeps_other_directx_settings() {
+    let tweaks = load_embedded_rules();
+    let tweak = tweaks
+        .iter()
+        .find(|t| t.id == "enable_windowed_game_optimizations")
+        .unwrap();
+    let path = r"Software\Microsoft\DirectX\UserGpuPreferences";
+    let name = "DirectXUserGlobalSettings";
+    let original = "AutoHDREnable=1;VRROptimizeEnable=1;SwapEffectUpgradeEnable=0;";
+    let read = |sbx: &SandboxEnv| {
+        sbx.reg_get_string("HKCU", path, name, None)
+            .map(|s| s.value)
+    };
+
+    let sbx = SandboxEnv::new();
+    let ledger = StateLedger::in_memory().unwrap();
+    sbx.reg_set_string("HKCU", path, name, original, false, None)
+        .unwrap();
+    apply_tweak_with(tweak, &ledger, &sbx).unwrap();
+    assert_eq!(
+        read(&sbx).as_deref(),
+        Some("AutoHDREnable=1;VRROptimizeEnable=1;SwapEffectUpgradeEnable=1;")
+    );
+    assert_eq!(
+        scan_single_tweak_with(&sbx, tweak, 26100, "Pro").current_state,
+        TweakState::AlreadyOptimized
+    );
+    for e in ledger.get_history().unwrap() {
+        rollback_entry_with(&e, &ledger, &sbx).unwrap();
+    }
+    assert_eq!(read(&sbx).as_deref(), Some(original));
+
+    // A DWORD left by an older version is not mistaken for "applied" and is replaced by text.
+    let sbx = SandboxEnv::new();
+    let ledger = StateLedger::in_memory().unwrap();
+    sbx.reg_set_dword("HKCU", path, name, 1).unwrap();
+    assert_eq!(
+        scan_single_tweak_with(&sbx, tweak, 26100, "Pro").current_state,
+        TweakState::NotOptimized
+    );
+    apply_tweak_with(tweak, &ledger, &sbx).unwrap();
+    assert_eq!(read(&sbx).as_deref(), Some("SwapEffectUpgradeEnable=1;"));
+}

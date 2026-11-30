@@ -303,9 +303,13 @@ reversibility = "Instant"
 broken_features = []
 
 [[tweaks.actions]]
-type = "RegistryDword"
+type = "CompositeStringKey"
 hive = "HKCU"
 path = "Software\\Microsoft\\DirectX\\UserGpuPreferences"
 name = "DirectXUserGlobalSettings"
-optimized_value = 1
-default_value = 0
+entry_key = "SwapEffectUpgradeEnable"
+optimized_entry_value = "1"
+default_entry_value = "0"
+pair_separator = ";"
+kv_separator = "="
+trailing_separator = true

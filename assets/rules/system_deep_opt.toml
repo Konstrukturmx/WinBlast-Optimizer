@@ -962,7 +962,7 @@ broken_features = []
 type = "RegistryDword"
 hive = "HKLM"
 path = "SYSTEM\\CurrentControlSet\\Control\\Session Manager"
-name = "DisableWpbExecution"
+name = "DisableWpbtExecution"
 optimized_value = 1
 default_value = 0
 
