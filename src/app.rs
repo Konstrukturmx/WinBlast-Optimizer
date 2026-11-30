@@ -385,6 +385,53 @@ pub struct BeforeAfterImpact {
     pub tweaks_gained: usize,
 }
 
+/// Core parking action requested from the UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParkingAction {
+    UnparkAll,
+    RestoreStock,
+}
+
+/// Capture the exact current thresholds (fail-closed), record them in the ledger, then change.
+/// Never records an invented "previous" value, so Undo always restores what was really there.
+pub(crate) fn run_parking_action(
+    backend: &dyn SystemBackend,
+    ledger_path: &std::path::Path,
+    action: ParkingAction,
+) -> std::result::Result<String, String> {
+    let (tweak_id, new_value, ok_msg, err_prefix) = match action {
+        ParkingAction::UnparkAll => (
+            "cpu_unpark_all",
+            "unparked",
+            "All CPU cores successfully unparked.",
+            "Failed to unpark cores",
+        ),
+        ParkingAction::RestoreStock => (
+            "cpu_parking_stock",
+            "parked",
+            "Stock core parking thresholds restored.",
+            "Failed to restore core parking",
+        ),
+    };
+    let prev = backend.capture_parking_snapshot().map_err(|e| {
+        format!("{err_prefix}: the current settings could not be read, so nothing was changed ({e})")
+    })?;
+    let ledger = StateLedger::new(ledger_path).ok();
+    crate::executor::engine::record_then_change(
+        ledger.as_ref(),
+        tweak_id,
+        "CoreParking:AllLogicalCores",
+        &prev.serialize(),
+        new_value,
+        || match action {
+            ParkingAction::UnparkAll => backend.unpark_all_cores(),
+            ParkingAction::RestoreStock => backend.restore_stock_parking(),
+        },
+    )
+    .map(|_| ok_msg.to_string())
+    .map_err(|e| format!("{err_prefix}: {e}"))
+}
+
 /// Post-rollback platform snapshot gathered off the UI thread.
 #[derive(Debug, Clone)]
 pub struct RollbackRefreshData {
@@ -444,6 +491,8 @@ pub enum WorkerEvent {
     LatencyBenchmarkCompleted(LatencyBenchmarkSnapshot),
     LatencyBenchmarkFailed(String),
     CoreParkingUpdated(CoreParkingState),
+    /// A refresh worker died; clears the in-flight flag so parking buttons never stay locked.
+    CoreParkingRefreshFailed(String),
     CoreParkingActionCompleted {
         state: Option<CoreParkingState>,
         msg: Result<String, String>,
@@ -679,6 +728,10 @@ pub struct AppState {
     pub mpo_inflight: bool,
     pub gpu_msi_inflight: HashSet<String>,
     pub core_parking_inflight: bool,
+    /// An unpark/restore worker is running (refreshes alone do not lock the buttons).
+    pub core_parking_action_inflight: bool,
+    /// Parking action clicked while a refresh was running; started when it finishes.
+    pub pending_parking_action: Option<ParkingAction>,
     pub power_scheme_inflight: bool,
     pub hibernation_inflight: bool,
     pub usb_power_inflight: bool,
@@ -970,6 +1023,8 @@ impl AppState {
             mpo_inflight: false,
             gpu_msi_inflight: HashSet::new(),
             core_parking_inflight: false,
+            core_parking_action_inflight: false,
+            pending_parking_action: None,
             power_scheme_inflight: false,
             hibernation_inflight: false,
             usb_power_inflight: false,
@@ -1667,9 +1722,16 @@ impl AppState {
                 self.core_parking_inflight = false;
                 self.core_parking = state;
                 self.refresh_ledger();
+                self.run_pending_parking_action();
+            }
+            WorkerEvent::CoreParkingRefreshFailed(err) => {
+                self.core_parking_inflight = false;
+                tracing::warn!("{err}");
+                self.run_pending_parking_action();
             }
             WorkerEvent::CoreParkingActionCompleted { state, msg } => {
                 self.core_parking_inflight = false;
+                self.core_parking_action_inflight = false;
                 if let Some(st) = state {
                     self.core_parking = st;
                 }
@@ -2326,6 +2388,11 @@ impl AppState {
     /// Retrieve localized text string without allocation.
     pub fn tr(&self, key: TextKey) -> &'static str {
         I18n::get(self.language, key)
+    }
+
+    /// Localized keyed string (v1.7.2 catalog) with `{0}`… placeholders filled.
+    pub fn tr_x(&self, key: &str, args: &[&str]) -> String {
+        crate::core::extra_i18n::trf(self.language, key, args)
     }
 
     /// Retrieve localized view-specific text string without allocation.
@@ -2999,7 +3066,7 @@ impl AppState {
         spawn_guarded_worker(
             self.tx_events.clone(),
             self.waker.clone(),
-            |msg| WorkerEvent::StatusUpdate(format!("Core parking refresh panic: {}", msg)),
+            |msg| WorkerEvent::CoreParkingRefreshFailed(format!("Core parking refresh panic: {}", msg)),
             move |tx| {
                 let state = backend.detect_core_parking_sampled();
                 let _ = tx.send(WorkerEvent::CoreParkingUpdated(state));
@@ -3007,159 +3074,61 @@ impl AppState {
         );
     }
 
-    /// Unpark all CPU logical cores via stealth powercfg command + record in changelog ledger.
+    /// Unpark all CPU logical cores (100% min/max on the active plan) and record the exact
+    /// previous thresholds (with the plan GUID) in the change ledger.
     pub fn unpark_all_cores(&mut self) {
-        if self.core_parking_inflight || self.is_rolling_back {
+        self.start_parking_action(ParkingAction::UnparkAll);
+    }
+
+    /// Let Windows park idle cores again (Windows' default thresholds) and record the change.
+    pub fn restore_stock_parking(&mut self) {
+        self.start_parking_action(ParkingAction::RestoreStock);
+    }
+
+    /// Run a core parking action. A click that lands while a background refresh is running is
+    /// queued and started when the refresh finishes, instead of being silently dropped.
+    pub fn start_parking_action(&mut self, action: ParkingAction) {
+        if self.is_rolling_back || self.core_parking_action_inflight {
             return;
         }
+        self.set_status_spec(match action {
+            ParkingAction::UnparkAll => StatusMessageSpec::CoreParkingUnparking,
+            ParkingAction::RestoreStock => StatusMessageSpec::CoreParkingRestoring,
+        });
+        if self.core_parking_inflight {
+            self.pending_parking_action = Some(action);
+            return;
+        }
+        self.pending_parking_action = None;
         self.core_parking_inflight = true;
-        self.set_status_spec(StatusMessageSpec::CoreParkingUnparking);
+        self.core_parking_action_inflight = true;
         let backend = Arc::clone(&self.backend);
         let ledger_path = self.ledger_path.clone();
+        let restoring = action == ParkingAction::RestoreStock;
         spawn_guarded_worker(
             self.tx_events.clone(),
             self.waker.clone(),
-            |msg| WorkerEvent::CoreParkingActionCompleted {
+            move |msg| WorkerEvent::CoreParkingActionCompleted {
                 state: None,
-                msg: Err(format!("Failed to unpark cores (worker panic): {}", msg)),
+                msg: Err(if restoring {
+                    format!("Failed to restore core parking (worker panic): {}", msg)
+                } else {
+                    format!("Failed to unpark cores (worker panic): {}", msg)
+                }),
             },
             move |tx| {
-                let prev_snap = {
-                    let (min_ac, min_dc) = backend
-                        .read_power_setting_index(
-                            None,
-                            crate::hardware::parking::SUB_PROCESSOR,
-                            crate::hardware::parking::CPMINCORES,
-                        )
-                        .unwrap_or((100, 100));
-                    let (max_ac, max_dc) = backend
-                        .read_power_setting_index(
-                            None,
-                            crate::hardware::parking::SUB_PROCESSOR,
-                            crate::hardware::parking::CPMAXCORES,
-                        )
-                        .unwrap_or((100, 100));
-                    let min1 = backend
-                        .read_power_setting_index(
-                            None,
-                            crate::hardware::parking::SUB_PROCESSOR,
-                            crate::hardware::parking::CPMINCORES1,
-                        )
-                        .ok();
-                    let max1 = backend
-                        .read_power_setting_index(
-                            None,
-                            crate::hardware::parking::SUB_PROCESSOR,
-                            crate::hardware::parking::CPMAXCORES1,
-                        )
-                        .ok();
-                    crate::hardware::parking::ParkingSnapshot {
-                        min_ac,
-                        min_dc,
-                        max_ac,
-                        max_dc,
-                        min1,
-                        max1,
-                    }
-                };
-                let (state, msg) = match crate::executor::engine::record_then_change(
-                    StateLedger::new(&ledger_path).ok().as_ref(),
-                    "cpu_unpark_all",
-                    "CoreParking:AllLogicalCores",
-                    &prev_snap.serialize(),
-                    "unparked",
-                    || backend.unpark_all_cores(),
-                ) {
-                    Ok(()) => {
-                        (
-                            Some(backend.detect_core_parking_sampled()),
-                            Ok("All CPU cores successfully unparked.".to_string()),
-                        )
-                    }
-                    Err(e) => (None, Err(format!("Failed to unpark cores: {}", e))),
-                };
-                let _ = tx.send(WorkerEvent::CoreParkingActionCompleted { state, msg });
+                let result = run_parking_action(backend.as_ref(), &ledger_path, action);
+                let state = result.as_ref().ok().map(|_| backend.detect_core_parking_sampled());
+                let _ = tx.send(WorkerEvent::CoreParkingActionCompleted { state, msg: result });
             },
         );
     }
 
-    /// Restore stock Windows core parking thresholds + record in changelog ledger.
-    pub fn restore_stock_parking(&mut self) {
-        if self.core_parking_inflight || self.is_rolling_back {
-            return;
+    /// Start the parking action queued while a refresh was in flight, if any.
+    fn run_pending_parking_action(&mut self) {
+        if let Some(action) = self.pending_parking_action.take() {
+            self.start_parking_action(action);
         }
-        self.core_parking_inflight = true;
-        self.set_status_spec(StatusMessageSpec::CoreParkingRestoring);
-        let backend = Arc::clone(&self.backend);
-        let ledger_path = self.ledger_path.clone();
-        spawn_guarded_worker(
-            self.tx_events.clone(),
-            self.waker.clone(),
-            |msg| WorkerEvent::CoreParkingActionCompleted {
-                state: None,
-                msg: Err(format!(
-                    "Failed to restore core parking (worker panic): {}",
-                    msg
-                )),
-            },
-            move |tx| {
-                let prev_snap = {
-                    let (min_ac, min_dc) = backend
-                        .read_power_setting_index(
-                            None,
-                            crate::hardware::parking::SUB_PROCESSOR,
-                            crate::hardware::parking::CPMINCORES,
-                        )
-                        .unwrap_or((100, 100));
-                    let (max_ac, max_dc) = backend
-                        .read_power_setting_index(
-                            None,
-                            crate::hardware::parking::SUB_PROCESSOR,
-                            crate::hardware::parking::CPMAXCORES,
-                        )
-                        .unwrap_or((100, 100));
-                    let min1 = backend
-                        .read_power_setting_index(
-                            None,
-                            crate::hardware::parking::SUB_PROCESSOR,
-                            crate::hardware::parking::CPMINCORES1,
-                        )
-                        .ok();
-                    let max1 = backend
-                        .read_power_setting_index(
-                            None,
-                            crate::hardware::parking::SUB_PROCESSOR,
-                            crate::hardware::parking::CPMAXCORES1,
-                        )
-                        .ok();
-                    crate::hardware::parking::ParkingSnapshot {
-                        min_ac,
-                        min_dc,
-                        max_ac,
-                        max_dc,
-                        min1,
-                        max1,
-                    }
-                };
-                let (state, msg) = match crate::executor::engine::record_then_change(
-                    StateLedger::new(&ledger_path).ok().as_ref(),
-                    "cpu_parking_stock",
-                    "CoreParking:AllLogicalCores",
-                    &prev_snap.serialize(),
-                    "parked",
-                    || backend.restore_stock_parking(),
-                ) {
-                    Ok(()) => {
-                        (
-                            Some(backend.detect_core_parking_sampled()),
-                            Ok("Stock core parking thresholds restored.".to_string()),
-                        )
-                    }
-                    Err(e) => (None, Err(format!("Failed to restore core parking: {}", e))),
-                };
-                let _ = tx.send(WorkerEvent::CoreParkingActionCompleted { state, msg });
-            },
-        );
     }
 
     /// Start a full system and network latency benchmark asynchronously.

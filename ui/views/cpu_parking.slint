@@ -67,6 +67,14 @@ export component CpuParkingView inherits Rectangle {
                     StatCell { label: Tr.s("ActiveUnparked"); value: ParkingStore.unparked; tone: Theme.success; }
                     StatCell { label: Tr.s("ParkedSleeping"); value: ParkingStore.parked; tone: ParkingStore.parked > 0 ? Theme.warning : Theme.text-muted; }
                     StatCell { label: Tr.s("MinCoresAcDc"); value: ParkingStore.min-ac-dc; }
+                    if ParkingStore.plan != "" : StatCell { label: Tr.s("ParkingPlanLabel"); value: ParkingStore.plan; }
+                }
+            }
+
+            if ParkingStore.hint != "" : WbPanel {
+                VerticalLayout {
+                    padding: Scale.px(12px);
+                    Text { text: ParkingStore.hint; font-size: Scale.font-sm; color: Theme.text-secondary; wrap: word-wrap; }
                 }
             }
 

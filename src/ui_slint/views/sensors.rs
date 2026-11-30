@@ -48,19 +48,11 @@ impl SensorsView {
         let p = window.global::<ParkingStore>();
         let c = ctx.clone();
         p.on_unpark_all(move || {
-            c.act(|s| {
-                if !s.core_parking_inflight && !s.is_rolling_back {
-                    s.unpark_all_cores();
-                }
-            });
+            c.act(|s| s.unpark_all_cores());
         });
         let c = ctx.clone();
         p.on_restore_stock(move || {
-            c.act(|s| {
-                if !s.core_parking_inflight && !s.is_rolling_back {
-                    s.restore_stock_parking();
-                }
-            });
+            c.act(|s| s.restore_stock_parking());
         });
         let c = ctx.clone();
         p.on_refresh(move || {
@@ -89,7 +81,25 @@ impl SensorsView {
         st.set_unparked(cp.unparked_count as i32);
         st.set_parked(cp.parked_count as i32);
         st.set_min_ac_dc(format!("{}% / {}%", cp.min_cores_ac_pct, cp.min_cores_dc_pct).into());
-        st.set_inflight(s.core_parking_inflight);
+        let plan = s
+            .power_schemes
+            .iter()
+            .find(|p| p.is_active)
+            .map(|p| p.friendly_name.clone())
+            .unwrap_or_default();
+        st.set_plan(plan.clone().into());
+        let min_now = if cp.on_ac_power { cp.min_cores_ac_pct } else { cp.min_cores_dc_pct };
+        let hint = if cp.total_cores == 0 {
+            String::new()
+        } else if cp.is_fully_unparked {
+            s.tr_x("ParkingHintAllAwake", &[if plan.is_empty() { "?" } else { plan.as_str() }])
+        } else if cp.parked_count == 0 {
+            s.tr_x("ParkingHintAllowed", &[&min_now.to_string()])
+        } else {
+            String::new()
+        };
+        st.set_hint(hint.into());
+        st.set_inflight(s.core_parking_action_inflight || s.pending_parking_action.is_some());
         st.set_rolling_back(s.is_rolling_back);
         sync_vec(
             &self.cores,

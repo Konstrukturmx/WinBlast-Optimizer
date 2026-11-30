@@ -2486,6 +2486,7 @@ mod tests {
 
         // 1. Exact ParkingSnapshot JSON rollback
         let orig_snap = crate::hardware::parking::ParkingSnapshot {
+            scheme: None,
             min_ac: 0,
             min_dc: 100,
             max_ac: 75,

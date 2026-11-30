@@ -7,6 +7,7 @@ pub mod commands;
 pub mod elevation;
 pub mod error;
 pub mod events;
+pub mod extra_i18n;
 pub mod generational_cache;
 pub mod i18n;
 pub mod os_detect;

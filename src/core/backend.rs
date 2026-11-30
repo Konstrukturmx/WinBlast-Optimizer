@@ -260,9 +260,18 @@ pub trait SystemBackend: Send + Sync + 'static {
     }
     fn unpark_all_cores(&self) -> Result<()>;
     fn restore_stock_parking(&self) -> Result<()>;
+    /// Exact pre-change parking thresholds of the active plan (with its GUID); fails closed.
+    fn capture_parking_snapshot(&self) -> Result<parking::ParkingSnapshot> {
+        let scheme = self.get_active_power_scheme()?;
+        let read_scheme = scheme.clone();
+        parking::capture_parking_snapshot_with(Some(scheme), |guid| {
+            self.read_power_setting_index(Some(&read_scheme), parking::SUB_PROCESSOR, guid)
+        })
+    }
     fn apply_parking_snapshot(&self, snap: &parking::ParkingSnapshot) -> Result<()> {
+        let scheme = snap.scheme.as_deref();
         self.write_power_setting_index(
-            None,
+            scheme,
             parking::SUB_PROCESSOR,
             parking::CPMINCORES,
             Some(snap.min_ac),
@@ -270,7 +279,7 @@ pub trait SystemBackend: Send + Sync + 'static {
             false,
         )?;
         self.write_power_setting_index(
-            None,
+            scheme,
             parking::SUB_PROCESSOR,
             parking::CPMAXCORES,
             Some(snap.max_ac),
@@ -283,7 +292,7 @@ pub trait SystemBackend: Send + Sync + 'static {
         ] {
             if let Some((ac, dc)) = val_opt {
                 if let Err(err) = self.write_power_setting_index(
-                    None,
+                    scheme,
                     parking::SUB_PROCESSOR,
                     guid,
                     Some(ac),
@@ -852,6 +861,10 @@ impl SystemBackend for RealBackend {
 
     fn restore_stock_parking(&self) -> Result<()> {
         parking::restore_stock_parking()
+    }
+
+    fn capture_parking_snapshot(&self) -> Result<parking::ParkingSnapshot> {
+        parking::capture_parking_snapshot()
     }
 
     fn apply_parking_snapshot(&self, snap: &parking::ParkingSnapshot) -> Result<()> {
@@ -2716,6 +2729,7 @@ impl SystemBackend for SandboxEnv {
             )
         {
             let snap = parking::ParkingSnapshot {
+                scheme: None,
                 min_ac: st
                     .power_settings
                     .get(&(scheme.clone(), sub.clone(), parking::CPMINCORES.to_string()))
@@ -3049,6 +3063,7 @@ impl SystemBackend for SandboxEnv {
         self.take_injected_error()?;
         let mut st = self.state_write();
         let snap = parking::ParkingSnapshot {
+            scheme: None,
             min_ac: 100,
             min_dc: 100,
             max_ac: 100,
@@ -3064,14 +3079,8 @@ impl SystemBackend for SandboxEnv {
     fn restore_stock_parking(&self) -> Result<()> {
         self.take_injected_error()?;
         let mut st = self.state_write();
-        let snap = parking::ParkingSnapshot {
-            min_ac: 10,
-            min_dc: 5,
-            max_ac: 100,
-            max_dc: 100,
-            min1: Some((10, 5)),
-            max1: Some((100, 100)),
-        };
+        // The sandbox has no factory-default table, so this exercises the documented fallback.
+        let snap = parking::stock_parking_snapshot_with(None, |_| None);
         Self::sync_parking_in_state(&mut st, &snap);
         st.ops.push(SandboxOp::RestoreParking);
         Ok(())
@@ -3080,7 +3089,24 @@ impl SystemBackend for SandboxEnv {
     fn apply_parking_snapshot(&self, snap: &parking::ParkingSnapshot) -> Result<()> {
         self.take_injected_error()?;
         let mut st = self.state_write();
-        Self::sync_parking_in_state(&mut st, snap);
+        let target = snap.scheme.as_deref().map(power::normalize_guid_str);
+        match target {
+            Some(scheme) if scheme != st.active_power_scheme => {
+                // Snapshot belongs to a plan that is no longer active: restore into that plan only.
+                let sub = parking::SUB_PROCESSOR.to_string();
+                let mut put = |set: &str, v: Option<(u32, u32)>| {
+                    if let Some(v) = v {
+                        st.power_settings
+                            .insert((scheme.clone(), sub.clone(), set.to_string()), v);
+                    }
+                };
+                put(parking::CPMINCORES, Some((snap.min_ac, snap.min_dc)));
+                put(parking::CPMAXCORES, Some((snap.max_ac, snap.max_dc)));
+                put(parking::CPMINCORES1, snap.min1);
+                put(parking::CPMAXCORES1, snap.max1);
+            }
+            _ => Self::sync_parking_in_state(&mut st, snap),
+        }
         Ok(())
     }
 
@@ -3584,5 +3610,143 @@ mod tests {
                 .unwrap(),
             (100, 100)
         );
+    }
+
+    use crate::backup::state_ledger::StateLedger;
+
+    fn temp_ledger(tag: &str) -> std::path::PathBuf {
+        let p = std::env::temp_dir().join(format!(
+            "wb_parking_{tag}_{}_{}.db",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_file(&p);
+        p
+    }
+
+    /// Unpark → Undo must restore the exact previous thresholds even after the active plan
+    /// changed in between, and must write them into the plan they came from.
+    #[test]
+    fn test_parking_undo_is_pinned_to_original_plan() {
+        let sbx = SandboxEnv::new();
+        let plan_a = sbx.get_active_power_scheme().unwrap();
+        sbx.apply_parking_snapshot(&parking::ParkingSnapshot {
+            scheme: None,
+            min_ac: 5,
+            min_dc: 5,
+            max_ac: 100,
+            max_dc: 100,
+            min1: Some((5, 5)),
+            max1: Some((100, 100)),
+        })
+        .unwrap();
+        let path = temp_ledger("pinned");
+        crate::app::run_parking_action(&sbx, &path, crate::app::ParkingAction::UnparkAll).unwrap();
+        assert!(sbx.detect_core_parking().is_fully_unparked);
+
+        let ledger = StateLedger::new(&path).unwrap();
+        let entry = ledger
+            .get_history()
+            .unwrap()
+            .into_iter()
+            .find(|e| e.tweak_id == "cpu_unpark_all")
+            .expect("unpark must be recorded");
+        let snap = parking::ParkingSnapshot::deserialize(&entry.original_value).unwrap();
+        assert_eq!(snap.scheme.as_deref(), Some(plan_a.as_str()));
+        assert_eq!((snap.min_ac, snap.min_dc), (5, 5));
+
+        // Same plan: Undo brings parking back.
+        crate::executor::engine::rollback_entry_with(&entry, &ledger, &sbx).unwrap();
+        let cp = sbx.detect_core_parking();
+        assert!(!cp.is_fully_unparked, "Undo of unpark must allow parking again");
+        assert_eq!(cp.min_cores_ac_pct, 5);
+
+        // Unpark again, switch plans, then Undo: plan A gets its values back, plan B untouched.
+        crate::app::run_parking_action(&sbx, &path, crate::app::ParkingAction::UnparkAll).unwrap();
+        let entry2 = ledger
+            .get_history()
+            .unwrap()
+            .into_iter()
+            .filter(|e| e.tweak_id == "cpu_unpark_all" && !e.rolled_back)
+            .max_by_key(|e| e.id)
+            .unwrap();
+        let plan_b = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
+        sbx.state_write().active_power_scheme = plan_b.to_string();
+        sbx.write_power_setting_index(None, parking::SUB_PROCESSOR, parking::CPMINCORES, Some(100), Some(100), false)
+            .unwrap();
+        crate::executor::engine::rollback_entry_with(&entry2, &ledger, &sbx).unwrap();
+        assert_eq!(
+            sbx.read_power_setting_index(Some(&plan_a), parking::SUB_PROCESSOR, parking::CPMINCORES)
+                .unwrap(),
+            (5, 5)
+        );
+        assert_eq!(
+            sbx.read_power_setting_index(Some(plan_b), parking::SUB_PROCESSOR, parking::CPMINCORES)
+                .unwrap(),
+            (100, 100)
+        );
+        drop(ledger);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// If the current thresholds cannot be read, nothing is changed and nothing is recorded.
+    #[test]
+    fn test_parking_action_fails_closed_when_unreadable() {
+        let sbx = SandboxEnv::new();
+        {
+            let mut st = sbx.state_write();
+            let scheme = st.active_power_scheme.clone();
+            st.power_settings.remove(&(
+                scheme,
+                parking::SUB_PROCESSOR.to_string(),
+                parking::CPMINCORES.to_string(),
+            ));
+        }
+        let before = sbx.detect_core_parking().is_fully_unparked;
+        let path = temp_ledger("closed");
+        let err = crate::app::run_parking_action(&sbx, &path, crate::app::ParkingAction::UnparkAll)
+            .unwrap_err();
+        assert!(err.contains("nothing was changed"), "{err}");
+        assert_eq!(sbx.detect_core_parking().is_fully_unparked, before);
+        let ledger = StateLedger::new(&path).unwrap();
+        assert!(ledger.get_history().unwrap().is_empty());
+        drop(ledger);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// Restore-stock on an "all awake" plan must actually allow parking again, and is undoable.
+    #[test]
+    fn test_restore_stock_allows_parking_and_is_undoable() {
+        let sbx = SandboxEnv::new();
+        sbx.unpark_all_cores().unwrap();
+        let path = temp_ledger("stock");
+        let msg = crate::app::run_parking_action(&sbx, &path, crate::app::ParkingAction::RestoreStock)
+            .unwrap();
+        assert!(msg.contains("restored"));
+        assert!(!sbx.detect_core_parking().is_fully_unparked);
+        let ledger = StateLedger::new(&path).unwrap();
+        let e = ledger.get_history().unwrap().into_iter().next().unwrap();
+        crate::executor::engine::rollback_entry_with(&e, &ledger, &sbx).unwrap();
+        assert!(sbx.detect_core_parking().is_fully_unparked);
+        drop(ledger);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_parking_snapshot_legacy_json_and_stock_defaults() {
+        let legacy = r#"{"min_ac":10,"min_dc":5,"max_ac":100,"max_dc":100,"min1":null,"max1":null}"#;
+        let s = parking::ParkingSnapshot::deserialize(legacy).unwrap();
+        assert!(s.scheme.is_none());
+        let from_os = parking::stock_parking_snapshot_with(Some("x".into()), |g| {
+            (g == parking::CPMINCORES).then_some((0, 10))
+        });
+        assert_eq!((from_os.min_ac, from_os.min_dc), (0, 10));
+        assert_eq!(from_os.min1, Some((0, 10)));
+        assert_eq!(from_os.scheme.as_deref(), Some("x"));
+        let bogus = parking::stock_parking_snapshot_with(None, |_| Some((500, 500)));
+        assert_eq!((bogus.min_ac, bogus.min_dc), parking::FALLBACK_STOCK);
     }
 }

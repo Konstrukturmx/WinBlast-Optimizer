@@ -285,6 +285,31 @@ pub fn read_power_setting_index(
     Ok((ac_val, dc_val))
 }
 
+/// Read a setting's factory default AC/DC indices for a scheme (`PowerReadAC/DCDefaultIndex`).
+/// Both must succeed: a default is never invented.
+pub fn read_power_setting_default(
+    scheme_guid: &str,
+    subgroup_guid: &str,
+    setting_guid: &str,
+) -> Result<(u32, u32)> {
+    let scheme = parse_guid(scheme_guid)?;
+    let subgroup = parse_guid(subgroup_guid)?;
+    let setting = parse_guid(setting_guid)?;
+    let mut ac_val = 0u32;
+    let mut dc_val = 0u32;
+    let ac_rc =
+        unsafe { PowerReadACDefaultIndex(None, &scheme, Some(&subgroup), &setting, &mut ac_val) };
+    if ac_rc != 0 {
+        return Err(map_win32_err("PowerReadACDefaultIndex", WIN32_ERROR(ac_rc)));
+    }
+    let dc_rc =
+        unsafe { PowerReadDCDefaultIndex(None, &scheme, Some(&subgroup), &setting, &mut dc_val) };
+    if dc_rc != 0 {
+        return Err(map_win32_err("PowerReadDCDefaultIndex", WIN32_ERROR(dc_rc)));
+    }
+    Ok((ac_val, dc_val))
+}
+
 /// Write AC and/or DC power setting indices and immediately commit via `PowerSetActiveScheme`
 /// whenever the target scheme is currently active. Optionally clears `ATTRIB_HIDE` (`0x1`).
 /// Automatically unlocks clamped `[ValueMin, ValueMax]` metadata ranges on `ERROR_INVALID_DATA (13)`.

@@ -57,6 +57,10 @@ pub struct CoreParkingState {
 /// for lossless `StateLedger` rollback.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ParkingSnapshot {
+    /// Power scheme GUID the thresholds were read from. Rollback writes back into this scheme
+    /// (not whichever plan happens to be active later). `None` for legacy ledger rows = active plan.
+    #[serde(default)]
+    pub scheme: Option<String>,
     pub min_ac: u32,
     pub min_dc: u32,
     pub max_ac: u32,
@@ -203,28 +207,70 @@ impl CoreParkingState {
     }
 }
 
-/// Capture all active core parking thresholds (`CPMINCORES`, `CPMAXCORES`, and optional Class 1).
-pub fn capture_parking_snapshot() -> ParkingSnapshot {
-    let (min_ac, min_dc) =
-        power::read_power_setting_index(None, SUB_PROCESSOR, CPMINCORES).unwrap_or((100, 10));
-    let (max_ac, max_dc) =
-        power::read_power_setting_index(None, SUB_PROCESSOR, CPMAXCORES).unwrap_or((100, 100));
-    let min1 = power::read_power_setting_index(None, SUB_PROCESSOR, CPMINCORES1).ok();
-    let max1 = power::read_power_setting_index(None, SUB_PROCESSOR, CPMAXCORES1).ok();
-    ParkingSnapshot {
+/// Capture the active scheme's core parking thresholds (`CPMINCORES`, `CPMAXCORES`, optional
+/// Class 1) together with the scheme GUID. Fails closed: if the primary thresholds cannot be read,
+/// no snapshot is produced, so a change is never recorded against an invented "previous" value.
+pub fn capture_parking_snapshot() -> Result<ParkingSnapshot> {
+    let scheme = power::get_active_power_scheme()?;
+    let read_scheme = scheme.clone();
+    capture_parking_snapshot_with(Some(scheme), |guid| {
+        power::read_power_setting_index(Some(&read_scheme), SUB_PROCESSOR, guid)
+    })
+}
+
+/// Backend-agnostic snapshot capture: `read` returns the (AC, DC) index of one parking setting.
+pub fn capture_parking_snapshot_with(
+    scheme: Option<String>,
+    read: impl Fn(&str) -> Result<(u32, u32)>,
+) -> Result<ParkingSnapshot> {
+    let (min_ac, min_dc) = read(CPMINCORES)?;
+    let (max_ac, max_dc) = read(CPMAXCORES)?;
+    Ok(ParkingSnapshot {
+        scheme,
         min_ac,
         min_dc,
         max_ac,
         max_dc,
-        min1,
-        max1,
+        min1: read(CPMINCORES1).ok(),
+        max1: read(CPMAXCORES1).ok(),
+    })
+}
+
+/// Windows Balanced plan GUID (source of the stock parking thresholds).
+pub const BALANCED_SCHEME: &str = "381b4222-f694-41f0-9685-ff5bb260df2e";
+
+/// Fallback stock thresholds used only when Windows' own Balanced defaults cannot be read.
+pub const FALLBACK_STOCK: (u32, u32) = (10, 5);
+
+/// Build the "Windows default parking" snapshot from the Balanced plan's factory defaults
+/// (`read_default` → `PowerReadAC/DCDefaultIndex`), falling back to [`FALLBACK_STOCK`].
+/// Max cores always 100% (Windows never caps max cores by default).
+pub fn stock_parking_snapshot_with(
+    target_scheme: Option<String>,
+    read_default: impl Fn(&str) -> Option<(u32, u32)>,
+) -> ParkingSnapshot {
+    let min = read_default(CPMINCORES)
+        .filter(|(ac, dc)| *ac <= 100 && *dc <= 100)
+        .unwrap_or(FALLBACK_STOCK);
+    let min1 = read_default(CPMINCORES1)
+        .filter(|(ac, dc)| *ac <= 100 && *dc <= 100)
+        .unwrap_or(min);
+    ParkingSnapshot {
+        scheme: target_scheme,
+        min_ac: min.0,
+        min_dc: min.1,
+        max_ac: 100,
+        max_dc: 100,
+        min1: Some(min1),
+        max1: Some((100, 100)),
     }
 }
 
 fn write_parking_thresholds(snap: &ParkingSnapshot, unhide: bool) -> Result<()> {
-    let prev_min = power::read_power_setting_index(None, SUB_PROCESSOR, CPMINCORES).ok();
+    let scheme = snap.scheme.as_deref();
+    let prev_min = power::read_power_setting_index(scheme, SUB_PROCESSOR, CPMINCORES).ok();
     power::write_power_setting_index(
-        None,
+        scheme,
         SUB_PROCESSOR,
         CPMINCORES,
         Some(snap.min_ac),
@@ -233,7 +279,7 @@ fn write_parking_thresholds(snap: &ParkingSnapshot, unhide: bool) -> Result<()> 
     )?;
 
     if let Err(err) = power::write_power_setting_index(
-        None,
+        scheme,
         SUB_PROCESSOR,
         CPMAXCORES,
         Some(snap.max_ac),
@@ -242,7 +288,7 @@ fn write_parking_thresholds(snap: &ParkingSnapshot, unhide: bool) -> Result<()> 
     ) {
         if let Some((prev_ac, prev_dc)) = prev_min {
             let _ = power::write_power_setting_index(
-                None,
+                scheme,
                 SUB_PROCESSOR,
                 CPMINCORES,
                 Some(prev_ac),
@@ -256,7 +302,7 @@ fn write_parking_thresholds(snap: &ParkingSnapshot, unhide: bool) -> Result<()> 
     for (guid, val_opt) in [(CPMINCORES1, snap.min1), (CPMAXCORES1, snap.max1)] {
         if let Some((ac, dc)) = val_opt {
             if let Err(err) = power::write_power_setting_index(
-                None,
+                scheme,
                 SUB_PROCESSOR,
                 guid,
                 Some(ac),
@@ -295,6 +341,7 @@ pub fn apply_parking_snapshot(snap: &ParkingSnapshot) -> Result<()> {
 /// in Power Options GUI, and rolls back `CPMINCORES` if `CPMAXCORES` fails.
 pub fn unpark_all_cores() -> Result<()> {
     let snap = ParkingSnapshot {
+        scheme: power::get_active_power_scheme().ok(),
         min_ac: 100,
         min_dc: 100,
         max_ac: 100,
@@ -307,17 +354,14 @@ pub fn unpark_all_cores() -> Result<()> {
     Ok(())
 }
 
-/// Restore stock Windows core parking defaults (`CPMINCORES` 10% AC / 5% DC,
-/// `CPMAXCORES` 100%/100%, and Class 1 defaults when supported).
+/// Restore Windows' default core parking on the *active* plan: the Balanced plan's factory
+/// `CPMINCORES` (read via `PowerReadAC/DCDefaultIndex`), `CPMAXCORES` 100%. This lets Windows
+/// park idle cores again even when the active plan is a performance plan whose own default is 100%.
 pub fn restore_stock_parking() -> Result<()> {
-    let snap = ParkingSnapshot {
-        min_ac: 10,
-        min_dc: 5,
-        max_ac: 100,
-        max_dc: 100,
-        min1: Some((10, 5)),
-        max1: Some((100, 100)),
-    };
+    let active = power::get_active_power_scheme().ok();
+    let snap = stock_parking_snapshot_with(active, |guid| {
+        power::read_power_setting_default(BALANCED_SCHEME, SUB_PROCESSOR, guid).ok()
+    });
     write_parking_thresholds(&snap, false)?;
     tracing::info!("Stock Windows CPU core parking thresholds restored");
     Ok(())
@@ -351,6 +395,7 @@ mod tests {
     #[test]
     fn test_parking_snapshot_roundtrip_and_active_rail_logic() {
         let snap = ParkingSnapshot {
+            scheme: Some("381b4222-f694-41f0-9685-ff5bb260df2e".to_string()),
             min_ac: 0,
             min_dc: 100,
             max_ac: 100,

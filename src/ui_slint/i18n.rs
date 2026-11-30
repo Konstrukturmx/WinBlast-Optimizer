@@ -19,12 +19,17 @@ pub fn lookup(lang: Language, key: &str) -> SharedString {
     if let Ok(k) = ViewTextKey::from_str(key) {
         return tr_view(lang, k).into();
     }
+    if let Some(t) = crate::core::extra_i18n::tr_extra(lang, key) {
+        return t.into();
+    }
     key.into()
 }
 
 /// True if `key` names an entry in either catalog.
 pub fn is_known_key(key: &str) -> bool {
-    TextKey::from_str(key).is_ok() || ViewTextKey::from_str(key).is_ok()
+    TextKey::from_str(key).is_ok()
+        || ViewTextKey::from_str(key).is_ok()
+        || crate::core::extra_i18n::is_extra_key(key)
 }
 
 pub fn install(window: &MainWindow, ctx: &Ctx) {
