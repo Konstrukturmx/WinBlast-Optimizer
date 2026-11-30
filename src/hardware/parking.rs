@@ -275,57 +275,62 @@ pub fn stock_parking_snapshot_with(
 
 fn write_parking_thresholds(snap: &ParkingSnapshot, unhide: bool) -> Result<()> {
     let scheme = snap.scheme.as_deref();
-    let prev_min = power::read_power_setting_index(scheme, SUB_PROCESSOR, CPMINCORES).ok();
-    power::write_power_setting_index(
-        scheme,
-        SUB_PROCESSOR,
-        CPMINCORES,
-        Some(snap.min_ac),
-        Some(snap.min_dc),
+    write_parking_thresholds_with(
+        snap,
+        |guid| power::read_power_setting_index(scheme, SUB_PROCESSOR, guid),
+        |guid, ac, dc, unhide_attr| {
+            power::write_power_setting_index(scheme, SUB_PROCESSOR, guid, Some(ac), Some(dc), unhide_attr)
+        },
         unhide,
-    )?;
+    )
+}
 
-    if let Err(err) = power::write_power_setting_index(
-        scheme,
-        SUB_PROCESSOR,
-        CPMAXCORES,
-        Some(snap.max_ac),
-        Some(snap.max_dc),
-        unhide,
-    ) {
-        if let Some((prev_ac, prev_dc)) = prev_min {
-            let _ = power::write_power_setting_index(
-                scheme,
-                SUB_PROCESSOR,
-                CPMINCORES,
-                Some(prev_ac),
-                Some(prev_dc),
-                false,
-            );
-        }
-        return Err(err);
-    }
-
-    for (guid, val_opt) in [(CPMINCORES1, snap.min1), (CPMAXCORES1, snap.max1)] {
-        if let Some((ac, dc)) = val_opt {
-            if let Err(err) = power::write_power_setting_index(
-                scheme,
-                SUB_PROCESSOR,
-                guid,
-                Some(ac),
-                Some(dc),
-                unhide,
-            ) {
-                if !is_unsupported_power_guid_error(&err) {
-                    // A real write failure on the P-core thresholds must not be reported as
-                    // success (the caller's ledger entry is then discarded).
-                    tracing::warn!("Class 1 core parking setting {} failed: {}", guid, err);
-                    return Err(err);
-                }
+/// Write all parking thresholds as one unit. The four settings' prior values are read first; if
+/// any write fails (a Class 1 setting that does not exist is skipped, not a failure), every
+/// setting already written is put back, so the system never stays half-changed without an
+/// Undo entry.
+pub(crate) fn write_parking_thresholds_with(
+    snap: &ParkingSnapshot,
+    read: impl Fn(&str) -> Result<(u32, u32)>,
+    write: impl Fn(&str, u32, u32, bool) -> Result<()>,
+    unhide: bool,
+) -> Result<()> {
+    // (setting, target AC/DC, required)
+    type Step<'a> = (&'a str, Option<(u32, u32)>, bool);
+    let plan: [Step; 4] = [
+        (CPMINCORES, Some((snap.min_ac, snap.min_dc)), true),
+        (CPMAXCORES, Some((snap.max_ac, snap.max_dc)), true),
+        (CPMINCORES1, snap.min1, false),
+        (CPMAXCORES1, snap.max1, false),
+    ];
+    let mut written: Vec<(&str, (u32, u32))> = Vec::new();
+    let rollback = |written: &[(&str, (u32, u32))]| {
+        for (guid, (ac, dc)) in written.iter().rev() {
+            if let Err(e) = write(guid, *ac, *dc, false) {
+                tracing::warn!("could not put core parking setting {guid} back: {e}");
             }
         }
+    };
+    for (guid, target, required) in plan {
+        let Some((ac, dc)) = target else { continue };
+        let prior = match read(guid) {
+            Ok(p) => p,
+            Err(e) if !required && is_unsupported_power_guid_error(&e) => continue,
+            Err(e) => {
+                rollback(&written);
+                return Err(e);
+            }
+        };
+        if let Err(e) = write(guid, ac, dc, unhide) {
+            if !required && is_unsupported_power_guid_error(&e) {
+                continue;
+            }
+            tracing::warn!("core parking setting {guid} failed: {e}");
+            rollback(&written);
+            return Err(e);
+        }
+        written.push((guid, prior));
     }
-
     Ok(())
 }
 
@@ -402,6 +407,42 @@ mod tests {
                 c.core_type_label
             );
         }
+    }
+
+    #[test]
+    fn failed_pcore_write_puts_main_thresholds_back() {
+        use std::cell::RefCell;
+        use std::collections::HashMap;
+        let store: RefCell<HashMap<String, (u32, u32)>> = RefCell::new(
+            [(CPMINCORES, (5, 5)), (CPMAXCORES, (100, 100)), (CPMINCORES1, (5, 5)), (CPMAXCORES1, (100, 100))]
+                .into_iter()
+                .map(|(k, v)| (k.to_string(), v))
+                .collect(),
+        );
+        let read = |g: &str| {
+            store.borrow().get(g).copied().ok_or_else(|| crate::core::error::WinBlastError::Hardware("absent".into()))
+        };
+        let write = |g: &str, ac: u32, dc: u32, _u: bool| {
+            if g == CPMINCORES1 && ac == 100 {
+                return Err(crate::core::error::WinBlastError::Hardware("access denied".into()));
+            }
+            store.borrow_mut().insert(g.to_string(), (ac, dc));
+            Ok(())
+        };
+        let unpark = ParkingSnapshot {
+            scheme: None,
+            min_ac: 100,
+            min_dc: 100,
+            max_ac: 100,
+            max_dc: 100,
+            min1: Some((100, 100)),
+            max1: Some((100, 100)),
+        };
+        assert!(write_parking_thresholds_with(&unpark, read, write, true).is_err());
+        let s = store.borrow();
+        assert_eq!(s[CPMINCORES], (5, 5), "main threshold must be put back");
+        assert_eq!(s[CPMAXCORES], (100, 100));
+        assert_eq!(s[CPMINCORES1], (5, 5));
     }
 
     #[test]
