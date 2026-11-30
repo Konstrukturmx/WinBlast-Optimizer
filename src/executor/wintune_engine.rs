@@ -6,7 +6,7 @@
 
 use crate::backup::state_ledger::StateLedger;
 use crate::core::backend::SystemBackend;
-use crate::core::error::{Result, WinBlastError};
+use crate::core::error::{Result, SettingError};
 use crate::core::risk::{PowerTargetScope, TweakAction, TweakDefinition};
 use crate::core::wintune_catalog::{
     Kind, SettingDefinition, SettingOp, SettingValue, SettingValues,
@@ -110,25 +110,18 @@ fn refuse_foreign_types(actions: &[TweakAction], backend: &dyn SystemBackend) ->
         };
         if let Some(raw) = backend.reg_get_raw(hive, path, name) {
             if !types.contains(&raw.reg_type) {
-                return Err(WinBlastError::TweakFailed(format!(
-                    "{hive}\\{path}\\{name} has an unexpected type, so it was not changed"
-                )));
+                return Err(SettingError::ForeignType(format!("{hive}\\{path}\\{name}")).into());
             }
         }
     }
     Ok(())
 }
 
-fn blocked_error(def: &SettingDefinition, b: &Blocked) -> WinBlastError {
-    WinBlastError::TweakFailed(match b {
-        Blocked::ManagedByPolicy(p) => {
-            format!("'{}' is managed by a policy ({p}), so it was not changed", def.title)
-        }
-        Blocked::OtherUser => format!(
-            "WinBlast is running as a different user, so '{}' would change the wrong account and was not changed",
-            def.title
-        ),
-    })
+fn blocked_error(b: &Blocked) -> SettingError {
+    match b {
+        Blocked::ManagedByPolicy(p) => SettingError::ManagedByPolicy(p.clone()),
+        Blocked::OtherUser => SettingError::OtherUser,
+    }
 }
 
 fn power_actions(
@@ -138,32 +131,20 @@ fn power_actions(
     live: (Option<u32>, Option<u32>),
     backend: &dyn SystemBackend,
 ) -> Result<Vec<TweakAction>> {
-    let r = def
-        .power
-        .as_ref()
-        .ok_or_else(|| WinBlastError::invalid_input("power GUIDs missing"))?;
+    let r = def.power.as_ref().ok_or(SettingError::NotAvailable)?;
     let scope = match (ac, dc) {
         (Some(_), Some(_)) => PowerTargetScope::AcAndDc,
         (Some(_), None) => PowerTargetScope::AcOnly,
         (None, Some(_)) => PowerTargetScope::DcOnly,
-        (None, None) => return Err(WinBlastError::invalid_input("no value given")),
+        (None, None) => return Err(SettingError::WrongValue.into()),
     };
     // Without a real prior value the change could not be undone.
     if (ac.is_some() && live.0.is_none()) || (dc.is_some() && live.1.is_none()) {
-        return Err(WinBlastError::Hardware(format!(
-            "The current value of '{}' could not be read, so it was not changed",
-            def.title
-        )));
+        return Err(SettingError::Unreadable(r.setting.clone()).into());
     }
-    if let Some((min, max)) = backend.power_setting_range(&r.subgroup, &r.setting) {
-        for v in [ac, dc].into_iter().flatten() {
-            if v < min || v > max {
-                return Err(WinBlastError::invalid_input(format!(
-                    "'{}' accepts {min} to {max}, not {v}",
-                    def.title
-                )));
-            }
-        }
+    let info = backend.power_setting_info(&r.subgroup, &r.setting);
+    for v in [ac, dc].into_iter().flatten() {
+        info.check(v)?;
     }
     let (a, d) = (ac.unwrap_or_default(), dc.unwrap_or_default());
     Ok(vec![TweakAction::PowerCfgSetting {
@@ -189,29 +170,21 @@ pub fn apply_setting(
     let _lock = mutation_guard();
     let scan = scan_setting(def, backend);
     if let Some(b) = &scan.blocked {
-        return Err(blocked_error(def, b));
+        return Err(blocked_error(b).into());
     }
     match &scan.state {
         SettingState::NotApplicable(_) => {
-            return Err(WinBlastError::OsIncompatible(format!(
-                "'{}' is not available on this PC",
-                def.title
-            )));
+            return Err(SettingError::NotAvailable.into());
         }
         SettingState::Unreadable(e) => {
-            return Err(WinBlastError::TweakFailed(format!(
-                "'{}' could not be read ({e}), so it was not changed",
-                def.title
-            )));
+            return Err(SettingError::Unreadable(e.clone()).into());
         }
         _ => {}
     }
 
     let actions: Vec<TweakAction> = match (value, &scan.state) {
         (SettingValue::Option(id), _) if def.kind == Kind::Choice => {
-            let option = def.option(id).ok_or_else(|| {
-                WinBlastError::invalid_input(format!("'{}' has no option '{id}'", def.id))
-            })?;
+            let option = def.option(id).ok_or(SettingError::WrongValue)?;
             def.effective_ops(option)
                 .iter()
                 .filter(|op| op_present(op, backend))
@@ -222,10 +195,7 @@ pub fn apply_setting(
             power_actions(def, *ac, *dc, (*live_ac, *live_dc), backend)?
         }
         _ => {
-            return Err(WinBlastError::invalid_input(format!(
-                "wrong kind of value for '{}'",
-                def.id
-            )));
+            return Err(SettingError::WrongValue.into());
         }
     };
 
@@ -244,17 +214,11 @@ pub fn apply_setting(
     };
     if !ok {
         let failed = rollback_entries_since(&tweak.id, before, ledger, backend);
-        let mut msg = format!(
-            "Windows did not keep the new value of '{}'; the change was undone",
-            def.title
-        );
-        if failed > 0 {
-            msg = format!(
-                "Windows did not keep the new value of '{}', and {failed} of its changes could not be undone (see Backup & Undo)",
-                def.title
-            );
+        return Err(match failed {
+            0 => SettingError::NotKept,
+            n => SettingError::NotKeptNotUndone(n),
         }
-        return Err(WinBlastError::TweakFailed(msg));
+        .into());
     }
     Ok(changed)
 }
@@ -267,17 +231,17 @@ pub fn undo_setting(
 ) -> Result<Option<usize>> {
     let _lock = mutation_guard();
     if def.touches_hkcu() && backend.hkcu_is_session_user() == Some(false) {
-        return Err(blocked_error(def, &Blocked::OtherUser));
+        return Err(blocked_error(&Blocked::OtherUser).into());
     }
     undo_tweak_with(&def.ledger_id(), ledger, backend)
 }
 
 /// Outcome of applying imported values.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default)]
 pub struct ImportReport {
     pub applied: Vec<String>,
     /// `(setting id, reason)`.
-    pub failed: Vec<(String, String)>,
+    pub failed: Vec<(String, crate::core::error::WinBlastError)>,
     /// Ids or options this version does not know; kept for the user to see.
     pub unknown: Vec<String>,
 }
@@ -296,7 +260,7 @@ pub fn apply_imported(
         let Some(def) = catalog.iter().find(|d| &d.id == id) else { continue };
         match apply_setting(def, v, ledger, backend) {
             Ok(_) => report.applied.push(id.clone()),
-            Err(e) => report.failed.push((id.clone(), e.to_string())),
+            Err(e) => report.failed.push((id.clone(), e)),
         }
     }
     report

@@ -181,3 +181,69 @@ fn render_all_views() {
         settle_and_save(&window, &dir, &format!("v{i:02}-{id}"), 400);
     }
 }
+
+/// Every tab of the Windows settings page with sandbox data, in two languages and three widths.
+/// `WINBLAST_PREVIEW_DIR=<dir> cargo test --test ui_render_preview render_wintune -- --ignored`
+#[test]
+#[ignore = "manual visual check; writes images to WINBLAST_PREVIEW_DIR"]
+fn render_wintune_page() {
+    use winblast0::app::{ActiveView, AppState};
+    use winblast0::core::backend::{SandboxEnv, SystemBackend};
+    use winblast0::ui_slint::{bridge::SlintBridge, WinTuneStore};
+    let Some(dir) = std::env::var_os("WINBLAST_PREVIEW_DIR").map(std::path::PathBuf::from) else {
+        eprintln!("WINBLAST_PREVIEW_DIR not set; nothing rendered");
+        return;
+    };
+    std::fs::create_dir_all(&dir).expect("preview dir");
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    window.set_size(PhysicalSize::new(W, H));
+    slint::platform::set_platform(Box::new(Headless { window: window.clone(), start: Instant::now() }))
+        .expect("platform");
+    let sbx = std::sync::Arc::new(SandboxEnv::new());
+    for d in winblast0::core::wintune_catalog::catalog() {
+        if let Some(p) = &d.power {
+            sbx.write_power_setting_index(None, &p.subgroup, &p.setting, Some(600), Some(123), false).unwrap();
+        }
+    }
+    let ui = MainWindow::new().expect("MainWindow");
+    let state = Rc::new(std::cell::RefCell::new(AppState::new_with_backend(sbx)));
+    let bridge = SlintBridge::new_ephemeral(ui.clone_strong(), state.clone());
+    ui.show().expect("show");
+    let idle = || {
+        let t = Instant::now();
+        while t.elapsed() < Duration::from_secs(10) {
+            state.borrow_mut().drain_worker_events();
+            let s = state.borrow();
+            if s.wintune.loaded && !s.wintune.scanning && s.wintune.busy.is_none() {
+                break;
+            }
+            drop(s);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        state.borrow_mut().dismiss_progress_hud();
+        bridge.sync();
+    };
+    let app = ui.global::<AppStore>();
+    let st = ui.global::<WinTuneStore>();
+    app.invoke_navigate(ActiveView::WinTune.name().into());
+    idle();
+    for (lang, width) in [(0, 1280), (2, 1280), (0, 800), (2, 560)] {
+        window.set_size(PhysicalSize::new(width, H));
+        app.invoke_set_language(lang);
+        for tab in 0..3 {
+            st.invoke_set_tab(tab);
+            bridge.sync();
+            settle_and_save(&window, &dir, &format!("w{width}-l{lang}-tab{tab}"), 500);
+        }
+    }
+    window.set_size(PhysicalSize::new(W, H));
+    app.invoke_set_language(0);
+    st.invoke_set_tab(1);
+    st.invoke_toggle_expanded("power_wifi_saving".into());
+    st.invoke_enter_number("power_usb_hub_timeout".into(), false, "x".into());
+    bridge.sync();
+    settle_and_save(&window, &dir, "x-expanded-error", 500);
+    st.invoke_enter_number("power_usb_hub_timeout".into(), false, "80".into());
+    bridge.sync();
+    settle_and_save(&window, &dir, "x-confirm", 500);
+}

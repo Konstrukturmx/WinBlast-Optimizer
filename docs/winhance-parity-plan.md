@@ -99,24 +99,30 @@ flags = { absent_ok = true }    # also write_only, only_if_key_exists
 
 ## 5. Phase 2: page, components, languages (L)
 
-- [ ] `ActiveView::WinTune` with tabs Update, Power, Privacy & Security, Notifications, Sound, Gaming & Performance: `ui/views/wintune.slint`, `ui/stores/wintune.slint`, `src/ui_slint/views/wintune.rs`. Update `ALL_VIEWS` (28 to 29), navigation, search and nav label tests
-- [ ] `WbSelect` (dropdown: keyboard, screen reader, popup kept on screen) and `WbNumber` (range, step, unit). Neither exists today
-- [ ] Row: title, plain explanation, control, current state, default, recommended, restart badge, risk badge, Undo, "show what is written"
-- [ ] Heat / fan / speed impact dots for power, graphics and service settings, as estimates like the tweaks; other settings show none. The missing-string test covers explanations, and a test requires dots for those three groups
-- [ ] Virtualized list, search, filters: changed by me / differs from recommended / needs restart
-- [ ] Confirm dialog for `security` and `expert`
-- [ ] Follow the layout rule; no glyphs missing from the embedded fonts
-- [ ] `assets/wintune/i18n.json`: title, explanation, option labels, warnings in 8 languages. A test fails on any missing string
-- [ ] Coverage tests for new glyphs and layout at narrow width
+- [x] `ActiveView::WinTune` with tabs Update, Power, Privacy & Security, Notifications, Sound, Gaming & Performance: `ui/views/wintune.slint`, `ui/stores/wintune.slint`, `src/ui_slint/views/wintune.rs`. Update `ALL_VIEWS` (28 to 29), navigation, search and nav label tests
+- [x] `WbSelect` (dropdown: keyboard, screen reader, popup kept on screen) and `WbNumber` (range, step, unit). Neither exists today
+- [x] Row: title, plain explanation, control, current state, default, recommended, restart badge, risk badge, Undo, "show what is written"
+- [x] Heat / fan / speed impact dots for power, graphics and service settings, as estimates like the tweaks; other settings show none. The missing-string test covers explanations, and a test requires dots for those three groups
+- [x] Virtualized list, search, filters: changed by me / differs from recommended / needs restart
+- [x] Confirm dialog for `security` and `expert`
+- [x] Follow the layout rule; no glyphs missing from the embedded fonts
+- [x] `assets/wintune/i18n.json`: title, explanation, option labels, warnings in 8 languages. A test fails on any missing string
+- [x] Coverage tests for new glyphs and layout at narrow width
 
-- [ ] Profile export and import use `export_profile_with_settings` / `import_profile_with_settings`; `apply_imported` shows applied, failed and unknown ids
-- [ ] Preset packages carry settings (`set_settings` / `settings`); the dry run and the diff preview cover them (today they ignore settings)
-- [ ] Windows Setup tab includes `unattend_tweaks`
-- [ ] Localize the engine's messages (refused undo, managed by policy, other user, value not kept)
+- [x] Profile export and import use `export_profile_with_settings` / `import_profile_with_settings`; `apply_imported` shows applied, failed and unknown ids
+- [x] Preset packages carry settings (`set_settings` / `settings`); the dry run and the diff preview cover them (today they ignore settings)
+- [x] Windows Setup tab includes `unattend_tweaks`
+- [x] Localize the engine's messages (refused undo, managed by policy, other user, value not kept)
+
+**As built:** the page is "Windows settings" in the Optimization group. Pilots: WU-7 (choice), PW-1 and PW-2 (time lists), PW-5 (list from Windows), PW-13 (number, expert, confirm dialog). Every row is a setting, so "kind number" is a power setting with a range. `WbNumber` writes nothing until Enter or Set. The list keeps its option models between refreshes, so an open dropdown is not closed by the page's own refresh. Bulk "Apply recommended" skips expert and security settings. An imported profile's settings wait for a decision on the page and name risky and unknown ones. Names of list entries, units and power plans come from Windows, in the Windows language. Impact dots are shown for power, graphics and service settings that have a recommendation. Preset packages are still not used by any screen (as before), but their dry run now covers settings. No shipped setting is `unattend_safe` yet, so the Setup file is unchanged until later phases mark some.
 
 **Done when:** one pilot setting per kind (choice, number, power) works end to end.
 
 ## 6. Phase 3: Windows Update (M)
+
+First (the engine today has risk per setting only):
+- [ ] `risk` and `warning` per option, with the setting's as the fallback; validation, translations, confirm dialog and row badge use them. Needed by WU-1 (Paused, Disabled), WU-5 (none), GP-4, GP-9: choosing "Normal" must not warn, "Disabled" must
+- [ ] Profile import applies normal values in bulk; each expert or security value goes through its own confirmation or is left for the user. Today one confirmation covers all of them
 
 UX = `HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings`, POL = `HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate`. "del" = remove the value.
 
@@ -150,7 +156,7 @@ WU-1, in POL\AU unless noted. Every option first removes the values of the other
 
 - [ ] `read_power_setting_exact`: AC and DC as `Option`. Today a failed read copies the other side; the editor must not show an invented value
 - [ ] Enumerate with PowerEnumerate, PowerReadFriendlyName, PowerReadPossibleFriendlyName/Value, PowerReadValueMin/Max/Increment/UnitsSpecifier, PowerReadSettingAttributes. Catalog holds only GUID, group and recommended values
-- [ ] List settings (buttons, lid, battery actions) have no range, so the engine accepts any number today: check against PowerReadPossibleValue before any of them enters the catalog
+- [x] List settings: the stored value is the entry's index; the engine accepts only entries Windows lists, and refuses any value when Windows gives neither a list nor a range (done in Phase 2)
 - [ ] Gates: battery, lid and power buttons from system power capabilities; GPU settings only when the GUID exists
 - [ ] Editor with Plugged in and On battery columns (one column on desktops), for the active plan; shows the plan name
 - [ ] Hidden settings: read without unhiding; if a write needs unhiding, record Attributes in the ledger and restore on undo. Expert confirm

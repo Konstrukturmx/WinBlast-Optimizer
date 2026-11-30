@@ -1,4 +1,5 @@
-# Windows settings catalog (wintune): power. Values, ranges and units come from Windows.
+# Windows settings catalog (wintune): power. Allowed values, ranges and units come from Windows.
+# A recommendation is only given where one value suits nearly every PC.
 
 [[settings]]
 id = "power_display_off"
@@ -7,7 +8,45 @@ text = "How long the PC waits without input before the screen turns off."
 page = "power"
 group = "display"
 kind = "power"
-
 [settings.power]
 subgroup = "7516b95f-f776-4464-8c53-06167f40cc99"
 setting = "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e"
+time = true
+
+[[settings]]
+id = "power_disk_off"
+title = "Turn off the hard disk after"
+text = "How long a hard disk may idle before Windows stops it. SSDs do not spin, so this matters only for hard disks."
+page = "power"
+group = "disk"
+kind = "power"
+[settings.power]
+subgroup = "0012ee47-9041-4b5d-9b77-535fba8b1442"
+setting = "6738e2c4-e8a5-4a42-b16a-e040e769756e"
+time = true
+
+[[settings]]
+id = "power_wifi_saving"
+title = "Wi-Fi power saving"
+text = "How much the Wi-Fi adapter may save power. More saving can make Wi-Fi slower and less steady."
+page = "power"
+group = "wireless"
+kind = "power"
+impact = { heat = 0, fan = 0, speed = 1 }
+[settings.power]
+subgroup = "19cbb8fa-5279-450e-9fac-8a3d5fedd0c1"
+setting = "12bbebe6-58d6-4636-95bb-3217ef867c1a"
+recommended_ac = 0
+
+[[settings]]
+id = "power_usb_hub_timeout"
+title = "USB hub suspend timeout"
+text = "How long a USB hub may idle before Windows puts it to sleep. Too short a time can make USB devices drop out."
+warning = "A wrong value can make mice, keyboards or drives disconnect for a moment. Undo puts the old value back."
+page = "power"
+group = "usb"
+kind = "power"
+risk = "expert"
+[settings.power]
+subgroup = "2a737441-1930-4402-8d77-b2bebba308a3"
+setting = "0853a681-27c8-4100-a2fd-82013e970683"

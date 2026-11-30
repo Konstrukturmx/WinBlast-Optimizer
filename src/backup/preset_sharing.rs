@@ -1001,6 +1001,15 @@ pub struct PowerDiff {
     pub proposed_dc: u32,
 }
 
+/// Change of one Windows setting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SettingDiff {
+    pub id: String,
+    /// Current value; `None` when it matches no option or could not be read.
+    pub original: Option<SettingValue>,
+    pub proposed: SettingValue,
+}
+
 /// Differential review report computed by dry-running the preset in `SandboxEnv`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PresetDifferentialReport {
@@ -1010,6 +1019,9 @@ pub struct PresetDifferentialReport {
     pub registry_diffs: Vec<RegistryDiff>,
     pub service_diffs: Vec<ServiceDiff>,
     pub power_diffs: Vec<PowerDiff>,
+    pub setting_diffs: Vec<SettingDiff>,
+    /// Settings this version does not know, or that this PC does not have or allow.
+    pub skipped_settings: Vec<String>,
 }
 
 /// Evaluates `preset` against `catalog` in an isolated `SandboxEnv` without modifying system state.
@@ -1097,6 +1109,8 @@ pub fn simulate_preset_dry_run(
             registry_diffs: Vec::new(),
             service_diffs: Vec::new(),
             power_diffs: Vec::new(),
+            setting_diffs: Vec::new(),
+            skipped_settings: Vec::new(),
         });
     }
 
@@ -1196,6 +1210,26 @@ pub fn simulate_preset_dry_run(
         })?;
     }
 
+    // 4. Windows settings: read, then apply in the sandbox.
+    let (known, unknown) = wintune_catalog::split_known(wintune_catalog::catalog(), &preset.settings());
+    let mut skipped_settings: Vec<String> = unknown.into_keys().collect();
+    let mut setting_diffs = Vec::new();
+    for (id, proposed) in known {
+        let Some(def) = wintune_catalog::find(&id) else { continue };
+        let before = crate::scanner::wintune_scanner::scan_setting(def, sandbox).state;
+        let done = crate::executor::wintune_engine::apply_setting(
+            def,
+            &proposed,
+            &in_memory_ledger,
+            sandbox,
+        );
+        match done {
+            Ok(0) => {}
+            Ok(_) => setting_diffs.push(SettingDiff { id, original: before.value(), proposed }),
+            Err(_) => skipped_settings.push(id),
+        }
+    }
+
     Ok(PresetDifferentialReport {
         total_tweaks: preset.tweak_ids.len(),
         requires_reboot_count,
@@ -1203,6 +1237,8 @@ pub fn simulate_preset_dry_run(
         registry_diffs,
         service_diffs,
         power_diffs,
+        setting_diffs,
+        skipped_settings,
     })
 }
 

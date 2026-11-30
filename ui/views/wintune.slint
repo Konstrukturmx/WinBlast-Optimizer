@@ -1,0 +1,254 @@
+// ui/views/wintune.slint
+// Windows settings: choices and power values. One virtualized list per page, search across pages.
+import { ListView } from "std-widgets.slint";
+import { Scale, Theme, Tr } from "../theme.slint";
+import { WinTuneStore, WinTuneRow } from "../stores/wintune.slint";
+import { WbChip } from "../components/chip.slint";
+import { WbButton } from "../components/button.slint";
+import { WbConfirmButton } from "../components/confirm_button.slint";
+import { WbSearchInput } from "../components/search_input.slint";
+import { WbPill, WbPanel } from "../components/toggle.slint";
+import { WbShimmer } from "../components/fx.slint";
+import { WbImpactDots } from "../components/impact.slint";
+import { WbSelect } from "../components/select.slint";
+import { WbNumber } from "../components/number.slint";
+
+// One power side: label plus its list or number.
+component Side inherits VerticalLayout {
+    in property <WinTuneRow> data;
+    in property <bool> dc;
+    in property <string> label;
+    private property <bool> readable: root.data.control == 3
+        ? (root.dc ? root.data.number-dc : root.data.number) != ""
+        : true;
+    spacing: Scale.px(3px);
+    alignment: start;
+    if root.label != "" : Text { text: root.label; font-size: Scale.font-2xs; color: Theme.text-muted; }
+    if root.data.control == 2 : WbSelect {
+        options: root.dc ? root.data.options-dc : root.data.options;
+        index: root.dc ? root.data.index-dc : root.data.index;
+        placeholder: root.dc ? root.data.current-dc : root.data.current;
+        enabled: !root.data.locked;
+        accessible-name: root.data.title + " " + root.label;
+        selected(i) => { WinTuneStore.choose(root.data.id, root.dc, i); }
+    }
+    if root.data.control == 3 && root.readable : WbNumber {
+        value: root.dc ? root.data.number-dc : root.data.number;
+        unit: root.data.unit;
+        enabled: !root.data.locked;
+        accessible-name: root.data.title + " " + root.label;
+        entered(t) => { WinTuneStore.enter-number(root.data.id, root.dc, t); }
+        stepped(n) => { WinTuneStore.step-number(root.data.id, root.dc, n); }
+    }
+    if root.data.control == 3 && !root.readable : WbPill { text: Tr.s("WtSideUnreadable"); tone: "warning"; }
+}
+
+component SettingCard inherits Rectangle {
+    in property <WinTuneRow> data;
+    border-radius: Scale.px(Theme.card-radius);
+    background: Theme.bg-card;
+    border-width: 1px;
+    border-color: root.data.error != "" ? Theme.danger.with-alpha(0.6)
+        : root.data.changed ? Theme.accent.with-alpha(0.4) : Theme.border;
+
+    VerticalLayout {
+        padding: Scale.px(12px);
+        spacing: Scale.px(8px);
+        FlexboxLayout {
+            spacing: Scale.px(10px);
+            alignment: stretch;
+            cross-axis-alignment: start;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: Scale.px(240px);
+                spacing: Scale.px(3px);
+                alignment: start;
+                Text { text: root.data.title; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                Text { text: root.data.text; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+            }
+            if root.data.control == 1 : WbSelect {
+                min-width: Scale.px(190px);
+                options: root.data.options;
+                index: root.data.index;
+                placeholder: root.data.current;
+                enabled: !root.data.locked;
+                accessible-name: root.data.title;
+                selected(i) => { WinTuneStore.choose(root.data.id, false, i); }
+            }
+            // Both sides wrap together on narrow windows.
+            if root.data.control >= 2 : HorizontalLayout {
+                spacing: Scale.px(10px);
+                alignment: start;
+                Side { data: root.data; dc: false; label: root.data.show-dc ? Tr.s("WtPluggedIn") : ""; }
+                if root.data.show-dc : Side { data: root.data; dc: true; label: Tr.s("WtOnBattery"); }
+            }
+        }
+        FlexboxLayout {
+            spacing: Scale.px(6px);
+            cross-axis-alignment: center;
+            if root.data.busy : WbPill { text: Tr.s("BusyWorking"); tone: "accent"; }
+            if root.data.state != "" : WbPill { text: root.data.state; tone: root.data.state-tone; }
+            if root.data.risk != "" : WbPill { text: root.data.risk; tone: root.data.risk-tone; }
+            if root.data.restart != "" : WbPill { text: root.data.restart; tone: "muted"; }
+            if root.data.recommended-text != "" : WbPill { text: root.data.recommended-text; tone: "success"; }
+            if root.data.default-text != "" : WbPill { text: root.data.default-text; tone: "muted"; }
+            if root.data.has-impact : WbImpactDots { heat: root.data.heat; fan: root.data.fan; speed: root.data.speed; }
+            if root.data.changed : WbChip {
+                text: Tr.s("WtUndo");
+                tone: "warning";
+                enabled: !root.data.locked;
+                clicked => { WinTuneStore.undo(root.data.id); }
+            }
+            WbChip {
+                text: root.data.expanded ? Tr.s("WtHideWrites") : Tr.s("WtShowWrites");
+                active: root.data.expanded;
+                clicked => { WinTuneStore.toggle-expanded(root.data.id); }
+            }
+        }
+        if root.data.blocked != "" : Text { text: root.data.blocked; font-size: Scale.font-xs; color: Theme.warning; wrap: word-wrap; }
+        if root.data.error != "" : Text { text: root.data.error; font-size: Scale.font-xs; color: Theme.danger; wrap: word-wrap; accessible-role: text; }
+        if root.data.expanded : Rectangle {
+            border-radius: Scale.px(6px);
+            background: Theme.bg-primary;
+            VerticalLayout {
+                padding: Scale.px(8px);
+                Text { text: root.data.writes; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: char-wrap; }
+            }
+        }
+    }
+}
+
+component ConfirmDialog inherits Rectangle {
+    background: Theme.scrim;
+    forward-focus: keys;
+    init => { keys.focus(); }
+    TouchArea { clicked => { WinTuneStore.confirm(false); } }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { WinTuneStore.confirm(false); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        width: min(root.width - Scale.px(32px), Scale.px(460px));
+        height: min(body.preferred-height, root.height - Scale.px(24px));
+        border-radius: Scale.px(Theme.card-radius);
+        // Opaque in every style: card colors are translucent in some.
+        background: Theme.bg-primary;
+        border-width: 1.5px;
+        border-color: Theme.warning;
+        accessible-role: groupbox;
+        accessible-label: WinTuneStore.confirm-title;
+        TouchArea {}
+        body := VerticalLayout {
+            padding: Scale.px(16px);
+            spacing: Scale.px(10px);
+            Text { text: WinTuneStore.confirm-title; font-size: Scale.font-lg; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
+            Text { text: WinTuneStore.confirm-value; font-size: Scale.font-sm; color: Theme.text-secondary; wrap: word-wrap; }
+            Text { text: WinTuneStore.confirm-warning; font-size: Scale.font-sm; color: Theme.warning; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: Scale.px(8px);
+                alignment: end;
+                WbButton { variant: "secondary"; text: Tr.s("WtConfirmNo"); clicked => { WinTuneStore.confirm(false); } }
+                WbButton { variant: "danger"; text: Tr.s("WtConfirmYes"); clicked => { WinTuneStore.confirm(true); } }
+            }
+        }
+    }
+}
+
+export component WinTuneView inherits Rectangle {
+    in property <int> tier;
+
+    VerticalLayout {
+        padding: root.tier == 0 ? Scale.px(10px) : Scale.px(14px);
+        spacing: Scale.px(10px);
+
+        WbPanel {
+            VerticalLayout {
+                padding: Scale.px(Theme.card-padding);
+                spacing: Scale.px(8px);
+                Text { text: Tr.s("WinTuneTitle"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
+                if root.tier != 0 : Text { text: Tr.s("WinTuneSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                FlexboxLayout {
+                    spacing: Scale.px(6px);
+                    for t[i] in WinTuneStore.tabs : WbChip {
+                        text: t.label;
+                        active: t.active;
+                        clicked => { WinTuneStore.set-tab(i); }
+                    }
+                }
+                WbSearchInput {
+                    placeholder: Tr.s("SearchPlaceholder");
+                    text: WinTuneStore.query;
+                    changed(t) => { WinTuneStore.query-edited(t); }
+                }
+                FlexboxLayout {
+                    spacing: Scale.px(6px);
+                    cross-axis-alignment: center;
+                    WbChip { text: Tr.s("WtFilterAll"); active: WinTuneStore.filter == 0; clicked => { WinTuneStore.set-filter(0); } }
+                    WbChip { text: Tr.s("WtFilterChanged"); active: WinTuneStore.filter == 1; clicked => { WinTuneStore.set-filter(1); } }
+                    WbChip { text: Tr.s("WtFilterDiffers"); active: WinTuneStore.filter == 2; clicked => { WinTuneStore.set-filter(2); } }
+                    WbChip { text: Tr.s("WtFilterRestart"); active: WinTuneStore.filter == 3; clicked => { WinTuneStore.set-filter(3); } }
+                    WbChip { text: Tr.s("WtRefresh"); enabled: !WinTuneStore.scanning && !WinTuneStore.locked; clicked => { WinTuneStore.refresh(); } }
+                    if WinTuneStore.recommended-count > 0 : WbChip {
+                        text: Tr.s("WtApplyRecommended") + " (" + WinTuneStore.recommended-count + ")";
+                        tone: "accent";
+                        tooltip: Tr.s("WtApplyRecommendedTip");
+                        enabled: !WinTuneStore.locked;
+                        clicked => { WinTuneStore.apply-recommended(); }
+                    }
+                    if WinTuneStore.plan != "" : WbPill { text: WinTuneStore.plan; tone: "accent"; }
+                }
+            }
+        }
+
+        if WinTuneStore.import-visible : WbPanel {
+            VerticalLayout {
+                padding: Scale.px(12px);
+                spacing: Scale.px(6px);
+                Text { text: WinTuneStore.import-title; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                if WinTuneStore.import-risky != "" : Text { text: WinTuneStore.import-risky; font-size: Scale.font-xs; color: Theme.warning; wrap: word-wrap; }
+                if WinTuneStore.import-unknown != "" : Text { text: WinTuneStore.import-unknown; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                FlexboxLayout {
+                    spacing: Scale.px(8px);
+                    WbConfirmButton { variant: "primary"; text: Tr.s("WtImportApply"); enabled: !WinTuneStore.locked; confirmed => { WinTuneStore.finish-import(true); } }
+                    WbButton { variant: "secondary"; text: Tr.s("WtImportDiscard"); clicked => { WinTuneStore.finish-import(false); } }
+                }
+            }
+        }
+
+        if !WinTuneStore.loaded : WbPanel {
+            VerticalLayout { padding: Scale.px(14px); WbShimmer { lines: 4; } }
+        }
+        if WinTuneStore.loaded && WinTuneStore.rows.length == 0 : WbPanel {
+            VerticalLayout {
+                padding: Scale.px(16px);
+                Text {
+                    text: WinTuneStore.page-empty ? Tr.s("WtEmptyPage") : Tr.s("WtNoMatch");
+                    font-size: Scale.font-sm;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if WinTuneStore.hidden-note != "" : Text { text: WinTuneStore.hidden-note; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
+        if WinTuneStore.rows.length == 0 : Rectangle { vertical-stretch: 1; }
+        if WinTuneStore.rows.length > 0 : ListView {
+            vertical-stretch: 1;
+            min-height: Scale.px(160px);
+            for r in WinTuneStore.rows : VerticalLayout {
+                padding-bottom: Scale.px(6px);
+                if r.is-header : Text {
+                    text: r.header;
+                    font-size: Scale.font-sm;
+                    font-weight: 700;
+                    color: Theme.accent;
+                    overflow: elide;
+                }
+                if !r.is-header : SettingCard { data: r; }
+            }
+        }
+    }
+
+    if WinTuneStore.confirm-visible : ConfirmDialog { width: 100%; height: 100%; }
+}

@@ -950,7 +950,14 @@ fn wintune_real_readers_are_consistent() {
     );
     let exact = b.read_power_setting_exact(None, sub, set).unwrap();
     let old = b.read_power_setting_index(None, sub, set).unwrap();
-    println!("display off: {exact:?}, range {:?}", b.power_setting_range(sub, set));
+    println!("display off: {exact:?}, {:?}", b.power_setting_info(sub, set));
+    // Wi-Fi power saving is a list setting; the GUID exists even without a Wi-Fi adapter.
+    let wifi = b.power_setting_info(
+        "19cbb8fa-5279-450e-9fac-8a3d5fedd0c1",
+        "12bbebe6-58d6-4636-95bb-3217ef867c1a",
+    );
+    println!("wifi: {wifi:?}");
+    assert!(wifi.choices.is_empty() || wifi.check(99).is_err());
     if let (Some(ac), Some(dc)) = exact {
         assert_eq!((ac, dc), old);
     }

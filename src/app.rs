@@ -4,11 +4,14 @@
 //! workers via injected [`SystemBackend`], tracks live mutations in SQLite WAL
 //! [`StateLedger`], and maintains reactive state for the Slint views.
 
+#[path = "app_wintune.rs"]
+pub mod wintune;
+
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::backup::profile_io::{export_profile, import_profile};
+use crate::backup::profile_io::{export_profile_with_settings, import_profile_with_settings};
 use crate::backup::restore_point::RestorePoint;
 use crate::backup::state_ledger::{LedgerEntry, StateLedger, SystemBaseline};
 use crate::core::backend::{RealBackend, SystemBackend};
@@ -119,10 +122,12 @@ pub enum ActiveView {
     Settings,
     /// Windows Setup file (autounattend.xml) tab of Backup & Undo (checklist E6).
     WindowsSetup,
+    /// Windows settings with several choices (wintune).
+    WinTune,
 }
 
 impl ActiveView {
-    pub const ALL_VIEWS: [ActiveView; 28] = [
+    pub const ALL_VIEWS: [ActiveView; 29] = [
         ActiveView::EasyDashboard,
         ActiveView::HardwareView,
         ActiveView::DriverBios,
@@ -149,6 +154,7 @@ impl ActiveView {
         ActiveView::GpuTuning,
         ActiveView::PrivacyShield,
         ActiveView::WindowsSetup,
+        ActiveView::WinTune,
         ActiveView::Settings,
         ActiveView::SupportAbout,
     ];
@@ -197,6 +203,7 @@ impl ActiveView {
             ActiveView::SupportAbout => "support_about",
             ActiveView::Settings => "settings",
             ActiveView::WindowsSetup => "windows_setup",
+            ActiveView::WinTune => "wintune",
         }
     }
 }
@@ -550,6 +557,11 @@ pub enum PowerActionKind {
 /// Typed background worker messages communicated back to the UI thread.
 #[derive(Debug)]
 pub enum WorkerEvent {
+    /// Windows settings were read (and something was changed, if `outcome` is set).
+    WinTune {
+        data: Option<Box<wintune::WinTuneData>>,
+        outcome: Option<wintune::WinTuneOutcome>,
+    },
     ScanCompleted {
         epoch: u64,
         results: Vec<ScanResult>,
@@ -897,6 +909,8 @@ pub struct AppState {
     pub platform_security: Option<PlatformSecurityInfo>,
     pub power_schemes: Vec<PowerSchemeInfo>,
     pub hibernation_status: HibernationStatus,
+    /// Windows settings page.
+    pub wintune: wintune::WinTuneState,
     pub unattend_opts: UnattendOptions,
     pub unattend_last_export: Option<String>,
 
@@ -1202,6 +1216,7 @@ impl AppState {
             platform_security: None,
             power_schemes: Vec::new(),
             hibernation_status: HibernationStatus::default(),
+            wintune: wintune::WinTuneState::default(),
             unattend_opts: UnattendOptions::default(),
             unattend_last_export: None,
             realtime_metrics: Some(initial_metrics),
@@ -1773,8 +1788,12 @@ impl AppState {
                     }
                 }
             }
+            WorkerEvent::WinTune { data, outcome } => self.on_wintune_event(data, outcome),
             WorkerEvent::RollbackCompleted(res) => {
                 self.is_rolling_back = false;
+                if self.active_view == ActiveView::WinTune {
+                    self.scan_wintune_async();
+                }
                 self.sync_thermal_mode_with_ledger();
                 match res {
                     Ok(refresh) => {
@@ -2607,7 +2626,7 @@ impl AppState {
     pub fn tweak_title<'a>(&self, id: &str, fallback: &'a str) -> &'a str {
         crate::core::tweak_i18n::localize_tweak(self.language, id)
             .map(|lt| lt.title)
-            .or_else(|| crate::core::wintune_catalog::ledger_title(fallback))
+            .or_else(|| crate::core::wintune_i18n::ledger_title(fallback, self.language))
             .unwrap_or(fallback)
     }
 
@@ -2717,11 +2736,14 @@ impl AppState {
         let view = if view == ActiveView::FpsBenchmark { ActiveView::GamingStats } else { view };
         self.record_user_interaction();
         self.sync_search_state();
+        self.wintune.confirm = None;
         self.active_view = view;
         self.sidebar_open = false;
         match view {
             ActiveView::EasyDashboard => self.mode = AppMode::Easy,
             ActiveView::AdvancedMatrix => self.mode = AppMode::Advanced,
+            // Always fresh: other pages and Windows itself change the same values.
+            ActiveView::WinTune => self.scan_wintune_async(),
             ActiveView::CleanAndApps => {
                 if self.clean_targets.is_empty() && !self.clean_scan_inflight {
                     self.scan_clean_targets_async();
@@ -3628,6 +3650,7 @@ impl AppState {
                 let backend = Arc::clone(&self.backend);
                 let ledger_path = self.ledger_path.clone();
                 let epoch = self.current_epoch;
+                let lang = self.language;
                 let panic_id = tweak_def.id.clone();
                 let build = self
                     .os_info
@@ -3699,7 +3722,7 @@ impl AppState {
                                 let _ = tx.send(WorkerEvent::SingleTweakFailed {
                                     epoch,
                                     tweak_id: tweak_def.id.clone(),
-                                    error: e.to_string(),
+                                    error: crate::core::wintune_i18n::error_text(&e, lang),
                                 });
                             }
                         }
@@ -3788,6 +3811,7 @@ impl AppState {
             revert_count: to_revert.len(),
         });
 
+        let lang = self.language;
         let backend = Arc::clone(&self.backend);
         let tweaks = Arc::clone(&self.tweaks);
         let ledger_path = self.ledger_path.clone();
@@ -3805,7 +3829,7 @@ impl AppState {
                         count += crate::executor::engine::undo_or_reset_tweaks_by_id_with(
                             &to_revert, &tweaks, &ledger, &*backend,
                         )
-                        .map_err(|e| format!("Revert error: {}", e))?;
+                        .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
                     }
                     if !to_apply.is_empty() {
                         count += crate::executor::engine::apply_tweaks_by_id_with(
@@ -3974,6 +3998,7 @@ impl AppState {
         }
         self.is_rolling_back = true;
         self.set_status_spec(StatusMessageSpec::RollingBack(entry_id));
+        let lang = self.language;
         let backend = Arc::clone(&self.backend);
         let ledger_path = self.ledger_path.clone();
 
@@ -3993,7 +4018,7 @@ impl AppState {
                         .find(|e| e.id == entry_id)
                         .ok_or_else(|| format!("Entry #{} not found", entry_id))?;
                     crate::executor::engine::rollback_entry_with(&entry, &ledger, &*backend)
-                        .map_err(|e| format!("Rollback error: {}", e))?;
+                        .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
 
                     let raw_action = entry
                         .action_type
@@ -4312,7 +4337,7 @@ impl AppState {
         }
         selected_ids.sort();
         let path = self.profile_path.clone();
-        match export_profile(&path, &selected_ids) {
+        match export_profile_with_settings(&path, &selected_ids, &self.changed_wintune_values()) {
             Ok(()) => {
                 self.set_status_spec(StatusMessageSpec::ProfileSaved(
                     path.to_string_lossy().to_string(),
@@ -4327,8 +4352,11 @@ impl AppState {
     /// Import a profile file, synchronize `staged_transitions` (Normal mode only), and preview actions.
     pub fn import_profile(&mut self) {
         let path = self.profile_path.clone();
-        match import_profile(&path) {
-            Ok(ids) => {
+        match import_profile_with_settings(&path) {
+            Ok(profile) => {
+                let ids = profile.selected_tweak_ids;
+                // Settings are never applied by importing; the settings page asks first.
+                self.wintune.import = (!profile.settings.is_empty()).then_some(profile.settings);
                 let compatible_ids: HashSet<String> = self
                     .tweaks
                     .iter()
@@ -4357,6 +4385,11 @@ impl AppState {
                     imported: count,
                     skipped,
                 });
+                if let Some(v) = &self.wintune.import {
+                    let n = v.len().to_string();
+                    let hint = crate::core::extra_i18n::trf(self.language, "WtImportHint", &[&n]);
+                    self.set_status(hint);
+                }
             }
             Err(e) => {
                 self.set_status_spec(StatusMessageSpec::ProfileImportFailed(e.to_string()));
@@ -5709,6 +5742,13 @@ impl AppState {
                 .collect()
         };
 
+        // Windows settings the user changed, as far as they are safe for Setup.
+        let settings = crate::executor::wintune_engine::unattend_tweaks(
+            crate::core::wintune_catalog::catalog(),
+            &self.changed_wintune_values(),
+        );
+        let mut selected_refs = selected_refs;
+        selected_refs.extend(settings.iter());
         let xml = generate_autounattend_xml(&self.unattend_opts, &selected_refs);
         let dest = self.profile_path.with_file_name("autounattend.xml");
         if let Some(parent) = dest.parent() {

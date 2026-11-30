@@ -18,6 +18,7 @@ import { CleanAppsStore, CleanTargetRow, AppxRow, FeatureRow, WingetRow } from "
 import { StartupStore, StartupRow } from "stores/startup.slint";
 import { BackupStore, RestorePointRow, LedgerRow } from "stores/backup.slint";
 import { PrivacyStore } from "stores/privacy.slint";
+import { WinTuneStore, WinTuneRow, WinTuneTab } from "stores/wintune.slint";
 import { GpuStore, GpuAdapterRow, GpuTweakRow } from "stores/gpu.slint";
 import { HardwareStore } from "stores/hardware.slint";
 import { KvRow, TitledRow, ChipItem, MeterCell } from "stores/common.slint";
@@ -66,10 +67,11 @@ import { PrivacyShieldView } from "views/privacy_shield.slint";
 import { SupportAboutView } from "views/support_about.slint";
 import { SettingsView } from "views/settings.slint";
 import { WindowsSetupView } from "views/windows_setup.slint";
+import { WinTuneView } from "views/wintune.slint";
 import { Nav, NavTab } from "stores/nav.slint";
 import { WbPageTabs } from "components/page_tabs.slint";
 
-export { Scale, Theme, Motion, Tr, Typo, Fx, AppStore, ChangelogEntry, DiffRowData, ChoiceItem, PaletteItem, ToastItem, MatrixStore, MatrixRow, MatrixCategory, DashboardStore, CategoryStat, CleanAppsStore, CleanTargetRow, AppxRow, FeatureRow, WingetRow, StartupStore, StartupRow, BackupStore, RestorePointRow, LedgerRow, PrivacyStore, GpuStore, GpuAdapterRow, GpuTweakRow, HardwareStore, KvRow, TitledRow, ChipItem, MeterCell, ParkingStore, ThermalStore, ThermalModeStore, ModeCard, ModeStep, Impact, ImpactVal, DiskStore, CoreCard, ThermalRow, DriveCard, DriverStore, DriverRow, DisplayDriverRow, LatencyStore, LatencyMetric, PingRow, PlannerStore, PlanMetric, PlanStep, AutomationStore, MaintenanceRow, FaultStore, RepairStore, PerfStore, RepairRow, GamingStore, PrereqStore, NetworkStore, ProfileRow, CheckRow, PrereqRow, DnsRow, AboutStore }
+export { WinTuneStore, WinTuneRow, WinTuneTab, Scale, Theme, Motion, Tr, Typo, Fx, AppStore, ChangelogEntry, DiffRowData, ChoiceItem, PaletteItem, ToastItem, MatrixStore, MatrixRow, MatrixCategory, DashboardStore, CategoryStat, CleanAppsStore, CleanTargetRow, AppxRow, FeatureRow, WingetRow, StartupStore, StartupRow, BackupStore, RestorePointRow, LedgerRow, PrivacyStore, GpuStore, GpuAdapterRow, GpuTweakRow, HardwareStore, KvRow, TitledRow, ChipItem, MeterCell, ParkingStore, ThermalStore, ThermalModeStore, ModeCard, ModeStep, Impact, ImpactVal, DiskStore, CoreCard, ThermalRow, DriveCard, DriverStore, DriverRow, DisplayDriverRow, LatencyStore, LatencyMetric, PingRow, PlannerStore, PlanMetric, PlanStep, AutomationStore, MaintenanceRow, FaultStore, RepairStore, PerfStore, RepairRow, GamingStore, PrereqStore, NetworkStore, ProfileRow, CheckRow, PrereqRow, DnsRow, AboutStore }
 
 export component MainWindow inherits Window {
     // Tabs of the merged page that owns the current view (checklist E).
@@ -168,6 +170,7 @@ export component MainWindow inherits Window {
                 if AppStore.active-view == "support_about" : WbViewEnter { SupportAboutView { tier: root.tier; } }
                 if AppStore.active-view == "settings" : WbViewEnter { SettingsView { tier: root.tier; } }
                 if AppStore.active-view == "windows_setup" : WbViewEnter { WindowsSetupView { tier: root.tier; } }
+                if AppStore.active-view == "wintune" : WbViewEnter { WinTuneView { tier: root.tier; } }
                 }
                 }
             }

@@ -7,9 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
-- Engine for Windows settings with several choices or power values (no page yet): own catalog that Easy Mode and Select All never touch, exact undo, every write read back, policies and "running as another user" detected, values carried in presets and profiles.
+- New page "Windows settings" (Optimization): dropdowns and number fields for Windows Update and power values, separate plugged-in and battery values, search, filters, recommended and default values, what is written, undo per setting, and a confirmation for expert and security settings, in 8 languages. It starts with five settings; more follow.
+- Profiles carry the Windows settings you changed. Importing asks before applying them and names the risky and unknown ones.
+- Engine behind it: own catalog that Easy Mode and Select All never touch, exact undo, every write read back, policies and "running as another user" detected, values carried in presets and profiles.
 
 ### Changed
+- Messages of refused or failed undo are shown in the chosen language.
 - Undo is refused, and nothing is changed, when another tweak or setting changed the same value later; the message names it. Undoing several tweaks together works in any order.
 - A registry write that Windows refuses no longer leaves an undo entry behind.
 

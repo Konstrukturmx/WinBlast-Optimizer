@@ -237,6 +237,45 @@ fn no_text_collisions_or_overflow_at_any_width() {
     assert!(problems.is_empty(), "{} layout collisions:\n{}", problems.len(), problems.join("\n"));
 }
 
+/// The settings page with rows on every tab, an expanded row, an error and an import banner.
+#[test]
+fn windows_settings_tabs_fit_at_every_width() {
+    use winblast0::ui_slint::WinTuneStore;
+    let h = harness();
+    for (sub, set) in [
+        ("7516b95f-f776-4464-8c53-06167f40cc99", "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e"),
+        ("19cbb8fa-5279-450e-9fac-8a3d5fedd0c1", "12bbebe6-58d6-4636-95bb-3217ef867c1a"),
+        ("2a737441-1930-4402-8d77-b2bebba308a3", "0853a681-27c8-4100-a2fd-82013e970683"),
+    ] {
+        let b = h.state.borrow().backend.clone();
+        b.write_power_setting_index(None, sub, set, Some(50), Some(60), false).unwrap();
+    }
+    let st = h.window.global::<WinTuneStore>();
+    let app = h.window.global::<AppStore>();
+    let mut problems = Vec::new();
+    for lang in [0, 2, 5] {
+        app.invoke_set_language(lang);
+        for width in WIDTHS {
+            for tab in 0..6 {
+                st.invoke_set_tab(tab);
+                {
+                    let mut s = h.state.borrow_mut();
+                    s.wintune.expanded = Some("power_display_off".into());
+                    s.wintune.errors.insert("power_usb_hub_timeout".into(), "1 < 2 < 3 < 4 ".repeat(8));
+                }
+                problems.extend(
+                    check_view(&h, ActiveView::WinTune, width)
+                        .into_iter()
+                        .map(|p| format!("lang {lang} tab {tab}: {p}")),
+                );
+            }
+        }
+    }
+    problems.sort();
+    problems.dedup();
+    assert!(problems.is_empty(), "{} layout collisions:\n{}", problems.len(), problems.join("\n"));
+}
+
 #[test]
 fn every_view_is_routed_listed_and_searchable() {
     let main = include_str!("../ui/main.slint");

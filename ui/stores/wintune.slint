@@ -1,0 +1,88 @@
+// ui/stores/wintune.slint
+// Windows settings page (choices and power values). Written by src/ui_slint/views/wintune.rs;
+// texts arrive already localized.
+
+// One row: a group header or a setting.
+export struct WinTuneRow {
+    is-header: bool,
+    header: string,
+    id: string,
+    title: string,
+    text: string,
+    warning: string,
+    // Control: 0 none (cannot be changed), 1 list, 2 plugged-in/battery lists, 3 plugged-in/battery numbers
+    control: int,
+    // Lists: labels, position (-1 = none of them) and the text shown then.
+    options: [string],
+    index: int,
+    current: string,
+    options-dc: [string],
+    index-dc: int,
+    current-dc: string,
+    // Numbers: the raw values and their unit; "" = this side cannot be read.
+    number: string,
+    number-dc: string,
+    unit: string,
+    show-dc: bool,
+    // Notes under the control (already localized, "" = none).
+    default-text: string,
+    recommended-text: string,
+    blocked: string,
+    error: string,
+    restart: string,
+    risk: string,
+    risk-tone: string,      // "warning" | "danger"
+    state: string,          // shown as a pill when no option matches or reading failed
+    state-tone: string,
+    changed: bool,
+    busy: bool,
+    locked: bool,
+    expanded: bool,
+    writes: string,
+    has-impact: bool,
+    heat: int,
+    fan: int,
+    speed: int,
+}
+
+export struct WinTuneTab {
+    label: string,
+    active: bool,
+}
+
+export global WinTuneStore {
+    in-out property <[WinTuneTab]> tabs: [];
+    in-out property <[WinTuneRow]> rows: [];
+    in-out property <string> query;
+    in-out property <int> filter;               // 0 all, 1 changed, 2 not as recommended, 3 restart
+    in-out property <string> plan;              // "" = hide
+    in-out property <string> hidden-note;
+    in-out property <int> recommended-count;
+    in-out property <bool> loaded;
+    in-out property <bool> scanning;
+    in-out property <bool> locked;
+    in-out property <bool> page-empty;          // nothing on this page at all (not a filter)
+    // Imported profile waiting for a decision.
+    in-out property <bool> import-visible;
+    in-out property <string> import-title;
+    in-out property <string> import-risky;
+    in-out property <string> import-unknown;
+    // Confirmation dialog.
+    in-out property <bool> confirm-visible;
+    in-out property <string> confirm-title;
+    in-out property <string> confirm-value;
+    in-out property <string> confirm-warning;
+
+    callback set-tab(int);
+    callback query-edited(string);
+    callback set-filter(int);
+    callback refresh();
+    callback apply-recommended();
+    callback choose(string, bool, int);         // id, on battery, position in the list
+    callback enter-number(string, bool, string);
+    callback step-number(string, bool, int);
+    callback undo(string);
+    callback toggle-expanded(string);
+    callback confirm(bool);
+    callback finish-import(bool);
+}

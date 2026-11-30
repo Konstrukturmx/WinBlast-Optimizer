@@ -3,6 +3,34 @@
 //! All fallible operations throughout the crate return [`Result<T>`] which uses
 //! [`WinBlastError`] as the error type.
 
+/// Why a Windows setting (or the undo of a shared value) was not changed. Carried as data so the
+/// UI can show it in the user's language.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum SettingError {
+    #[error("managed by a policy ({0}), so it was not changed")]
+    ManagedByPolicy(String),
+    #[error("WinBlast is running as a different user; the change would go to the wrong account")]
+    OtherUser,
+    #[error("not available on this PC")]
+    NotAvailable,
+    #[error("the current value could not be read ({0}), so it was not changed")]
+    Unreadable(String),
+    #[error("Windows did not keep the new value; the change was undone")]
+    NotKept,
+    #[error("Windows did not keep the new value, and {0} of the changes could not be undone")]
+    NotKeptNotUndone(usize),
+    #[error("accepted values are {min} to {max}, not {value}")]
+    OutOfRange { min: u32, max: u32, value: u32 },
+    #[error("{0} is not one of the values Windows allows")]
+    NotAllowed(u32),
+    #[error("the value does not fit this setting")]
+    WrongValue,
+    #[error("{0} has an unexpected type, so it was not changed")]
+    ForeignType(String),
+    #[error("'{owner}' changed the same value later (entry #{entry}). Undo that first.")]
+    ChangedLater { owner: String, entry: i64 },
+}
+
 /// Unified error type for every subsystem in WinBlast0.
 #[derive(Debug, thiserror::Error)]
 #[allow(dead_code)]
@@ -26,6 +54,10 @@ pub enum WinBlastError {
     /// A filesystem or generic I/O operation failed.
     #[error("I/O Failure: {0}")]
     Io(#[from] std::io::Error),
+
+    /// A Windows setting could not be changed or undone.
+    #[error("{0}")]
+    Setting(#[from] SettingError),
 
     /// Invalid argument or input provided.
     #[error("Invalid Input: {0}")]

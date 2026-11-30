@@ -105,7 +105,7 @@ component NavButton inherits Rectangle {
 export component AppSidebar inherits Rectangle {
     in property <int> tier;
 
-    // 17 pages (checklist E). Merged pages own several views; their tabs come from Nav.tabs-of.
+    // 18 pages (checklist E). Merged pages own several views; their tabs come from Nav.tabs-of.
     // The old always-on yellow "dot" markers carried no information and were removed (F).
     property <[NavGroup]> groups: [
         { title-key: "NavGroupOverview", items: [
@@ -125,6 +125,7 @@ export component AppSidebar inherits Rectangle {
             { icon: "🎮", key: "NavGaming", view: "gaming_stats", dot: false },
             { icon: "🎛️", key: "NavGpuMsiHags", view: "gpu", dot: false },
             { icon: "🔒", key: "NavPrivacyShield", view: "privacy", dot: false },
+            { icon: "🧰", key: "NavWinTune", view: "wintune", dot: false },
             { icon: "🗑️", key: "NavCleanApps", view: "clean_apps", dot: false },
             { icon: "🚀", key: "NavStartupTasks", view: "startup_tasks", dot: false },
             { icon: "📄", key: "NavBackupReport", view: "backup", dot: false },

@@ -203,10 +203,10 @@ pub trait SystemBackend: Send + Sync + 'static {
         let _ = (scheme_guid, subgroup_guid, setting_guid);
         Err(WinBlastError::Hardware("Power values are not readable here".into()))
     }
-    /// Range a numeric power setting accepts, if Windows defines one.
-    fn power_setting_range(&self, subgroup_guid: &str, setting_guid: &str) -> Option<(u32, u32)> {
+    /// Allowed values, range, step and unit of a power setting.
+    fn power_setting_info(&self, subgroup_guid: &str, setting_guid: &str) -> power::PowerSettingInfo {
         let _ = (subgroup_guid, setting_guid);
-        None
+        power::PowerSettingInfo::default()
     }
     /// Battery and lid presence; `None` = unknown.
     fn power_capabilities(&self) -> Option<power::PowerCapabilities> {
@@ -799,8 +799,8 @@ impl SystemBackend for RealBackend {
         power::read_power_setting_exact(scheme_guid, subgroup_guid, setting_guid)
     }
 
-    fn power_setting_range(&self, subgroup_guid: &str, setting_guid: &str) -> Option<(u32, u32)> {
-        power::power_setting_range(subgroup_guid, setting_guid)
+    fn power_setting_info(&self, subgroup_guid: &str, setting_guid: &str) -> power::PowerSettingInfo {
+        power::power_setting_info(subgroup_guid, setting_guid)
     }
 
     fn power_capabilities(&self) -> Option<power::PowerCapabilities> {
@@ -1251,8 +1251,8 @@ pub struct SandboxState {
     /// Whether the simulated process runs as the signed-in user.
     pub session_user: Option<bool>,
     pub power_caps: Option<power::PowerCapabilities>,
-    /// Setting GUID -> accepted range.
-    pub power_ranges: HashMap<String, (u32, u32)>,
+    /// Setting GUID -> allowed values.
+    pub power_infos: HashMap<String, power::PowerSettingInfo>,
     /// Setting GUID -> (AC unreadable, DC unreadable).
     pub power_unreadable: HashMap<String, (bool, bool)>,
     pub monitor_stores: Vec<String>,
@@ -1374,7 +1374,7 @@ impl Default for SandboxState {
             power_overlay: crate::hardware::thermal_modes::OVERLAY_BALANCED.to_string(),
             session_user: Some(true),
             power_caps: Some(power::PowerCapabilities { battery: true, lid: true }),
-            power_ranges: HashMap::new(),
+            power_infos: HashMap::new(),
             power_unreadable: HashMap::new(),
             monitor_stores: Vec::new(),
             connected_monitors: Vec::new(),
@@ -2852,8 +2852,16 @@ impl SystemBackend for SandboxEnv {
         Ok(((!no_ac).then_some(ac), (!no_dc).then_some(dc)))
     }
 
-    fn power_setting_range(&self, _subgroup_guid: &str, setting_guid: &str) -> Option<(u32, u32)> {
-        self.state_read().power_ranges.get(&power::normalize_guid_str(setting_guid)).copied()
+    fn power_setting_info(&self, _subgroup_guid: &str, setting_guid: &str) -> power::PowerSettingInfo {
+        self.state_read()
+            .power_infos
+            .get(&power::normalize_guid_str(setting_guid))
+            .cloned()
+            .unwrap_or(power::PowerSettingInfo {
+                range: Some((0, u32::MAX)),
+                step: 1,
+                ..Default::default()
+            })
     }
 
     fn power_capabilities(&self) -> Option<power::PowerCapabilities> {

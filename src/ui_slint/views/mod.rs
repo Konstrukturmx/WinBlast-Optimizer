@@ -16,6 +16,7 @@ pub mod planner;
 pub mod privacy;
 pub mod sensors;
 pub mod startup;
+pub mod wintune;
 
 use crate::app::{ActiveView, AppState};
 
@@ -30,6 +31,7 @@ pub struct Views {
     startup: startup::StartupView,
     backup: backup::BackupView,
     privacy: privacy::PrivacyView,
+    wintune: wintune::WinTuneView,
     gpu: gpu::GpuView,
     hardware: hardware::HardwareView,
     sensors: sensors::SensorsView,
@@ -44,7 +46,7 @@ pub struct Views {
 
 impl Views {
     pub fn new(window: &MainWindow) -> Self {
-        Self { matrix: matrix::MatrixView::new(window), dashboard: dashboard::DashboardView::new(window), clean_apps: clean_apps::CleanAppsView::new(window), startup: startup::StartupView::new(window), backup: backup::BackupView::new(window), privacy: privacy::PrivacyView::new(window), gpu: gpu::GpuView::new(window), hardware: hardware::HardwareView::new(window), sensors: sensors::SensorsView::new(window), drivers: drivers::DriversView::new(window), latency: latency::LatencyView::new(window), planner: planner::PlannerView::new(window), automation: automation::AutomationView::new(window), diagnostics: diagnostics::DiagnosticsView::new(window), gaming: gaming::GamingView::new(window), about: about::AboutView::new(window) }
+        Self { matrix: matrix::MatrixView::new(window), dashboard: dashboard::DashboardView::new(window), clean_apps: clean_apps::CleanAppsView::new(window), startup: startup::StartupView::new(window), backup: backup::BackupView::new(window), privacy: privacy::PrivacyView::new(window), wintune: wintune::WinTuneView::new(window), gpu: gpu::GpuView::new(window), hardware: hardware::HardwareView::new(window), sensors: sensors::SensorsView::new(window), drivers: drivers::DriversView::new(window), latency: latency::LatencyView::new(window), planner: planner::PlannerView::new(window), automation: automation::AutomationView::new(window), diagnostics: diagnostics::DiagnosticsView::new(window), gaming: gaming::GamingView::new(window), about: about::AboutView::new(window) }
     }
 
     pub fn bind(&self, window: &MainWindow, ctx: &Ctx) {
@@ -54,6 +56,7 @@ impl Views {
         self.startup.bind(window, ctx);
         self.backup.bind(window, ctx);
         self.privacy.bind(window, ctx);
+        self.wintune.bind(window, ctx);
         self.gpu.bind(window, ctx);
         self.hardware.bind(window, ctx);
         self.sensors.bind(window, ctx);
@@ -78,6 +81,7 @@ impl Views {
             ActiveView::StartupAndTasks => self.startup.sync(window, s),
             ActiveView::BackupCenter => self.backup.sync(window, s),
             ActiveView::PrivacyShield => self.privacy.sync(window, s),
+            ActiveView::WinTune => self.wintune.sync(window, s),
             ActiveView::GpuTuning => self.gpu.sync(window, s),
             ActiveView::HardwareView => self.hardware.sync(window, s),
             ActiveView::CoreParking => self.sensors.sync_parking(window, s),

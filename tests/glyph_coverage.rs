@@ -33,7 +33,7 @@ fn scan(dir: &Path, out: &mut Vec<String>) {
             scan(&p, out);
             continue;
         }
-        if !matches!(p.extension().and_then(|x| x.to_str()), Some("rs") | Some("slint")) {
+        if !matches!(p.extension().and_then(|x| x.to_str()), Some("rs") | Some("slint") | Some("json")) {
             continue;
         }
         let Ok(text) = std::fs::read_to_string(&p) else { continue };
@@ -57,6 +57,7 @@ fn ui_strings_only_use_glyphs_that_render() {
     let mut found = Vec::new();
     scan(&root.join("src"), &mut found);
     scan(&root.join("ui"), &mut found);
+    scan(&root.join("assets"), &mut found);
     // This file lists the blank characters on purpose.
     found.retain(|f| !f.contains("glyph_coverage.rs"));
     assert!(found.is_empty(), "{} unrenderable glyphs:\n{}", found.len(), found.join("\n"));

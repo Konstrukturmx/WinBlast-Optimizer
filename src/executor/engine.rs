@@ -238,11 +238,11 @@ fn refuse_if_changed_later(
             && LedgerTarget::parse(h).is_some_and(|t| t.overlaps(&target))
     });
     match newer {
-        Some(n) => Err(WinBlastError::Rollback(format!(
-            "'{}' changed the same value later (entry #{}). Undo that first.",
-            crate::core::wintune_catalog::ledger_title(&n.tweak_id).unwrap_or(&n.tweak_id),
-            n.id
-        ))),
+        Some(n) => Err(crate::core::error::SettingError::ChangedLater {
+            owner: n.tweak_id.clone(),
+            entry: n.id,
+        }
+        .into()),
         None => Ok(()),
     }
 }

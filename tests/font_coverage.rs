@@ -34,9 +34,10 @@ fn ui_letters() -> BTreeSet<char> {
     let mut paths = Vec::new();
     files(&root().join("src/core"), "rs", &mut paths);
     files(&root().join("ui"), "slint", &mut paths);
+    files(&root().join("assets"), "json", &mut paths);
     let mut set = BTreeSet::new();
     for p in paths.iter().filter(|p| {
-        p.extension().is_some_and(|x| x == "slint") || p.to_string_lossy().contains("i18n")
+        p.extension().is_some_and(|x| x == "slint" || x == "json") || p.to_string_lossy().contains("i18n")
     }) {
         let text = std::fs::read_to_string(p).expect("utf-8 source");
         set.extend(text.chars().filter(|c| {

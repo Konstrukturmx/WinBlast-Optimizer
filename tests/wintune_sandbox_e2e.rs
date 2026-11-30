@@ -603,7 +603,10 @@ fn power_values_per_side_range_and_plan() {
     let before = snapshot(&s);
     let ac_only = |v| SettingValue::Power { ac: Some(v), dc: None };
 
-    s.state_write().power_ranges.insert(DISPLAY_SET.into(), (0, 18000));
+    s.state_write().power_infos.insert(
+        DISPLAY_SET.into(),
+        winblast0::hardware::power::PowerSettingInfo { range: Some((0, 18000)), ..Default::default() },
+    );
     assert!(apply_setting(def, &ac_only(18001), &l, &s).is_err(), "limits are never widened");
     assert_eq!(snapshot(&s), before);
 
@@ -747,6 +750,27 @@ fn preset_packages_carry_settings() {
     // Setting again replaces, not adds.
     pkg.set_settings(&SettingValues::new()).unwrap();
     assert!(pkg.settings().is_empty());
+}
+
+#[test]
+fn the_preset_dry_run_covers_settings() {
+    let meta = PresetMetadata {
+        title: "t".into(),
+        author: "a".into(),
+        description: String::new(),
+        created_at: 0,
+        category: PresetCategory::Custom,
+    };
+    let mut pkg =
+        PresetPackage::new(meta, PresetGuards::default(), vec![], BTreeMap::new()).unwrap();
+    pkg.set_settings(&sample_values()).unwrap();
+    let s = SandboxEnv::new();
+    let r = winblast0::backup::preset_sharing::simulate_preset_dry_run(&pkg, &[], &s).unwrap();
+    assert_eq!(r.setting_diffs.len(), 1);
+    assert_eq!(r.setting_diffs[0].id, "wu_metered_download");
+    assert_eq!(r.setting_diffs[0].original, Some(opt("off")));
+    // Two unknown, and the display setting this sandbox does not have.
+    assert_eq!(r.skipped_settings.len(), 3);
 }
 
 #[test]

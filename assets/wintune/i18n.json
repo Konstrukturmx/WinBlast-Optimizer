@@ -1,0 +1,36 @@
+{
+ "groups": {
+  "behavior": ["Update behavior", "Güncelleme davranışı", "Update-Verhalten", "Comportement des mises à jour", "Comportamiento de actualizaciones", "Поведение обновлений", "更新行为", "更新の動作"],
+  "display": ["Display", "Ekran", "Bildschirm", "Écran", "Pantalla", "Экран", "显示器", "ディスプレイ"],
+  "disk": ["Hard disk", "Sabit disk", "Festplatte", "Disque dur", "Disco duro", "Жёсткий диск", "硬盘", "ハードディスク"],
+  "wireless": ["Wi-Fi", "Wi-Fi", "WLAN", "Wi-Fi", "Wi-Fi", "Wi-Fi", "Wi-Fi", "Wi-Fi"],
+  "usb": ["USB", "USB", "USB", "USB", "USB", "USB", "USB", "USB"]
+ },
+ "options": {
+  "on": ["On", "Açık", "Ein", "Activé", "Activado", "Вкл.", "开", "オン"],
+  "off": ["Off", "Kapalı", "Aus", "Désactivé", "Desactivado", "Выкл.", "关", "オフ"]
+ },
+ "settings": {
+  "wu_metered_download": {
+   "title": ["Download updates over metered connections", "Güncellemeleri tarifeli bağlantıda indir", "Updates über getaktete Verbindungen laden", "Télécharger les mises à jour sur une connexion limitée", "Descargar actualizaciones con conexiones de uso medido", "Загружать обновления через лимитные подключения", "通过按流量计费的连接下载更新", "従量制課金接続で更新をダウンロード"],
+   "text": ["Lets Windows download updates while you use a phone hotspot or another connection with a data limit.", "Telefon hotspot'u veya veri sınırı olan başka bir bağlantı kullanırken Windows'un güncelleme indirmesine izin verir.", "Erlaubt Windows, Updates zu laden, während du einen Handy-Hotspot oder eine andere Verbindung mit Datenlimit nutzt.", "Autorise Windows à télécharger des mises à jour pendant que tu utilises un partage de connexion ou une autre connexion limitée en données.", "Permite que Windows descargue actualizaciones mientras usas un punto de acceso del móvil u otra conexión con límite de datos.", "Разрешает Windows загружать обновления, когда вы используете точку доступа телефона или другое подключение с лимитом трафика.", "当你使用手机热点或其他有流量限制的连接时，允许 Windows 下载更新。", "スマホのテザリングなどデータ量に上限がある接続でも、Windows が更新をダウンロードできるようにします。"]
+  },
+  "power_display_off": {
+   "title": ["Turn off the display after", "Ekranı şu süreden sonra kapat", "Bildschirm ausschalten nach", "Éteindre l'écran après", "Apagar la pantalla después de", "Отключать экран через", "在此时间后关闭显示器", "ディスプレイの電源を切るまでの時間"],
+   "text": ["How long the PC waits without input before the screen turns off.", "Hiçbir tuşa veya fareye dokunulmadığında ekranın kapanması için beklenen süre.", "Wie lange der PC ohne Eingabe wartet, bis der Bildschirm ausgeht.", "Temps d'attente sans activité avant que l'écran s'éteigne.", "Cuánto espera el PC sin actividad antes de apagar la pantalla.", "Сколько времени ПК ждёт без действий, прежде чем экран погаснет.", "电脑在没有操作时等待多久后关闭屏幕。", "操作がないとき、画面が消えるまでの待ち時間です。"]
+  },
+  "power_disk_off": {
+   "title": ["Turn off the hard disk after", "Sabit diski şu süreden sonra kapat", "Festplatte ausschalten nach", "Arrêter le disque dur après", "Apagar el disco duro después de", "Отключать жёсткий диск через", "在此时间后关闭硬盘", "ハードディスクの電源を切るまでの時間"],
+   "text": ["How long a hard disk may idle before Windows stops it. SSDs do not spin, so this matters only for hard disks.", "Windows durdurmadan önce sabit diskin boşta kalabileceği süre. SSD'ler dönmez, bu yüzden yalnızca sabit diskler için önemlidir.", "Wie lange eine Festplatte ruhen darf, bevor Windows sie anhält. SSDs drehen sich nicht, daher zählt das nur für Festplatten.", "Durée d'inactivité d'un disque dur avant que Windows l'arrête. Les SSD ne tournent pas : seul un disque dur est concerné.", "Cuánto puede estar inactivo un disco duro antes de que Windows lo pare. Los SSD no giran, así que solo importa en discos duros.", "Сколько жёсткий диск может простаивать, прежде чем Windows его остановит. SSD не вращаются, поэтому это важно только для жёстких дисков.", "硬盘空闲多久后由 Windows 停止。SSD 不会旋转，因此只对机械硬盘有意义。", "ハードディスクが使われないとき、Windows が停止するまでの時間です。SSD は回転しないため、ハードディスクだけに関係します。"]
+  },
+  "power_wifi_saving": {
+   "title": ["Wi-Fi power saving", "Wi-Fi güç tasarrufu", "WLAN-Energiesparen", "Économie d'énergie Wi-Fi", "Ahorro de energía Wi-Fi", "Энергосбережение Wi-Fi", "Wi-Fi 节能", "Wi-Fi の省電力"],
+   "text": ["How much the Wi-Fi adapter may save power. More saving can make Wi-Fi slower and less steady.", "Wi-Fi adaptörünün ne kadar güç tasarrufu yapabileceği. Daha çok tasarruf Wi-Fi'yi yavaşlatabilir ve kararsızlaştırabilir.", "Wie stark der WLAN-Adapter Energie sparen darf. Mehr Sparen kann WLAN langsamer und unruhiger machen.", "À quel point la carte Wi-Fi peut économiser l'énergie. Plus d'économie peut rendre le Wi-Fi plus lent et moins stable.", "Cuánta energía puede ahorrar el adaptador Wi-Fi. Más ahorro puede hacer el Wi-Fi más lento e inestable.", "Насколько адаптер Wi-Fi может экономить энергию. Чем больше экономия, тем медленнее и менее стабильным может быть Wi-Fi.", "Wi-Fi 适配器的节能程度。节能越多，Wi-Fi 可能越慢、越不稳定。", "Wi-Fi アダプターの省電力の強さです。強くすると Wi-Fi が遅く不安定になることがあります。"]
+  },
+  "power_usb_hub_timeout": {
+   "title": ["USB hub suspend timeout", "USB hub uyku süresi", "USB-Hub-Ruhezeit", "Délai de mise en veille du hub USB", "Tiempo de suspensión del concentrador USB", "Тайм-аут сна USB-концентратора", "USB 集线器挂起超时", "USB ハブの休止までの時間"],
+   "text": ["How long a USB hub may idle before Windows puts it to sleep. Too short a time can make USB devices drop out.", "Windows uyutmadan önce USB hub'ın boşta kalabileceği süre. Çok kısa süre USB aygıtlarının kopmasına yol açabilir.", "Wie lange ein USB-Hub ruhen darf, bevor Windows ihn schlafen legt. Eine zu kurze Zeit kann USB-Geräte kurz ausfallen lassen.", "Durée d'inactivité d'un hub USB avant que Windows le mette en veille. Un délai trop court peut déconnecter des appareils USB.", "Cuánto puede estar inactivo un concentrador USB antes de que Windows lo suspenda. Un tiempo muy corto puede desconectar dispositivos USB.", "Сколько USB-концентратор может простаивать, прежде чем Windows его усыпит. Слишком малое время может отключать USB-устройства.", "USB 集线器空闲多久后由 Windows 挂起。时间过短可能导致 USB 设备断开。", "USB ハブが使われないとき、Windows が休止させるまでの時間です。短すぎると USB 機器が切断されることがあります。"],
+   "warning": ["A wrong value can make mice, keyboards or drives disconnect for a moment. Undo puts the old value back.", "Yanlış bir değer fare, klavye veya sürücülerin kısa süre kopmasına yol açabilir. Geri al, eski değeri geri getirir.", "Ein falscher Wert kann Maus, Tastatur oder Laufwerke kurz trennen. Rückgängig stellt den alten Wert wieder her.", "Une mauvaise valeur peut déconnecter un instant souris, clavier ou disques. Annuler remet l'ancienne valeur.", "Un valor incorrecto puede desconectar un momento ratones, teclados o unidades. Deshacer recupera el valor anterior.", "Неверное значение может на мгновение отключить мышь, клавиатуру или диски. Отмена вернёт прежнее значение.", "错误的值可能让鼠标、键盘或磁盘短暂断开。撤销会恢复原来的值。", "誤った値にすると、マウスやキーボード、ドライブが一瞬切断されることがあります。元に戻すと以前の値に戻ります。"]
+  }
+ }
+}

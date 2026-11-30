@@ -155,7 +155,7 @@ fn linear_to_srgb_conversion_is_exact_at_the_endpoints() {
 fn navigation_reaches_all_views_through_the_store() {
     let (window, state, bridge) = harness();
     let store = window.global::<AppStore>();
-    assert_eq!(ActiveView::ALL_VIEWS.len(), 28);
+    assert_eq!(ActiveView::ALL_VIEWS.len(), 29);
     for view in ActiveView::ALL_VIEWS {
         store.invoke_navigate(view.name().into());
         bridge.sync();

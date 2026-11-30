@@ -254,6 +254,9 @@ pub struct SettingOption {
 pub struct PowerRef {
     pub subgroup: String,
     pub setting: String,
+    /// The value is a time in seconds: offer a list of usual times instead of a number.
+    #[serde(default)]
+    pub time: bool,
     #[serde(default)]
     pub recommended_ac: Option<u32>,
     #[serde(default)]
@@ -266,6 +269,15 @@ pub struct PowerRef {
 pub struct PolicyRef {
     pub key: String,
     pub name: String,
+}
+
+/// Estimated effect of the recommended value (-3..3), as for tweaks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct SettingImpact {
+    pub heat: i8,
+    pub fan: i8,
+    pub speed: i8,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -300,6 +312,8 @@ pub struct SettingDefinition {
     pub member_of: Option<String>,
     #[serde(default)]
     pub policies: Vec<PolicyRef>,
+    #[serde(default)]
+    pub impact: Option<SettingImpact>,
     #[serde(default)]
     pub options: Vec<SettingOption>,
     #[serde(default)]
@@ -339,6 +353,25 @@ impl SettingDefinition {
         out
     }
 
+    /// Recommended value, if there is one.
+    pub fn recommended_value(&self) -> Option<SettingValue> {
+        match (&self.recommended, &self.power) {
+            (Some(o), _) => Some(SettingValue::Option(o.clone())),
+            (None, Some(p)) if p.recommended_ac.is_some() || p.recommended_dc.is_some() => {
+                Some(SettingValue::Power { ac: p.recommended_ac, dc: p.recommended_dc })
+            }
+            _ => None,
+        }
+    }
+
+    /// Power, graphics and service settings with a recommendation show impact estimates.
+    pub fn needs_impact(&self) -> bool {
+        let heavy = self.page == Page::Power && self.kind == Kind::Power
+            || self.group == "graphics"
+            || self.options.iter().flat_map(|o| &o.ops).any(|op| matches!(op, SettingOp::Service { .. }));
+        heavy && self.recommended_value().is_some()
+    }
+
     /// True when any option touches the per-user hive.
     pub fn touches_hkcu(&self) -> bool {
         self.options
@@ -365,6 +398,12 @@ impl SettingDefinition {
             && self.warning.as_deref().is_none_or(|w| w.trim().is_empty())
         {
             p.push("expert and security settings need a warning".into());
+        }
+        if self.needs_impact() != self.impact.is_some() {
+            p.push("impact estimates belong to power, graphics and service settings with a recommendation".into());
+        }
+        if self.impact.is_some_and(|i| [i.heat, i.fan, i.speed].iter().any(|v| !(-3..=3).contains(v))) {
+            p.push("impact estimates go from -3 to 3".into());
         }
         for r in &self.requires.builds {
             if r.max.is_some_and(|m| m < r.min) {

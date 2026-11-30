@@ -13,7 +13,7 @@ use winblast0::app::{ActiveView, AppState, MatrixSortMode};
 use winblast0::core::backend::SandboxEnv;
 use winblast0::core::risk::load_embedded_rules;
 use winblast0::ui_slint::bridge::SlintBridge;
-use winblast0::ui_slint::{AppStore, AutomationStore, BackupStore, FaultStore, PerfStore, RepairStore, DiskStore, DriverStore, LatencyStore, PlannerStore, GpuStore, HardwareStore, ParkingStore, ThermalStore, PrivacyStore, CleanAppsStore, DashboardStore, MainWindow, MatrixStore, StartupStore, GamingStore, PrereqStore, NetworkStore, AboutStore};
+use winblast0::ui_slint::{AppStore, AutomationStore, BackupStore, FaultStore, PerfStore, RepairStore, DiskStore, DriverStore, LatencyStore, PlannerStore, GpuStore, HardwareStore, ParkingStore, ThermalStore, PrivacyStore, CleanAppsStore, DashboardStore, MainWindow, MatrixStore, StartupStore, GamingStore, PrereqStore, NetworkStore, AboutStore, WinTuneRow, WinTuneStore};
 
 struct Harness {
     #[allow(dead_code)]
@@ -1216,4 +1216,309 @@ fn health_caption_states_the_real_count_not_a_verdict() {
     let (opt, elig) = winblast0::ui_slint::views::dashboard::health_counts(&h.state.borrow().scan_results);
     assert!(elig > 0);
     assert_eq!(st.get_health_caption().as_str(), format!("{opt}/{elig} · Optimized"));
+}
+
+// ───────────────────────────── Windows settings ────────────────────────────
+
+const PWR: [(&str, &str, u32, u32); 4] = [
+    ("7516b95f-f776-4464-8c53-06167f40cc99", "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e", 600, 300),
+    ("0012ee47-9041-4b5d-9b77-535fba8b1442", "6738e2c4-e8a5-4a42-b16a-e040e769756e", 1200, 1234),
+    ("19cbb8fa-5279-450e-9fac-8a3d5fedd0c1", "12bbebe6-58d6-4636-95bb-3217ef867c1a", 3, 2),
+    ("2a737441-1930-4402-8d77-b2bebba308a3", "0853a681-27c8-4100-a2fd-82013e970683", 50, 50),
+];
+
+fn wintune_ready() -> Harness {
+    use winblast0::core::backend::SystemBackend;
+    use winblast0::hardware::power::PowerSettingInfo;
+    let h = Harness::scanned();
+    for (sub, set, ac, dc) in PWR {
+        h.sbx.write_power_setting_index(None, sub, set, Some(ac), Some(dc), false).unwrap();
+    }
+    {
+        let mut st = h.sbx.state_write();
+        st.power_infos.insert(
+            PWR[2].1.into(),
+            PowerSettingInfo {
+                choices: ["Max", "Low", "Medium", "Saver"].iter().enumerate().map(|(i, s)| (i as u32, s.to_string())).collect(),
+                ..Default::default()
+            },
+        );
+        st.power_infos.insert(
+            PWR[3].1.into(),
+            PowerSettingInfo { range: Some((0, 100_000)), step: 10, unit: "Millisecond".into(), ..Default::default() },
+        );
+    }
+    h.goto(ActiveView::WinTune);
+    h.wait("settings read", |s| s.wintune.loaded && !s.wintune.scanning);
+    h
+}
+
+fn wt_row(h: &Harness, id: &str) -> WinTuneRow {
+    h.window
+        .global::<WinTuneStore>()
+        .get_rows()
+        .iter()
+        .find(|r| r.id == id)
+        .unwrap_or_else(|| panic!("no row {id}"))
+}
+
+fn wt_idle(h: &Harness) {
+    h.wait("settings idle", |s| s.wintune.busy.is_none() && !s.wintune.scanning);
+}
+
+#[test]
+fn wintune_choice_applies_undoes_and_reports() {
+    let h = wintune_ready();
+    let st = h.window.global::<WinTuneStore>();
+    let r = wt_row(&h, "wu_metered_download");
+    assert_eq!((r.control, r.index, r.changed), (1, 1, false));
+    assert!(r.recommended_text.contains("Off") && r.default_text.contains("Off"));
+    assert_eq!(st.get_recommended_count(), 0);
+
+    st.invoke_choose("wu_metered_download".into(), false, 0);
+    h.bridge.sync();
+    assert!(st.get_locked(), "no second change while one is running");
+    wt_idle(&h);
+    let r = wt_row(&h, "wu_metered_download");
+    assert_eq!((r.index, r.changed, r.error.as_str()), (0, true, ""));
+    assert_eq!(st.get_recommended_count(), 1);
+    st.invoke_set_filter(2);
+    h.bridge.sync();
+    assert_eq!(st.get_rows().iter().filter(|r| !r.is_header).count(), 1);
+    st.invoke_set_filter(0);
+
+    // The change is in the undo history under its own name, in the user's language.
+    h.wait("ledger row", |s| s.ledger_history.iter().any(|e| e.tweak_id == "setting:wu_metered_download"));
+    assert_eq!(
+        h.state.borrow().tweak_title("setting:wu_metered_download", "setting:wu_metered_download"),
+        "Download updates over metered connections"
+    );
+
+    st.invoke_undo("wu_metered_download".into());
+    wt_idle(&h);
+    let r = wt_row(&h, "wu_metered_download");
+    assert_eq!((r.index, r.changed), (1, false));
+
+    st.invoke_choose("wu_metered_download".into(), false, 0);
+    wt_idle(&h);
+    st.invoke_apply_recommended();
+    wt_idle(&h);
+    assert_eq!(wt_row(&h, "wu_metered_download").index, 1);
+
+    // Nonsense from the UI layer is ignored.
+    st.invoke_choose("wu_metered_download".into(), false, 99);
+    st.invoke_choose("no_such_setting".into(), false, 0);
+    st.invoke_undo("no_such_setting".into());
+    st.invoke_set_tab(99);
+    st.invoke_set_tab(-1);
+    h.bridge.sync();
+    assert!(!st.get_locked());
+}
+
+#[test]
+fn wintune_power_lists_and_sides() {
+    let h = wintune_ready();
+    let st = h.window.global::<WinTuneStore>();
+    st.invoke_set_tab(1);
+    h.bridge.sync();
+    assert!(st.get_plan().contains("Balanced"));
+    let r = wt_row(&h, "power_display_off");
+    assert!(r.show_dc && r.control == 2);
+    let labels: Vec<String> = r.options.iter().map(|s| s.to_string()).collect();
+    assert_eq!(labels[0], "Never");
+    assert_eq!(labels[r.index as usize], "10 min");
+    assert_eq!(labels[r.index_dc as usize], "5 min");
+    // A time that is not in the list is shown as it is, not rounded.
+    let d = wt_row(&h, "power_disk_off");
+    assert_eq!((d.index_dc, d.current_dc.as_str()), (-1, "1234 s"));
+
+    let pos = labels.iter().position(|l| l == "1 h").unwrap() as i32;
+    st.invoke_choose("power_display_off".into(), true, pos);
+    wt_idle(&h);
+    let r = wt_row(&h, "power_display_off");
+    assert_eq!((r.current.as_str(), r.current_dc.as_str()), ("10 min", "1 h"), "only one side changes");
+
+    // Names of list settings come from Windows; the recommendation is for one side only.
+    let w = wt_row(&h, "power_wifi_saving");
+    assert_eq!(w.options.row_count(), 4);
+    assert_eq!((w.current.as_str(), w.current_dc.as_str()), ("Saver", "Medium"));
+    assert!(w.recommended_text.contains("Max") && w.has_impact);
+    assert_eq!(st.get_recommended_count(), 1);
+    st.invoke_apply_recommended();
+    wt_idle(&h);
+    let w = wt_row(&h, "power_wifi_saving");
+    assert_eq!((w.current.as_str(), w.current_dc.as_str()), ("Max", "Medium"));
+
+    // A desktop has one column.
+    h.sbx.state_write().power_caps =
+        Some(winblast0::hardware::power::PowerCapabilities { battery: false, lid: false });
+    st.invoke_refresh();
+    wt_idle(&h);
+    assert!(!wt_row(&h, "power_display_off").show_dc);
+}
+
+#[test]
+fn wintune_expert_number_needs_confirmation() {
+    let h = wintune_ready();
+    let st = h.window.global::<WinTuneStore>();
+    st.invoke_set_tab(1);
+    h.bridge.sync();
+    let id = "power_usb_hub_timeout";
+    let r = wt_row(&h, id);
+    assert_eq!((r.control, r.number.as_str(), r.unit.as_str()), (3, "50", "Millisecond"));
+    assert!(!r.risk.is_empty());
+
+    st.invoke_enter_number(id.into(), false, "80".into());
+    h.bridge.sync();
+    assert!(st.get_confirm_visible());
+    assert!(st.get_confirm_value().contains("80 Millisecond") && !st.get_confirm_warning().is_empty());
+    st.invoke_confirm(false);
+    h.bridge.sync();
+    assert!(!st.get_confirm_visible());
+    assert_eq!(wt_row(&h, id).number, "50", "cancelled: nothing written");
+
+    st.invoke_step_number(id.into(), true, 1);
+    h.bridge.sync();
+    st.invoke_confirm(true);
+    wt_idle(&h);
+    let r = wt_row(&h, id);
+    assert_eq!((r.number.as_str(), r.number_dc.as_str(), r.changed), ("50", "60", true));
+
+    for bad in ["", "abc", "-5", "1.5", "99999999999"] {
+        st.invoke_enter_number(id.into(), false, bad.into());
+        h.bridge.sync();
+        assert!(!wt_row(&h, id).error.is_empty(), "{bad}");
+        assert!(!st.get_confirm_visible());
+    }
+    // Outside the range Windows gives: refused with the range in the message.
+    st.invoke_enter_number(id.into(), false, "100001".into());
+    h.bridge.sync();
+    st.invoke_confirm(true);
+    wt_idle(&h);
+    assert!(wt_row(&h, id).error.contains("100000"));
+    assert_eq!(wt_row(&h, id).number, "50");
+
+    // Leaving the page drops an unanswered question.
+    st.invoke_enter_number(id.into(), false, "70".into());
+    h.goto(ActiveView::EasyDashboard);
+    h.goto(ActiveView::WinTune);
+    wt_idle(&h);
+    assert!(!st.get_confirm_visible());
+    assert_eq!(st.get_recommended_count(), 1, "expert settings are never part of the bulk action");
+}
+
+#[test]
+fn wintune_search_filters_hidden_and_languages() {
+    use winblast0::core::i18n::Language;
+    let h = wintune_ready();
+    let st = h.window.global::<WinTuneStore>();
+    let ids = || st.get_rows().iter().filter(|r| !r.is_header).map(|r| r.id.to_string()).collect::<Vec<_>>();
+    st.invoke_query_edited("hub".into());
+    h.bridge.sync();
+    assert_eq!(ids(), ["power_usb_hub_timeout"], "search covers every page");
+    st.invoke_query_edited("zzzz".into());
+    h.bridge.sync();
+    assert!(ids().is_empty() && !st.get_page_empty());
+    st.invoke_query_edited("".into());
+    st.invoke_set_filter(1);
+    h.bridge.sync();
+    assert!(ids().is_empty());
+    st.invoke_set_filter(0);
+    h.bridge.sync();
+
+    // Writes are shown on demand.
+    assert!(wt_row(&h, "wu_metered_download").writes.is_empty());
+    st.invoke_toggle_expanded("wu_metered_download".into());
+    h.bridge.sync();
+    assert!(wt_row(&h, "wu_metered_download").writes.contains("AllowAutoWindowsUpdateDownload"));
+
+    for lang in Language::ALL {
+        h.window.global::<AppStore>().invoke_set_language(lang as i32);
+        h.bridge.sync();
+        let r = wt_row(&h, "wu_metered_download");
+        assert!(!r.title.is_empty() && r.options.row_count() == 2);
+        assert_eq!(r.title == "Download updates over metered connections", lang == Language::English);
+    }
+    h.window.global::<AppStore>().invoke_set_language(0);
+
+    // A setting this PC does not have is hidden and counted, and comes back when changed by us.
+    h.sbx.state_write().power_settings.retain(|k, _| k.2 != PWR[3].1);
+    st.invoke_set_tab(1);
+    st.invoke_refresh();
+    wt_idle(&h);
+    assert!(!ids().contains(&"power_usb_hub_timeout".to_string()));
+    assert!(st.get_hidden_note().contains('1'));
+}
+
+#[test]
+fn wintune_other_user_does_not_lock_machine_wide_settings() {
+    let h = wintune_ready();
+    let st = h.window.global::<WinTuneStore>();
+    // HKLM settings are not affected by running as another user.
+    h.sbx.state_write().session_user = Some(false);
+    st.invoke_refresh();
+    wt_idle(&h);
+    let r = wt_row(&h, "wu_metered_download");
+    assert!(!r.locked && r.blocked.is_empty());
+}
+
+#[test]
+fn wintune_profile_import_asks_first() {
+    let h = wintune_ready();
+    let st = h.window.global::<WinTuneStore>();
+    st.invoke_choose("wu_metered_download".into(), false, 0);
+    wt_idle(&h);
+    let backup = h.window.global::<BackupStore>();
+    backup.invoke_export_profile();
+    st.invoke_undo("wu_metered_download".into());
+    wt_idle(&h);
+
+    // Add an expert value and one from the future to the exported file.
+    let path = h.state.borrow().profile_path.clone();
+    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(json["settings"]["wu_metered_download"]["option"], "on");
+    json["settings"]["power_usb_hub_timeout"] = serde_json::json!({ "power": { "ac": 90 } });
+    json["settings"]["from_the_future"] = serde_json::json!({ "option": "x" });
+    std::fs::write(&path, json.to_string()).unwrap();
+
+    backup.invoke_import_profile();
+    h.bridge.sync();
+    assert!(st.get_import_visible());
+    assert!(st.get_import_title().contains('3'));
+    assert!(st.get_import_risky().contains("USB hub"));
+    assert!(st.get_import_unknown().contains("from_the_future"));
+    assert_eq!(wt_row(&h, "wu_metered_download").index, 1, "importing applies nothing");
+
+    st.invoke_finish_import(false);
+    h.bridge.sync();
+    assert!(!st.get_import_visible());
+
+    backup.invoke_import_profile();
+    st.invoke_finish_import(true);
+    wt_idle(&h);
+    assert_eq!(wt_row(&h, "wu_metered_download").index, 0);
+    st.invoke_set_tab(1);
+    h.bridge.sync();
+    assert_eq!(wt_row(&h, "power_usb_hub_timeout").number, "90");
+    assert!(h.state.borrow().wintune.errors.is_empty());
+}
+
+#[test]
+fn wintune_dropdown_opens_and_picks_by_keyboard_and_screen_reader() {
+    use i_slint_backend_testing::ElementHandle;
+    let h = wintune_ready();
+    let label = "Download updates over metered connections";
+    let combo = ElementHandle::find_by_accessible_label(&h.window, label)
+        .find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Combobox))
+        .expect("the list is exposed as a combobox");
+    assert_eq!(combo.accessible_value().as_deref(), Some("Off"));
+    combo.invoke_accessible_expand_action();
+    for key in [slint::platform::Key::Home, slint::platform::Key::Return] {
+        let text: slint::SharedString = key.into();
+        h.window.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        h.window.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    }
+    h.bridge.sync();
+    wt_idle(&h);
+    assert_eq!(wt_row(&h, "wu_metered_download").index, 0, "picked the first entry with the keyboard");
 }

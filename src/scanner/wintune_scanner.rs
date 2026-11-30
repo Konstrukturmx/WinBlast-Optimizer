@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::core::backend::{is_unsupported_power_guid_error, SystemBackend};
 use crate::core::reg_helpers::{decode_hex, read_composite_entry, RegRawSnapshot};
 use crate::core::risk::is_edition_allowed;
-use crate::core::wintune_catalog::{split_key, Kind, SettingDefinition, SettingOp};
+use crate::core::wintune_catalog::{split_key, Kind, SettingDefinition, SettingOp, SettingValue};
 
 /// Live state of a setting.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,6 +21,19 @@ pub enum SettingState {
     Unreadable(String),
     /// This PC does not have it.
     NotApplicable(NotApplicable),
+}
+
+impl SettingState {
+    /// The value that would restore this state; `None` when there is none to name.
+    pub fn value(&self) -> Option<SettingValue> {
+        match self {
+            SettingState::Option(o) => Some(SettingValue::Option(o.clone())),
+            SettingState::Power { ac, dc } if ac.is_some() || dc.is_some() => {
+                Some(SettingValue::Power { ac: *ac, dc: *dc })
+            }
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -14,7 +14,8 @@ use windows::Win32::Foundation::{LocalFree, HLOCAL, NTSTATUS, WIN32_ERROR};
 use windows::Win32::System::Power::{
     CallNtPowerInformation, GetSystemPowerStatus, PowerDuplicateScheme, PowerGetActiveScheme,
     PowerReadACDefaultIndex, PowerReadACValueIndex, PowerReadDCDefaultIndex, PowerReadDCValueIndex,
-    PowerReadValueMax, PowerReadValueMin, PowerSetActiveScheme, PowerWriteACValueIndex,
+    PowerIsSettingRangeDefined, PowerReadPossibleFriendlyName, PowerReadValueIncrement,
+    PowerReadValueMax, PowerReadValueMin, PowerReadValueUnitsSpecifier, PowerSetActiveScheme, PowerWriteACValueIndex,
     PowerWriteDCValueIndex, PowerWriteFriendlyName, PowerWriteValueMax, PowerWriteValueMin,
     SystemPowerCapabilities, SystemReserveHiberFile, SYSTEM_POWER_CAPABILITIES,
     SYSTEM_POWER_STATUS,
@@ -313,16 +314,91 @@ pub fn read_power_setting_exact(
     Ok(((ac_rc == 0).then_some(ac), (dc_rc == 0).then_some(dc)))
 }
 
-/// Range a numeric power setting accepts; `None` when Windows defines no range (a value list).
-pub fn power_setting_range(subgroup_guid: &str, setting_guid: &str) -> Option<(u32, u32)> {
-    let (sub, set) = (parse_guid(subgroup_guid).ok()?, parse_guid(setting_guid).ok()?);
-    let (mut min, mut max) = (0u32, 0u32);
-    // SAFETY: both GUIDs and out-parameters are valid for the duration of the calls.
-    let ok = unsafe {
-        PowerReadValueMin(None, Some(&sub), Some(&set), &mut min) == WIN32_ERROR(0)
-            && PowerReadValueMax(None, Some(&sub), Some(&set), &mut max) == WIN32_ERROR(0)
+/// What Windows says about the values of a power setting. Names and units are in the Windows
+/// display language.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PowerSettingInfo {
+    /// Allowed values of a list setting, with their names (empty for a numeric setting).
+    pub choices: Vec<(u32, String)>,
+    /// Accepted range of a numeric setting.
+    pub range: Option<(u32, u32)>,
+    pub step: u32,
+    pub unit: String,
+}
+
+impl PowerSettingInfo {
+    /// Refuse a value Windows does not list or that is outside the range.
+    pub fn check(&self, value: u32) -> std::result::Result<(), crate::core::error::SettingError> {
+        use crate::core::error::SettingError;
+        if !self.choices.is_empty() {
+            return match self.choices.iter().any(|(v, _)| *v == value) {
+                true => Ok(()),
+                false => Err(SettingError::NotAllowed(value)),
+            };
+        }
+        match self.range {
+            Some((min, max)) if value < min || value > max => {
+                Err(SettingError::OutOfRange { min, max, value })
+            }
+            Some(_) => Ok(()),
+            // Windows did not say what is allowed: do not guess.
+            None => Err(SettingError::NotAllowed(value)),
+        }
+    }
+}
+
+/// Call a powrprof text reader into a sized buffer.
+fn read_power_text(mut read: impl FnMut(Option<*mut u8>, &mut u32) -> WIN32_ERROR) -> String {
+    let mut buf = vec![0u16; 512];
+    let mut len = (buf.len() * 2) as u32;
+    if read(Some(buf.as_mut_ptr().cast()), &mut len) != WIN32_ERROR(0) {
+        return String::new();
+    }
+    let n = ((len / 2) as usize).min(buf.len());
+    String::from_utf16_lossy(&buf[..n]).trim_end_matches('\0').trim().to_string()
+}
+
+/// Allowed values, range, step and unit of a power setting.
+pub fn power_setting_info(subgroup_guid: &str, setting_guid: &str) -> PowerSettingInfo {
+    let (Ok(sub), Ok(set)) = (parse_guid(subgroup_guid), parse_guid(setting_guid)) else {
+        return PowerSettingInfo::default();
     };
-    (ok && min <= max).then_some((min, max))
+    let mut info = PowerSettingInfo { step: 1, ..Default::default() };
+    // SAFETY: both GUIDs are valid for the duration of the call.
+    let numeric = unsafe { PowerIsSettingRangeDefined(Some(&sub), Some(&set)) };
+    if !numeric {
+        // For a list setting the stored value is the index of the entry. A numeric setting must
+        // not be asked: Windows answers every index with the setting's own name.
+        for i in 0..64u32 {
+            let name = read_power_text(|b, l| {
+                // SAFETY: the buffer pointer and its byte length come from read_power_text.
+                unsafe { PowerReadPossibleFriendlyName(None, Some(&sub), Some(&set), i, b, l) }
+            });
+            if name.is_empty() {
+                break;
+            }
+            info.choices.push((i, name));
+        }
+        return info;
+    }
+    let (mut min, mut max, mut step) = (0u32, 0u32, 0u32);
+    // SAFETY: both GUIDs and all out-parameters are valid for the duration of the calls.
+    unsafe {
+        if PowerReadValueMin(None, Some(&sub), Some(&set), &mut min) == WIN32_ERROR(0)
+            && PowerReadValueMax(None, Some(&sub), Some(&set), &mut max) == WIN32_ERROR(0)
+            && min <= max
+        {
+            info.range = Some((min, max));
+        }
+        if PowerReadValueIncrement(None, Some(&sub), Some(&set), &mut step) == WIN32_ERROR(0) {
+            info.step = step.max(1);
+        }
+    }
+    info.unit = read_power_text(|b, l| {
+        // SAFETY: the buffer pointer and its byte length come from read_power_text.
+        unsafe { PowerReadValueUnitsSpecifier(None, Some(&sub), Some(&set), b, l) }
+    });
+    info
 }
 
 /// Power hardware this PC reports.
