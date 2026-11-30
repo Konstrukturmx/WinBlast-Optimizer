@@ -77,6 +77,14 @@ pub struct Requires {
     pub editions: Vec<String>,
     pub battery: bool,
     pub lid: bool,
+    pub power_button: bool,
+    pub sleep_button: bool,
+    /// Any sleep state.
+    pub sleep: bool,
+    /// Classic S3 sleep.
+    pub s3: bool,
+    /// Hibernation is on.
+    pub hibernate: bool,
     pub gpu: Option<String>,
 }
 
@@ -293,6 +301,15 @@ pub struct PowerRef {
     pub recommended_ac: Option<u32>,
     #[serde(default)]
     pub recommended_dc: Option<u32>,
+    /// Further settings of the same subgroup that must hold the same value (P-core variants on
+    /// hybrid CPUs). Written together with the main one; skipped where they do not exist.
+    #[serde(default)]
+    pub also: Vec<String>,
+    /// Ids of settings this value must not fall below / rise above.
+    #[serde(default)]
+    pub at_least: Option<String>,
+    #[serde(default)]
+    pub at_most: Option<String>,
 }
 
 /// A policy value that overrides the setting when present (`*` = any value under the key).
@@ -465,7 +482,7 @@ impl SettingDefinition {
                 match &self.power {
                     None => p.push("power GUIDs missing".into()),
                     Some(r) => {
-                        for g in [&r.subgroup, &r.setting] {
+                        for g in [&r.subgroup, &r.setting].into_iter().chain(&r.also) {
                             if crate::hardware::power::parse_guid(g).is_err() {
                                 p.push(format!("invalid GUID '{g}'"));
                             }
@@ -636,6 +653,11 @@ pub fn parse_catalog(texts: &[&str]) -> Result<Vec<SettingDefinition>> {
     let mut seen = HashSet::new();
     let mut problems = Vec::new();
     for s in &all {
+        for other in s.power.iter().flat_map(|p| [&p.at_least, &p.at_most]).flatten() {
+            if !all.iter().any(|o| &o.id == other && o.kind == Kind::Power) {
+                problems.push(format!("{}: unknown setting '{other}'", s.id));
+            }
+        }
         if !seen.insert(s.id.as_str()) {
             problems.push(format!("{}: duplicate id", s.id));
         }

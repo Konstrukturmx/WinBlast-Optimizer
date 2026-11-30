@@ -4,15 +4,16 @@
 //! Every write is read back. A value Windows refuses or silently restores (for example under
 //! Tamper Protection) is put back and reported as failed, never shown as applied.
 
-use crate::backup::state_ledger::StateLedger;
+use crate::backup::state_ledger::{LedgerEntry, StateLedger};
 use crate::core::backend::SystemBackend;
 use crate::core::error::{Result, SettingError};
 use crate::core::risk::{PowerTargetScope, TweakAction, TweakDefinition};
 use crate::core::wintune_catalog::{
-    Kind, SettingDefinition, SettingOp, SettingValue, SettingValues,
+    Kind, PowerRef, SettingDefinition, SettingOp, SettingValue, SettingValues,
 };
 use crate::executor::engine::{
-    apply_tweak_with, mutation_guard, rollback_entries_since, undo_tweak_with, ABSENT_SENTINEL,
+    apply_tweak_with, mutation_guard, rollback_entries_since, undo_tweak_with, LedgerTarget,
+    ABSENT_SENTINEL,
 };
 use crate::scanner::wintune_scanner::{
     absent_is_enough, op_present, scan_setting, Blocked, SettingState,
@@ -128,7 +129,63 @@ fn blocked_error(b: &Blocked) -> SettingError {
     match b {
         Blocked::ManagedByPolicy(p) => SettingError::ManagedByPolicy(p.clone()),
         Blocked::OtherUser => SettingError::OtherUser,
+        Blocked::CoolingMode => SettingError::OwnedByCooling,
     }
+}
+
+/// Owners of open undo entries on the same values, other than the setting itself.
+pub fn other_owners(
+    def: &SettingDefinition,
+    scheme: &str,
+    history: &[LedgerEntry],
+) -> Vec<String> {
+    let mut mine: Vec<LedgerTarget> =
+        def.options.iter().flat_map(|o| &o.ops).filter_map(LedgerTarget::of_op).collect();
+    if let Some(p) = &def.power {
+        mine.extend(
+            std::iter::once(&p.setting)
+                .chain(&p.also)
+                .map(|g| LedgerTarget::power(scheme, &p.subgroup, g)),
+        );
+    }
+    let own = def.ledger_id();
+    let mut out: Vec<String> = Vec::new();
+    for e in history.iter().filter(|e| !e.rolled_back && e.tweak_id != own) {
+        let hit = LedgerTarget::all(e).iter().any(|t| mine.iter().any(|m| m.overlaps(t)));
+        if hit && !out.contains(&e.tweak_id) {
+            out.push(e.tweak_id.clone());
+        }
+    }
+    out
+}
+
+/// Keep related values in order (critical battery <= reserve <= low).
+fn check_order(r: &PowerRef, ac: Option<u32>, dc: Option<u32>, backend: &dyn SystemBackend) -> Result<()> {
+    let other = |id: &Option<String>| -> Option<(String, Option<u32>, Option<u32>)> {
+        let id = id.as_ref()?;
+        let o = crate::core::wintune_catalog::find(id)?.power.as_ref()?;
+        let (a, d) = backend.read_power_setting_exact(None, &o.subgroup, &o.setting).ok()?;
+        Some((id.clone(), a, d))
+    };
+    if let Some((id, a, d)) = other(&r.at_least) {
+        for (new, limit) in [(ac, a), (dc, d)] {
+            if let (Some(n), Some(l)) = (new, limit) {
+                if n < l {
+                    return Err(SettingError::BelowOther { other: id, limit: l }.into());
+                }
+            }
+        }
+    }
+    if let Some((id, a, d)) = other(&r.at_most) {
+        for (new, limit) in [(ac, a), (dc, d)] {
+            if let (Some(n), Some(l)) = (new, limit) {
+                if n > l {
+                    return Err(SettingError::AboveOther { other: id, limit: l }.into());
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn power_actions(
@@ -153,18 +210,45 @@ fn power_actions(
     for v in [ac, dc].into_iter().flatten() {
         info.check(v)?;
     }
+    check_order(r, ac, dc, backend)?;
     let (a, d) = (ac.unwrap_or_default(), dc.unwrap_or_default());
-    Ok(vec![TweakAction::PowerCfgSetting {
-        subgroup_guid: r.subgroup.clone(),
-        setting_guid: r.setting.clone(),
-        scheme_guid: Some(backend.get_active_power_scheme()?),
-        optimized_ac: a,
-        optimized_dc: d,
-        default_ac: a,
-        default_dc: d,
-        scope,
-        unhide_attribute: false,
-    }])
+    let scheme = backend.get_active_power_scheme()?;
+    // P-core variants go along, but only where their current value can be recorded for undo.
+    let also = r.also.iter().filter(|g| {
+        backend.read_power_setting_exact(Some(&scheme), &r.subgroup, g).is_ok_and(|(la, ld)| {
+            (ac.is_none() || la.is_some()) && (dc.is_none() || ld.is_some())
+        })
+    });
+    Ok(std::iter::once(&r.setting)
+        .chain(also)
+        .map(|g| TweakAction::PowerCfgSetting {
+            subgroup_guid: r.subgroup.clone(),
+            setting_guid: g.clone(),
+            scheme_guid: Some(scheme.clone()),
+            optimized_ac: a,
+            optimized_dc: d,
+            default_ac: a,
+            default_dc: d,
+            scope,
+            unhide_attribute: false,
+        })
+        .collect())
+}
+
+/// True when every P-core variant that exists holds the value too.
+fn also_kept(
+    def: &SettingDefinition,
+    ac: Option<u32>,
+    dc: Option<u32>,
+    backend: &dyn SystemBackend,
+) -> bool {
+    let Some(r) = &def.power else { return true };
+    r.also.iter().all(|g| match backend.read_power_setting_exact(None, &r.subgroup, g) {
+        Ok((a, d)) => {
+            (ac.is_none() || a.is_none() || a == ac) && (dc.is_none() || d.is_none() || d == dc)
+        }
+        Err(_) => true, // not on this CPU
+    })
 }
 
 /// Set a setting. Returns how many values changed (0 = it already was that way).
@@ -178,6 +262,13 @@ pub fn apply_setting(
     let scan = scan_setting(def, backend);
     if let Some(b) = &scan.blocked {
         return Err(blocked_error(b).into());
+    }
+    if def.power.is_some() {
+        let scheme = backend.get_active_power_scheme()?;
+        let owners = other_owners(def, &scheme, &ledger.get_history()?);
+        if owners.iter().any(|o| o == crate::hardware::thermal_modes::LEDGER_ID) {
+            return Err(SettingError::OwnedByCooling.into());
+        }
     }
     match &scan.state {
         SettingState::NotApplicable(_) => {
@@ -217,7 +308,9 @@ pub fn apply_setting(
     let ok = match (value, &after) {
         (SettingValue::Option(id), SettingState::Option(now)) => id == now,
         (SettingValue::Power { ac, dc }, SettingState::Power { ac: now_ac, dc: now_dc }) => {
-            (ac.is_none() || ac == now_ac) && (dc.is_none() || dc == now_dc)
+            (ac.is_none() || ac == now_ac)
+                && (dc.is_none() || dc == now_dc)
+                && also_kept(def, *ac, *dc, backend)
         }
         _ => false,
     };

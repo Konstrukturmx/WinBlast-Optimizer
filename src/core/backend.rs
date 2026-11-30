@@ -208,6 +208,16 @@ pub trait SystemBackend: Send + Sync + 'static {
         let _ = (subgroup_guid, setting_guid);
         power::PowerSettingInfo::default()
     }
+    /// Factory default of a power setting in a plan; `None` when Windows has none.
+    fn power_setting_default(
+        &self,
+        scheme_guid: &str,
+        subgroup_guid: &str,
+        setting_guid: &str,
+    ) -> Option<(u32, u32)> {
+        let _ = (scheme_guid, subgroup_guid, setting_guid);
+        None
+    }
     /// Battery and lid presence; `None` = unknown.
     fn power_capabilities(&self) -> Option<power::PowerCapabilities> {
         None
@@ -803,6 +813,15 @@ impl SystemBackend for RealBackend {
         power::power_setting_info(subgroup_guid, setting_guid)
     }
 
+    fn power_setting_default(
+        &self,
+        scheme_guid: &str,
+        subgroup_guid: &str,
+        setting_guid: &str,
+    ) -> Option<(u32, u32)> {
+        power::read_power_setting_default(scheme_guid, subgroup_guid, setting_guid).ok()
+    }
+
     fn power_capabilities(&self) -> Option<power::PowerCapabilities> {
         power::query_power_capabilities()
     }
@@ -1251,6 +1270,8 @@ pub struct SandboxState {
     /// Whether the simulated process runs as the signed-in user.
     pub session_user: Option<bool>,
     pub power_caps: Option<power::PowerCapabilities>,
+    /// Setting GUID -> factory default.
+    pub power_defaults: HashMap<String, (u32, u32)>,
     /// Setting GUID -> allowed values.
     pub power_infos: HashMap<String, power::PowerSettingInfo>,
     /// Setting GUID -> (AC unreadable, DC unreadable).
@@ -1373,7 +1394,16 @@ impl Default for SandboxState {
             active_power_scheme: "381b4222-f694-41f0-9685-ff5bb260df2e".to_string(),
             power_overlay: crate::hardware::thermal_modes::OVERLAY_BALANCED.to_string(),
             session_user: Some(true),
-            power_caps: Some(power::PowerCapabilities { battery: true, lid: true }),
+            power_caps: Some(power::PowerCapabilities {
+                battery: true,
+                lid: true,
+                power_button: true,
+                sleep_button: true,
+                sleep: true,
+                s3: true,
+                hibernate: true,
+            }),
+            power_defaults: HashMap::new(),
             power_infos: HashMap::new(),
             power_unreadable: HashMap::new(),
             monitor_stores: Vec::new(),
@@ -2862,6 +2892,15 @@ impl SystemBackend for SandboxEnv {
                 step: 1,
                 ..Default::default()
             })
+    }
+
+    fn power_setting_default(
+        &self,
+        _scheme_guid: &str,
+        _subgroup_guid: &str,
+        setting_guid: &str,
+    ) -> Option<(u32, u32)> {
+        self.state_read().power_defaults.get(&power::normalize_guid_str(setting_guid)).copied()
     }
 
     fn power_capabilities(&self) -> Option<power::PowerCapabilities> {

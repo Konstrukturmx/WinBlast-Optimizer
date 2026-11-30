@@ -1351,7 +1351,7 @@ fn wintune_power_lists_and_sides() {
 
     // A desktop has one column.
     h.sbx.state_write().power_caps =
-        Some(winblast0::hardware::power::PowerCapabilities { battery: false, lid: false });
+        Some(winblast0::hardware::power::PowerCapabilities { battery: false, ..Default::default() });
     st.invoke_refresh();
     wt_idle(&h);
     assert!(!wt_row(&h, "power_display_off").show_dc);
@@ -1442,12 +1442,14 @@ fn wintune_search_filters_hidden_and_languages() {
     h.window.global::<AppStore>().invoke_set_language(0);
 
     // A setting this PC does not have is hidden and counted, and comes back when changed by us.
-    h.sbx.state_write().power_settings.retain(|k, _| k.2 != PWR[3].1);
     st.invoke_set_tab(1);
+    h.bridge.sync();
+    let before = st.get_hidden_note();
+    h.sbx.state_write().power_settings.retain(|k, _| k.2 != PWR[3].1);
     st.invoke_refresh();
     wt_idle(&h);
     assert!(!ids().contains(&"power_usb_hub_timeout".to_string()));
-    assert!(st.get_hidden_note().contains('1'));
+    assert_ne!(st.get_hidden_note(), before);
 }
 
 #[test]
@@ -1598,4 +1600,59 @@ fn wintune_import_asks_one_by_one_and_leaving_the_page_drops_the_rest() {
     wt_idle(&h);
     assert!(!st.get_confirm_visible());
     assert!(!wt_row(&h, "wu_policy").changed && !wt_row(&h, "wu_notifications").changed);
+}
+
+#[test]
+fn wintune_defaults_owners_and_cooling_lock_show_on_the_row() {
+    use winblast0::backup::state_ledger::StateLedger;
+    use winblast0::core::backend::SystemBackend;
+    use winblast0::hardware::thermal_modes::{apply_lever, restore_originals, Lever, ThermalMode};
+    let h = wintune_ready();
+    let cpu = winblast0::hardware::parking::SUB_PROCESSOR;
+    let epp = winblast0::hardware::thermal_modes::PERFEPP;
+    h.sbx.write_power_setting_index(None, cpu, epp, Some(50), Some(60), false).unwrap();
+    h.sbx.state_write().power_defaults.insert(PWR[0].1.into(), (900, 180));
+    let st = h.window.global::<WinTuneStore>();
+    st.invoke_set_tab(1);
+    st.invoke_refresh();
+    wt_idle(&h);
+    let r = wt_row(&h, "power_display_off");
+    assert!(r.default_text.contains("15 min") && r.default_text.contains("3 min") && r.can_default);
+    assert!(!wt_row(&h, "power_cpu_epp").can_default, "no factory value: nothing to offer");
+    st.invoke_use_default("power_display_off".into());
+    wt_idle(&h);
+    let r = wt_row(&h, "power_display_off");
+    assert_eq!((r.current.as_str(), r.current_dc.as_str(), r.can_default), ("15 min", "3 min", false));
+
+    // A tweak that set the same value is named.
+    let path = h.state.borrow().ledger_path.clone();
+    let l = StateLedger::new(&path).unwrap();
+    let scheme = h.sbx.get_active_power_scheme().unwrap();
+    l.record_change(
+        "power_settings_pcie_usb_nvme_epb",
+        &format!("PowerCfgSetting:{scheme}|{cpu}|{epp}"),
+        "ac=50,dc=60",
+        "ac=0,dc=50",
+    )
+    .unwrap();
+    st.invoke_refresh();
+    wt_idle(&h);
+    assert!(wt_row(&h, "power_cpu_epp").owners.contains("Power Plan"));
+
+    // The cooling mode owns its levers until it is back to Balanced.
+    apply_lever(&*h.sbx, &l, ThermalMode::Silent, Lever::Epp, Some(&scheme));
+    st.invoke_refresh();
+    wt_idle(&h);
+    let r = wt_row(&h, "power_cpu_epp");
+    assert!(r.locked && r.blocked.contains("Balanced"));
+    assert!(!wt_row(&h, "power_display_off").locked, "other settings stay free");
+    st.invoke_enter_number("power_cpu_epp".into(), false, "10".into());
+    h.bridge.sync();
+    st.invoke_confirm(true);
+    wt_idle(&h);
+    assert_eq!(wt_row(&h, "power_cpu_epp").number, "85");
+    restore_originals(&*h.sbx, &l);
+    st.invoke_refresh();
+    wt_idle(&h);
+    assert!(!wt_row(&h, "power_cpu_epp").locked);
 }

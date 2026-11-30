@@ -465,6 +465,14 @@ pub fn load_embedded_rules() -> Vec<TweakDefinition> {
     all_tweaks
 }
 
+/// English title of an embedded tweak.
+pub fn embedded_title(id: &str) -> Option<&'static str> {
+    static T: std::sync::OnceLock<std::collections::HashMap<String, String>> = std::sync::OnceLock::new();
+    T.get_or_init(|| load_embedded_rules().into_iter().map(|t| (t.id, t.title)).collect())
+        .get(id)
+        .map(String::as_str)
+}
+
 /// State-of-the-art catalog loader with multi-path resolution and embedded fallback.
 ///
 /// Ensures the application NEVER runs with 0 tweaks, regardless of working directory

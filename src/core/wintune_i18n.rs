@@ -107,6 +107,14 @@ pub fn ledger_title(owner: &str, lang: Language) -> Option<&str> {
     Some(wintune_catalog::find(id).map_or(id, |d| title(d, lang)))
 }
 
+/// Name of whatever recorded a ledger row: a setting, a tweak, or else its id.
+pub fn owner_title(owner: &str, lang: Language) -> &str {
+    ledger_title(owner, lang)
+        .or_else(|| crate::core::tweak_i18n::localize_tweak(lang, owner).map(|t| t.title))
+        .or_else(|| crate::core::risk::embedded_title(owner))
+        .unwrap_or(owner)
+}
+
 /// Engine error in the user's language. Errors without their own text keep their English one.
 pub fn error_text(e: &WinBlastError, lang: Language) -> String {
     let WinBlastError::Setting(e) = e else {
@@ -126,11 +134,15 @@ pub fn error_text(e: &WinBlastError, lang: Language) -> String {
         ),
         SettingError::NotAllowed(v) => trf(lang, "WtErrNotAllowed", &[&v.to_string()]),
         SettingError::WrongValue => trf(lang, "WtErrWrongValue", &[]),
+        SettingError::OwnedByCooling => trf(lang, "WtErrCooling", &[]),
+        SettingError::BelowOther { other, limit } | SettingError::AboveOther { other, limit } => {
+            let key = if matches!(e, SettingError::BelowOther { .. }) { "WtErrBelow" } else { "WtErrAbove" };
+            let name = wintune_catalog::find(other).map_or(other.as_str(), |d| title(d, lang));
+            trf(lang, key, &[name, &limit.to_string()])
+        }
         SettingError::ForeignType(p) => trf(lang, "WtErrForeignType", &[p]),
         SettingError::ChangedLater { owner, entry } => {
-            let name = ledger_title(owner, lang)
-                .or_else(|| crate::core::tweak_i18n::localize_tweak(lang, owner).map(|t| t.title))
-                .unwrap_or(owner);
+            let name = owner_title(owner, lang);
             trf(lang, "WtErrChangedLater", &[name, &entry.to_string()])
         }
     }

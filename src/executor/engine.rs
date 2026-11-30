@@ -108,6 +108,37 @@ pub fn undo_tweak_with(
     undo_entries(entries, ledger, backend).map(Some)
 }
 
+/// [`undo_tweak_with`] for the cooling modes: their own levers do not count as a newer change,
+/// because the mode writes them again right after.
+pub fn undo_tweak_under_cooling_mode(
+    tweak_id: &str,
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> Result<Option<usize>> {
+    let _lock = mutation_guard();
+    let history = ledger.get_history()?;
+    let mut entries: Vec<&LedgerEntry> = history
+        .iter()
+        .filter(|e| e.tweak_id == tweak_id && !e.rolled_back && e.is_reversible())
+        .collect();
+    if entries.is_empty() {
+        return Ok(None);
+    }
+    entries.sort_by_key(|e| std::cmp::Reverse(e.id));
+    let ignored: std::collections::HashSet<i64> = history
+        .iter()
+        .filter(|e| e.tweak_id == crate::hardware::thermal_modes::LEDGER_ID)
+        .map(|e| e.id)
+        .collect();
+    for e in &entries {
+        refuse_if_changed_later(e, &history, &ignored)?;
+    }
+    for e in &entries {
+        rollback_entry_unchecked(e, ledger, backend)?;
+    }
+    Ok(Some(entries.len()))
+}
+
 /// Roll back a set of entries newest first. All of them are checked before any is undone, so a
 /// refused undo changes nothing.
 fn undo_entries(
@@ -129,7 +160,7 @@ fn undo_entries(
 
 /// What a ledger row changed. Two rows conflict when their targets overlap.
 #[derive(Debug, PartialEq, Eq)]
-struct LedgerTarget {
+pub(crate) struct LedgerTarget {
     base: String,
     /// Entry of a composite text value.
     entry: Option<String>,
@@ -140,6 +171,55 @@ struct LedgerTarget {
 }
 
 impl LedgerTarget {
+    pub(crate) fn power(scheme: &str, subgroup: &str, setting: &str) -> Self {
+        let n = crate::hardware::power::normalize_guid_str;
+        Self::whole(format!("power|{}|{}|{}", n(scheme), n(subgroup), n(setting)))
+    }
+
+    /// Target of one settings-catalog operation.
+    pub(crate) fn of_op(op: &crate::core::wintune_catalog::SettingOp) -> Option<Self> {
+        use crate::core::wintune_catalog::SettingOp;
+        let mut t = match op {
+            SettingOp::Service { service, .. } => return Some(Self::whole(format!("svc|{}", service.trim()))),
+            SettingOp::Task { task, .. } => return Some(Self::whole(format!("task|{}", task.trim()))),
+            _ => {
+                let (h, p, n) = op.registry()?;
+                let name = crate::core::risk::normalize_reg_value_name(n);
+                Self::whole(format!("reg|{h}\\{}|{name}", p.trim_matches('\\')))
+            }
+        };
+        match op {
+            SettingOp::Entry { entry, .. } => t.entry = Some(entry.to_lowercase()),
+            SettingOp::Bit { byte, mask, .. } => t.bits = Some((*byte, *mask)),
+            _ => {}
+        }
+        Some(t)
+    }
+
+    /// Everything a row changed.
+    pub(crate) fn all(e: &LedgerEntry) -> Vec<Self> {
+        use crate::hardware::{parking, thermal_modes::LeverValue};
+        let raw = e.action_type.strip_prefix("Revert:").unwrap_or(&e.action_type);
+        match raw.split(':').next() {
+            Some("ThermalLever") => match LeverValue::from_json(&e.original_value) {
+                Some(LeverValue::Power { scheme, setting, .. }) => {
+                    vec![Self::power(&scheme, parking::SUB_PROCESSOR, &setting)]
+                }
+                _ => Vec::new(),
+            },
+            Some("CoreParking") => parking::ParkingSnapshot::deserialize(&e.original_value)
+                .and_then(|s| s.scheme)
+                .map(|scheme| {
+                    [parking::CPMINCORES, parking::CPMAXCORES, parking::CPMINCORES1, parking::CPMAXCORES1]
+                        .into_iter()
+                        .map(|g| Self::power(&scheme, parking::SUB_PROCESSOR, g))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            _ => Self::parse(e).into_iter().collect(),
+        }
+    }
+
     fn whole(base: String) -> Self {
         Self { base: base.to_lowercase(), entry: None, bits: None, tree: false }
     }
@@ -198,7 +278,7 @@ impl LedgerTarget {
         }
     }
 
-    fn overlaps(&self, o: &Self) -> bool {
+    pub(crate) fn overlaps(&self, o: &Self) -> bool {
         let inside = |tree: &Self, v: &Self| {
             v.base
                 .strip_prefix(&tree.base)
@@ -227,15 +307,16 @@ fn refuse_if_changed_later(
     history: &[LedgerEntry],
     also_undone: &std::collections::HashSet<i64>,
 ) -> Result<()> {
-    let Some(target) = LedgerTarget::parse(entry) else {
+    let targets = LedgerTarget::all(entry);
+    if targets.is_empty() {
         return Ok(());
-    };
+    }
     let newer = history.iter().find(|h| {
         h.id > entry.id
             && !h.rolled_back
             && h.tweak_id != entry.tweak_id
             && !also_undone.contains(&h.id)
-            && LedgerTarget::parse(h).is_some_and(|t| t.overlaps(&target))
+            && LedgerTarget::all(h).iter().any(|t| targets.iter().any(|x| t.overlaps(x)))
     });
     match newer {
         Some(n) => Err(crate::core::error::SettingError::ChangedLater {
@@ -1701,8 +1782,9 @@ pub fn rollback_entry_with(
     rollback_entry_unchecked(entry, ledger, backend)
 }
 
-/// [`rollback_entry_with`] without the check for newer changes; callers made it already.
-fn rollback_entry_unchecked(
+/// [`rollback_entry_with`] without the check for newer changes; callers made it already, or (the
+/// cooling modes) always restore what they recorded.
+pub(crate) fn rollback_entry_unchecked(
     entry: &LedgerEntry,
     ledger: &StateLedger,
     backend: &dyn SystemBackend,

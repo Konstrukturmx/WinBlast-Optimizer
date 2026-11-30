@@ -44,6 +44,9 @@ pub enum NotApplicable {
     Edition,
     NoBattery,
     NoLid,
+    NoButton,
+    NoSleep,
+    NoHibernation,
     Gpu,
     /// The key, service, task or power setting does not exist here.
     Missing,
@@ -56,6 +59,8 @@ pub enum Blocked {
     ManagedByPolicy(String),
     /// WinBlast runs as another user, so per-user settings would go to the wrong account.
     OtherUser,
+    /// The active cooling mode sets this value (found by the engine from the undo history).
+    CoolingMode,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -225,7 +230,14 @@ fn not_applicable(def: &SettingDefinition, backend: &dyn SystemBackend) -> Optio
             return na(NotApplicable::Edition);
         }
     }
-    if req.battery || req.lid {
+    if req.battery
+        || req.lid
+        || req.power_button
+        || req.sleep_button
+        || req.sleep
+        || req.s3
+        || req.hibernate
+    {
         let Some(caps) = backend.power_capabilities() else {
             return Some(SettingState::Unreadable(
                 "power capabilities could not be read".into(),
@@ -236,6 +248,15 @@ fn not_applicable(def: &SettingDefinition, backend: &dyn SystemBackend) -> Optio
         }
         if req.lid && !caps.lid {
             return na(NotApplicable::NoLid);
+        }
+        if (req.power_button && !caps.power_button) || (req.sleep_button && !caps.sleep_button) {
+            return na(NotApplicable::NoButton);
+        }
+        if (req.sleep && !caps.sleep) || (req.s3 && !caps.s3) {
+            return na(NotApplicable::NoSleep);
+        }
+        if req.hibernate && !caps.hibernate {
+            return na(NotApplicable::NoHibernation);
         }
     }
     if req.gpu.is_some() {
@@ -295,6 +316,11 @@ fn read_power(def: &SettingDefinition, backend: &dyn SystemBackend) -> SettingSt
     let Some(r) = &def.power else {
         return SettingState::NotApplicable(NotApplicable::Missing);
     };
+    // A value can be left over in a plan although Windows no longer has the setting.
+    let info = backend.power_setting_info(&r.subgroup, &r.setting);
+    if info.choices.is_empty() && info.range.is_none() {
+        return SettingState::NotApplicable(NotApplicable::Missing);
+    }
     match backend.read_power_setting_exact(None, &r.subgroup, &r.setting) {
         Ok((ac, dc)) => SettingState::Power { ac, dc },
         Err(e) if is_unsupported_power_guid_error(&e) => {

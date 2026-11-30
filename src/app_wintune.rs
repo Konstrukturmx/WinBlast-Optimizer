@@ -14,7 +14,9 @@ use crate::core::wintune_catalog::{
 use crate::core::wintune_i18n as texts;
 use crate::executor::wintune_engine as engine;
 use crate::hardware::power::PowerSettingInfo;
-use crate::scanner::wintune_scanner::{scan_setting, SettingScan, SettingState};
+use crate::hardware::parking;
+use crate::hardware::thermal_modes::LEDGER_ID as THERMAL_ID;
+use crate::scanner::wintune_scanner::{scan_setting, Blocked, SettingScan, SettingState};
 
 use super::{spawn_guarded_worker, AppState, WorkerEvent};
 
@@ -37,6 +39,10 @@ pub struct WinTuneData {
     pub live: HashMap<String, SettingLive>,
     /// Settings with open undo entries.
     pub changed: HashSet<String>,
+    /// Other things that changed the same values and are still active.
+    pub owners: HashMap<String, Vec<String>>,
+    /// Factory defaults of power settings in the active plan.
+    pub defaults: HashMap<String, (u32, u32)>,
     pub plan: String,
     pub has_battery: bool,
 }
@@ -100,20 +106,44 @@ pub const PAGES: [(Page, &str); 6] = [
 ];
 
 fn read_data(backend: &dyn SystemBackend, ledger_path: &std::path::Path) -> WinTuneData {
-    let live = wt::catalog()
+    let mut live: HashMap<String, SettingLive> = wt::catalog()
         .iter()
         .map(|d| {
             let power = d.power.as_ref().map(|p| backend.power_setting_info(&p.subgroup, &p.setting));
             (d.id.clone(), SettingLive { scan: scan_setting(d, backend), power })
         })
         .collect();
+    let scheme = backend.get_active_power_scheme().unwrap_or_default();
+    let mut owners = HashMap::new();
     let changed = match StateLedger::new(ledger_path) {
-        Ok(l) => changed_ids(&l),
+        Ok(l) => {
+            let history = l.get_history().unwrap_or_default();
+            for d in wt::catalog() {
+                let others = engine::other_owners(d, &scheme, &history);
+                if others.iter().any(|o| o == THERMAL_ID) {
+                    if let Some(s) = live.get_mut(&d.id) {
+                        s.scan.blocked.get_or_insert(Blocked::CoolingMode);
+                    }
+                }
+                let shown: Vec<String> = others.into_iter().filter(|o| o != THERMAL_ID).collect();
+                if !shown.is_empty() {
+                    owners.insert(d.id.clone(), shown);
+                }
+            }
+            changed_ids(&l)
+        }
         Err(e) => {
             tracing::warn!("undo history not readable for the settings page: {e}");
             HashSet::new()
         }
     };
+    let defaults = wt::catalog()
+        .iter()
+        .filter_map(|d| {
+            let p = d.power.as_ref()?;
+            Some((d.id.clone(), backend.power_setting_default(&scheme, &p.subgroup, &p.setting)?))
+        })
+        .collect();
     let plan = backend
         .list_power_schemes()
         .into_iter()
@@ -122,7 +152,7 @@ fn read_data(backend: &dyn SystemBackend, ledger_path: &std::path::Path) -> WinT
         .unwrap_or_default();
     // Unknown hardware shows both columns rather than hiding one.
     let has_battery = backend.power_capabilities().is_none_or(|c| c.battery);
-    WinTuneData { live, changed, plan, has_battery }
+    WinTuneData { live, changed, owners, defaults, plan, has_battery }
 }
 
 fn changed_ids(ledger: &StateLedger) -> HashSet<String> {
@@ -136,7 +166,7 @@ fn changed_ids(ledger: &StateLedger) -> HashSet<String> {
 }
 
 /// Whether the live state already is `want` (a side that is not part of `want` is ignored).
-fn satisfies(state: &SettingState, want: &SettingValue) -> bool {
+pub fn satisfies(state: &SettingState, want: &SettingValue) -> bool {
     match (state, want) {
         (SettingState::Option(a), SettingValue::Option(b)) => a == b,
         (SettingState::Power { ac, dc }, SettingValue::Power { ac: wa, dc: wd }) => {
@@ -311,6 +341,16 @@ impl AppState {
         }
     }
 
+    /// The value Windows ships with, as far as it is known.
+    pub fn wintune_default(&self, def: &SettingDefinition) -> Option<SettingValue> {
+        if let Some(d) = &def.default {
+            return Some(SettingValue::Option(d.clone()));
+        }
+        let (ac, dc) = *self.wintune.data.defaults.get(&def.id)?;
+        let dc = self.wintune.data.has_battery.then_some(dc);
+        Some(SettingValue::Power { ac: Some(ac), dc })
+    }
+
     /// Put a setting back to what it was before WinBlast changed it.
     pub fn undo_wintune(&mut self, id: &str) {
         let Some(def) = wt::find(id) else { return };
@@ -421,6 +461,16 @@ impl AppState {
         let Some(outcome) = outcome else { return };
         self.wintune.busy = None;
         let lang = self.language;
+        let is_parking = |id: &str| {
+            wt::find(id).and_then(|d| d.power.as_ref()).is_some_and(|p| {
+                [parking::CPMINCORES, parking::CPMAXCORES].contains(&p.setting.as_str())
+            })
+        };
+        let touched_parking = match &outcome {
+            WinTuneOutcome::Set { id, .. } | WinTuneOutcome::Undone { id, .. } => is_parking(id),
+            WinTuneOutcome::Bulk { applied, .. } => applied.iter().any(|id| is_parking(id)),
+            WinTuneOutcome::Crashed(_) => false,
+        };
         let name = |id: &str| wt::find(id).map_or(id.to_string(), |d| texts::title(d, lang).into());
         let msg = match outcome {
             WinTuneOutcome::Set { id, result: Ok(n) } => {
@@ -458,6 +508,9 @@ impl AppState {
         };
         self.set_status(msg);
         self.refresh_ledger();
+        if touched_parking && !self.core_parking_inflight {
+            self.refresh_core_parking();
+        }
         self.ask_next_wintune();
     }
 

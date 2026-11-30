@@ -99,12 +99,18 @@ component SettingCard inherits Rectangle {
                 enabled: !root.data.locked;
                 clicked => { WinTuneStore.undo(root.data.id); }
             }
+            if root.data.can-default : WbChip {
+                text: Tr.s("WtUseDefault");
+                enabled: !root.data.locked;
+                clicked => { WinTuneStore.use-default(root.data.id); }
+            }
             WbChip {
                 text: root.data.expanded ? Tr.s("WtHideWrites") : Tr.s("WtShowWrites");
                 active: root.data.expanded;
                 clicked => { WinTuneStore.toggle-expanded(root.data.id); }
             }
         }
+        if root.data.owners != "" : Text { text: root.data.owners; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
         if root.data.blocked != "" : Text { text: root.data.blocked; font-size: Scale.font-xs; color: Theme.warning; wrap: word-wrap; }
         if root.data.error != "" : Text { text: root.data.error; font-size: Scale.font-xs; color: Theme.danger; wrap: word-wrap; accessible-role: text; }
         if root.data.expanded : Rectangle {

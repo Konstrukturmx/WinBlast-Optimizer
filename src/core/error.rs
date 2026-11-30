@@ -25,6 +25,12 @@ pub enum SettingError {
     NotAllowed(u32),
     #[error("the value does not fit this setting")]
     WrongValue,
+    #[error("the cooling mode controls this; choose Balanced on the Temperatures page first")]
+    OwnedByCooling,
+    #[error("must not be below '{other}' ({limit})")]
+    BelowOther { other: String, limit: u32 },
+    #[error("must not be above '{other}' ({limit})")]
+    AboveOther { other: String, limit: u32 },
     #[error("{0} has an unexpected type, so it was not changed")]
     ForeignType(String),
     #[error("'{owner}' changed the same value later (entry #{entry}). Undo that first.")]

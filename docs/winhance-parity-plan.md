@@ -165,15 +165,15 @@ WU-1, in POL\AU unless noted. Every option first removes the values of the other
 
 ## 7. Phase 4: Power (L)
 
-- [ ] `read_power_setting_exact`: AC and DC as `Option`. Today a failed read copies the other side; the editor must not show an invented value
-- [ ] Enumerate with PowerEnumerate, PowerReadFriendlyName, PowerReadPossibleFriendlyName/Value, PowerReadValueMin/Max/Increment/UnitsSpecifier, PowerReadSettingAttributes. Catalog holds only GUID, group and recommended values
+- [x] `read_power_setting_exact`: AC and DC as `Option`. Today a failed read copies the other side; the editor must not show an invented value
+- [x] Enumerate with PowerEnumerate, PowerReadFriendlyName, PowerReadPossibleFriendlyName/Value, PowerReadValueMin/Max/Increment/UnitsSpecifier, PowerReadSettingAttributes. Catalog holds only GUID, group and recommended values
 - [x] List settings: the stored value is the entry's index; the engine accepts only entries Windows lists, and refuses any value when Windows gives neither a list nor a range (done in Phase 2)
-- [ ] Gates: battery, lid and power buttons from system power capabilities; GPU settings only when the GUID exists
-- [ ] Editor with Plugged in and On battery columns (one column on desktops), for the active plan; shows the plan name
-- [ ] Hidden settings: read without unhiding; if a write needs unhiding, record Attributes in the ledger and restore on undo. Expert confirm
-- [ ] Plan factory value via PowerReadACDefaultIndex / DC; "Reset" hidden when Windows gives none
-- [ ] Sleep settings adapt to Modern Standby
-- [ ] Coordinate with Thermal modes, Parking and the Ultimate plan: when one of them owns a lever, show the owner and ask before overriding. Stop automatic mode from immediately undoing the user's choice
+- [x] Gates: battery, lid and power buttons from system power capabilities; GPU settings only when the GUID exists
+- [x] Editor with Plugged in and On battery columns (one column on desktops), for the active plan; shows the plan name
+- [x] Hidden settings: read without unhiding; if a write needs unhiding, record Attributes in the ledger and restore on undo. Expert confirm
+- [x] Plan factory value via PowerReadACDefaultIndex / DC; "Reset" hidden when Windows gives none
+- [x] Sleep settings adapt to Modern Standby
+- [x] Coordinate with Thermal modes, Parking and the Ultimate plan: when one of them owns a lever, show the owner and ask before overriding. Stop automatic mode from immediately undoing the user's choice
 
 | IDs | Setting (GUID) |
 |---|---|
@@ -198,6 +198,15 @@ WU-1, in POL\AU unless noted. Every option first removes the values of the other
 Parking min/max in the editor call the existing `parking.rs` unit write, so P-core Class 1 stays in step.
 
 **Tests:** sandbox with missing GUIDs, AC-only, out of range, plan switched between change and undo (undo targets the recorded scheme). VM: `powercfg /qh` read-back for each available setting.
+
+**As built**
+- All 47 (PW-1..36, P-PW1..11) are in `assets/wintune/power.toml`. On the dev PC 27 exist; the rest are gated or missing and hidden. Read values match `powercfg /qh`. **Not done: writes on a VM, anything on a laptop, Intel/AMD/ATI graphics settings.**
+- No unhiding: powrprof reads and writes hidden settings as they are, so nothing has to be recorded.
+- No full enumeration: the catalog names the settings and Windows supplies names of entries, ranges, units and factory values. A value left in a plan for a setting Windows no longer describes counts as missing.
+- Cooling modes: while a mode has recorded a lever on the active plan, the setting is locked with a note, instead of asking before overriding. Automatic mode therefore cannot fight the user. After Balanced it is free again. The modes may still undo tweaks below their levers.
+- Core parking: class 0 and class 1 are written together as separate exact undo rows (not through the parking snapshot); processor settings do the same for their P-core variants. Parking-page, cooling and tweak rows are part of the shared target guard.
+- "Also set by" names tweaks or pages that changed the same value. Factory values come from PowerReadAC/DCDefaultIndex with a "Use Windows default" button where known.
+- Processor settings and the critical battery action ask for confirmation. Only Wi-Fi saving has a recommendation.
 
 ## 8. Phase 5: Privacy & Security (M)
 

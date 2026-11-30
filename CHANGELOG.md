@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
-- New page "Windows settings" (Optimization): dropdowns and number fields for Windows Update and power values, separate plugged-in and battery values, search, filters, recommended and default values, what is written, undo per setting, and a confirmation for expert and security settings, in 8 languages. It starts with 12 Windows Update settings (update policy with pauses, restarts, notifications, drivers, Delivery Optimization, Store) and four power settings; more follow.
+- New page "Windows settings" (Optimization): dropdowns and number fields for Windows Update and power values, separate plugged-in and battery values, search, filters, recommended and default values, what is written, undo per setting, and a confirmation for expert and security settings, in 8 languages. It starts with 12 Windows Update settings (update policy with pauses, restarts, notifications, drivers, Delivery Optimization, Store) and 47 power settings (sleep, buttons and lid, processor, core parking, USB, PCI Express, battery, Energy Saver), shown only where the PC has them; more follow.
 - Profiles carry the Windows settings you changed. Importing asks before applying them, asks again for each risky one, and names the unknown ones.
 - Engine behind it: own catalog that Easy Mode and Select All never touch, exact undo, every write read back, policies and "running as another user" detected, values carried in presets and profiles.
 

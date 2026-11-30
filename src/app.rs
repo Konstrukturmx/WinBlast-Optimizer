@@ -477,7 +477,7 @@ pub fn run_thermal_mode(
     };
     let revert = |ids: &[String], out: &mut ThermalOutcome| {
         for id in ids {
-            let status = match crate::executor::engine::undo_tweak_with(id, &ledger, backend) {
+            let status = match crate::executor::engine::undo_tweak_under_cooling_mode(id, &ledger, backend) {
                 Ok(Some(_)) => {
                     out.reverted.push(id.clone());
                     StepStatus::Applied

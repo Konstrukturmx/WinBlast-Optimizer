@@ -402,10 +402,18 @@ pub fn power_setting_info(subgroup_guid: &str, setting_guid: &str) -> PowerSetti
 }
 
 /// Power hardware this PC reports.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PowerCapabilities {
     pub battery: bool,
     pub lid: bool,
+    pub power_button: bool,
+    pub sleep_button: bool,
+    /// Any kind of sleep (S1-S3 or Modern Standby).
+    pub sleep: bool,
+    /// Classic sleep (S3); hybrid sleep needs it.
+    pub s3: bool,
+    /// Hibernation is on.
+    pub hibernate: bool,
 }
 
 /// Battery and lid presence from Windows; `None` when the query fails.
@@ -425,6 +433,11 @@ pub fn query_power_capabilities() -> Option<PowerCapabilities> {
     (status.0 == 0).then_some(PowerCapabilities {
         battery: caps.SystemBatteriesPresent && !caps.BatteriesAreShortTerm,
         lid: caps.LidPresent,
+        power_button: caps.PowerButtonPresent,
+        sleep_button: caps.SleepButtonPresent,
+        sleep: caps.SystemS1 || caps.SystemS2 || caps.SystemS3 || caps.AoAc,
+        s3: caps.SystemS3,
+        hibernate: caps.SystemS4 && caps.HiberFilePresent,
     })
 }
 

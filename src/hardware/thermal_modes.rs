@@ -515,7 +515,8 @@ pub fn restore_originals(backend: &dyn SystemBackend, ledger: &StateLedger) -> V
     entries.sort_by_key(|e| std::cmp::Reverse(e.id));
     let mut steps: Vec<Step> = Vec::new();
     for e in &entries {
-        let status = match crate::executor::engine::rollback_entry_with(e, ledger, backend) {
+        let _lock = crate::executor::engine::mutation_guard();
+        let status = match crate::executor::engine::rollback_entry_unchecked(e, ledger, backend) {
             Ok(()) => StepStatus::Restored,
             Err(err) => StepStatus::Failed(err.to_string()),
         };

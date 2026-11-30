@@ -468,7 +468,7 @@ fn build_battery_and_lid_gates() {
     let bat = gated("requires = { battery = true }");
     assert_eq!(state(&lid), SettingState::Option("off".into()));
     s.state_write().power_caps =
-        Some(winblast0::hardware::power::PowerCapabilities { battery: false, lid: false });
+        Some(winblast0::hardware::power::PowerCapabilities::default());
     assert_eq!(state(&lid), SettingState::NotApplicable(NotApplicable::NoLid));
     assert_eq!(state(&bat), SettingState::NotApplicable(NotApplicable::NoBattery));
     // Unknown hardware is reported as unknown, not as absent.
@@ -788,6 +788,163 @@ fn power_values_per_side_range_and_plan() {
     s.set_active_power_scheme("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c").unwrap();
     undo_setting(def, &l, &s).unwrap();
     assert_eq!(s.read_power_setting_index(Some(BALANCED), DISPLAY_SUB, DISPLAY_SET).unwrap(), (600, 300));
+}
+
+const CPU_SUB: &str = "54533251-82be-4824-96c1-47b60b740d00";
+
+fn power_def(id: &str) -> &'static SettingDefinition {
+    catalog().iter().find(|d| d.id == id).unwrap_or_else(|| panic!("{id}"))
+}
+
+fn ac_dc(ac: u32, dc: u32) -> SettingValue {
+    SettingValue::Power { ac: Some(ac), dc: Some(dc) }
+}
+
+fn seed(s: &SandboxEnv, id: &str, ac: u32, dc: u32) {
+    let p = power_def(id).power.as_ref().unwrap();
+    s.write_power_setting_index(None, &p.subgroup, &p.setting, Some(ac), Some(dc), false).unwrap();
+}
+
+#[test]
+fn every_planned_power_setting_is_in_the_catalog() {
+    // PW-1..36 and P-PW1..11 of the plan.
+    let power = catalog().iter().filter(|d| d.page == winblast0::core::wintune_catalog::Page::Power);
+    assert_eq!(power.clone().count(), 47);
+    let mut guids = std::collections::HashSet::new();
+    for d in power {
+        if let Some(p) = &d.power {
+            for g in std::iter::once(&p.setting).chain(&p.also) {
+                assert!(guids.insert(g.clone()), "{}: {g} used twice", d.id);
+            }
+        }
+    }
+}
+
+#[test]
+fn p_core_variants_move_together_and_undo_exactly() {
+    let def = power_def("power_parking_min");
+    let p = def.power.as_ref().unwrap();
+    let s = SandboxEnv::new(); // has class 0 and class 1 parking values
+    let before = snapshot(&s);
+    let l = ledger();
+    apply_setting(def, &ac_dc(30, 20), &l, &s).unwrap();
+    for g in std::iter::once(&p.setting).chain(&p.also) {
+        assert_eq!(s.read_power_setting_index(None, CPU_SUB, g).unwrap(), (30, 20), "{g}");
+    }
+    assert_eq!(open_rows(&l), 2, "one undo row per variant");
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(snapshot(&s), before);
+    // A CPU without P-core variants only has the main setting.
+    s.state_write().power_settings.retain(|k, _| !p.also.contains(&k.2));
+    apply_setting(def, &ac_dc(40, 40), &l, &s).unwrap();
+    assert!(s.read_power_setting_index(None, CPU_SUB, &p.also[0]).is_err());
+    undo_setting(def, &l, &s).unwrap();
+}
+
+#[test]
+fn battery_levels_keep_their_order() {
+    let s = SandboxEnv::new();
+    let l = ledger();
+    seed(&s, "power_bat_critical_level", 5, 5);
+    seed(&s, "power_bat_reserve_level", 7, 7);
+    seed(&s, "power_bat_low_level", 10, 10);
+    let before = snapshot(&s);
+    for (id, v) in [
+        ("power_bat_critical_level", ac_dc(8, 5)),
+        ("power_bat_reserve_level", ac_dc(7, 4)),
+        ("power_bat_reserve_level", ac_dc(11, 7)),
+        ("power_bat_low_level", ac_dc(10, 6)),
+    ] {
+        assert!(apply_setting(power_def(id), &v, &l, &s).is_err(), "{id} {v:?}");
+    }
+    assert_eq!(snapshot(&s), before);
+    apply_setting(power_def("power_bat_low_level"), &ac_dc(20, 20), &l, &s).unwrap();
+    apply_setting(power_def("power_bat_reserve_level"), &ac_dc(20, 7), &l, &s).unwrap();
+}
+
+#[test]
+fn the_cooling_mode_owns_its_levers() {
+    use winblast0::executor::engine::undo_tweak_under_cooling_mode;
+    use winblast0::hardware::thermal_modes::{apply_lever, restore_originals, Lever, StepStatus, ThermalMode, PERFEPP};
+    let def = power_def("power_cpu_epp");
+    let s = SandboxEnv::new();
+    let l = ledger();
+    seed(&s, "power_cpu_epp", 50, 60);
+    let scheme = s.get_active_power_scheme().unwrap();
+    // A value chosen here, then a cooling mode on top.
+    apply_setting(def, &ac_dc(40, 40), &l, &s).unwrap();
+    assert_eq!(apply_lever(&s, &l, ThermalMode::Silent, Lever::Epp, Some(&scheme)), StepStatus::Applied);
+    assert!(apply_setting(def, &ac_dc(10, 10), &l, &s).is_err());
+    assert!(undo_setting(def, &l, &s).is_err(), "undo would pull the value from under the mode");
+    assert_eq!(s.read_power_setting_index(None, CPU_SUB, PERFEPP).unwrap(), (85, 85));
+    // On another plan the mode owns nothing.
+    s.set_active_power_scheme("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c").unwrap();
+    seed(&s, "power_cpu_epp", 1, 1);
+    apply_setting(def, &ac_dc(2, 2), &l, &s).unwrap();
+    s.set_active_power_scheme(&scheme).unwrap();
+    // Balanced gives the chosen value back; after that everything is free again.
+    restore_originals(&s, &l);
+    assert_eq!(s.read_power_setting_index(None, CPU_SUB, PERFEPP).unwrap(), (40, 40));
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(s.read_power_setting_index(None, CPU_SUB, PERFEPP).unwrap(), (50, 60));
+
+    // The mode itself may still undo a tweak below its levers, as before.
+    let mut t = tweak("epp_tweak", "unused", 1);
+    t.actions = vec![TweakAction::PowerCfgSetting {
+        subgroup_guid: CPU_SUB.into(),
+        setting_guid: PERFEPP.into(),
+        scheme_guid: None,
+        optimized_ac: 0,
+        optimized_dc: 0,
+        default_ac: 50,
+        default_dc: 60,
+        scope: Default::default(),
+        unhide_attribute: false,
+    }];
+    apply_tweak_with(&t, &l, &s).unwrap();
+    apply_lever(&s, &l, ThermalMode::Cool, Lever::Epp, Some(&scheme));
+    assert!(undo_tweak_with(&t.id, &l, &s).is_err());
+    assert_eq!(undo_tweak_under_cooling_mode(&t.id, &l, &s).unwrap(), Some(1));
+}
+
+#[test]
+fn parking_page_changes_protect_newer_parking_settings() {
+    let def = power_def("power_parking_min");
+    let s = SandboxEnv::new();
+    let l = ledger();
+    let snap = s.capture_parking_snapshot().unwrap();
+    l.record_change("cpu_unpark", "CoreParking:AllLogicalCores", &snap.serialize(), "unparked").unwrap();
+    s.unpark_all_cores().unwrap();
+    apply_setting(def, &ac_dc(30, 30), &l, &s).unwrap();
+    let row = l.get_history().unwrap().into_iter().find(|e| e.tweak_id == "cpu_unpark").unwrap();
+    assert!(rollback_entry_with(&row, &l, &s).is_err());
+    undo_setting(def, &l, &s).unwrap();
+    rollback_entry_with(&row, &l, &s).unwrap();
+}
+
+#[test]
+fn leftover_plan_values_and_missing_hardware_are_not_available() {
+    use winblast0::hardware::power::{PowerCapabilities, PowerSettingInfo};
+    let s = SandboxEnv::new();
+    seed(&s, "power_sleep_after", 0, 600);
+    seed(&s, "power_hybrid_sleep", 1, 1);
+    seed(&s, "power_hibernate_after", 0, 0);
+    seed(&s, "power_button_action", 3, 3);
+    seed(&s, "power_sleep_button", 1, 1);
+    let state = |id: &str| scan_setting(power_def(id), &s).state;
+    assert!(matches!(state("power_sleep_after"), SettingState::Power { .. }));
+    // Modern Standby: sleep yes, hybrid sleep no. Hibernation off.
+    s.state_write().power_caps =
+        Some(PowerCapabilities { sleep: true, power_button: true, ..Default::default() });
+    assert!(matches!(state("power_sleep_after"), SettingState::Power { .. }));
+    assert_eq!(state("power_hybrid_sleep"), SettingState::NotApplicable(NotApplicable::NoSleep));
+    assert_eq!(state("power_hibernate_after"), SettingState::NotApplicable(NotApplicable::NoHibernation));
+    assert!(matches!(state("power_button_action"), SettingState::Power { .. }));
+    assert_eq!(state("power_sleep_button"), SettingState::NotApplicable(NotApplicable::NoButton));
+    // The plan still holds a value, but Windows no longer describes the setting.
+    let guid = power_def("power_button_action").power.as_ref().unwrap().setting.clone();
+    s.state_write().power_infos.insert(guid, PowerSettingInfo::default());
+    assert_eq!(state("power_button_action"), SettingState::NotApplicable(NotApplicable::Missing));
 }
 
 // ── Shared values ───────────────────────────────────────────────────────────

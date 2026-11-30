@@ -6,7 +6,9 @@ use std::rc::Rc;
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::app::wintune::{is_list, power_label, WinTuneFilter, PAGES, TIME_CHOICES};
+use crate::app::wintune::{
+    is_list, power_label, satisfies, WinTuneFilter, PAGES, TIME_CHOICES,
+};
 use crate::app::AppState;
 use crate::core::extra_i18n::trf;
 use crate::core::wintune_catalog::{
@@ -58,7 +60,11 @@ pub fn power_list(def: &SettingDefinition, info: Option<&PowerSettingInfo>) -> V
 fn writes_text(s: &AppState, def: &SettingDefinition) -> String {
     let lang = s.language;
     if let Some(p) = &def.power {
-        return format!("powercfg: {} / {}", p.subgroup, p.setting);
+        return std::iter::once(&p.setting)
+            .chain(&p.also)
+            .map(|g| format!("powercfg: {} / {g}", p.subgroup))
+            .collect::<Vec<_>>()
+            .join("\n");
     }
     let mut out = Vec::new();
     for o in &def.options {
@@ -166,6 +172,14 @@ impl WinTuneView {
             c.act(|s| s.undo_wintune(&id));
         });
         let c = ctx.clone();
+        st.on_use_default(move |id| {
+            c.act(|s| {
+                if let Some(v) = wt::find(&id).and_then(|d| s.wintune_default(d)) {
+                    s.set_wintune(&id, v);
+                }
+            });
+        });
+        let c = ctx.clone();
         st.on_toggle_expanded(move |id| {
             c.act(|s| {
                 let open = s.wintune.expanded.as_deref() == Some(id.as_str());
@@ -231,14 +245,20 @@ impl WinTuneView {
         if let Some(v) = def.recommended_value() {
             row.recommended_text = trf(lang, "WtRecommended", &[&s.wintune_value_text(def, &v)]).into();
         }
-        if let Some(d) = &def.default {
-            let v = SettingValue::Option(d.clone());
+        if let Some(v) = s.wintune_default(def) {
             row.default_text = trf(lang, "WtDefault", &[&s.wintune_value_text(def, &v)]).into();
+            row.can_default = live.is_some_and(|l| !satisfies(&l.scan.state, &v))
+                && def.risk_of(&v) == SettingRisk::Normal;
+        }
+        if let Some(owners) = s.wintune.data.owners.get(&def.id) {
+            let names: Vec<&str> = owners.iter().map(|o| texts::owner_title(o, lang)).collect();
+            row.owners = trf(lang, "WtAlsoBy", &[&names.join(", ")]).into();
         }
         let Some(live) = live else { return row };
         row.blocked = match &live.scan.blocked {
             Some(Blocked::ManagedByPolicy(p)) => trf(lang, "WtErrPolicy", &[p]).into(),
             Some(Blocked::OtherUser) => t("WtErrOtherUser"),
+            Some(Blocked::CoolingMode) => t("WtErrCooling"),
             None => SharedString::new(),
         };
         match &live.scan.state {

@@ -33,6 +33,8 @@ export struct WinTuneRow {
     risk-tone: string,      // "warning" | "danger"
     state: string,          // shown as a pill when no option matches or reading failed
     state-tone: string,
+    can-default: bool,
+    owners: string,
     changed: bool,
     busy: bool,
     locked: bool,
@@ -81,6 +83,7 @@ export global WinTuneStore {
     callback enter-number(string, bool, string);
     callback step-number(string, bool, int);
     callback undo(string);
+    callback use-default(string);
     callback toggle-expanded(string);
     callback confirm(bool);
     callback finish-import(bool);
