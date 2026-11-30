@@ -31,6 +31,18 @@ pub struct WinTuneView {
     lists: RefCell<HashMap<String, CachedList>>,
 }
 
+/// Badge text and tone of a risk level.
+fn risk_badge(
+    risk: SettingRisk,
+    t: &dyn Fn(&str) -> SharedString,
+) -> (SharedString, SharedString) {
+    match risk {
+        SettingRisk::Normal => (SharedString::new(), SharedString::new()),
+        SettingRisk::Expert => (t("WtRiskExpert"), "warning".into()),
+        SettingRisk::Security => (t("WtRiskSecurity"), "danger".into()),
+    }
+}
+
 /// Values behind the entries of a power list, in display order.
 pub fn power_list(def: &SettingDefinition, info: Option<&PowerSettingInfo>) -> Vec<u32> {
     if def.power.as_ref().is_some_and(|p| p.time) {
@@ -55,6 +67,9 @@ fn writes_text(s: &AppState, def: &SettingDefinition) -> String {
             out.push(match &op {
                 SettingOp::Dword { key, name, value, .. } => format!("  {key}\\{name} = {value}"),
                 SettingOp::Text { key, name, value, .. } => format!("  {key}\\{name} = \"{value}\""),
+                SettingOp::Time { key, name, days, .. } => {
+                    format!("  {key}\\{name} = {}", trf(lang, "WtDaysFromNow", &[&days.to_string()]))
+                }
                 SettingOp::Absent { key, name, .. } => {
                     format!("  {key}\\{name}: {}", trf(lang, "WtRemoved", &[]))
                 }
@@ -190,7 +205,6 @@ impl WinTuneView {
             id: def.id.as_str().into(),
             title: texts::title(def, lang).into(),
             text: texts::text(def, lang).into(),
-            warning: texts::warning(def, lang).into(),
             index: -1,
             index_dc: -1,
             changed,
@@ -204,15 +218,10 @@ impl WinTuneView {
                 Restart::Signout => t("WtRestartSignout"),
                 Restart::Reboot => t("WtRestartReboot"),
             },
-            risk: match def.risk {
-                SettingRisk::Normal => SharedString::new(),
-                SettingRisk::Expert => t("WtRiskExpert"),
-                SettingRisk::Security => t("WtRiskSecurity"),
-            },
-            risk_tone: if def.risk == SettingRisk::Security { "danger" } else { "warning" }.into(),
             has_impact: def.impact.is_some(),
             ..Default::default()
         };
+        (row.risk, row.risk_tone) = risk_badge(def.risk, &t);
         if let Some(i) = def.impact {
             (row.heat, row.fan, row.speed) = (i.heat.into(), i.fan.into(), i.speed.into());
         }
@@ -241,20 +250,23 @@ impl WinTuneView {
                 row.state = t("WtErrNotAvailable");
                 row.state_tone = "muted".into();
             }
-            SettingState::Option(_) | SettingState::Custom => {
+            SettingState::Option(_) | SettingState::Custom | SettingState::NotSet => {
                 row.control = 1;
                 let labels =
                     def.options.iter().map(|o| texts::option(def, o, lang).into()).collect();
                 row.options = self.list(def.id.clone(), labels);
                 row.current = t("WtCustom");
                 match &live.scan.state {
+                    SettingState::NotSet => {
+                        row.current = t("WtNotSet");
+                    }
                     SettingState::Option(o) => {
+                        let risk = def.risk_of(&SettingValue::Option(o.clone()));
+                        (row.risk, row.risk_tone) = risk_badge(risk, &t);
                         row.index = def.options.iter().position(|x| x.id == *o).map_or(-1, |i| i as i32);
                     }
-                    _ => {
-                        row.state = t("WtCustom");
-                        row.state_tone = "warning".into();
-                    }
+                    // "Custom" is shown by the list itself.
+                    _ => {}
                 }
             }
             SettingState::Power { ac, dc } => {
@@ -344,10 +356,10 @@ impl WinTuneView {
             Some(values) => {
                 let (known, unknown) = wt::split_known(wt::catalog(), values);
                 let risky: Vec<&str> = known
-                    .keys()
-                    .filter_map(|id| wt::find(id))
-                    .filter(|d| d.risk != SettingRisk::Normal)
-                    .map(|d| texts::title(d, lang))
+                    .iter()
+                    .filter_map(|(id, v)| Some((wt::find(id)?, v)))
+                    .filter(|(d, v)| d.risk_of(v) != SettingRisk::Normal)
+                    .map(|(d, _)| texts::title(d, lang))
                     .collect();
                 st.set_import_title(trf(lang, "WtImportTitle", &[&values.len().to_string()]).into());
                 st.set_import_risky(if risky.is_empty() {
@@ -370,7 +382,7 @@ impl WinTuneView {
                 st.set_confirm_title(trf(lang, "WtConfirmTitle", &[texts::title(def, lang)]).into());
                 let value = s.wintune_value_text(def, v);
                 st.set_confirm_value(trf(lang, "WtConfirmTo", &[&value]).into());
-                st.set_confirm_warning(texts::warning(def, lang).into());
+                st.set_confirm_warning(texts::warning_of(def, v, lang).into());
                 st.set_confirm_visible(true);
             }
             None => st.set_confirm_visible(false),

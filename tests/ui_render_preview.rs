@@ -227,7 +227,7 @@ fn render_wintune_page() {
     let st = ui.global::<WinTuneStore>();
     app.invoke_navigate(ActiveView::WinTune.name().into());
     idle();
-    for (lang, width) in [(0, 1280), (2, 1280), (0, 800), (2, 560)] {
+    for (lang, width) in [(0, 1280), (2, 1280), (6, 1280), (7, 1280), (0, 800), (2, 560)] {
         window.set_size(PhysicalSize::new(width, H));
         app.invoke_set_language(lang);
         for tab in 0..3 {

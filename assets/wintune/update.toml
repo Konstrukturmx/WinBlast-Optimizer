@@ -1,6 +1,352 @@
 # Windows settings catalog (wintune): Windows Update.
 # A setting is a choice between options, not an "optimized / default" tweak. Easy Mode and
 # Select All never touch these. Schema: src/core/wintune_catalog.rs.
+#
+# Sources: policy names and ranges from WindowsUpdate.admx (build 26300); UX values are the state
+# of the Settings app. WU-1 differs from Winhance on purpose, see docs/winhance-parity-plan.md.
+
+[[settings]]
+id = "wu_policy"
+title = "How Windows updates itself"
+text = "Choose whether Windows updates as usual, waits with new features, asks first, or pauses. Automatic policies may have no effect on Windows Home."
+page = "update"
+group = "policy"
+kind = "choice"
+default = "normal"
+recommended = "security"
+exclusive = true
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate', name = "WUServer" }, { key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\current\device\Update', name = "*" }]
+
+[[settings.options]]
+id = "normal"
+title = "Normal (Windows default)"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+name = "NoAutoUpdate"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+name = "AUOptions"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferFeatureUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferQualityUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "security"
+title = "Security fixes after 7 days, new features after 1 year"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "DeferFeatureUpdates"
+value = 1
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "DeferFeatureUpdatesPeriodInDays"
+value = 365
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "DeferQualityUpdates"
+value = 1
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "DeferQualityUpdatesPeriodInDays"
+value = 7
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferFeatureUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferQualityUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "notify"
+title = "Ask before downloading"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+name = "NoAutoUpdate"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+name = "AUOptions"
+value = 2
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferFeatureUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferQualityUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "paused_35"
+title = "Paused for 35 days"
+risk = "security"
+warning = "While updates are paused, Windows gets no security fixes. Anyone can end the pause in Windows Settings."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferFeatureUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferQualityUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseFeatureUpdatesStartTime"
+days = 0
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseQualityUpdatesStartTime"
+days = 0
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseUpdatesStartTime"
+days = 0
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseFeatureUpdatesEndTime"
+days = 35
+since = "PauseFeatureUpdatesStartTime"
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseQualityUpdatesEndTime"
+days = 35
+since = "PauseQualityUpdatesStartTime"
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseUpdatesExpiryTime"
+days = 35
+since = "PauseUpdatesStartTime"
+
+[[settings.options]]
+id = "paused_90"
+title = "Paused for 90 days"
+risk = "security"
+warning = "While updates are paused, Windows gets no security fixes. Anyone can end the pause in Windows Settings."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferFeatureUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferQualityUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseFeatureUpdatesStartTime"
+days = 0
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseQualityUpdatesStartTime"
+days = 0
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseUpdatesStartTime"
+days = 0
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseFeatureUpdatesEndTime"
+days = 90
+since = "PauseFeatureUpdatesStartTime"
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseQualityUpdatesEndTime"
+days = 90
+since = "PauseQualityUpdatesStartTime"
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseUpdatesExpiryTime"
+days = 90
+since = "PauseUpdatesStartTime"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "FlightSettingsMaxPauseDays"
+value = 90
+flags = { own_only = true, write_only = true }
+
+[[settings.options]]
+id = "paused_365"
+title = "Paused for 1 year"
+risk = "security"
+warning = "While updates are paused, Windows gets no security fixes. Anyone can end the pause in Windows Settings."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferFeatureUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferQualityUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseFeatureUpdatesStartTime"
+days = 0
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseQualityUpdatesStartTime"
+days = 0
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseUpdatesStartTime"
+days = 0
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseFeatureUpdatesEndTime"
+days = 365
+since = "PauseFeatureUpdatesStartTime"
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseQualityUpdatesEndTime"
+days = 365
+since = "PauseQualityUpdatesStartTime"
+[[settings.options.ops]]
+type = "time"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "PauseUpdatesExpiryTime"
+days = 365
+since = "PauseUpdatesStartTime"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "FlightSettingsMaxPauseDays"
+value = 365
+flags = { own_only = true, write_only = true }
+
+[[settings.options]]
+id = "off"
+title = "Automatic updates off"
+risk = "security"
+warning = "Windows will no longer look for updates by itself, so security holes stay open until you update by hand. Some Microsoft Store installs may fail."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+name = "NoAutoUpdate"
+value = 1
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferFeatureUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "DeferQualityUpdatesPeriodInDays"
+value = 0
+flags = { absent_ok = true }
+
+[[settings]]
+id = "wu_latest_early"
+title = "Get the latest updates as soon as they are available"
+text = "Windows also installs optional, non-security updates and new features before everyone else gets them."
+page = "update"
+group = "behavior"
+kind = "choice"
+recommended = "off"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "IsContinuousInnovationOptedIn"
+value = 1
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "IsContinuousInnovationOptedIn"
+value = 0
+
+[[settings]]
+id = "wu_other_products"
+title = "Updates for other Microsoft products"
+text = "Windows Update also updates Office and other Microsoft programs."
+page = "update"
+group = "behavior"
+kind = "choice"
+default = "off"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "AllowMUUpdateService"
+value = 1
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "AllowMUUpdateService"
+value = 0
+flags = { absent_ok = true }
 
 [[settings]]
 id = "wu_metered_download"
@@ -11,13 +357,14 @@ group = "behavior"
 kind = "choice"
 default = "off"
 recommended = "off"
+unattend_safe = true
 
 [[settings.options]]
 id = "on"
 title = "On"
 [[settings.options.ops]]
 type = "dword"
-key = "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
 name = "AllowAutoWindowsUpdateDownloadOverMeteredNetwork"
 value = 1
 
@@ -26,7 +373,301 @@ id = "off"
 title = "Off"
 [[settings.options.ops]]
 type = "dword"
-key = "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
 name = "AllowAutoWindowsUpdateDownloadOverMeteredNetwork"
 value = 0
 flags = { absent_ok = true }
+
+[[settings]]
+id = "wu_restart_asap"
+title = "Get me up to date"
+text = "Windows restarts as soon as possible to finish updating, even during your active hours."
+page = "update"
+group = "restart"
+kind = "choice"
+default = "off"
+recommended = "off"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "IsExpedited"
+value = 1
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "IsExpedited"
+value = 0
+flags = { absent_ok = true }
+
+[[settings]]
+id = "wu_auto_restart"
+title = "Automatic restart while you are signed in"
+text = "Whether Windows may restart on its own after installing updates while someone is signed in."
+page = "update"
+group = "restart"
+kind = "choice"
+default = "on"
+recommended = "off"
+unattend_safe = true
+member_of = "harden_windows_update_ux_and_store"
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate', name = "WUServer" }, { key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\current\device\Update', name = "*" }]
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+name = "NoAutoRebootWithLoggedOnUsers"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+name = "NoAutoRebootWithLoggedOnUsers"
+value = 1
+
+[[settings]]
+id = "wu_restart_notice"
+title = "Notify when a restart is required"
+text = "Windows tells you when an installed update needs a restart to finish."
+page = "update"
+group = "restart"
+kind = "choice"
+default = "off"
+recommended = "on"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "RestartNotificationsAllowed2"
+value = 1
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+name = "RestartNotificationsAllowed2"
+value = 0
+flags = { absent_ok = true }
+
+[[settings]]
+id = "wu_notifications"
+title = "Update notifications"
+text = "How much Windows tells you about updates and their progress."
+page = "update"
+group = "restart"
+kind = "choice"
+default = "all"
+recommended = "all"
+unattend_safe = true
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate', name = "WUServer" }, { key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\current\device\Update', name = "*" }]
+
+[[settings.options]]
+id = "all"
+title = "Show all"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "SetUpdateNotificationLevel"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "UpdateNotificationLevel"
+
+[[settings.options]]
+id = "restart_only"
+title = "Only restart warnings"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "SetUpdateNotificationLevel"
+value = 1
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "UpdateNotificationLevel"
+value = 1
+
+[[settings.options]]
+id = "none"
+title = "Hide all"
+risk = "security"
+warning = "Restart warnings are hidden too, so the PC can restart without telling you first, and unsaved work can be lost."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "SetUpdateNotificationLevel"
+value = 1
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "UpdateNotificationLevel"
+value = 2
+
+[[settings]]
+id = "wu_drivers"
+title = "Driver updates through Windows Update"
+text = "Whether Windows Update also installs hardware drivers together with quality updates."
+page = "update"
+group = "drivers"
+kind = "choice"
+default = "on"
+unattend_safe = true
+member_of = "harden_windows_update_ux_and_store"
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate', name = "WUServer" }, { key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\current\device\Update', name = "*" }]
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "ExcludeWUDriversInQualityUpdate"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "ExcludeWUDriversInQualityUpdate"
+value = 1
+
+[[settings]]
+id = "wu_coinstallers"
+title = "Companion software from device makers"
+text = "Lets driver packages start extra installers (co-installers), for example for mice or printers. The device itself works without them."
+page = "update"
+group = "drivers"
+kind = "choice"
+default = "on"
+recommended = "off"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer'
+name = "DisableCoInstallers"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer'
+name = "DisableCoInstallers"
+value = 1
+
+[[settings]]
+id = "wu_delivery"
+title = "Delivery Optimization"
+text = "Whether this PC shares downloaded updates with other PCs."
+page = "update"
+group = "delivery"
+kind = "choice"
+default = "default"
+recommended = "none"
+unattend_safe = true
+member_of = "disable_delivery_optimization_p2p"
+policies = [{ key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\current\device\DeliveryOptimization', name = "*" }]
+
+[[settings.options]]
+id = "default"
+title = "Windows default"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
+name = "DODownloadMode"
+
+[[settings.options]]
+id = "lan"
+title = "PCs on my network"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
+name = "DODownloadMode"
+value = 1
+
+[[settings.options]]
+id = "internet"
+title = "My network and the internet"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
+name = "DODownloadMode"
+value = 3
+
+[[settings.options]]
+id = "none"
+title = "No sharing"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
+name = "DODownloadMode"
+value = 0
+
+[[settings.options]]
+id = "simple"
+title = "No sharing, Microsoft servers only"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
+name = "DODownloadMode"
+value = 99
+
+[[settings]]
+id = "wu_store_updates"
+title = "Microsoft Store app updates"
+text = "Whether the Store downloads and installs app updates by itself."
+page = "update"
+group = "delivery"
+kind = "choice"
+default = "on"
+unattend_safe = true
+member_of = "harden_windows_update_ux_and_store"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\WindowsStore'
+name = "AutoDownload"
+value = 4
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\WindowsStore'
+name = "AutoDownload"
+value = 2

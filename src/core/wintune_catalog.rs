@@ -90,6 +90,8 @@ pub struct OpFlags {
     pub write_only: bool,
     /// Ignore this operation when the registry key does not exist; never create the key.
     pub only_if_key_exists: bool,
+    /// In an `exclusive` setting: other options neither remove nor check this value.
+    pub own_only: bool,
 }
 
 /// One operation of an option. Registry keys are written `HKLM\...` or `HKCU\...`.
@@ -109,6 +111,19 @@ pub enum SettingOp {
         value: String,
         #[serde(default)]
         expand: bool,
+        #[serde(default)]
+        flags: OpFlags,
+    },
+    /// UTC time `days` from now (0 = now) as text. Matches any time still ahead, or for 0 any time
+    /// that has come, because the exact moment is not part of the choice. With `since` (a value
+    /// under the same key) it must also be `days` after that time, give or take a day, so a
+    /// shorter pause the user chose in Windows is not taken for this one.
+    Time {
+        key: String,
+        name: String,
+        days: u32,
+        #[serde(default)]
+        since: Option<String>,
         #[serde(default)]
         flags: OpFlags,
     },
@@ -162,6 +177,7 @@ impl SettingOp {
         match self {
             SettingOp::Dword { flags, .. }
             | SettingOp::Text { flags, .. }
+            | SettingOp::Time { flags, .. }
             | SettingOp::Absent { flags, .. }
             | SettingOp::Entry { flags, .. }
             | SettingOp::Bit { flags, .. }
@@ -175,6 +191,7 @@ impl SettingOp {
         match self {
             SettingOp::Dword { key, name, .. }
             | SettingOp::Text { key, name, .. }
+            | SettingOp::Time { key, name, .. }
             | SettingOp::Absent { key, name, .. }
             | SettingOp::Entry { key, name, .. }
             | SettingOp::Bit { key, name, .. } => {
@@ -192,6 +209,7 @@ impl SettingOp {
             SettingOp::Task { task, .. } => format!("task|{}", task.trim().to_lowercase()),
             SettingOp::Dword { key, name, .. }
             | SettingOp::Text { key, name, .. }
+            | SettingOp::Time { key, name, .. }
             | SettingOp::Absent { key, name, .. } => value_target(key, name),
             SettingOp::Entry { key, name, entry, .. } => {
                 format!("{}#{}", value_target(key, name), entry.trim().to_lowercase())
@@ -215,6 +233,14 @@ impl SettingOp {
             SettingOp::Dword { value, .. } => (Some(format!("d:{value}")), absent),
             SettingOp::Text { value, expand, .. } => {
                 (Some(format!("s{}:{value}", u8::from(*expand))), absent)
+            }
+            SettingOp::Time { days, since, .. } => {
+                let when = match (days, since) {
+                    (0, _) => "t:past".to_string(),
+                    (d, Some(s)) => format!("t:{s}+{d}"),
+                    (_, None) => "t:future".to_string(),
+                };
+                (Some(when), absent)
             }
             SettingOp::Absent { .. } => (None, true),
             SettingOp::Entry { value, .. } => (Some(format!("e:{value}")), absent),
@@ -245,6 +271,12 @@ pub fn split_key(key: &str) -> Option<(&str, &str)> {
 pub struct SettingOption {
     pub id: String,
     pub title: String,
+    /// Overrides the setting's risk for this option.
+    #[serde(default)]
+    pub risk: Option<SettingRisk>,
+    /// Consequence shown before choosing this option; the setting's warning otherwise.
+    #[serde(default)]
+    pub warning: Option<String>,
     #[serde(default)]
     pub ops: Vec<SettingOp>,
 }
@@ -263,7 +295,7 @@ pub struct PowerRef {
     pub recommended_dc: Option<u32>,
 }
 
-/// A policy value that overrides the setting when present.
+/// A policy value that overrides the setting when present (`*` = any value under the key).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PolicyRef {
@@ -337,9 +369,10 @@ impl SettingDefinition {
             for op in self.options.iter().flat_map(|o| &o.ops) {
                 if let SettingOp::Dword { key, name, flags, .. }
                 | SettingOp::Text { key, name, flags, .. }
+                | SettingOp::Time { key, name, flags, .. }
                 | SettingOp::Absent { key, name, flags } = op
                 {
-                    if seen.insert(op.target()) {
+                    if !flags.own_only && seen.insert(op.target()) {
                         out.push(SettingOp::Absent {
                             key: key.clone(),
                             name: name.clone(),
@@ -351,6 +384,14 @@ impl SettingDefinition {
         }
         out.extend(option.ops.iter().cloned());
         out
+    }
+
+    /// Risk of choosing a value.
+    pub fn risk_of(&self, v: &SettingValue) -> SettingRisk {
+        match v {
+            SettingValue::Option(id) => self.option(id).and_then(|o| o.risk).unwrap_or(self.risk),
+            SettingValue::Power { .. } => self.risk,
+        }
     }
 
     /// Recommended value, if there is one.
@@ -446,6 +487,11 @@ impl SettingDefinition {
                     }
                     if o.title.trim().is_empty() {
                         p.push(format!("option '{}' has no title", o.id));
+                    }
+                    let risk = o.risk.unwrap_or(self.risk);
+                    let warned = o.warning.as_ref().or(self.warning.as_ref());
+                    if risk != SettingRisk::Normal && warned.is_none_or(|w| w.trim().is_empty()) {
+                        p.push(format!("option '{}' needs a warning", o.id));
                     }
                     self.check_ops(o, &mut p);
                 }

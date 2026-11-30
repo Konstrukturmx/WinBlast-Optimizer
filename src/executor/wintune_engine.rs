@@ -14,7 +14,9 @@ use crate::core::wintune_catalog::{
 use crate::executor::engine::{
     apply_tweak_with, mutation_guard, rollback_entries_since, undo_tweak_with, ABSENT_SENTINEL,
 };
-use crate::scanner::wintune_scanner::{op_present, scan_setting, Blocked, SettingState};
+use crate::scanner::wintune_scanner::{
+    absent_is_enough, op_present, scan_setting, Blocked, SettingState,
+};
 
 fn action_of(op: &SettingOp) -> Option<TweakAction> {
     let reg = |op: &SettingOp| {
@@ -35,6 +37,11 @@ fn action_of(op: &SettingOp) -> Option<TweakAction> {
         SettingOp::Text { value, expand, .. } => {
             let (hive, path, name) = reg(op)?;
             text_action(hive, path, name, value.clone(), *expand)
+        }
+        SettingOp::Time { days, .. } => {
+            let (hive, path, name) = reg(op)?;
+            let at = chrono::Utc::now() + chrono::Duration::days(i64::from(*days));
+            text_action(hive, path, name, at.format("%Y-%m-%dT%H:%M:%SZ").to_string(), false)
         }
         SettingOp::Absent { .. } => {
             let (hive, path, name) = reg(op)?;
@@ -183,11 +190,13 @@ pub fn apply_setting(
     }
 
     let actions: Vec<TweakAction> = match (value, &scan.state) {
+        // Already chosen: rewriting it (a pause would start again) is not what was asked for.
+        (SettingValue::Option(id), SettingState::Option(now)) if id == now => return Ok(0),
         (SettingValue::Option(id), _) if def.kind == Kind::Choice => {
             let option = def.option(id).ok_or(SettingError::WrongValue)?;
             def.effective_ops(option)
                 .iter()
-                .filter(|op| op_present(op, backend))
+                .filter(|op| op_present(op, backend) && !absent_is_enough(op, backend))
                 .filter_map(action_of)
                 .collect()
         }
@@ -283,6 +292,7 @@ pub fn unattend_tweaks(
                 .filter(|op| {
                     op.registry().is_some_and(|(_, path, _)| !path.contains('<'))
                         && !op.flags().only_if_key_exists
+                        && !matches!(op, SettingOp::Time { .. })
                 })
                 .filter_map(action_of)
                 .collect();

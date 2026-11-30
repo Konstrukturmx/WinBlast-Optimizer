@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "src/app.rs": {
-    "mtime": 1796074242.8497806,
-    "seen": 1796076128.1583223,
-    "ast_hash": "737bc60205ba27e15f31007716a9b869",
+    "mtime": 1796077140.9440093,
+    "seen": 1796079030.4104161,
+    "ast_hash": "f2de7a0cd11d1316c7500a5a9f6cafca",
     "semantic_hash": ""
   },
   "src/backup/mod.rs": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796075097.0899267,
-    "seen": 1796076128.1585479,
-    "ast_hash": "e424b9d1c1027b200880271744ac2fbe",
+    "mtime": 1796078387.6126995,
+    "seen": 1796079030.4106467,
+    "ast_hash": "3e49fbcb3c52ff67fde86bfad88c610b",
     "semantic_hash": ""
   },
   "DEVELOPMENT.md": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "tests/ui_views.rs": {
-    "mtime": 1796074692.7670336,
-    "seen": 1796076128.1585305,
-    "ast_hash": "c8a1208954a7f0fdab5ba3427eccc6b3",
+    "mtime": 1796078387.6096637,
+    "seen": 1796079030.4106307,
+    "ast_hash": "63ee89c2eddf6938b17e187b5fca7a84",
     "semantic_hash": ""
   },
   "docs/v1.7.0-bugfixes.md": {
@@ -822,9 +822,9 @@
     "semantic_hash": ""
   },
   "tests/ui_render_preview.rs": {
-    "mtime": 1796074754.5604405,
-    "seen": 1796076128.1585293,
-    "ast_hash": "c5aceabd9011551ce5fbaa3414d13a70",
+    "mtime": 1796078138.2841349,
+    "seen": 1796079030.4106293,
+    "ast_hash": "581a055c2c66beb146461dad5a4e2872",
     "semantic_hash": ""
   },
   "ui/fonts/LICENSE-Inter.txt": {
@@ -840,9 +840,9 @@
     "semantic_hash": ""
   },
   "ui/fonts/README.md": {
-    "mtime": 1796076143.187105,
-    "seen": 1796076738.5506465,
-    "ast_hash": "b28feb6c377cea9086376e42c681555a",
+    "mtime": 1796078387.6111772,
+    "seen": 1796079030.4106727,
+    "ast_hash": "c1876d2b24ff5094229dadd3adf3a099",
     "semantic_hash": ""
   },
   "tests/glyph_coverage.rs": {
@@ -1224,9 +1224,9 @@
     "semantic_hash": ""
   },
   "src/core/extra_i18n.rs": {
-    "mtime": 1796076143.1861045,
-    "seen": 1796076738.5503964,
-    "ast_hash": "c8897286100bdf4426bbf56b129460f8",
+    "mtime": 1796077303.7494817,
+    "seen": 1796079030.4104342,
+    "ast_hash": "75298fb8d57d1e19041745ae37e353ab",
     "semantic_hash": ""
   },
   "src/core/tweak_explain.rs": {
@@ -1248,57 +1248,63 @@
     "semantic_hash": ""
   },
   "docs/winhance-parity-plan.md": {
-    "mtime": 1796076628.1802816,
-    "seen": 1796076738.550635,
-    "ast_hash": "49137758aa9591f7394503b6d5fd0d39",
+    "mtime": 1796078387.6101673,
+    "seen": 1796079030.4106617,
+    "ast_hash": "4bc3c9f07cee81621a49481058904ec3",
     "semantic_hash": ""
   },
   "src/core/wintune_catalog.rs": {
-    "mtime": 1796073320.7814152,
-    "seen": 1796076128.1583772,
-    "ast_hash": "7e1169fe2770fe3f12f4836773b3c3b5",
+    "mtime": 1796077666.2594585,
+    "seen": 1796079030.410469,
+    "ast_hash": "fba185409683aa0b02344287f5a39a7b",
     "semantic_hash": ""
   },
   "src/executor/wintune_engine.rs": {
-    "mtime": 1796073320.778399,
-    "seen": 1796076128.15839,
-    "ast_hash": "50edb990676b6a761f60e65c1fab8182",
+    "mtime": 1796077140.935982,
+    "seen": 1796079030.4104815,
+    "ast_hash": "26370da02ce6a4bfcf62d9b98c11d00c",
     "semantic_hash": ""
   },
   "src/scanner/wintune_scanner.rs": {
-    "mtime": 1796074406.8141458,
-    "seen": 1796076128.1584365,
-    "ast_hash": "8e497878a7d5020dc7604551a8e95619",
+    "mtime": 1796077666.2594585,
+    "seen": 1796079030.4105272,
+    "ast_hash": "64e14068b83844102ceff1c999fe4c60",
     "semantic_hash": ""
   },
   "tests/wintune_sandbox_e2e.rs": {
-    "mtime": 1796074406.8146482,
-    "seen": 1796076128.1585333,
-    "ast_hash": "9fee7789df045a1d66a5e22bd3ee7b01",
+    "mtime": 1796077666.2629712,
+    "seen": 1796079030.4106333,
+    "ast_hash": "98c6d5e10c2d9612edbb11e58fa013e1",
     "semantic_hash": ""
   },
   "assets/wintune/i18n.json": {
-    "mtime": 1796076229.9234676,
-    "seen": 1796076738.5503337,
-    "ast_hash": "71fff1d21f93cb59aae5c9cea8012e7f",
+    "mtime": 1796077666.2925901,
+    "seen": 1796079030.4103808,
+    "ast_hash": "a1d0b71d6a401ddcdd07d0cdd6b67e25",
     "semantic_hash": ""
   },
   "src/app_wintune.rs": {
-    "mtime": 1796074406.8146482,
-    "seen": 1796076128.158324,
-    "ast_hash": "7b328308c9b796ee86f7d155d48c8af1",
+    "mtime": 1796077140.9425051,
+    "seen": 1796079030.4104176,
+    "ast_hash": "8ec65ccb6ccf4c8be48f6ddc24a99ca4",
     "semantic_hash": ""
   },
   "src/core/wintune_i18n.rs": {
-    "mtime": 1796073774.7039387,
-    "seen": 1796076128.1583786,
-    "ast_hash": "56a4c36c20c7690d9be41b0ae9d5e7a9",
+    "mtime": 1796077140.9369845,
+    "seen": 1796079030.4104705,
+    "ast_hash": "7f91af02d22420279d3271996c0664cb",
     "semantic_hash": ""
   },
   "src/ui_slint/views/wintune.rs": {
-    "mtime": 1796075391.8550928,
-    "seen": 1796076128.1585002,
-    "ast_hash": "f0d9fe281411c920e5be3cfd7f8a602e",
+    "mtime": 1796078387.6076593,
+    "seen": 1796079030.4106007,
+    "ast_hash": "67036564ce635b999f176e8c94bee6bd",
+    "semantic_hash": ""
+  },
+  "scripts/add_cjk_glyphs.py": {
+    "mtime": 1796078053.3409588,
+    "seen": 1796079030.410407,
+    "ast_hash": "97613a7e62fc99951861bc83e0cc230e",
     "semantic_hash": ""
   }
 }

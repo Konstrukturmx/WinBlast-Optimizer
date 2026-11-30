@@ -121,9 +121,9 @@ flags = { absent_ok = true }    # also write_only, only_if_key_exists
 ## 6. Phase 3: Windows Update (M)
 
 First (the engine today has risk per setting only):
-- [ ] Rebuild `NotoSansSC-UI.ttf` from the Noto Sans SC source (download needs the user's OK): the subset has only characters the app already used, so most new Chinese and Japanese texts fail the font test. Phase 2 worked around it by rewording; afterwards restore 従量制課金接続 (Windows' own term) in WU-7
-- [ ] `risk` and `warning` per option, with the setting's as the fallback; validation, translations, confirm dialog and row badge use them. Needed by WU-1 (Paused, Disabled), WU-5 (none), GP-4, GP-9: choosing "Normal" must not warn, "Disabled" must
-- [ ] Profile import applies normal values in bulk; each expert or security value goes through its own confirmation or is left for the user. Today one confirmation covers all of them
+- [x] Rebuild `NotoSansSC-UI.ttf` from the Noto Sans SC source (download needs the user's OK): the subset has only characters the app already used, so most new Chinese and Japanese texts fail the font test. Phase 2 worked around it by rewording; afterwards restore 従量制課金接続 (Windows' own term) in WU-7
+- [x] `risk` and `warning` per option, with the setting's as the fallback; validation, translations, confirm dialog and row badge use them. Needed by WU-1 (Paused, Disabled), WU-5 (none), GP-4, GP-9: choosing "Normal" must not warn, "Disabled" must
+- [x] Profile import applies normal values in bulk; each expert or security value goes through its own confirmation or is left for the user. Today one confirmation covers all of them
 
 UX = `HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings`, POL = `HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate`. "del" = remove the value.
 
@@ -146,12 +146,22 @@ WU-1, in POL\AU unless noted. Every option first removes the values of the other
 - **Paused:** NoAutoUpdate 1, AUOptions 1, NoAUShutdownOption 1, AlwaysAutoRebootAtScheduledTime 0, AutoInstallMinorUpdates 0, UseWUServer 0; UX Pause* and Paused* dates, PausedFeatureStatus 1, PausedQualityStatus 1, FlightSettingsMaxPauseDays. Let the user choose the end date; start = now, not a fixed 2025 date
 - **Disabled:** NoAutoUpdate 1, AUOptions 1, UseWUServer 0. Security confirm: no security fixes, and Store installs may not finish. Also inspect what Winhance scripts beyond the registry before finalizing
 
-- [ ] Detect a real WSUS/MDM setup (WUServer, enrollment) and make WU-1 read-only there
-- [ ] Defer values: `WindowsUpdate.admx` defines DeferFeatureUpdates, DeferQualityUpdates and their periods under POL, so write those. Winhance's page does not say which of its three keys each value goes to; this PC has UX copies. Read UX copies only to detect state; write them only if the VM shows POL is not enough. BranchReadinessLevel belongs to preview builds in the ADMX, so do not write it
-- [ ] PauseFeatureUpdatesStartTime / PauseQualityUpdatesStartTime are documented under POL; the remaining Pause* and Paused* values are Settings-app state under UX and need VM proof
-- [ ] Leave the user's TargetReleaseVersion, ExcludeWUDriversInQualityUpdate and other POL values untouched; "Normal" removes only the values WU-1 owns
-- [ ] Split `harden_windows_update_ux_and_store` into four settings as well (tweak stays). Its FlightSettingsMaxPauseDays overlaps WU-1; covered by the shared target guard
-- [ ] VM: each option, check in Settings, undo
+- [x] Detect a real WSUS/MDM setup (WUServer, enrollment) and make WU-1 read-only there
+- [x] Defer values: `WindowsUpdate.admx` defines DeferFeatureUpdates, DeferQualityUpdates and their periods under POL, so write those. Winhance's page does not say which of its three keys each value goes to; this PC has UX copies. Read UX copies only to detect state; write them only if the VM shows POL is not enough. BranchReadinessLevel belongs to preview builds in the ADMX, so do not write it
+- [x] PauseFeatureUpdatesStartTime / PauseQualityUpdatesStartTime are documented under POL; the remaining Pause* and Paused* values are Settings-app state under UX and need VM proof
+- [x] Leave the user's TargetReleaseVersion, ExcludeWUDriversInQualityUpdate and other POL values untouched; "Normal" removes only the values WU-1 owns
+- [x] Split `harden_windows_update_ux_and_store` into four settings as well (tweak stays). Its FlightSettingsMaxPauseDays overlaps WU-1; covered by the shared target guard
+- [ ] VM: each option, check in Settings, undo. **Not done.** In particular: does Settings show our pause and let the user end it; are the POL deferrals honored; does the policy act on Home; what does an absent IsContinuousInnovationOptedIn mean
+
+**As built, different from Winhance on purpose (WU-1):**
+- Security option: only the documented POL deferrals. Winhance also sets AUOptions 2, which makes Windows ask before downloading, so security fixes would wait for the user.
+- Pause: only the Settings app's own UX dates, start = now, 35 / 90 / 365 days, so Windows can end it. Winhance also sets NoAutoUpdate, which would stay on after the pause ends. No PausedFeature/QualityStatus or dates. All three pauses ask for confirmation.
+- Off: only NoAutoUpdate 1, which is what the documented policy "Disabled" writes. No AUOptions 1 (not a documented value) or UseWUServer 0.
+- Values Winhance left under UX (as on the dev PC) show as Custom. Choosing an option sets the two UX deferral periods that are in use to 0.
+- Extra settings from the bundle tweak: wu_auto_restart, wu_drivers, wu_store_updates. FlightSettingsMaxPauseDays belongs to the long pauses only.
+- "Not set" is its own state where the meaning of a missing value is unknown (wu_latest_early).
+- Managed PCs: WUServer or MDM update policies lock the policy settings. A GPO that only sets AU values shows as Custom.
+- `scripts/add_cjk_glyphs.py` appends missing glyphs to the Chinese font; the source font is in `target/fonts/` (not in git).
 
 ## 7. Phase 4: Power (L)
 

@@ -2736,7 +2736,7 @@ impl AppState {
         let view = if view == ActiveView::FpsBenchmark { ActiveView::GamingStats } else { view };
         self.record_user_interaction();
         self.sync_search_state();
-        self.wintune.confirm = None;
+        self.drop_wintune_questions();
         self.active_view = view;
         self.sidebar_open = false;
         match view {

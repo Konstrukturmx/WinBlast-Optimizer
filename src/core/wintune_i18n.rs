@@ -10,7 +10,7 @@ use serde::Deserialize;
 use crate::core::error::{SettingError, WinBlastError};
 use crate::core::extra_i18n::trf;
 use crate::core::i18n::Language;
-use crate::core::wintune_catalog::{self, SettingDefinition, SettingOption};
+use crate::core::wintune_catalog::{self, SettingDefinition, SettingOption, SettingValue};
 
 const DATA: &str = include_str!("../../assets/wintune/i18n.json");
 
@@ -25,6 +25,9 @@ pub struct SettingTexts {
     pub warning: Option<Texts>,
     #[serde(default)]
     pub options: HashMap<String, Texts>,
+    /// Warnings of single options.
+    #[serde(default)]
+    pub option_warnings: HashMap<String, Texts>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -69,6 +72,20 @@ pub fn warning(def: &SettingDefinition, lang: Language) -> &str {
         .get(&def.id)
         .and_then(|t| t.warning.as_ref())
         .map_or(def.warning.as_deref().unwrap_or(""), |t| pick(t, lang))
+}
+
+/// Warning shown before choosing `v`: the option's own, or the setting's.
+pub fn warning_of<'a>(def: &'a SettingDefinition, v: &SettingValue, lang: Language) -> &'a str {
+    if let SettingValue::Option(id) = v {
+        if let Some(own) = def.option(id).and_then(|o| o.warning.as_deref()) {
+            return table()
+                .settings
+                .get(&def.id)
+                .and_then(|t| t.option_warnings.get(id))
+                .map_or(own, |t| pick(t, lang));
+        }
+    }
+    warning(def, lang)
 }
 
 pub fn option<'a>(def: &'a SettingDefinition, opt: &'a SettingOption, lang: Language) -> &'a str {
@@ -148,6 +165,11 @@ mod tests {
                     .or_else(|| t.options.get(&o.id))
                     .unwrap_or_else(|| panic!("{}/{}: no option texts", d.id, o.id));
                 full(&format!("{}/{}", d.id, o.id), texts, &o.title);
+                match (&o.warning, s.option_warnings.get(&o.id)) {
+                    (Some(w), Some(texts)) => full(&format!("{}/{} warning", d.id, o.id), texts, w),
+                    (None, None) => {}
+                    _ => panic!("{}/{}: warning missing or left over", d.id, o.id),
+                }
             }
             let g = t.groups.get(&d.group).unwrap_or_else(|| panic!("group {} untranslated", d.group));
             assert!(g.iter().all(|s| !s.trim().is_empty()));

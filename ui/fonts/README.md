@@ -36,5 +36,5 @@ the symbols it lacks from `Inter-UI.ttf` (wght 400, scaled by 1000/2048) into ne
 v1.7.2 appended 128 characters (new Chinese/Japanese strings and tweak explanations) to the
 existing subset instead of rebuilding it: the source font was subset to just those code points,
 instanced to `wght=400:800`, and the glyphs (outlines, metrics, `gvar` deltas) were copied in
-under `m_`-prefixed names with cmap entries added. Rebuilding from scratch as above gives the same
+under `m_`-prefixed names with cmap entries added. `scripts/add_cjk_glyphs.py` does this and checks the result. Rebuilding from scratch as above gives the same
 coverage.

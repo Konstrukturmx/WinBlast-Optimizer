@@ -1,7 +1,7 @@
 //! Windows settings page: state and background work. All reading and writing happens on workers;
 //! the UI thread only sees finished results.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use crate::backup::state_ledger::StateLedger;
@@ -74,6 +74,8 @@ pub struct WinTuneState {
     pub expanded: Option<String>,
     /// Change waiting for the user's confirmation.
     pub confirm: Option<(String, SettingValue)>,
+    /// Risky values of an imported profile; each gets its own confirmation, one after another.
+    pub confirm_queue: VecDeque<(String, SettingValue)>,
     pub errors: HashMap<String, String>,
     /// Changed in this session and not effective before a restart of some kind.
     pub restart: HashSet<String>,
@@ -221,7 +223,7 @@ impl AppState {
         if already {
             return;
         }
-        if def.risk != SettingRisk::Normal {
+        if def.risk_of(&value) != SettingRisk::Normal {
             self.wintune.confirm = Some((id.to_string(), value));
             return;
         }
@@ -233,8 +235,34 @@ impl AppState {
         if let Some((id, value)) = self.wintune.confirm.take() {
             if yes && !self.wintune_locked() {
                 self.start_set_wintune(id, value);
+                return; // the next question comes when this change is done
             }
         }
+        self.ask_next_wintune();
+    }
+
+    /// Ask about the next risky imported value that is not already set.
+    fn ask_next_wintune(&mut self) {
+        if self.wintune.confirm.is_some() || self.wintune.busy.is_some() {
+            return;
+        }
+        while let Some((id, value)) = self.wintune.confirm_queue.pop_front() {
+            let usable = self.wintune.data.live.get(&id).is_some_and(|l| {
+                l.scan.blocked.is_none()
+                    && !matches!(l.scan.state, SettingState::NotApplicable(_))
+                    && !satisfies(&l.scan.state, &value)
+            });
+            if usable {
+                self.wintune.confirm = Some((id, value));
+                return;
+            }
+        }
+    }
+
+    /// Forget unanswered questions (the page was left).
+    pub fn drop_wintune_questions(&mut self) {
+        self.wintune.confirm = None;
+        self.wintune.confirm_queue.clear();
     }
 
     fn start_set_wintune(&mut self, id: String, value: SettingValue) {
@@ -304,8 +332,9 @@ impl AppState {
         let page = self.wintune.page();
         wt::catalog()
             .iter()
-            .filter(|d| d.page == page && d.risk == SettingRisk::Normal)
+            .filter(|d| d.page == page)
             .filter_map(|d| Some((d, d.recommended_value()?)))
+            .filter(|(d, want)| d.risk_of(want) == SettingRisk::Normal)
             .filter(|(d, want)| {
                 self.wintune.data.live.get(&d.id).is_some_and(|l| {
                     l.scan.blocked.is_none()
@@ -349,7 +378,16 @@ impl AppState {
         if let Some(values) = self.wintune.import.take() {
             if apply {
                 let (known, _) = wt::split_known(wt::catalog(), &values);
-                self.apply_wintune_bulk(known);
+                let (normal, risky): (SettingValues, SettingValues) =
+                    known.into_iter().partition(|(id, v)| {
+                        wt::find(id).is_some_and(|d| d.risk_of(v) == SettingRisk::Normal)
+                    });
+                self.wintune.confirm_queue = risky.into_iter().collect();
+                if normal.is_empty() {
+                    self.ask_next_wintune();
+                } else {
+                    self.apply_wintune_bulk(normal);
+                }
             }
         }
     }
@@ -420,6 +458,7 @@ impl AppState {
         };
         self.set_status(msg);
         self.refresh_ledger();
+        self.ask_next_wintune();
     }
 
     fn note_wintune_restart(&mut self, id: &str) {

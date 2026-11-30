@@ -530,6 +530,171 @@ fn monitor_settings_touch_only_connected_monitors() {
     assert_eq!((at("SAM79ABHNAL1_00"), at("DELA0B1X_01")), (None, None));
 }
 
+// ── Windows Update ──────────────────────────────────────────────────────────
+
+const WU_UX: &str = r"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings";
+const WU_POL: &str = r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate";
+
+fn wu(id: &str) -> &'static SettingDefinition {
+    catalog().iter().find(|d| d.id == id).unwrap()
+}
+
+#[test]
+fn update_policy_switches_between_all_options_and_undoes_to_the_start() {
+    let def = wu("wu_policy");
+    let s = SandboxEnv::new();
+    // The user's own values that no option owns.
+    s.reg_set_dword("HKLM", WU_POL, "TargetReleaseVersion", 1).unwrap();
+    s.reg_set_dword("HKLM", WU_POL, "ExcludeWUDriversInQualityUpdate", 1).unwrap();
+    s.reg_set_dword("HKLM", WU_UX, "FlightSettingsMaxPauseDays", 35).unwrap();
+    let before = snapshot(&s);
+    assert_eq!(scan_setting(def, &s).state, SettingState::Option("normal".into()));
+    let l = ledger();
+    let ids: Vec<&str> = def.options.iter().map(|o| o.id.as_str()).collect();
+    for a in &ids {
+        for b in &ids {
+            for id in [a, b] {
+                apply_setting(def, &opt(id), &l, &s).unwrap_or_else(|e| panic!("{a}->{b}: {e}"));
+                assert_eq!(scan_setting(def, &s).state, SettingState::Option(id.to_string()));
+            }
+            assert_eq!(s.reg_get_dword("HKLM", WU_POL, "TargetReleaseVersion"), Some(1));
+            assert_eq!(s.reg_get_dword("HKLM", WU_POL, "ExcludeWUDriversInQualityUpdate"), Some(1));
+        }
+    }
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn choosing_an_update_pause_again_does_not_restart_it() {
+    let def = wu("wu_policy");
+    let s = SandboxEnv::new();
+    let l = ledger();
+    apply_setting(def, &opt("paused_35"), &l, &s).unwrap();
+    let before = snapshot(&s);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert_eq!(apply_setting(def, &opt("paused_35"), &l, &s).unwrap(), 0);
+    assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn a_pause_chosen_in_windows_or_expired_is_not_taken_for_ours() {
+    let def = wu("wu_policy");
+    let s = SandboxEnv::new();
+    let at = |days: i64| {
+        (chrono::Utc::now() + chrono::Duration::days(days)).format("%Y-%m-%dT%H:%M:%SZ").to_string()
+    };
+    let pause = |from: i64, to: i64| {
+        for (n, d) in [
+            ("PauseFeatureUpdatesStartTime", from),
+            ("PauseQualityUpdatesStartTime", from),
+            ("PauseUpdatesStartTime", from),
+            ("PauseFeatureUpdatesEndTime", to),
+            ("PauseQualityUpdatesEndTime", to),
+            ("PauseUpdatesExpiryTime", to),
+        ] {
+            s.reg_set_string("HKLM", WU_UX, n, &at(d), false, None).unwrap();
+        }
+    };
+    pause(0, 7);
+    assert_eq!(scan_setting(def, &s).state, SettingState::Custom, "a one-week pause");
+    pause(-20, 15);
+    assert_eq!(scan_setting(def, &s).state, SettingState::Option("paused_35".into()), "20 days in");
+    pause(-40, -5);
+    assert_eq!(scan_setting(def, &s).state, SettingState::Custom, "expired");
+    s.reg_set_string("HKLM", WU_UX, "PauseUpdatesExpiryTime", "soon", false, None).unwrap();
+    assert_eq!(scan_setting(def, &s).state, SettingState::Custom, "not a time");
+}
+
+#[test]
+fn deferral_left_by_other_tools_is_not_called_normal() {
+    let def = wu("wu_policy");
+    let s = SandboxEnv::new();
+    s.reg_set_dword("HKLM", WU_UX, "DeferFeatureUpdatesPeriodInDays", 365).unwrap();
+    s.reg_set_dword("HKLM", WU_UX, "DeferQualityUpdatesPeriodInDays", 7).unwrap();
+    let before = snapshot(&s);
+    assert_eq!(scan_setting(def, &s).state, SettingState::Custom);
+    let l = ledger();
+    apply_setting(def, &opt("normal"), &l, &s).unwrap();
+    assert_eq!(scan_setting(def, &s).state, SettingState::Option("normal".into()));
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn managed_pcs_keep_their_update_policy() {
+    let def = wu("wu_policy");
+    for (path, name) in [(WU_POL, "WUServer"), (r"SOFTWARE\Microsoft\PolicyManager\current\device\Update", "AllowAutoUpdate")] {
+        let s = SandboxEnv::new();
+        s.reg_set_string("HKLM", path, name, "x", false, None).unwrap();
+        assert!(matches!(scan_setting(def, &s).blocked, Some(Blocked::ManagedByPolicy(_))), "{name}");
+        assert!(apply_setting(def, &opt("notify"), &ledger(), &s).is_err());
+    }
+}
+
+#[test]
+fn a_value_that_was_never_set_is_not_guessed() {
+    let def = wu("wu_latest_early");
+    let s = SandboxEnv::new();
+    assert_eq!(scan_setting(def, &s).state, SettingState::NotSet);
+    let l = ledger();
+    apply_setting(def, &opt("off"), &l, &s).unwrap();
+    assert_eq!(scan_setting(def, &s).state, SettingState::Option("off".into()));
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(scan_setting(def, &s).state, SettingState::NotSet);
+    s.reg_set_dword("HKLM", WU_UX, "IsContinuousInnovationOptedIn", 7).unwrap();
+    assert_eq!(scan_setting(def, &s).state, SettingState::Custom);
+}
+
+#[test]
+fn only_risky_options_are_risky() {
+    use winblast0::core::wintune_catalog::SettingRisk;
+    let risky: Vec<String> = catalog()
+        .iter()
+        .filter(|d| d.page == winblast0::core::wintune_catalog::Page::Update)
+        .flat_map(|d| {
+            d.options
+                .iter()
+                .filter(|o| d.risk_of(&opt(&o.id)) != SettingRisk::Normal)
+                .map(|o| format!("{}/{}", d.id, o.id))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert_eq!(
+        risky,
+        ["wu_policy/paused_35", "wu_policy/paused_90", "wu_policy/paused_365", "wu_policy/off", "wu_notifications/none"]
+    );
+    // A risky option without any warning is refused.
+    let bad = head("x", "")
+        + "[[settings.options]]\nid = \"on\"\ntitle = \"on\"\nrisk = \"security\"\n[[settings.options.ops]]\n"
+        + &dword("V", 1, "")
+        + "\n"
+        + &option("off", &[&dword("V", 0, "")]);
+    assert!(parse_catalog(&[&bad]).is_err());
+}
+
+#[test]
+fn settings_and_the_tweaks_that_bundle_them_share_values() {
+    let tweaks = winblast0::core::risk::load_embedded_rules();
+    for d in catalog() {
+        if let Some(m) = &d.member_of {
+            assert!(tweaks.iter().any(|t| &t.id == m), "{}: unknown tweak {m}", d.id);
+        }
+    }
+    let t = tweaks.iter().find(|t| t.id == "harden_windows_update_ux_and_store").unwrap();
+    let s = SandboxEnv::new();
+    let l = ledger();
+    apply_tweak_with(t, &l, &s).unwrap();
+    for id in ["wu_drivers", "wu_auto_restart", "wu_store_updates"] {
+        assert_eq!(scan_setting(wu(id), &s).state, SettingState::Option("off".into()), "{id}");
+    }
+    apply_setting(wu("wu_drivers"), &opt("on"), &l, &s).unwrap();
+    assert_eq!(scan_single_tweak_with(&s, t, 26100, "Pro").current_state, TweakState::PartiallyOptimized);
+    assert!(undo_tweak_with(&t.id, &l, &s).is_err(), "the newer choice is protected");
+    undo_setting(wu("wu_drivers"), &l, &s).unwrap();
+    undo_tweak_with(&t.id, &l, &s).unwrap();
+}
+
 // ── Failures ────────────────────────────────────────────────────────────────
 
 #[test]
@@ -821,6 +986,9 @@ fn only_marked_settings_reach_the_setup_file() {
     let refs: Vec<&TweakDefinition> = tweaks.iter().collect();
     let xml = generate_autounattend_xml(&UnattendOptions::default(), &refs);
     assert!(xml.contains("SetupV"));
-    // No shipped setting is marked yet.
-    assert!(unattend_tweaks(catalog(), &sample_values()).is_empty());
+    // Of the sample only the metered setting is marked; power values and times never are.
+    let ids: Vec<String> =
+        unattend_tweaks(catalog(), &sample_values()).into_iter().map(|t| t.id).collect();
+    assert_eq!(ids, ["setting:wu_metered_download"]);
+    assert!(catalog().iter().all(|d| !d.unattend_safe || d.kind == Kind::Choice));
 }

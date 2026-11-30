@@ -1273,7 +1273,7 @@ fn wintune_choice_applies_undoes_and_reports() {
     let r = wt_row(&h, "wu_metered_download");
     assert_eq!((r.control, r.index, r.changed), (1, 1, false));
     assert!(r.recommended_text.contains("Off") && r.default_text.contains("Off"));
-    assert_eq!(st.get_recommended_count(), 0);
+    let count = st.get_recommended_count();
 
     st.invoke_choose("wu_metered_download".into(), false, 0);
     h.bridge.sync();
@@ -1281,10 +1281,10 @@ fn wintune_choice_applies_undoes_and_reports() {
     wt_idle(&h);
     let r = wt_row(&h, "wu_metered_download");
     assert_eq!((r.index, r.changed, r.error.as_str()), (0, true, ""));
-    assert_eq!(st.get_recommended_count(), 1);
+    assert_eq!(st.get_recommended_count(), count + 1);
     st.invoke_set_filter(2);
     h.bridge.sync();
-    assert_eq!(st.get_rows().iter().filter(|r| !r.is_header).count(), 1);
+    assert_eq!(st.get_rows().iter().filter(|r| !r.is_header).count() as i32, count + 1);
     st.invoke_set_filter(0);
 
     // The change is in the undo history under its own name, in the user's language.
@@ -1496,7 +1496,13 @@ fn wintune_profile_import_asks_first() {
     backup.invoke_import_profile();
     st.invoke_finish_import(true);
     wt_idle(&h);
-    assert_eq!(wt_row(&h, "wu_metered_download").index, 0);
+    assert_eq!(wt_row(&h, "wu_metered_download").index, 0, "normal values are applied together");
+    // The expert value is asked for on its own.
+    assert!(st.get_confirm_visible() && st.get_confirm_title().contains("USB hub"));
+    assert_eq!(h.state.borrow().wintune.errors.len(), 0);
+    st.invoke_confirm(true);
+    wt_idle(&h);
+    assert!(!st.get_confirm_visible());
     st.invoke_set_tab(1);
     h.bridge.sync();
     assert_eq!(wt_row(&h, "power_usb_hub_timeout").number, "90");
@@ -1507,18 +1513,89 @@ fn wintune_profile_import_asks_first() {
 fn wintune_dropdown_opens_and_picks_by_keyboard_and_screen_reader() {
     use i_slint_backend_testing::ElementHandle;
     let h = wintune_ready();
-    let label = "Download updates over metered connections";
+    let label = "How Windows updates itself";
     let combo = ElementHandle::find_by_accessible_label(&h.window, label)
         .find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Combobox))
         .expect("the list is exposed as a combobox");
-    assert_eq!(combo.accessible_value().as_deref(), Some("Off"));
+    assert_eq!(combo.accessible_value().as_deref(), Some("Normal (Windows default)"));
     combo.invoke_accessible_expand_action();
-    for key in [slint::platform::Key::Home, slint::platform::Key::Return] {
+    for key in [slint::platform::Key::DownArrow, slint::platform::Key::Return] {
         let text: slint::SharedString = key.into();
         h.window.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
         h.window.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
     }
     h.bridge.sync();
     wt_idle(&h);
-    assert_eq!(wt_row(&h, "wu_metered_download").index, 0, "picked the first entry with the keyboard");
+    assert_eq!(wt_row(&h, "wu_policy").index, 1, "picked the second entry with the keyboard");
+}
+
+#[test]
+fn wintune_warns_only_for_risky_update_options() {
+    let h = wintune_ready();
+    let st = h.window.global::<WinTuneStore>();
+    let options: Vec<String> = wt_row(&h, "wu_policy").options.iter().map(|s| s.to_string()).collect();
+    let pos = |label: &str| options.iter().position(|o| o.starts_with(label)).unwrap() as i32;
+    assert!(wt_row(&h, "wu_policy").risk.is_empty());
+
+    st.invoke_choose("wu_policy".into(), false, pos("Security fixes"));
+    h.bridge.sync();
+    assert!(!st.get_confirm_visible(), "a normal option does not ask");
+    wt_idle(&h);
+
+    st.invoke_choose("wu_policy".into(), false, pos("Automatic updates off"));
+    h.bridge.sync();
+    assert!(st.get_confirm_visible());
+    assert!(st.get_confirm_warning().contains("security holes"));
+    st.invoke_confirm(true);
+    wt_idle(&h);
+    let r = wt_row(&h, "wu_policy");
+    assert_eq!(r.index, pos("Automatic updates off"));
+    assert!(!r.risk.is_empty(), "the risky state is marked");
+
+    st.invoke_choose("wu_policy".into(), false, pos("Normal"));
+    h.bridge.sync();
+    assert!(!st.get_confirm_visible());
+    wt_idle(&h);
+    assert_eq!(wt_row(&h, "wu_policy").index, pos("Normal"));
+    // Never set: said so, not guessed.
+    assert!(wt_row(&h, "wu_latest_early").current.contains("Not set"));
+}
+
+#[test]
+fn wintune_import_asks_one_by_one_and_leaving_the_page_drops_the_rest() {
+    use winblast0::core::wintune_catalog::SettingValue;
+    let h = wintune_ready();
+    let st = h.window.global::<WinTuneStore>();
+    let values = || {
+        Some(
+            [
+                ("wu_notifications".to_string(), SettingValue::Option("none".into())),
+                ("wu_policy".to_string(), SettingValue::Option("off".into())),
+            ]
+            .into_iter()
+            .collect(),
+        )
+    };
+    h.state.borrow_mut().wintune.import = values();
+    st.invoke_finish_import(true);
+    h.bridge.sync();
+    assert!(st.get_confirm_title().contains("Update notifications"));
+    st.invoke_confirm(false);
+    h.bridge.sync();
+    assert!(st.get_confirm_title().contains("How Windows updates itself"), "declining one asks the next");
+    st.invoke_confirm(true);
+    wt_idle(&h);
+    assert!(!st.get_confirm_visible());
+    assert_eq!(wt_row(&h, "wu_notifications").index, 0, "declined");
+    assert!(!wt_row(&h, "wu_policy").risk.is_empty(), "accepted");
+
+    st.invoke_undo("wu_policy".into());
+    wt_idle(&h);
+    h.state.borrow_mut().wintune.import = values();
+    st.invoke_finish_import(true);
+    h.goto(ActiveView::EasyDashboard);
+    h.goto(ActiveView::WinTune);
+    wt_idle(&h);
+    assert!(!st.get_confirm_visible());
+    assert!(!wt_row(&h, "wu_policy").changed && !wt_row(&h, "wu_notifications").changed);
 }

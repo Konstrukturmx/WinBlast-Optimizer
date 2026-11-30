@@ -67,7 +67,7 @@ component SettingCard inherits Rectangle {
                 Text { text: root.data.text; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
             }
             if root.data.control == 1 : WbSelect {
-                min-width: Scale.px(190px);
+                width: Scale.px(280px);
                 options: root.data.options;
                 index: root.data.index;
                 placeholder: root.data.current;

@@ -15,6 +15,8 @@ pub enum SettingState {
     Option(String),
     /// Readable, but matches no option.
     Custom,
+    /// None of the values exists, and it is not known what Windows does then.
+    NotSet,
     /// Plugged-in / on-battery values of the active plan; `None` = that side cannot be read.
     Power { ac: Option<u32>, dc: Option<u32> },
     /// Cannot be read (access denied or a failing API).
@@ -73,6 +75,11 @@ enum OpMatch {
     Denied(String),
 }
 
+/// True when a missing value already means this operation ("0 or not set"): nothing to write.
+pub(crate) fn absent_is_enough(op: &SettingOp, backend: &dyn SystemBackend) -> bool {
+    op.flags().absent_ok && value_absent(op, backend)
+}
+
 /// True when the operation's key, service or task exists here (other operations always apply).
 pub(crate) fn op_present(op: &SettingOp, backend: &dyn SystemBackend) -> bool {
     match op {
@@ -93,6 +100,11 @@ fn raw_text(raw: &RegRawSnapshot) -> Option<String> {
     let units: Vec<u16> =
         bytes.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
     Some(String::from_utf16(&units).ok()?.trim_end_matches('\0').to_string())
+}
+
+fn raw_time(raw: &RegRawSnapshot) -> Option<chrono::DateTime<chrono::Utc>> {
+    let t = raw_text(raw)?;
+    Some(chrono::DateTime::parse_from_rfc3339(t.trim()).ok()?.with_timezone(&chrono::Utc))
 }
 
 fn raw_dword(raw: &RegRawSnapshot) -> Option<u32> {
@@ -132,8 +144,20 @@ fn value_matches(op: &SettingOp, raw: Option<&RegRawSnapshot>) -> bool {
                 && decode_hex(&raw.hex_bytes)
                     .is_ok_and(|b| b.get(*byte).is_some_and(|v| v & mask == bits & mask))
         }
+        SettingOp::Time { days, .. } => {
+            raw_time(raw).is_some_and(|t| (t > chrono::Utc::now()) == (*days > 0))
+        }
         SettingOp::Absent { .. } | SettingOp::Service { .. } | SettingOp::Task { .. } => false,
     }
+}
+
+/// True when the operation's value does not exist (or is not a registry value).
+fn value_absent(op: &SettingOp, backend: &dyn SystemBackend) -> bool {
+    op.registry().is_some_and(|(hive, path, name)| {
+        backend
+            .reg_resolve_paths(hive, path, None, false)
+            .is_ok_and(|ps| ps.iter().all(|p| backend.reg_get_raw(hive, p, name).is_none()))
+    })
 }
 
 fn match_op(op: &SettingOp, backend: &dyn SystemBackend) -> OpMatch {
@@ -166,6 +190,16 @@ fn match_op(op: &SettingOp, backend: &dyn SystemBackend) -> OpMatch {
                 }
                 if !value_matches(op, raw.as_ref()) {
                     return OpMatch::No;
+                }
+                if let SettingOp::Time { days, since: Some(start), .. } = op {
+                    let from = backend.reg_get_raw(hive, p, start).as_ref().and_then(raw_time);
+                    let to = raw.as_ref().and_then(raw_time);
+                    let fits = from.zip(to).is_some_and(|(f, t)| {
+                        ((t - f) - chrono::Duration::days(i64::from(*days))).num_hours().abs() <= 24
+                    });
+                    if !fits {
+                        return OpMatch::No;
+                    }
                 }
             }
             OpMatch::Yes
@@ -240,6 +274,15 @@ fn read_choice(def: &SettingDefinition, backend: &dyn SystemBackend) -> SettingS
     match matches.as_slice() {
         _ if !any_present => SettingState::NotApplicable(NotApplicable::Missing),
         [one] => SettingState::Option((*one).to_string()),
+        [] if def
+            .options
+            .iter()
+            .flat_map(|o| &o.ops)
+            .filter(|op| !op.flags().write_only)
+            .all(|op| value_absent(op, backend)) =>
+        {
+            SettingState::NotSet
+        }
         [] => SettingState::Custom,
         many => {
             tracing::error!("setting '{}' matches several options: {many:?}", def.id);
@@ -267,9 +310,12 @@ fn blocked(def: &SettingDefinition, backend: &dyn SystemBackend) -> Option<Block
     }
     def.policies.iter().find_map(|p| {
         let (hive, path) = split_key(&p.key)?;
-        backend
-            .reg_get_raw(hive, path, &p.name)
-            .map(|_| Blocked::ManagedByPolicy(format!("{}\\{}", p.key, p.name)))
+        let found = if p.name == "*" {
+            backend.reg_key_exists(hive, path)
+        } else {
+            backend.reg_get_raw(hive, path, &p.name).is_some()
+        };
+        found.then(|| Blocked::ManagedByPolicy(format!("{}\\{}", p.key, p.name)))
     })
 }
 
