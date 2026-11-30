@@ -1,0 +1,341 @@
+# Plan: close the Winhance Optimize gaps (proposed for v1.8.0)
+
+Source: [winhance-gap-list.md](winhance-gap-list.md). Written 2026-11-30 against v1.7.2 (1c16d58).
+Goal: all 116 missing settings (95 settings, 21 services) and all 29 partial items, plus the 3 structural gaps. Every ID below is one Winhance setting.
+
+Sizes: S = under half a day, M = about 1 day, L = 2 to 4 days. Rough estimates.
+
+---
+
+## 1. Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | New **settings catalog** (`assets/wintune/*.toml`) beside the tweak catalog. All new items are settings, not tweaks. | Tweaks are on/off. Most gaps are choices or numbers, and personal preferences must not be picked up by Easy Mode or Select All. The 230 tweaks stay as they are. |
+| D2 | Choosing an option builds a temporary `TweakDefinition` with id `setting:<id>` and runs it through `apply_tweak_with`. | Reuses write-ahead ledger, exact-type undo, mutation lock, partial-failure rollback and `SandboxEnv`. |
+| D3 | If the live state matches no option, show **Custom**. Never guess. | AGENTS.md rule 2. |
+| D4 | Power choices, ranges and units come from Windows (powrprof), not from hard-coded lists. Settings the PC does not have are hidden. | Correct per PC and localized by Windows. |
+| D5 | The power editor never widens a setting's min/max and never leaves hidden settings unhidden. | `write_power_setting_index` does both today without a ledger row. |
+| D6 | One switch to apply recommendations, per page. It skips anything marked `expert` or `security`. | Safe bulk action. |
+| D7 | Use Microsoft's documented policy key where one exists; do not copy undocumented keys. | See section 2. |
+| D8 | No automatic downgrade of security. UAC, Smart App Control, execution policy, update pause/disable and VBS need a confirm dialog naming the consequence. | Harm is easy to cause and hard to notice. |
+
+## 2. Partials already resolved by checking Windows
+
+Checked in `C:\Windows\PolicyDefinitions` on this PC (build 26300):
+
+| IDs | Result | Action |
+|---|---|---|
+| P-PS8..P-PS12 Paint AI | `WindowsCopilot.admx` defines DisableCocreator and DisableImageCreator under `Software\Microsoft\Windows\CurrentVersion\Policies\Paint`, which is WinBlast's key, and also lists DisableGenerativeFill. DisableGenerativeErase and DisableRemoveBackground are not in it. | Keep WinBlast's key. Check all 5 in Paint on the VM; the last two may have no effect. |
+| P-PS7 Copilot key | `WindowsCopilot.admx` defines it as a user policy under `SOFTWARE\Policies\Microsoft\Windows\CopilotKey`, as WinBlast does. | Keep. |
+| P-PS2 Wi-Fi Sense | `wlansvc.admx` defines AutoConnectAllowedOEM, which WinBlast writes. Winhance writes MDM defaults under `PolicyManager\default`. | Keep; do not write `PolicyManager\default`. |
+| P-PS1 WPBT | Fixed, uncommitted in the working tree with a test. | Phase 0. |
+
+PS-6: Windows documents `DisableLockWorkstation` under `HKCU\...\Policies\System` (`CtrlAltDel.admx`), not Winhance's HKLM Winlogon key. Use the documented key.
+PS-10: DisableGetStarted (`CloudContent.admx`) and GP-5: AllowAutomaticAppArchiving (`AppxPackageManager.admx`) are confirmed as documented.
+
+---
+
+**Gate for every phase:** all suites green, `cargo check --all-targets` and clippy `-D warnings` clean, `/graphify` synced, its own commit, nothing pushed.
+
+## 3. Phase 0: clean baseline (S)
+
+- [x] Review the uncommitted fixes: `disable_wpbt_execution` (P-PS1), `enable_windowed_game_optimizations`, two tests, CHANGELOG
+- [x] Full suites, clippy `-D warnings`, then commit those alone
+- [x] Commit the gap list and this plan
+
+**Done when:** tree is clean and everything is green.
+
+## 4. Phase 1: settings engine (L)
+
+The code name is **wintune**, because `settings` already means WinBlast's own preferences. The page title users see is chosen in Phase 2.
+
+New files: `src/core/wintune_catalog.rs` (schema, loader, validation), `src/scanner/wintune_scanner.rs` (state), `src/executor/wintune_engine.rs` (apply, undo), `tests/wintune_sandbox_e2e.rs`.
+
+```toml
+[[settings]]
+id = "wu_metered_download"
+page = "update"                 # update | power | privacy | notify | sound | gaming
+group = "behavior"
+kind = "choice"                 # choice | number | power
+risk = "normal"                 # normal | expert | security
+restart = "none"                # none | explorer | signout | reboot
+requires = { min_build = 19041 } # also: max_build, editions, battery, lid, gpu, win11_only
+default = "off"
+recommended = "off"
+
+[[settings.options]]
+id = "off"
+[[settings.options.checks]]     # optional; defaults to the actions
+absent_ok = true                # "0 or not set"
+[[settings.options.actions]]    # existing TweakAction variants
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings"
+name = "AllowAutoWindowsUpdateDownloadOverMeteredNetwork"
+optimized_value = 0
+default_value = 0
+```
+
+- [ ] Schema, loader with `include_str!`, validation: unique ids; default and recommended exist; no two options indistinguishable; no HKCR; paths pass `validate_registry_mutation_path`
+- [ ] Option matcher: all checks match = that option; none = Custom; more than one = catalog error. Per-check `absent_ok` and `write_only` (written but not read)
+- [ ] `apply_setting(id, option | number | ac/dc)` and `undo_setting(id)`. Undo rolls back every open row, so several changes in a row return to the original
+- [ ] Build gates as a list of ranges, e.g. 26100, 26200, 26300+ (PS-8, PS-9). `OsRequirement` today has only one min and one max
+- [ ] `only_if_key_exists` on an action (CPSS mirrors P-PS3..5); no existing `TweakAction` can express it
+- [ ] Per-monitor placeholder in `reg_resolve_paths` (GP-13): only connected monitors, one ledger row each
+- [ ] Read back after every write; access denied or a silently reverted value is reported as failed, never shown as applied
+- [ ] `RegistryDelete` as a reset that leaves a missing value missing
+- [ ] **Shared target guard.** A setting and a tweak can touch the same value. Before undoing a row, look for a newer open row on the same target from another owner. If found, refuse and name it. Today rollback has no such check
+- [ ] **Policy awareness.** If a policy overrides the user value, show "Managed by policy" and which one
+- [ ] **Elevated as another user.** No check was found for this; HKCU would then be the admin's profile. Compare the process SID with the interactive session user; if different, disable HKCU settings with an explanation
+- [ ] Ledger titles and "Undo" rows for `setting:*` ids, including ids removed from a later catalog
+- [ ] Presets: carry `setting id -> option` in `parameter_overrides` of WBP1; old packages still load; unknown ids are listed, not dropped. Profiles likewise
+- [ ] Windows Setup file: `unattend_safe` per setting, default false
+
+**Tests:** every option of every setting in `SandboxEnv`: apply, scan shows that option, undo is byte-exact, including absent values and foreign types. Property test for any sequence of options then undo. Shared target guard. Failure halfway restores everything.
+
+## 5. Phase 2: page, components, languages (L)
+
+- [ ] `ActiveView::WinTune` with tabs Update, Power, Privacy & Security, Notifications, Sound, Gaming & Performance: `ui/views/wintune.slint`, `ui/stores/wintune.slint`, `src/ui_slint/views/wintune.rs`. Update `ALL_VIEWS` (28 to 29), navigation, search and nav label tests
+- [ ] `WbSelect` (dropdown: keyboard, screen reader, popup kept on screen) and `WbNumber` (range, step, unit). Neither exists today
+- [ ] Row: title, plain explanation, control, current state, default, recommended, restart badge, risk badge, Undo, "show what is written"
+- [ ] Heat / fan / speed impact dots for power, graphics and service settings, as estimates like the tweaks; other settings show none. The missing-string test covers explanations, and a test requires dots for those three groups
+- [ ] Virtualized list, search, filters: changed by me / differs from recommended / needs restart
+- [ ] Confirm dialog for `security` and `expert`
+- [ ] Follow the layout rule; no glyphs missing from the embedded fonts
+- [ ] `assets/wintune/i18n.json`: title, explanation, option labels, warnings in 8 languages. A test fails on any missing string
+- [ ] Coverage tests for new glyphs and layout at narrow width
+
+**Done when:** one pilot setting per kind (choice, number, power) works end to end.
+
+## 6. Phase 3: Windows Update (M)
+
+UX = `HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings`, POL = `HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate`. "del" = remove the value.
+
+| ID | Setting | Values |
+|---|---|---|
+| WU-1 | Update policy | See below |
+| WU-2 | Latest updates early | UX IsContinuousInnovationOptedIn: on 1 or absent (default), off 0 (rec.) |
+| WU-3 | Other Microsoft products | UX AllowMUUpdateService: on 1, off 0 or absent (default, rec.) |
+| WU-4 | Get me up to date | UX IsExpedited: on 1, off 0 or absent (default, rec.) |
+| WU-5 | Update notifications | POL SetUpdateNotificationLevel / UpdateNotificationLevel: all = del (rec.); all but restart = 1/1; none = 1/2 (security confirm). Also NoUpdateNotificationsDuringActiveHours: del for all, 0 otherwise |
+| WU-6 | Restart notification | UX RestartNotificationsAllowed2: on 1, off 0 or absent (default). Recommend on, unlike Winhance: hiding restarts surprises users |
+| WU-7 | Metered downloads | UX AllowAutoWindowsUpdateDownloadOverMeteredNetwork: on 1, off 0 or absent (default, rec.) |
+| WU-8 | Driver co-installers | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer` DisableCoInstallers: on = del (default), off 1 (rec.) |
+| P-WU1 | Delivery Optimization | `HKLM\...\Policies\...\DeliveryOptimization` DODownloadMode: del / 1 LAN / 3 LAN+Internet / 0 no peers / 99 simple. Link to the existing tweak |
+
+WU-1, in POL\AU unless noted. Every option first removes the values of the others:
+- **Normal:** all removed (default)
+- **Security only (rec.):** AUOptions 2; POL DeferFeatureUpdates 1, DeferFeatureUpdatesPeriodInDays 365, DeferQualityUpdates 1, DeferQualityUpdatesPeriodInDays 7
+- **Notify only:** AUOptions 2
+- **Paused:** NoAutoUpdate 1, AUOptions 1, NoAUShutdownOption 1, AlwaysAutoRebootAtScheduledTime 0, AutoInstallMinorUpdates 0, UseWUServer 0; UX Pause* and Paused* dates, PausedFeatureStatus 1, PausedQualityStatus 1, FlightSettingsMaxPauseDays. Let the user choose the end date; start = now, not a fixed 2025 date
+- **Disabled:** NoAutoUpdate 1, AUOptions 1, UseWUServer 0. Security confirm: no security fixes, and Store installs may not finish. Also inspect what Winhance scripts beyond the registry before finalizing
+
+- [ ] Detect a real WSUS/MDM setup (WUServer, enrollment) and make WU-1 read-only there
+- [ ] Defer values: `WindowsUpdate.admx` defines DeferFeatureUpdates, DeferQualityUpdates and their periods under POL, so write those. Winhance's page does not say which of its three keys each value goes to; this PC has UX copies. Read UX copies only to detect state; write them only if the VM shows POL is not enough. BranchReadinessLevel belongs to preview builds in the ADMX, so do not write it
+- [ ] PauseFeatureUpdatesStartTime / PauseQualityUpdatesStartTime are documented under POL; the remaining Pause* and Paused* values are Settings-app state under UX and need VM proof
+- [ ] Leave the user's TargetReleaseVersion, ExcludeWUDriversInQualityUpdate and other POL values untouched; "Normal" removes only the values WU-1 owns
+- [ ] Split `harden_windows_update_ux_and_store` into four settings as well (tweak stays). Its FlightSettingsMaxPauseDays overlaps WU-1; covered by the shared target guard
+- [ ] VM: each option, check in Settings, undo
+
+## 7. Phase 4: Power (L)
+
+- [ ] `read_power_setting_exact`: AC and DC as `Option`. Today a failed read copies the other side; the editor must not show an invented value
+- [ ] Enumerate with PowerEnumerate, PowerReadFriendlyName, PowerReadPossibleFriendlyName/Value, PowerReadValueMin/Max/Increment/UnitsSpecifier, PowerReadSettingAttributes. Catalog holds only GUID, group and recommended values
+- [ ] Gates: battery, lid and power buttons from system power capabilities; GPU settings only when the GUID exists
+- [ ] Editor with Plugged in and On battery columns (one column on desktops), for the active plan; shows the plan name
+- [ ] Hidden settings: read without unhiding; if a write needs unhiding, record Attributes in the ledger and restore on undo. Expert confirm
+- [ ] Plan factory value via PowerReadACDefaultIndex / DC; "Reset" hidden when Windows gives none
+- [ ] Sleep settings adapt to Modern Standby
+- [ ] Coordinate with Thermal modes, Parking and the Ultimate plan: when one of them owns a lever, show the owner and ask before overriding. Stop automatic mode from immediately undoing the user's choice
+
+| IDs | Setting (GUID) |
+|---|---|
+| PW-1, PW-2 | Display off (3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e); hard disk off (6738e2c4-e8a5-4a42-b16a-e040e769756e) |
+| PW-3, PW-4 | JavaScript timer (4c793e7d-a264-42e1-87d3-7a0d2f523ccd, only if present); slideshow (309dce9b-bef4-4119-9921-a851fb12f0f4) |
+| PW-5 | Wi-Fi power saving (12bbebe6-58d6-4636-95bb-3217ef867c1a) |
+| PW-6, PW-7 | Sleep after (29f6c1db-86da-48c5-9fdb-f2b67b1f44da); wake timers (bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d) |
+| PW-8, PW-9 | Hibernate after (9d7815a6-7ee4-497e-8888-515a05f02364); hybrid sleep (94ac6d29-73ce-41a6-809f-6363ba21b47e). Both need hibernation on |
+| PW-10..12 | `HKLM\...\Explorer\FlyoutMenuSettings` ShowHibernateOption, ShowLockOption, ShowSleepOption (registry) |
+| PW-13 | USB hub suspend timeout (0853a681-27c8-4100-a2fd-82013e970683, ms) |
+| PW-14 | Intel graphics plan (3619c3f2-afb2-4afc-b0e9-e7fef372de36) |
+| PW-15..17 | Power button (7648efa3-dd9c-4e3e-b566-50f929386280); sleep button (96996bc0-ad50-47ec-923b-6f41874dd9eb); lid (5ca83367-6e45-459f-a27b-476b1d01c936) |
+| PW-18..20 | Decrease policy (40fbefc7-2e9d-4d25-a185-0cfd8574bac6); increase threshold (06cadf0e-64ed-448a-8927-ce7bf90eb35d); decrease threshold (12a0ab44-fe28-4fa9-b3bd-4b64f44960a6). Expert |
+| PW-21..23 | Sharing media (03680956-93bc-4294-bba6-4e0f09bb717f); video bias (10778347-1370-4ee0-8bbd-33bdacaade49); playing video (34c7b99f-9a6d-4b3c-8dc7-b6693b78cef4) |
+| PW-24..26 | Critical battery: notification (5dbb7c9f-38e9-40d2-9749-4f8a0e9f640f); action (637ea02f-bbcb-4015-8e2c-a1c7b9c0b546); level (9a66d8d7-4ff7-4ef9-b5a2-5a326ca2a469) |
+| PW-27..29 | Low battery: notification (bcded951-187b-4d05-bccc-f7e51960c258); action (d8742dcb-3e6a-4b3c-b3fe-374623cdcf06); level (8183ba9a-e910-48da-8769-14ae6dc1170a) |
+| PW-30 | Reserve level (f3c5027d-cd16-4930-aa6b-90db844a8f00). Validate critical <= reserve <= low |
+| PW-31..33 | Energy Saver: level (e69653ca-cf7f-4f05-aa73-cb833fa90ad4); brightness (13d09884-f74e-474a-a852-b6bde8ad03a8); policy (5c5bb349-ad29-4ee2-9d0b-2b25270f7a81) |
+| PW-34..36 | AMD slider (7ec1751b-60ed-4588-afb5-9819d3d77d90); ATI PowerPlay (191f65b5-d45c-4a4f-8aae-1ab8bfd980e6); switchable graphics (a1662ab2-9d34-4e53-ba8b-2639b9e20857) |
+| P-PW1..11 | Same editor for min state, max state, cooling policy, boost mode, increase policy, EPP, parking min, parking max, PCIe ASPM, USB selective suspend, USB 3 link power |
+
+Parking min/max in the editor call the existing `parking.rs` unit write, so P-core Class 1 stays in step.
+
+**Tests:** sandbox with missing GUIDs, AC-only, out of range, plan switched between change and undo (undo targets the recorded scheme). VM: `powercfg /qh` read-back for each available setting.
+
+## 8. Phase 5: Privacy & Security (M)
+
+| ID | Setting | Values |
+|---|---|---|
+| PS-1 | UAC level | `HKLM\...\Policies\System` ConsentPromptBehaviorAdmin / PromptOnSecureDesktop: credentials 1/1; always 2/1; default 5/1 (rec.); no dim 5/0; never 0/0. Security |
+| PS-2 | Smart App Control | `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` VerifiedAndReputablePolicyState: 0 off, 1 on, 2 evaluation. Security, no recommendation. Warn that turning it off may not be reversible on some builds; offer only moves the VM proves work, otherwise open the Windows Security page |
+| PS-3 | PowerShell execution policy | ShellIds\Microsoft.PowerShell ExecutionPolicy, CurrentUser and LocalMachine separately: not set / Restricted / AllSigned / RemoteSigned (rec.) / Unrestricted / Bypass. Show Group Policy override |
+| PS-4 | App install source | `HKLM\...\CurrentVersion\Explorer` AicEnabled: Anywhere / Recommendations / PreferStore / StoreOnly. Security |
+| PS-5 | Automatic Maintenance | `HKLM\...\Schedule\Maintenance` MaintenanceDisabled: on 0 or absent (default, rec.), off 1. Expert; say that Defender scans and disk trim may run less often |
+| PS-6 | Lock (Win+L) | `HKCU\...\Policies\System` DisableLockWorkstation: on = del (default, rec.), off 1 |
+| PS-7 | Notepad AI | `HKLM\SOFTWARE\Policies\WindowsNotepad` DisableAIFeatures: on 0 or absent, off 1 (rec.) |
+| PS-8 | Store suggestions in search | `HKCU\...\SearchSettings` IsStoreSuggestionsEnabled: 1 or absent / 0 (rec.) |
+| PS-9 | Suggested apps in Share | `HKCU\...\CDP` EnablePromotionalAppsForShare: 1 or absent / 0 (rec.) |
+| PS-10 | Get Started at sign-in | `HKLM\...\Policies\Microsoft\Windows\CloudContent` DisableGetStarted: del / 1 (rec.) |
+| PS-11 | Settings Home page | SettingsPageVisibility: merge `hide:home` into an existing hide list; never replace an admin's `showonly:` list |
+| PS-12, PS-13 | Narrator online services, scripting | `HKCU\Software\Microsoft\Narrator\NoRoam` OnlineServicesEnabled, ScriptingEnabled: del / 0 (rec.) |
+| PS-14 | Ads master switch | Allow / Deny / Custom. Computed from the linked settings; stores nothing of its own. One undo group |
+| P-PS1 | WPBT | Phase 0 |
+| P-PS2 | Wi-Fi Sense | Section 2 |
+| P-PS3..5 | CPSS mirrors | `HKCU\...\CPSS\Store\` AdvertisingInfo, ImproveInkingAndTyping, InkingAndTypingPersonalization: Value 0. Add to the existing tweaks, gated so a missing CPSS key is not created |
+| P-PS6 | Diagnostics | `HKCU\...\Diagnostics\DiagTrack` ShowedToastAtLevel 1. Add to the existing tweak |
+| P-PS7..12 | Copilot key, Paint AI | Section 2 |
+
+PS-8 and PS-9 exist only on builds 26100.x, 26200.x and 26300+; check whether a UBR gate is needed.
+Adding actions to existing tweaks makes PCs where they were applied show as "partially applied". Say so in the changelog and test re-apply plus undo.
+
+## 9. Phase 6: Notifications and Sound (M)
+
+NS = `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings`, PN = `...\PushNotifications`. Where not stated: on = 1 or absent, off = 0.
+
+| ID | Setting | Values |
+|---|---|---|
+| NT-1 | All notifications | PN ToastEnabled |
+| NT-2 | Sounds | NS NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND |
+| NT-3 | On lock screen | NS NOC_GLOBAL_SETTING_ALLOW_TOASTS_ABOVE_LOCK and PN LockScreenToastEnabled |
+| NT-4 | Reminders and VoIP on lock screen | NS NOC_GLOBAL_SETTING_ALLOW_CRITICAL_TOASTS_ABOVE_LOCK |
+| NT-5 | Bell icon | `HKCU\...\Explorer\Advanced` ShowNotificationIcon |
+| NT-6 | Display time | `HKCU\Control Panel\Accessibility` MessageDuration: 5, 7, 15, 30, 60, 300 s |
+| NT-7 | USB problems | `HKCU\Software\Microsoft\Shell\USB` NotifyOnUsbErrors |
+| NT-8..10 | Capability access, startup app, Security and Maintenance | NS\Windows.SystemToast.CapabilityAccess / StartupApp / SecurityAndMaintenance: Enabled. Recommend on for the last |
+| NT-11 | Clock change | `HKCU\Control Panel\Desktop` DstNotification |
+| NT-12 | Location requests | `HKCU\...\ConsentStore\location` ShowGlobalPrompts. Recommend on |
+| NT-13 | Windows Security | `HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications` DisableNotifications and policy DisableEnhancedNotifications: on 0 or absent (rec.), off 1. Security |
+| SN-1 | Narrator ducking | `HKCU\Software\Microsoft\Narrator\NoRoam` DuckAudio |
+| SN-2, SN-3 | Voice activation, last used | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\SpeechOneCore\Settings` AgentActivationEnabled, AgentActivationLastUsed |
+| SN-4, SN-5 | Accessibility activation / warning sounds | `HKCU\Control Panel\Accessibility` "Sound on Activation", "Warning Sounds" |
+| P-SN1 | Startup sound | Add `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\EditionOverrides` UserSetting_DisableStartupSound 1 to the existing tweak |
+
+Winhance gates NT-6 and NT-7 to build 26300+; MessageDuration is older, so test NT-6 on lower builds. Extend the ducking tweak with a 4-way setting (0 mute, 1 -80 %, 2 -50 %, 3 nothing).
+
+## 10. Phase 7: Gaming & Performance (L)
+
+SP = `HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy`.
+
+| ID | Setting | Values |
+|---|---|---|
+| GP-1 | Storage Sense: temporary files | SP 04: 1 or absent / 0 |
+| GP-2 | Schedule | SP 2048: 0 low space / 1 / 7 / 30 |
+| GP-3 | Recycle Bin | SP 08 and 256: never 0/0; 1, 14, 30, 60 days = 1/n |
+| GP-4 | Downloads | SP 32 and 512: never 0/0 (default); 1, 14, 30, 60 = 1/n. Security confirm: deletes the user's files |
+| GP-5 | Archive apps | `HKLM\SOFTWARE\Policies\Microsoft\Windows\Appx` AllowAutomaticAppArchiving: del / 0 |
+| GP-6 | Search whole file system | `HKCU\...\Explorer\Search\Preferences` WholeFileSystem: 1 / 0 or absent (rec.) |
+| GP-7 | WebView2 in Search | FeatureManagement\Overrides\8\1694661260. Undocumented; expert. Ship only if the VM shows the effect and a clean undo |
+| GP-8 | Alt+Tab tabs | `HKCU\...\Explorer\Advanced` MultiTaskingAltTabFilter: 0, 1, 2, 3 (rec. 3). Meaning of absent differs by Windows version |
+| GP-9 | System Protection (C:) | Read real state; Enable-ComputerRestore / Disable-ComputerRestore. Turning it off removes existing restore points: security confirm, marked not undoable for the points |
+| GP-10 | Games GPU Priority | `...\SystemProfile\Tasks\Games` "GPU Priority": 8 (default, rec.) / 2 |
+| GP-11 | Auto HDR | CompositeStringKey AutoHDREnable: 1 / 0. Only with an HDR display |
+| GP-12 | Desktop composition | `HKCU\...\DWM` CompositionPolicy: del / 0. Expert; check that it has any effect on Windows 10/11 |
+| GP-13 | Automatic color management | Per monitor under `GraphicsDrivers\MonitorDataStore`. Uses the Phase 1 per-monitor placeholder |
+| GP-14 | Visual effects preset | VisualFXSetting 0 / 1 / 2 / 3 plus linked children, one undo group |
+| GP-15 | Save taskbar thumbnails | `HKCU\...\DWM` AlwaysHibernateThumbnails 1 / 0 |
+| GP-16 | Thumbnails instead of icons | `HKCU\...\Explorer\Advanced` IconsOnly: 0 / 1 (inverted) |
+| GP-17 | Contents while dragging | `HKCU\Control Panel\Desktop` DragFullWindows "1" / "0" |
+| GP-18 | Font smoothing | `HKCU\Control Panel\Desktop` FontSmoothing "2" / "0" |
+| GP-19 | Always show scrollbars | `HKCU\Control Panel\Accessibility` DynamicScrollbars: on 0, off 1 or absent; 26300+ |
+
+Broadcast `WM_SETTINGCHANGE` / `SystemParametersInfo` where Windows needs it so changes show without sign-out.
+
+**Services GP-20..40**, each Disabled / Manual / Automatic. Recommended and default are per service; default is taken from a documented table, else "unknown". Keep delayed start. Hidden when the service is missing.
+
+| ID | Service | Note shown before disabling |
+|---|---|---|
+| GP-20 | Spooler | No printing |
+| GP-21 | CDPSvc | Phone Link, Nearby Share; leave CDPUserSvc tweak linked |
+| GP-22 | PcaSvc | No compatibility hints |
+| GP-23 | wisvc | No Insider builds |
+| GP-24 | PhoneSvc | Phone features |
+| GP-25 | MixedRealityOpenXRSvc | VR headsets |
+| GP-26 | icssvc | Mobile hotspot |
+| GP-27 | SmsRouter | SMS |
+| GP-28 | WpcMonSvc | Family controls; security |
+| GP-29 | SEMgrSvc | NFC payments |
+| GP-30 | svsvc | File system spot checks |
+| GP-31, GP-32 | RasMan, RasAuto | VPN and dial-up |
+| GP-33..35 | TermService, SessionEnv, UmRdpService | Block when running in a remote session (SM_REMOTESESSION): it would cut the user off |
+| GP-36 | WbioSrvc | Windows Hello fingerprint and face |
+| GP-37 | TabletInputService / TextInputManagementService, IsInputAppPreloadEnabled | Win11: typing in Start and Settings, emoji panel. Expert; recommend Automatic; unattend_safe false |
+| GP-38 | TapiSrv | Depends on RasMan users |
+| GP-39, GP-40 | SensrSvc, SensorDataService | Auto brightness, rotation |
+
+- [ ] Read dependents from the service manager and list running ones that will stop
+- [ ] Keep `CRITICAL_CORE_SERVICES` in force
+
+Partials:
+| ID | Work |
+|---|---|
+| P-GP1 | DNS: custom IPv4/IPv6 primary and secondary; DNS over HTTPS off / automatic / manual template; fallback switch (Windows 11 only). Use the Windows DNS client commands. Snapshot servers, DoH and DHCP state per adapter before writing. New `DnsConfig` ledger kind; test that a failed lookup offers undo |
+| P-GP2 | Smart Card: add ScDeviceEnum and SCPolicySvc to the tweak, with an explicit warning about card sign-in |
+| P-GP3 | Recall tasks: discover the tasks really present under `\Microsoft\Windows\WindowsAI\` (both name sets) instead of fixed names. Needs a Copilot+ PC or VM image that has them; until then label unverified |
+| P-GP4 | VBS / HVCI: add Locked 0 and, for HVCI, WasEnabledBy 0. Detect UEFI lock and say it cannot be turned off from Windows. Security confirm |
+
+## 11. Phase 8: individual switches for bundled tweaks (M)
+
+Same settings model with `member_of = "<tweak id>"`; the bundle tweak stays and shows "partial" when members differ.
+
+- [ ] Visual effects (13): UI effects, window, taskbar, Peek, menu, tooltip, menu item fade, pointer shadow, window shadow, selection, combo box, list scroll, icon label shadow
+- [ ] Edge AI (12), Office AI (6)
+- [ ] Permissions (4): camera, microphone, account info, app diagnostics
+- [ ] Accessibility hotkeys (6): Narrator, Sticky, Filter, Toggle, Mouse keys, High Contrast
+
+These 41 were bundled, not missing, so they are extra to the 116 + 29. Uses the Phase 1 shared target guard; undo in either order must be tested.
+
+## 12. Phase 9: verification and release (L)
+
+- [ ] Catalog parity test listing all 145 IDs so none can be dropped silently
+- [ ] 100 % of suites with `--no-fail-fast -j 4`; `cargo check --all-targets` and clippy `-D warnings` clean
+- [ ] VM (Windows 11, and Windows 10 if an image is available): every setting set, read back by a Windows tool, undone, byte-compared. Laptop, battery and lid items need a laptop: run or mark not verified
+- [ ] Screenshots of every tab in 8 languages at three widths
+- [ ] Scan time and memory no worse than 1.7.2 by more than 10 %
+- [ ] README, CHANGELOG, About notes in 8 languages, `/graphify`
+- [ ] Sign last (a `vm-tests` build strips the signature), VirusTotal, checksum. **Publish only with explicit approval**
+
+## 13. Order and size
+
+| Phase | Size | Needs |
+|---|---|---|
+| 0 Baseline | S | none |
+| 1 Engine | L | 0 |
+| 2 UI and languages | L | 1 |
+| 3 Windows Update | M | 2 |
+| 4 Power | L | 2 |
+| 5 Privacy & Security | M | 2 |
+| 6 Notifications, Sound | M | 2 |
+| 7 Gaming & Performance | L | 2 |
+| 8 Bundled switches | M | 2, best after 7 |
+| 9 Verify and release | L | all |
+
+Phases 3 to 7 are independent in design but share the catalog index, languages and parity test, so run them one at a time or merge carefully. If it must ship in parts: 0 to 4 as v1.8.0, 5 to 9 as v1.9.0.
+
+## 14. Main risks
+
+| Risk | Answer |
+|---|---|
+| Windows ignores a value on some builds | VM read-back by the Windows feature, not only the registry; drop or gate what fails |
+| Windows protects the key (Tamper Protection: NT-13, PS-2) | Read back, report the real failure, link to the Windows Security page |
+| Setting and tweak fight over one value | Shared target guard, owner shown |
+| User weakens security unknowingly | D8 confirms, no bulk apply |
+| 8-language volume (about 180 settings) | Catalog JSON plus missing-string test; have a speaker spot check |
+| UI gets crowded | Tabs, search, filters, hidden when not applicable |
+| Data loss (Downloads, restore points) | Off by default, explicit confirm, marked not undoable |
+
+## 15. Questions for you
+
+1. Version: one v1.8.0, or split as in section 13? (Plan assumes one.)
+2. Update **Disabled** and Smart App Control off: include with confirms (assumed), or leave out?
+3. GP-7 WebView2 override is undocumented: try on the VM (assumed), or skip?
