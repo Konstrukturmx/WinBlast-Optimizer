@@ -113,12 +113,14 @@ export component StartupTasksView inherits Rectangle {
                         tone: "warning";
                         text: StartupStore.selected-count == 0 ? Tr.s("DisableSelectedBtn") : Tr.s("DisableSelectedBtn") + " (" + StartupStore.selected-count + ")";
                         enabled: !StartupStore.busy && StartupStore.selected-count > 0;
+                        tooltip: Tr.s("Explain:scheduled_task_batch_toggle");
                         clicked => { StartupStore.batch-set(false); }
                     }
                     if StartupStore.sub-tab != 2 : WbChip {
                         tone: "accent";
                         text: StartupStore.selected-count == 0 ? Tr.s("EnableSelectedBtn") : Tr.s("EnableSelectedBtn") + " (" + StartupStore.selected-count + ")";
                         enabled: !StartupStore.busy && StartupStore.selected-count > 0;
+                        tooltip: Tr.s("Explain:scheduled_task_batch_toggle");
                         clicked => { StartupStore.batch-set(true); }
                     }
                     WbChip {

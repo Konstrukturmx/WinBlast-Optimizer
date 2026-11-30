@@ -22,6 +22,9 @@ pub fn lookup(lang: Language, key: &str) -> SharedString {
     if let Some(t) = crate::core::extra_i18n::tr_extra(lang, key) {
         return t.into();
     }
+    if let Some(id) = key.strip_prefix("Explain:") {
+        return crate::core::tweak_explain::text(id, lang).unwrap_or("").into();
+    }
     key.into()
 }
 
@@ -30,11 +33,16 @@ pub fn is_known_key(key: &str) -> bool {
     TextKey::from_str(key).is_ok()
         || ViewTextKey::from_str(key).is_ok()
         || crate::core::extra_i18n::is_extra_key(key)
+        || key.strip_prefix("Explain:").is_some_and(|id| crate::core::tweak_explain::get(id).is_some())
 }
 
 pub fn install(window: &MainWindow, ctx: &Ctx) {
     let lang = ctx.lang.clone();
     window.global::<Tr>().on_lookup(move |key, _rev| lookup(lang.get(), key.as_str()));
+    window.global::<super::Impact>().on_of(|id| {
+        let i = crate::core::tweak_explain::impact(id.as_str());
+        super::ImpactVal { heat: i.heat as i32, fan: i.fan as i32, speed: i.speed as i32 }
+    });
 }
 
 /// Switch the UI language: updates the lookup cell and bumps the revision so every bound

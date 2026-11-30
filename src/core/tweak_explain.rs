@@ -113,6 +113,44 @@ mod tests {
         assert!(get("cpu_unpark_all").is_some(), "core unpark needs an explanation");
     }
 
+    /// Every action recorded in the change ledger under its own id (not a catalog tweak) must be
+    /// explained too: scan `record_then_change(..., "<id>", ...)` call sites in src/.
+    #[test]
+    fn every_ledger_action_id_has_explanation() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut stack = vec![root];
+        let mut missing = Vec::new();
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                    continue;
+                }
+                if p.extension().is_none_or(|x| x != "rs") {
+                    continue;
+                }
+                let src = std::fs::read_to_string(&p).unwrap_or_default();
+                for (i, _) in src.match_indices("record_then_change(") {
+                    // The tweak id is the first string literal after the ledger argument.
+                    let tail = &src[i..src.len().min(i + 400)];
+                    if let Some(q) = tail.find('"') {
+                        let rest = &tail[q + 1..];
+                        if let Some(end) = rest.find('"') {
+                            let id = &rest[..end];
+                            let is_id = !id.is_empty()
+                                && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+                            if is_id && get(id).is_none() && id != "thermal_mode" && !id.starts_with("test") {
+                                missing.push(format!("{}: {id}", p.display()));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(missing.is_empty(), "ledger actions without explanation: {missing:?}");
+    }
+
     #[test]
     fn unpark_is_rated_hot_and_lookup_falls_back() {
         let i = impact("cpu_unpark_all");

@@ -502,7 +502,7 @@ pub(crate) fn run_thermal_mode(
     };
     let heat = |id: &str| crate::core::tweak_explain::impact(id).heat;
     if !manual {
-        out.steps = tm::apply_levers(backend, &ledger, mode);
+        out.steps = tm::apply_levers(backend, &ledger, mode, false);
         return out;
     }
     if mode.revert_heat_threshold().is_some() {
@@ -510,15 +510,15 @@ pub(crate) fn run_thermal_mode(
         let (big, small): (Vec<String>, Vec<String>) = list.into_iter().partition(|id| heat(id) >= 2);
         // Plan-switching tweaks (heat >= 2) go first so the levers land on the resulting plan.
         revert(&big, &mut out);
-        let levers = tm::apply_levers(backend, &ledger, mode);
+        let levers = tm::apply_levers(backend, &ledger, mode, true);
         out.steps.extend(levers);
         revert(&small, &mut out);
     } else if mode == ThermalMode::Balanced {
-        out.steps = tm::apply_levers(backend, &ledger, mode);
+        out.steps = tm::apply_levers(backend, &ledger, mode, true);
         reapply(&mut out);
     } else {
         reapply(&mut out);
-        let levers = tm::apply_levers(backend, &ledger, mode);
+        let levers = tm::apply_levers(backend, &ledger, mode, true);
         out.steps.extend(levers);
     }
     out
@@ -842,6 +842,8 @@ pub struct AppState {
     pub thermal_last_switch: std::time::Instant,
     pub thermal_last_eval: std::time::Instant,
     pub thermal_sample_inflight: bool,
+    /// Re-apply the persisted thermal mode's levers once after launch.
+    pub thermal_reapply_pending: bool,
     /// Parking action clicked while a refresh was running; started when it finishes.
     pub pending_parking_action: Option<ParkingAction>,
     pub power_scheme_inflight: bool,
@@ -1147,6 +1149,7 @@ impl AppState {
             thermal_last_switch: std::time::Instant::now(),
             thermal_last_eval: std::time::Instant::now(),
             thermal_sample_inflight: false,
+            thermal_reapply_pending: false,
             pending_parking_action: None,
             power_scheme_inflight: false,
             hibernation_inflight: false,
@@ -3381,6 +3384,11 @@ impl AppState {
 
     /// Called on every metrics sample: feeds the governor and, every 10 s, samples CPU temperature.
     fn tick_thermal_auto(&mut self, cpu_usage: f32) {
+        if self.thermal_reapply_pending && !self.thermal_busy && !self.is_rolling_back && !self.is_applying {
+            self.thermal_reapply_pending = false;
+            let mode = self.thermal_mode;
+            self.start_thermal_mode(mode, false);
+        }
         if !self.thermal_auto {
             return;
         }

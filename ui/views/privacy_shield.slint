@@ -7,7 +7,7 @@ import { MatrixStore } from "../stores/matrix.slint";
 import { WbButton } from "../components/button.slint";
 import { WbToggle, WbRiskBadge, WbPill, WbPanel } from "../components/toggle.slint";
 import { WbTip } from "../components/fx.slint";
-import { WbImpactDots } from "../components/impact.slint";
+import { WbImpactDots, Impact } from "../components/impact.slint";
 
 component Stat inherits VerticalLayout {
     in property <int> value;
@@ -64,8 +64,10 @@ export component PrivacyShieldView inherits Rectangle {
                             text: PrivacyStore.hosts-inflight ? Tr.s("BusyWorking") : Tr.s("BlockTelemetryHostsBtn");
                             enabled: !PrivacyStore.hosts-inflight && !PrivacyStore.busy;
                             loading: PrivacyStore.hosts-inflight;
+                            tooltip: Tr.s("Explain:privacy_hosts_block");
                             clicked => { PrivacyStore.block-hosts(); }
                         }
+                        WbImpactDots { heat: Impact.of("privacy_hosts_block").heat; fan: Impact.of("privacy_hosts_block").fan; speed: Impact.of("privacy_hosts_block").speed; }
                     }
                     if PrivacyStore.audit-available : FlexboxLayout {
                         spacing: Scale.px(10px);
@@ -76,8 +78,10 @@ export component PrivacyShieldView inherits Rectangle {
                             text: PrivacyStore.services-inflight ? Tr.s("BusyWorking") : Tr.s("NeutralizeServicesBtn");
                             enabled: !PrivacyStore.services-inflight && !PrivacyStore.busy;
                             loading: PrivacyStore.services-inflight;
+                            tooltip: Tr.s("Explain:privacy_neutralize_services");
                             clicked => { PrivacyStore.neutralize-services(); }
                         }
+                        WbImpactDots { heat: Impact.of("privacy_neutralize_services").heat; fan: Impact.of("privacy_neutralize_services").fan; speed: Impact.of("privacy_neutralize_services").speed; }
                     }
                 }
             }

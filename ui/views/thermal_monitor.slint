@@ -101,6 +101,8 @@ export component ThermalMonitorView inherits Rectangle {
                         spacing: Scale.px(8px);
                         cross-axis-alignment: center;
                         Rectangle {
+                            width: Scale.px(40px);
+                            height: Scale.px(22px);
                             WbToggle {
                                 on: ThermalModeStore.auto;
                                 accessible-name: Tr.s("ThermalAutoLabel");

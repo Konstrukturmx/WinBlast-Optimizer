@@ -4,6 +4,17 @@
 import { Scale, Theme, Tr } from "../theme.slint";
 import { WbTip } from "fx.slint";
 
+export struct ImpactVal {
+    heat: int,
+    fan: int,
+    speed: int,
+}
+
+// Estimated impact of a ledger action / tweak id (answered from assets/explain/tweaks.json).
+export global Impact {
+    pure callback of(string) -> ImpactVal;
+}
+
 component DotTrio inherits HorizontalLayout {
     in property <string> label;
     in property <int> value;
@@ -35,3 +46,14 @@ export component WbImpactDots inherits Rectangle {
     }
     Tooltip { WbTip { text: Tr.s("ImpactLegend"); } }
 }
+
+// Dots for one action id, with its plain-language explanation (Tr "Explain:<id>") on hover.
+export component WbActionImpact inherits Rectangle {
+    in property <string> id;
+    private property <ImpactVal> v: Impact.of(root.id);
+    HorizontalLayout {
+        alignment: start;
+        WbImpactDots { heat: root.v.heat; fan: root.v.fan; speed: root.v.speed; }
+    }
+}
+

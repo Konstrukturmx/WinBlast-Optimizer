@@ -9,6 +9,7 @@ export component WbConfirmButton inherits HorizontalLayout {
     in property <string> variant: "secondary";
     in property <bool> enabled: true;
     in property <bool> loading: false;
+    in property <string> tooltip: "";
     callback confirmed();
     private property <bool> armed: false;
 
@@ -17,6 +18,7 @@ export component WbConfirmButton inherits HorizontalLayout {
         text: root.armed ? Tr.s("ConfirmClickAgain") : root.text;
         enabled: root.enabled;
         loading: root.loading;
+        tooltip: root.tooltip;
         clicked => {
             if root.armed {
                 root.armed = false;

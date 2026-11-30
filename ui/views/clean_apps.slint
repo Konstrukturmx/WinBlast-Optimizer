@@ -82,6 +82,7 @@ export component CleanAppsView inherits Rectangle {
                                 text: CleanAppsStore.selected-reclaimable == "" ? Tr.s("CleanSelectedNow") : Tr.s("CleanSelectedNow") + " (" + CleanAppsStore.selected-reclaimable + ")";
                                 enabled: !CleanAppsStore.busy;
                                 loading: CleanAppsStore.busy;
+                                tooltip: Tr.s("Explain:disk_cleanup");
                                 clicked => { CleanAppsStore.clean-selected(); }
                             }
                         }
@@ -133,15 +134,15 @@ export component CleanAppsView inherits Rectangle {
                         FlexboxLayout {
                             spacing: Scale.px(6px);
                             WbButton { variant: "secondary"; text: Tr.s("ScanAppsFeatures"); enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.scan-appx(); } }
-                            WbButton { variant: "danger"; text: Tr.s("RemoveSelectedAppx") + " (" + CleanAppsStore.appx-selected + ")"; enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.remove-appx(); } }
+                            WbButton { variant: "danger"; text: Tr.s("RemoveSelectedAppx") + " (" + CleanAppsStore.appx-selected + ")"; enabled: !CleanAppsStore.busy; tooltip: Tr.s("Explain:appx_batch_remove"); clicked => { CleanAppsStore.remove-appx(); } }
                         }
                         FlexboxLayout {
                             spacing: Scale.px(6px);
                             WbChip { text: Tr.s("SelectAll"); clicked => { CleanAppsStore.select-filtered-appx(); } }
                             WbChip { text: Tr.s("SelectSafeAiBtn"); tone: "accent"; clicked => { CleanAppsStore.select-safe-ai(); } }
                             WbChip { text: Tr.s("DeselectAllBtn"); clicked => { CleanAppsStore.deselect-appx(); } }
-                            WbChip { text: Tr.s("RemoveOneDriveSafe"); tone: "warning"; enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.remove-onedrive(); } }
-                            WbChip { text: Tr.s("RemoveEdgeSafe"); tone: "warning"; enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.remove-edge(); } }
+                            WbChip { text: Tr.s("RemoveOneDriveSafe"); tone: "warning"; enabled: !CleanAppsStore.busy; tooltip: Tr.s("Explain:app_onedrive_remove"); clicked => { CleanAppsStore.remove-onedrive(); } }
+                            WbChip { text: Tr.s("RemoveEdgeSafe"); tone: "warning"; enabled: !CleanAppsStore.busy; tooltip: Tr.s("Explain:app_edge_remove"); clicked => { CleanAppsStore.remove-edge(); } }
                         }
                         WbSearchInput {
                             placeholder: Tr.s("SearchPlaceholder");

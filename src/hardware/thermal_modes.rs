@@ -25,6 +25,9 @@ pub const PERFBOOSTMODE: &str = "be337238-0d82-4146-a960-4f3749d470c7";
 pub const PROCTHROTTLEMAX: &str = "bc5038f7-23e0-4960-96da-33abaf5935ec";
 pub const PERFEPP: &str = "36687f9e-e3a5-4dbf-b1dc-15eb381c6863";
 pub const SYSCOOLPOL: &str = "94d3a615-a899-4ac5-ae2b-e4d8f634367f";
+/// Class 1 (P-core) variants on hybrid CPUs; absent elsewhere (then skipped).
+pub const PROCTHROTTLEMAX1: &str = "bc5038f7-23e0-4960-96da-33abaf5935ed";
+pub const PERFEPP1: &str = "36687f9e-e3a5-4dbf-b1dc-15eb381c6864";
 
 /// Windows 10/11 power-mode overlays (Settings → Power mode). OEM firmware often maps its fan
 /// tables to these. Only honoured while the Balanced plan is active.
@@ -149,15 +152,16 @@ impl Lever {
         }
     }
 
-    /// Power-setting GUID for plan-based levers.
-    pub fn power_setting(self) -> Option<&'static str> {
+    /// Power-setting GUIDs for plan-based levers: the main one first, then optional Class 1
+    /// (P-core) variants that only exist on hybrid CPUs.
+    pub fn power_settings(self) -> &'static [&'static str] {
         match self {
-            Lever::Boost => Some(PERFBOOSTMODE),
-            Lever::MaxState => Some(PROCTHROTTLEMAX),
-            Lever::Epp => Some(PERFEPP),
-            Lever::Parking => Some(parking::CPMINCORES),
-            Lever::CoolingPolicy => Some(SYSCOOLPOL),
-            _ => None,
+            Lever::Boost => &[PERFBOOSTMODE],
+            Lever::MaxState => &[PROCTHROTTLEMAX, PROCTHROTTLEMAX1],
+            Lever::Epp => &[PERFEPP, PERFEPP1],
+            Lever::Parking => &[parking::CPMINCORES, parking::CPMINCORES1],
+            Lever::CoolingPolicy => &[SYSCOOLPOL],
+            _ => &[],
         }
     }
 }
@@ -326,17 +330,22 @@ fn change_lever(
     backend: &dyn SystemBackend,
     ledger: &StateLedger,
     action_type: &str,
-    current: LeverValue,
+    current: impl FnOnce() -> Result<LeverValue>,
     target: LeverValue,
 ) -> StepStatus {
-    if current == target {
-        return StepStatus::Applied;
-    }
     let recorded = open_entries(ledger).iter().any(|e| e.action_type == action_type);
     let result = if recorded {
+        // The original is already in the ledger; later switches only move the value.
         let _lock = crate::executor::engine::mutation_guard();
         write_lever(backend, &target).map_err(|e| e.to_string())
     } else {
+        let current = match current() {
+            Ok(v) => v,
+            Err(e) => return StepStatus::Unsupported(e.to_string()),
+        };
+        if current == target {
+            return StepStatus::Applied;
+        }
         crate::executor::engine::record_then_change(
             Some(ledger),
             LEDGER_ID,
@@ -370,16 +379,13 @@ pub fn apply_lever(
             (Some(s), _) if !s.eq_ignore_ascii_case(parking::BALANCED_SCHEME) => {
                 StepStatus::Unsupported("needs the Balanced power plan".into())
             }
-            (_, Some(target)) => match backend.get_power_overlay() {
-                Ok(cur) => change_lever(
-                    backend,
-                    ledger,
-                    &simple,
-                    LeverValue::Overlay { guid: cur },
-                    LeverValue::Overlay { guid: target.to_string() },
-                ),
-                Err(e) => StepStatus::Unsupported(e.to_string()),
-            },
+            (_, Some(target)) => change_lever(
+                backend,
+                ledger,
+                &simple,
+                || backend.get_power_overlay().map(|guid| LeverValue::Overlay { guid }),
+                LeverValue::Overlay { guid: target.to_string() },
+            ),
             _ => StepStatus::AlreadyOriginal,
         },
         Lever::GpuPower => match backend.gpu_power_limits() {
@@ -388,7 +394,7 @@ pub fn apply_lever(
                     backend,
                     ledger,
                     &simple,
-                    LeverValue::GpuWatts { watts: l.current_w.round() as u32 },
+                    || Ok(LeverValue::GpuWatts { watts: l.current_w.round() as u32 }),
                     LeverValue::GpuWatts { watts: w },
                 ),
                 None => StepStatus::Unsupported("power limit not adjustable".into()),
@@ -401,7 +407,7 @@ pub fn apply_lever(
                     backend,
                     ledger,
                     &simple,
-                    LeverValue::Vendor { kind: vf.kind, mode: vf.mode },
+                    || Ok(LeverValue::Vendor { kind: vf.kind, mode: vf.mode }),
                     LeverValue::Vendor { kind: vf.kind, mode: m },
                 ),
                 None => StepStatus::AlreadyOriginal,
@@ -409,31 +415,51 @@ pub fn apply_lever(
             None => StepStatus::Unsupported("no supported vendor fan interface".into()),
         },
         _ => {
-            let (Some(setting), Some(scheme)) = (lever.power_setting(), scheme) else {
+            let Some(scheme) = scheme else {
                 return StepStatus::Unsupported("no active power plan".into());
             };
-            match (
-                backend.read_power_setting_index(Some(scheme), parking::SUB_PROCESSOR, setting),
-                power_target(lever, mode),
-            ) {
-                (Ok((ac, dc)), Some((tac, tdc))) => change_lever(
+            let Some((tac, tdc)) = power_target(lever, mode) else {
+                return StepStatus::AlreadyOriginal;
+            };
+            let mut status = StepStatus::Unsupported("setting not present".into());
+            for (i, setting) in lever.power_settings().iter().enumerate() {
+                let read = || {
+                    backend
+                        .read_power_setting_index(Some(scheme), parking::SUB_PROCESSOR, setting)
+                        .map(|(ac, dc)| LeverValue::Power { scheme: scheme.into(), setting: (*setting).into(), ac, dc })
+                };
+                let suffix = if i == 0 { String::new() } else { i.to_string() };
+                let st = change_lever(
                     backend,
                     ledger,
-                    &format!("{simple}@{scheme}"),
-                    LeverValue::Power { scheme: scheme.into(), setting: setting.into(), ac, dc },
-                    LeverValue::Power { scheme: scheme.into(), setting: setting.into(), ac: tac, dc: tdc },
-                ),
-                (Err(e), _) => StepStatus::Unsupported(e.to_string()),
-                (_, None) => StepStatus::AlreadyOriginal,
+                    &format!("{simple}{suffix}@{scheme}"),
+                    read,
+                    LeverValue::Power { scheme: scheme.into(), setting: (*setting).into(), ac: tac, dc: tdc },
+                );
+                if i == 0 {
+                    status = st;
+                } else if matches!(st, StepStatus::Failed(_)) {
+                    // Class 1 variants are optional (absent = Unsupported), but a real write
+                    // failure is reported.
+                    status = st;
+                }
             }
+            status
         }
     }
 }
 
-/// Apply every lever for a mode, biggest CPU-heat effect first. Balanced restores the originals.
-pub fn apply_levers(backend: &dyn SystemBackend, ledger: &StateLedger, mode: ThermalMode) -> Vec<Step> {
+/// Apply every lever for a mode, biggest CPU-heat effect first. Balanced puts the recorded
+/// originals back: `close` = also close the ledger entries (manual), otherwise they stay open so
+/// automatic switching never adds new ledger rows.
+pub fn apply_levers(
+    backend: &dyn SystemBackend,
+    ledger: &StateLedger,
+    mode: ThermalMode,
+    close: bool,
+) -> Vec<Step> {
     if mode == ThermalMode::Balanced {
-        return restore_originals(backend, ledger);
+        return if close { restore_originals(backend, ledger) } else { write_originals(backend, ledger) };
     }
     let scheme = backend.get_active_power_scheme().ok();
     Lever::ALL
@@ -445,22 +471,54 @@ pub fn apply_levers(backend: &dyn SystemBackend, ledger: &StateLedger, mode: The
         .collect()
 }
 
+fn lever_of(action_type: &str) -> String {
+    action_type
+        .split_once(':')
+        .map(|(_, t)| t.split('@').next().unwrap_or(t).trim_end_matches(|c: char| c.is_ascii_digit()).to_string())
+        .unwrap_or_default()
+}
+
+/// Write every recorded original back without closing its ledger entry (automatic Balanced).
+pub fn write_originals(backend: &dyn SystemBackend, ledger: &StateLedger) -> Vec<Step> {
+    let mut entries = open_entries(ledger);
+    entries.sort_by_key(|e| std::cmp::Reverse(e.id));
+    let _lock = crate::executor::engine::mutation_guard();
+    let mut steps: Vec<Step> = Vec::new();
+    for e in &entries {
+        let status = match restore_from_ledger(backend, &e.original_value) {
+            Ok(()) => StepStatus::Restored,
+            Err(err) => StepStatus::Failed(err.to_string()),
+        };
+        push_step(&mut steps, lever_of(&e.action_type), status);
+    }
+    if steps.is_empty() {
+        steps.push(Step { what: "All".into(), status: StepStatus::AlreadyOriginal });
+    }
+    steps
+}
+
+/// One step per lever: Class 1 variants fold into their lever; a failure wins.
+fn push_step(steps: &mut Vec<Step>, what: String, status: StepStatus) {
+    if let Some(s) = steps.iter_mut().find(|s| s.what == what) {
+        if matches!(status, StepStatus::Failed(_)) {
+            s.status = status;
+        }
+    } else {
+        steps.push(Step { what, status });
+    }
+}
+
 /// Roll back every recorded thermal-mode lever change (newest first) to the user's originals.
 pub fn restore_originals(backend: &dyn SystemBackend, ledger: &StateLedger) -> Vec<Step> {
     let mut entries = open_entries(ledger);
     entries.sort_by_key(|e| std::cmp::Reverse(e.id));
-    let mut steps = Vec::new();
+    let mut steps: Vec<Step> = Vec::new();
     for e in &entries {
-        let what = e
-            .action_type
-            .split_once(':')
-            .map(|(_, t)| t.split('@').next().unwrap_or(t).to_string())
-            .unwrap_or_default();
         let status = match crate::executor::engine::rollback_entry_with(e, ledger, backend) {
             Ok(()) => StepStatus::Restored,
             Err(err) => StepStatus::Failed(err.to_string()),
         };
-        steps.push(Step { what, status });
+        push_step(&mut steps, lever_of(&e.action_type), status);
     }
     if steps.is_empty() {
         steps.push(Step { what: "All".into(), status: StepStatus::AlreadyOriginal });
@@ -582,16 +640,24 @@ impl AutoGovernor {
 
 // ── Real (Win32 / driver / firmware) implementations ─────────────────────────
 
-// Not in the SDK import library (exported by powrprof.dll since Windows 10 1709), so link by name.
-#[link(name = "powrprof", kind = "raw-dylib")]
-extern "system" {
-    fn PowerGetEffectiveOverlayScheme(overlay: *mut windows::core::GUID) -> u32;
-    fn PowerSetActiveOverlayScheme(overlay: windows::core::GUID) -> u32;
+type GetOverlayFn = unsafe extern "system" fn(*mut windows::core::GUID) -> u32;
+type SetOverlayFn = unsafe extern "system" fn(windows::core::GUID) -> u32;
+
+/// Resolve an undocumented powrprof export at runtime (present since Windows 10 1709). A missing
+/// export makes the lever "not available" instead of stopping the exe from starting.
+fn powrprof_export(name: &'static [u8]) -> Option<unsafe extern "system" fn() -> isize> {
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
+    let module = unsafe { LoadLibraryExW(windows::core::w!("powrprof.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }.ok()?;
+    unsafe { GetProcAddress(module, windows::core::PCSTR(name.as_ptr())) }
 }
 
 pub fn real_get_power_overlay() -> Result<String> {
+    let f = powrprof_export(b"PowerGetEffectiveOverlayScheme\0")
+        .ok_or_else(|| WinBlastError::Hardware("Power mode is not available on this Windows version".into()))?;
+    // SAFETY: documented-by-usage signature: DWORD PowerGetEffectiveOverlayScheme(GUID*).
+    let f: GetOverlayFn = unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, GetOverlayFn>(f) };
     let mut g = windows::core::GUID::zeroed();
-    let rc = unsafe { PowerGetEffectiveOverlayScheme(&mut g) };
+    let rc = unsafe { f(&mut g) };
     if rc != 0 {
         return Err(WinBlastError::Hardware(format!("Power mode is not available (error {rc})")));
     }
@@ -604,7 +670,11 @@ pub fn real_get_power_overlay() -> Result<String> {
 
 pub fn real_set_power_overlay(guid: &str) -> Result<()> {
     let g = crate::hardware::power::parse_guid(guid)?;
-    let rc = unsafe { PowerSetActiveOverlayScheme(g) };
+    let f = powrprof_export(b"PowerSetActiveOverlayScheme\0")
+        .ok_or_else(|| WinBlastError::Hardware("Power mode is not available on this Windows version".into()))?;
+    // SAFETY: DWORD PowerSetActiveOverlayScheme(GUID) by value.
+    let f: SetOverlayFn = unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, SetOverlayFn>(f) };
+    let rc = unsafe { f(g) };
     if rc != 0 {
         return Err(WinBlastError::Hardware(format!("Could not set the power mode (error {rc})")));
     }
@@ -636,7 +706,21 @@ pub fn parse_gpu_power_limits(csv: &str) -> Option<GpuPowerLimits> {
     (min_w > 0.0 && max_w >= min_w && default_w > 0.0).then_some(GpuPowerLimits { min_w, default_w, max_w, current_w })
 }
 
+/// 0 = not probed, 1 = adjustable, 2 = not available (cached for the session: no repeated
+/// nvidia-smi launches on PCs without an adjustable NVIDIA GPU).
+static GPU_PL_STATUS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
 pub fn real_gpu_power_limits() -> Result<GpuPowerLimits> {
+    use std::sync::atomic::Ordering;
+    if GPU_PL_STATUS.load(Ordering::Relaxed) == 2 {
+        return Err(WinBlastError::Hardware("This PC has no adjustable NVIDIA power limit".into()));
+    }
+    let r = real_gpu_power_limits_uncached();
+    GPU_PL_STATUS.store(if r.is_ok() { 1 } else { 2 }, Ordering::Relaxed);
+    r
+}
+
+fn real_gpu_power_limits_uncached() -> Result<GpuPowerLimits> {
     let csv = nvidia_smi(&[
         "-i",
         "0",
@@ -665,28 +749,37 @@ fn powershell(script: &str) -> Result<String> {
 
 const ASUS_THROTTLE_POLICY: u32 = 0x0012_0075;
 
-/// Detect a supported firmware fan interface and read its current mode.
+/// Which firmware fan interface exists (probed once per session: two CIM calls).
+static VENDOR_KIND: std::sync::OnceLock<Option<VendorKind>> = std::sync::OnceLock::new();
+
+/// Detect a supported firmware fan interface (cached) and read its current mode.
 pub fn real_vendor_fan_control() -> Option<VendorFan> {
+    let kind = (*VENDOR_KIND.get_or_init(|| detect_vendor_fan().map(|v| v.kind)))?;
+    match kind {
+        VendorKind::Asus => read_asus(),
+        VendorKind::LenovoLegion => read_lenovo(),
+    }
+}
+
+fn detect_vendor_fan() -> Option<VendorFan> {
+    read_asus().or_else(read_lenovo)
+}
+
+fn read_asus() -> Option<VendorFan> {
     // ASUS: DSTS returns 0x0001xxxx when the device exists; low bits hold the policy.
     let asus = format!(
         "$o=Get-CimInstance -Namespace root/wmi -ClassName AsusAtkWmi_WMNB -ErrorAction Stop | Select-Object -First 1; (Invoke-CimMethod -InputObject $o -MethodName DSTS -Arguments @{{Device_ID=[uint32]{ASUS_THROTTLE_POLICY}}}).device_status"
     );
-    if let Ok(s) = powershell(&asus) {
-        if let Ok(v) = s.lines().last().unwrap_or("").trim().parse::<u32>() {
-            if v & 0x0001_0000 != 0 && (v & 0xFF) <= 2 {
-                return Some(VendorFan { kind: VendorKind::Asus, mode: v & 0xFF });
-            }
-        }
-    }
+    let s = powershell(&asus).ok()?;
+    let v = s.lines().last().unwrap_or("").trim().parse::<u32>().ok()?;
+    (v & 0x0001_0000 != 0 && (v & 0xFF) <= 2).then_some(VendorFan { kind: VendorKind::Asus, mode: v & 0xFF })
+}
+
+fn read_lenovo() -> Option<VendorFan> {
     let lenovo = "$o=Get-CimInstance -Namespace root/wmi -ClassName LENOVO_GAMEZONE_DATA -ErrorAction Stop | Select-Object -First 1; (Invoke-CimMethod -InputObject $o -MethodName GetSmartFanMode).Data";
-    if let Ok(s) = powershell(lenovo) {
-        if let Ok(v) = s.lines().last().unwrap_or("").trim().parse::<u32>() {
-            if (1..=3).contains(&v) {
-                return Some(VendorFan { kind: VendorKind::LenovoLegion, mode: v });
-            }
-        }
-    }
-    None
+    let s = powershell(lenovo).ok()?;
+    let v = s.lines().last().unwrap_or("").trim().parse::<u32>().ok()?;
+    (1..=3).contains(&v).then_some(VendorFan { kind: VendorKind::LenovoLegion, mode: v })
 }
 
 pub fn real_set_vendor_fan_mode(kind: VendorKind, mode: u32) -> Result<()> {
@@ -824,7 +917,7 @@ mod tests {
         let gpu_before = sbx.gpu_power_limits().unwrap().current_w;
         let overlay_before = sbx.get_power_overlay().unwrap();
 
-        let steps = apply_levers(&sbx, &ledger, ThermalMode::Silent);
+        let steps = apply_levers(&sbx, &ledger, ThermalMode::Silent, true);
         assert!(steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{steps:?}");
         assert_eq!(
             sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX).unwrap(),
@@ -834,7 +927,7 @@ mod tests {
         assert_eq!(sbx.get_power_overlay().unwrap(), OVERLAY_BEST_EFFICIENCY);
 
         // A second mode must not overwrite the recorded originals.
-        apply_levers(&sbx, &ledger, ThermalMode::Max);
+        apply_levers(&sbx, &ledger, ThermalMode::Max, true);
         assert_eq!(
             sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PERFEPP).unwrap(),
             (0, 0)
@@ -842,7 +935,7 @@ mod tests {
         let open = ledger.get_history().unwrap().into_iter().filter(|e| !e.rolled_back).count();
         assert_eq!(open, 7, "one original per lever, recorded once");
 
-        let restored = apply_levers(&sbx, &ledger, ThermalMode::Balanced);
+        let restored = apply_levers(&sbx, &ledger, ThermalMode::Balanced, true);
         assert!(restored.iter().all(|s| s.status == StepStatus::Restored), "{restored:?}");
         let after: Vec<_> = [PERFBOOSTMODE, PROCTHROTTLEMAX, PERFEPP, SYSCOOLPOL, parking::CPMINCORES]
             .iter()
@@ -853,6 +946,46 @@ mod tests {
         assert_eq!(sbx.get_power_overlay().unwrap(), overlay_before);
         // Nothing left to restore.
         assert_eq!(restore_originals(&sbx, &ledger)[0].status, StepStatus::AlreadyOriginal);
+    }
+
+    #[test]
+    fn automatic_cycling_never_grows_the_ledger() {
+        let (sbx, ledger) = sbx_ledger();
+        let scheme = sbx.get_active_power_scheme().unwrap();
+        let orig = sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, parking::CPMINCORES).unwrap();
+        apply_levers(&sbx, &ledger, ThermalMode::Cool, false);
+        let rows = ledger.get_history().unwrap().len();
+        assert!(rows > 0);
+        let cycle = [ThermalMode::Balanced, ThermalMode::Performance, ThermalMode::Silent, ThermalMode::Balanced, ThermalMode::Max];
+        for i in 0..50 {
+            let steps = apply_levers(&sbx, &ledger, cycle[i % cycle.len()], false);
+            assert!(steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{steps:?}");
+        }
+        assert_eq!(ledger.get_history().unwrap().len(), rows, "automatic switching must not add ledger rows");
+        // Automatic Balanced writes the originals back but keeps them recorded.
+        apply_levers(&sbx, &ledger, ThermalMode::Balanced, false);
+        assert_eq!(sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, parking::CPMINCORES).unwrap(), orig);
+        assert!(ledger.get_history().unwrap().iter().all(|e| !e.rolled_back));
+        // Manual restore closes them.
+        restore_originals(&sbx, &ledger);
+        assert!(ledger.get_history().unwrap().iter().all(|e| e.rolled_back));
+    }
+
+    #[test]
+    fn class1_variants_recorded_when_present() {
+        let (sbx, ledger) = sbx_ledger();
+        let scheme = sbx.get_active_power_scheme().unwrap();
+        sbx.write_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX, Some(100), Some(100), false).unwrap();
+        sbx.write_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX1, Some(100), Some(100), false).unwrap();
+        let st = apply_lever(&sbx, &ledger, ThermalMode::Silent, Lever::MaxState, Some(&scheme));
+        assert_eq!(st, StepStatus::Applied);
+        assert_eq!(sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX1).unwrap(), (70, 70));
+        let steps = restore_originals(&sbx, &ledger);
+        assert_eq!(steps.len(), 1, "class 1 folds into its lever: {steps:?}");
+        assert_eq!(sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX1).unwrap(), (100, 100));
+        // EPP1 absent in the sandbox: the lever still applies, the variant is skipped.
+        sbx.write_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PERFEPP, Some(50), Some(50), false).unwrap();
+        assert_eq!(apply_lever(&sbx, &ledger, ThermalMode::Silent, Lever::Epp, Some(&scheme)), StepStatus::Applied);
     }
 
     #[test]

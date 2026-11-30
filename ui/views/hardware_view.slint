@@ -8,6 +8,7 @@ import { HardwareStore } from "../stores/hardware.slint";
 import { WbChip } from "../components/chip.slint";
 import { WbButton } from "../components/button.slint";
 import { WbConfirmButton } from "../components/confirm_button.slint";
+import { WbActionImpact } from "../components/impact.slint";
 import { WbPanel } from "../components/toggle.slint";
 import { WbSparkline } from "../components/sparkline.slint";
 import { WbProgressBar } from "../components/progress_bar.slint";
@@ -92,6 +93,7 @@ export component HardwareViewComponent inherits Rectangle {
                         text: p.label;
                         active: p.active;
                         enabled: !HardwareStore.power-inflight && !HardwareStore.rolling-back;
+                        tooltip: Tr.s("Explain:power_active_scheme");
                         clicked => { HardwareStore.set-power-plan(p.id); }
                     }
                 }
@@ -107,24 +109,31 @@ export component HardwareViewComponent inherits Rectangle {
                     WbConfirmButton {
                         text: HardwareStore.power-inflight ? Tr.s("BusyWorking") : Tr.s("UltimatePowerPlanBtn");
                         enabled: !HardwareStore.power-inflight && !HardwareStore.rolling-back;
+                        tooltip: Tr.s("Explain:power_ultimate_plan");
                         confirmed => { HardwareStore.ultimate-plan(); }
                     }
+                    WbActionImpact { id: "power_ultimate_plan"; }
                     WbConfirmButton {
                         text: HardwareStore.hibernation-inflight ? Tr.s("BusyWorking")
                             : Tr.s("HibernationLabel") + ": " + (HardwareStore.hibernation-enabled ? Tr.s("ToggleDisable") : Tr.s("ToggleEnable"));
                         enabled: !HardwareStore.hibernation-inflight && !HardwareStore.rolling-back;
+                        tooltip: Tr.s("Explain:power_hibernation");
                         confirmed => { HardwareStore.toggle-hibernation(!HardwareStore.hibernation-enabled); }
                     }
+                    WbActionImpact { id: "power_hibernation"; }
                     WbConfirmButton {
                         text: HardwareStore.usb-inflight ? Tr.s("BusyWorking") : Tr.s("UsbPowerLabel") + " (" + Tr.s("ToggleDisable") + ")";
                         enabled: !HardwareStore.usb-inflight && !HardwareStore.rolling-back;
+                        tooltip: Tr.s("Explain:power_usb_hub_idle");
                         confirmed => { HardwareStore.usb-power-saving(true); }
                     }
                     WbConfirmButton {
                         text: HardwareStore.usb-inflight ? Tr.s("BusyWorking") : Tr.s("UsbPowerLabel") + " (" + Tr.s("ToggleEnable") + ")";
                         enabled: !HardwareStore.usb-inflight && !HardwareStore.rolling-back;
+                        tooltip: Tr.s("Explain:power_usb_hub_idle");
                         confirmed => { HardwareStore.usb-power-saving(false); }
                     }
+                    WbActionImpact { id: "power_usb_hub_idle"; }
                 }
             }
 

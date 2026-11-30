@@ -28,6 +28,10 @@ pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
     s.thermal_auto_ceiling =
         ThermalMode::from_index(cfg.thermal_auto_ceiling as i32).unwrap_or(ThermalMode::Performance);
     s.thermal_reverted_tweaks = cfg.thermal_reverted_tweaks.clone();
+    // Windows resets the GPU power limit on restart, and the user's chosen mode should hold
+    // after a reboot: re-apply the levers of a non-default mode once at launch (no tweak
+    // changes; recorded originals stay as they are).
+    s.thermal_reapply_pending = s.thermal_mode != ThermalMode::Balanced;
 }
 
 pub struct SlintBridge {

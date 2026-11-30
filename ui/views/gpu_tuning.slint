@@ -8,6 +8,8 @@ import { MatrixStore } from "../stores/matrix.slint";
 import { WbChip } from "../components/chip.slint";
 import { WbButton } from "../components/button.slint";
 import { WbConfirmButton } from "../components/confirm_button.slint";
+import { WbActionImpact } from "../components/impact.slint";
+import { WbTip } from "../components/fx.slint";
 import { WbToggle, WbRiskBadge, WbPill, WbPanel } from "../components/toggle.slint";
 
 component Section inherits WbPanel {
@@ -79,8 +81,10 @@ export component GpuTuningView inherits Rectangle {
                         text: GpuStore.hags-inflight ? Tr.s("BusyWorking")
                             : GpuStore.hags-enabled ? Tr.s("DisableHags") : Tr.s("EnableHags");
                         enabled: !GpuStore.hags-inflight && !GpuStore.rolling-back;
+                        tooltip: Tr.s("Explain:gpu_hags");
                         confirmed => { GpuStore.toggle-hags(!GpuStore.hags-enabled); }
                     }
+                    WbActionImpact { id: "gpu_hags"; }
                 }
                 Rectangle { height: 1px; background: Theme.border; }
                 FlexboxLayout {
@@ -96,8 +100,10 @@ export component GpuTuningView inherits Rectangle {
                     WbConfirmButton {
                         text: GpuStore.mpo-inflight ? Tr.s("BusyWorking") : GpuStore.mpo-disabled ? Tr.s("RestoreMpoDefault") : Tr.s("DisableMpoFix");
                         enabled: !GpuStore.mpo-inflight && !GpuStore.rolling-back;
+                        tooltip: Tr.s("Explain:gpu_mpo");
                         confirmed => { GpuStore.toggle-mpo(!GpuStore.mpo-disabled); }
                     }
+                    WbActionImpact { id: "gpu_mpo"; }
                 }
             }
 
@@ -120,8 +126,10 @@ export component GpuTuningView inherits Rectangle {
                             if g.pnp-valid : WbConfirmButton {
                                 text: g.busy ? Tr.s("BusyWorking") : g.msi ? Tr.s("SwitchToLineIrq") : Tr.s("EnableMsiMode");
                                 enabled: !g.busy && !GpuStore.rolling-back;
+                                tooltip: Tr.s("Explain:gpu_msi_mode");
                                 confirmed => { GpuStore.set-msi(g.pnp, !g.msi, g.priority); }
                             }
+                            WbActionImpact { id: "gpu_msi_mode"; }
                         }
                         FlexboxLayout {
                             spacing: Scale.px(6px);
@@ -157,9 +165,11 @@ export component GpuTuningView inherits Rectangle {
                     background: t.supported ? Theme.bg-card : Theme.warning.with-alpha(0.08);
                     border-width: 1px;
                     border-color: t.supported ? (t.active ? Theme.accent.with-alpha(0.35) : Theme.border) : Theme.warning.with-alpha(0.32);
+                    if Tr.s("Explain:" + t.id) != "" : Tooltip { WbTip { text: Tr.s("Explain:" + t.id); } }
                     VerticalLayout {
                         padding: Scale.px(12px);
                         spacing: Scale.px(6px);
+                        WbActionImpact { id: t.id; }
                         if !t.supported : HorizontalLayout {
                             spacing: Scale.px(6px);
                             Text { text: "⚠"; color: Theme.warning; }
