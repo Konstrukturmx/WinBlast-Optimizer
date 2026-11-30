@@ -8,7 +8,7 @@ import { MatrixStore } from "../stores/matrix.slint";
 import { WbChip } from "../components/chip.slint";
 import { WbButton } from "../components/button.slint";
 import { WbConfirmButton } from "../components/confirm_button.slint";
-import { WbActionImpact } from "../components/impact.slint";
+import { WbActionImpact, Impact } from "../components/impact.slint";
 import { WbTip } from "../components/fx.slint";
 import { WbToggle, WbRiskBadge, WbPill, WbPanel } from "../components/toggle.slint";
 
@@ -165,7 +165,7 @@ export component GpuTuningView inherits Rectangle {
                     background: t.supported ? Theme.bg-card : Theme.warning.with-alpha(0.08);
                     border-width: 1px;
                     border-color: t.supported ? (t.active ? Theme.accent.with-alpha(0.35) : Theme.border) : Theme.warning.with-alpha(0.32);
-                    if Tr.s("Explain:" + t.id) != "" : Tooltip { WbTip { text: Tr.s("Explain:" + t.id); } }
+                    if Impact.explain(t.id, Tr.rev) != "" : Tooltip { WbTip { text: Impact.explain(t.id, Tr.rev); } }
                     VerticalLayout {
                         padding: Scale.px(12px);
                         spacing: Scale.px(6px);

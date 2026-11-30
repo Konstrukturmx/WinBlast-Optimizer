@@ -12,7 +12,7 @@
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v1.7.1**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-171) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
+[**⬇ Download v1.7.2**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-172) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
 
 <br/>
 
@@ -89,6 +89,12 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 </table>
 
 ---
+
+## 🆕 What's new in 1.7.2
+
+- **Cooling & fan modes** (Sensors → Temperatures): Silent, Cool, Balanced, Performance and Maximum, plus **Automatic**, which switches by CPU temperature (when a trustworthy sensor exists) or load. Without a signed kernel driver no app can set fan RPM directly, so the modes lower the heat the CPU and GPU make — turbo, max CPU state, Windows power mode, EPP, core parking, NVIDIA power limit, ASUS / Lenovo Legion fan modes — biggest effect first. Silent and Cool also switch off heat-adding tweaks. Everything is recorded and undoable.
+- **Plain-language hover explanations** for every tweak and system action, in all 8 languages, with **heat / fan / speed dots** showing the estimated effect.
+- **Fixed: reverting "Unpark All Cores" did nothing.** Undo now restores the exact earlier values in the power plan they came from, and "Restore Stock Parking" really lets idle cores rest again.
 
 ## 🆕 What's new in 1.7.1
 

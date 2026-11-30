@@ -1775,6 +1775,7 @@ impl AppState {
             }
             WorkerEvent::RollbackCompleted(res) => {
                 self.is_rolling_back = false;
+                self.sync_thermal_mode_with_ledger();
                 match res {
                     Ok(refresh) => {
                         self.gpus = refresh.gpus;
@@ -1903,8 +1904,10 @@ impl AppState {
                     if let Some(m) =
                         self.thermal_governor.evaluate(self.thermal_mode, input, self.thermal_auto_ceiling, since)
                     {
-                        self.thermal_last_switch = std::time::Instant::now();
-                        self.start_thermal_mode(m, false);
+                        // Only a switch that actually starts resets the dwell timer.
+                        if self.start_thermal_mode(m, false) {
+                            self.thermal_last_switch = std::time::Instant::now();
+                        }
                     }
                 }
             }
@@ -3273,6 +3276,10 @@ impl AppState {
     /// queued and started when the refresh finishes, instead of being silently dropped.
     pub fn start_parking_action(&mut self, action: ParkingAction) {
         if self.is_rolling_back || self.core_parking_action_inflight {
+            if self.pending_parking_action.take().is_some() {
+                // A queued click could not run: don't leave "Unparking…" on screen.
+                self.set_status_spec(StatusMessageSpec::Raw(self.tr_x("ThermalBusy", &[])));
+            }
             return;
         }
         self.set_status_spec(match action {
@@ -3310,8 +3317,11 @@ impl AppState {
 
     /// User picked a thermal mode: switches automatic mode off and applies it.
     pub fn select_thermal_mode(&mut self, mode: crate::hardware::thermal_modes::ThermalMode) {
-        self.thermal_auto = false;
-        self.start_thermal_mode(mode, true);
+        if self.start_thermal_mode(mode, true) {
+            self.thermal_auto = false;
+        } else {
+            self.set_status_spec(StatusMessageSpec::Raw(self.tr_x("ThermalBusy", &[])));
+        }
     }
 
     /// Turn automatic thermal mode switching on or off.
@@ -3331,13 +3341,17 @@ impl AppState {
 
     /// Restore every setting a thermal mode changed, then switch reverted tweaks back on.
     pub fn restore_thermal_originals(&mut self) {
-        self.thermal_auto = false;
-        self.start_thermal_mode(crate::hardware::thermal_modes::ThermalMode::Balanced, true);
+        if self.start_thermal_mode(crate::hardware::thermal_modes::ThermalMode::Balanced, true) {
+            self.thermal_auto = false;
+        } else {
+            self.set_status_spec(StatusMessageSpec::Raw(self.tr_x("ThermalBusy", &[])));
+        }
     }
 
-    fn start_thermal_mode(&mut self, mode: crate::hardware::thermal_modes::ThermalMode, manual: bool) {
+    /// Returns false (and changes nothing) while another change is running.
+    fn start_thermal_mode(&mut self, mode: crate::hardware::thermal_modes::ThermalMode, manual: bool) -> bool {
         if self.thermal_busy || self.is_rolling_back || self.is_applying {
-            return;
+            return false;
         }
         self.thermal_busy = true;
         let backend = Arc::clone(&self.backend);
@@ -3380,14 +3394,29 @@ impl AppState {
                 let _ = tx.send(WorkerEvent::ThermalModeApplied { mode, manual, outcome });
             },
         );
+        true
+    }
+
+    /// After an Undo from Backup & Undo: if no thermal-mode change is still recorded, every
+    /// setting is back to the user's own, so the mode is Balanced and nothing is re-applied.
+    fn sync_thermal_mode_with_ledger(&mut self) {
+        let open = StateLedger::new(&self.ledger_path)
+            .and_then(|l| l.get_history())
+            .map(|h| h.iter().any(|e| e.tweak_id == crate::hardware::thermal_modes::LEDGER_ID && !e.rolled_back));
+        if let Ok(false) = open {
+            self.thermal_mode = crate::hardware::thermal_modes::ThermalMode::Balanced;
+            self.thermal_auto = false;
+            self.thermal_reapply_pending = false;
+        }
     }
 
     /// Called on every metrics sample: feeds the governor and, every 10 s, samples CPU temperature.
     fn tick_thermal_auto(&mut self, cpu_usage: f32) {
         if self.thermal_reapply_pending && !self.thermal_busy && !self.is_rolling_back && !self.is_applying {
-            self.thermal_reapply_pending = false;
             let mode = self.thermal_mode;
-            self.start_thermal_mode(mode, false);
+            if self.start_thermal_mode(mode, false) {
+                self.thermal_reapply_pending = false;
+            }
         }
         if !self.thermal_auto {
             return;
@@ -5217,17 +5246,14 @@ impl AppState {
             self.waker.clone(),
             |msg| WorkerEvent::OneDriveEdgeResult(Err(format!("OneDrive worker panic: {}", msg))),
             move |tx| {
-                let res = backend.uninstall_onedrive_safe().map_err(|e| e.to_string());
-                if res.is_ok() {
-                    if let Ok(l) = StateLedger::new(&ledger_path) {
-                        let _ = l.record_change(
-                            "app_onedrive_remove",
-                            "App:OneDrive",
-                            "Installed",
-                            "Removed (KFM Checked)",
-                        );
-                    }
-                }
+                let res = crate::executor::engine::record_then_change(
+                    StateLedger::new(&ledger_path).ok().as_ref(),
+                    "app_onedrive_remove",
+                    "App:OneDrive",
+                    "Installed",
+                    "Removed (KFM Checked)",
+                    || backend.uninstall_onedrive_safe(),
+                );
                 let _ = tx.send(WorkerEvent::OneDriveEdgeResult(res));
             },
         );
@@ -5248,19 +5274,15 @@ impl AppState {
             self.waker.clone(),
             |msg| WorkerEvent::OneDriveEdgeResult(Err(format!("Edge worker panic: {}", msg))),
             move |tx| {
-                let res = backend
-                    .remove_edge_preserve_webview2()
-                    .map_err(|e| e.to_string());
-                if res.is_ok() {
-                    if let Ok(l) = StateLedger::new(&ledger_path) {
-                        let _ = l.record_change(
-                            "app_edge_remove",
-                            "App:EdgeBrowser",
-                            "Installed",
-                            "Removed (WebView2 Preserved)",
-                        );
-                    }
-                }
+                // Recorded before it runs and under the mutation lock (write-ahead ledger).
+                let res = crate::executor::engine::record_then_change(
+                    StateLedger::new(&ledger_path).ok().as_ref(),
+                    "app_edge_remove",
+                    "App:EdgeBrowser",
+                    "Installed",
+                    "Removed (WebView2 Preserved)",
+                    || backend.remove_edge_preserve_webview2(),
+                );
                 let _ = tx.send(WorkerEvent::OneDriveEdgeResult(res));
             },
         );

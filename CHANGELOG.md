@@ -4,6 +4,28 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+## [v1.7.2] - 2026-11-30
+
+### Cooling & fan modes (feedback: high fan speed and CPU temperature)
+- **New on Sensors → Temperatures: Silent, Cool, Balanced (your settings), Performance and Maximum.** Without a signed kernel driver no program can set fan RPM, so the modes change how much heat the CPU and GPU make and the existing fan curve spins slower. Settings, in order of their effect on CPU temperature: turbo boost mode, maximum processor state, Windows power mode (OEM fan tables; Balanced plan only), energy-performance preference, core parking, NVIDIA board power limit (nvidia-smi), ASUS ATK / Lenovo Legion GameZone fan mode where present, and the system cooling policy. Class 1 (P-core) variants are set on hybrid CPUs. Unsupported parts are listed as "not available", never faked.
+- **Silent and Cool also switch off applied tweaks that add heat**, hottest first (by the new impact ratings); leaving the mode switches them back on.
+- **Automatic** picks the mode every few seconds from a trustworthy CPU temperature plus load, or from load alone when the only sensor is implausible (the page says which). Hysteresis: three agreeing readings and 30 s between switches; one step cooler at once at 90 °C. It never goes above the chosen limit and never adds undo entries.
+- The value each setting had before is recorded once in the undo ledger; Balanced and "Restore my original settings" put it back exactly. The chosen mode is re-applied once at launch (Windows resets the GPU power limit on restart).
+
+### Plain explanations and impact dots
+- Every tweak (230), core unpark and every other system action (HAGS, MPO, MSI, power plans, hibernation, USB power saving, hosts block, telemetry services, scheduled tasks, app removal, cleanup) explains itself on hover in simple words, in all 8 languages.
+- Heat, fan and speed dots show the estimated effect (red = warmer / louder / slower, green = cooler / quieter / faster). They are labelled estimates.
+- Tests: every catalog tweak and every ledger action id has an explanation; no language is transliterated; keyed strings have matching placeholders.
+
+### Fixed: core parking could not be reverted
+- Undo restored values into whichever plan was active later, and a failed read was recorded as "already 100 %", so reverting did nothing. Snapshots now carry the power plan GUID and are taken fail-closed: if the current values cannot be read, nothing is changed.
+- "Restore Stock Parking" writes Windows' own Balanced defaults to the active plan, so cores can rest even on a performance plan, and it is undoable.
+- A click during a background refresh is queued instead of ignored; a crashed refresh no longer leaves the buttons locked.
+- The page shows the active power plan and explains why cores can all look awake (performance plan, or Windows only parks when idle).
+
+### Other
+- The Noto Sans SC subset gained 128 characters used by the new Chinese and Japanese texts.
+
 ## [v1.7.1] - 2026-11-25
 
 ### Text engine: sharp, straight text at any display scale

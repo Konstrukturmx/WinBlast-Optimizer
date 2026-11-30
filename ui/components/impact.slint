@@ -13,6 +13,8 @@ export struct ImpactVal {
 // Estimated impact of a ledger action / tweak id (answered from assets/explain/tweaks.json).
 export global Impact {
     pure callback of(string) -> ImpactVal;
+    // Plain-language explanation of an id; `rev` = Tr.rev so it re-evaluates on language change.
+    pure callback explain(string, int) -> string;
 }
 
 component DotTrio inherits HorizontalLayout {

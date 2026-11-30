@@ -1504,6 +1504,7 @@ impl Default for SandboxState {
                 pcore_min_dc_pct: Some(10),
                 pcore_max_ac_pct: Some(100),
                 pcore_max_dc_pct: Some(100),
+                thresholds_known: true,
             },
             restore_points: vec![RestorePoint {
                 sequence_number: 1,

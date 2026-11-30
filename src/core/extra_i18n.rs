@@ -529,6 +529,16 @@ pub static EXTRA: &[Entry] = &[
         "让 Windows 按其默认设置重新让空闲核心休息。空闲时更凉更安静。可在“备份与撤销”中撤销。",
         "Windows の既定の設定で、アイドル中のコアを再び休ませます。アイドル時に涼しく静かになります。「バックアップと元に戻す」で取り消せます。",
     ]),
+    ("ThermalBusy", [
+        "Another change is still running. Try again when it has finished.",
+        "Başka bir değişiklik hâlâ sürüyor. Bitince tekrar deneyin.",
+        "Eine andere Änderung läuft noch. Bitte versuchen Sie es danach erneut.",
+        "Une autre modification est en cours. Réessayez quand elle sera terminée.",
+        "Otro cambio sigue en curso. Inténtelo de nuevo cuando termine.",
+        "Другое изменение ещё выполняется. Повторите, когда оно завершится.",
+        "另一项更改仍在进行中。请在完成后重试。",
+        "別の変更がまだ実行中です。終わってからもう一度お試しください。",
+    ]),
     ("ParkingPlanLabel", [
         "Power plan", "Güç planı", "Energiesparplan", "Mode d'alimentation", "Plan de energía", "План электропитания", "电源计划", "電源プラン",
     ]),

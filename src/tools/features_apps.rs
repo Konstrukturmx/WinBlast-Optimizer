@@ -1043,17 +1043,34 @@ pub fn uninstall_onedrive_safe() -> Result<String> {
 }
 
 /// Non-destructively remove Microsoft Edge (preserving WebView2 Runtime) & block Edge reinstall updates.
+/// The reinstall-block policy is put back to its previous state if the removal fails.
 pub fn remove_edge_preserve_webview2() -> Result<String> {
+    const KEY: &str = "SOFTWARE\\Microsoft\\EdgeUpdate";
+    const VALUE: &str = "DoNotUpdateToEdgeWithChromium";
     // Set EdgeUpdate DoNotUpdateToEdgeWithChromium in both 64-bit & 32-bit (WOW6432Node) views
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let mut prior: Vec<(u32, Option<u32>)> = Vec::new();
     for wow in [KEY_WOW64_64KEY, KEY_WOW64_32KEY] {
-        if let Ok((k, _)) = hklm.create_subkey_with_flags(
-            "SOFTWARE\\Microsoft\\EdgeUpdate",
-            KEY_READ | KEY_WRITE | wow,
-        ) {
-            let _ = k.set_value("DoNotUpdateToEdgeWithChromium", &1u32);
+        if let Ok((k, _)) = hklm.create_subkey_with_flags(KEY, KEY_READ | KEY_WRITE | wow) {
+            prior.push((wow, k.get_value::<u32, _>(VALUE).ok()));
+            let _ = k.set_value(VALUE, &1u32);
         }
     }
+    let result = remove_edge_binaries();
+    if result.is_err() {
+        for (wow, old) in prior {
+            if let Ok(k) = hklm.open_subkey_with_flags(KEY, KEY_READ | KEY_WRITE | wow) {
+                let _ = match old {
+                    Some(v) => k.set_value(VALUE, &v),
+                    None => k.delete_value(VALUE),
+                };
+            }
+        }
+    }
+    result
+}
+
+fn remove_edge_binaries() -> Result<String> {
 
     let script = r#"
 $baseDirs = @(${env:ProgramFiles(x86)}, $env:ProgramFiles) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }

@@ -111,7 +111,11 @@ impl SensorsView {
         st.set_total(cp.total_cores as i32);
         st.set_unparked(cp.unparked_count as i32);
         st.set_parked(cp.parked_count as i32);
-        st.set_min_ac_dc(format!("{}% / {}%", cp.min_cores_ac_pct, cp.min_cores_dc_pct).into());
+        st.set_min_ac_dc(if cp.thresholds_known {
+            format!("{}% / {}%", cp.min_cores_ac_pct, cp.min_cores_dc_pct).into()
+        } else {
+            DASH.into()
+        });
         let plan = s
             .power_schemes
             .iter()
@@ -120,7 +124,7 @@ impl SensorsView {
             .unwrap_or_default();
         st.set_plan(plan.clone().into());
         let min_now = if cp.on_ac_power { cp.min_cores_ac_pct } else { cp.min_cores_dc_pct };
-        let hint = if cp.total_cores == 0 {
+        let hint = if cp.total_cores == 0 || !cp.thresholds_known {
             String::new()
         } else if cp.is_fully_unparked {
             s.tr_x("ParkingHintAllAwake", &[if plan.is_empty() { "?" } else { plan.as_str() }])
@@ -333,7 +337,13 @@ impl SensorsView {
                         };
                         format!("{}: {value}", s.tr_v(ViewTextKey::DiskLifetimeWrites)).into()
                     },
-                    hours: format!("{}: {} h", s.tr_v(ViewTextKey::DiskPowerOnHours), d.power_on_hours).into(),
+                    // 0 = not reported by the drive (no invented "brand new" reading).
+                    hours: if d.power_on_hours == 0 {
+                        format!("{}: {DASH}", s.tr_v(ViewTextKey::DiskPowerOnHours))
+                    } else {
+                        format!("{}: {} h", s.tr_v(ViewTextKey::DiskPowerOnHours), d.power_on_hours)
+                    }
+                    .into(),
                     temp: if d.temperature_c > 0.0 { format!("{:.0}°C", d.temperature_c).into() } else { DASH.into() },
                     tone: match d.health_percentage {
                         Some(h) if h >= 90 => "success",

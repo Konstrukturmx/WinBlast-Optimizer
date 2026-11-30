@@ -482,9 +482,10 @@ fn lever_of(action_type: &str) -> String {
 pub fn write_originals(backend: &dyn SystemBackend, ledger: &StateLedger) -> Vec<Step> {
     let mut entries = open_entries(ledger);
     entries.sort_by_key(|e| std::cmp::Reverse(e.id));
-    let _lock = crate::executor::engine::mutation_guard();
     let mut steps: Vec<Step> = Vec::new();
     for e in &entries {
+        // Lock per write, not around the whole loop: GPU/vendor writes start processes.
+        let _lock = crate::executor::engine::mutation_guard();
         let status = match restore_from_ledger(backend, &e.original_value) {
             Ok(()) => StepStatus::Restored,
             Err(err) => StepStatus::Failed(err.to_string()),
@@ -716,7 +717,18 @@ pub fn real_gpu_power_limits() -> Result<GpuPowerLimits> {
         return Err(WinBlastError::Hardware("This PC has no adjustable NVIDIA power limit".into()));
     }
     let r = real_gpu_power_limits_uncached();
-    GPU_PL_STATUS.store(if r.is_ok() { 1 } else { 2 }, Ordering::Relaxed);
+    match &r {
+        Ok(_) => GPU_PL_STATUS.store(1, Ordering::Relaxed),
+        // Only a definitive answer is cached: no nvidia-smi, or a GPU that reports [N/A].
+        // Timeouts and driver hiccups are retried next time.
+        Err(WinBlastError::Hardware(m))
+            if (m.contains("unavailable") || m.contains("does not allow"))
+                && !m.to_ascii_lowercase().contains("time") =>
+        {
+            GPU_PL_STATUS.store(2, Ordering::Relaxed)
+        }
+        Err(_) => {}
+    }
     r
 }
 
@@ -749,20 +761,37 @@ fn powershell(script: &str) -> Result<String> {
 
 const ASUS_THROTTLE_POLICY: u32 = 0x0012_0075;
 
-/// Which firmware fan interface exists (probed once per session: two CIM calls).
-static VENDOR_KIND: std::sync::OnceLock<Option<VendorKind>> = std::sync::OnceLock::new();
+/// Which firmware fan interface exists: 0 = not probed, 1 = ASUS, 2 = Lenovo Legion, 3 = none.
+/// "None" is cached only when the WMI classes are definitely absent, not after a timeout.
+static VENDOR_KIND: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 /// Detect a supported firmware fan interface (cached) and read its current mode.
 pub fn real_vendor_fan_control() -> Option<VendorFan> {
-    let kind = (*VENDOR_KIND.get_or_init(|| detect_vendor_fan().map(|v| v.kind)))?;
-    match kind {
-        VendorKind::Asus => read_asus(),
-        VendorKind::LenovoLegion => read_lenovo(),
+    use std::sync::atomic::Ordering;
+    match VENDOR_KIND.load(Ordering::Relaxed) {
+        1 => return read_asus(),
+        2 => return read_lenovo(),
+        3 => return None,
+        _ => {}
     }
-}
-
-fn detect_vendor_fan() -> Option<VendorFan> {
-    read_asus().or_else(read_lenovo)
+    if let Some(v) = read_asus() {
+        VENDOR_KIND.store(1, Ordering::Relaxed);
+        return Some(v);
+    }
+    if let Some(v) = read_lenovo() {
+        VENDOR_KIND.store(2, Ordering::Relaxed);
+        return Some(v);
+    }
+    let absent = |class: &str| {
+        powershell(&format!(
+            "if (Get-CimClass -Namespace root/wmi -ClassName {class} -ErrorAction SilentlyContinue) {{ 'yes' }} else {{ 'no' }}"
+        ))
+        .is_ok_and(|s| s.trim() == "no")
+    };
+    if absent("AsusAtkWmi_WMNB") && absent("LENOVO_GAMEZONE_DATA") {
+        VENDOR_KIND.store(3, Ordering::Relaxed);
+    }
+    None
 }
 
 fn read_asus() -> Option<VendorFan> {
@@ -933,7 +962,8 @@ mod tests {
             (0, 0)
         );
         let open = ledger.get_history().unwrap().into_iter().filter(|e| !e.rolled_back).count();
-        assert_eq!(open, 7, "one original per lever, recorded once");
+        // 7 levers + the Class 1 parking variant (the sandbox CPU is hybrid), each recorded once.
+        assert_eq!(open, 8, "one original per setting, recorded once");
 
         let restored = apply_levers(&sbx, &ledger, ThermalMode::Balanced, true);
         assert!(restored.iter().all(|s| s.status == StepStatus::Restored), "{restored:?}");

@@ -39,6 +39,10 @@ pub fn is_known_key(key: &str) -> bool {
 pub fn install(window: &MainWindow, ctx: &Ctx) {
     let lang = ctx.lang.clone();
     window.global::<Tr>().on_lookup(move |key, _rev| lookup(lang.get(), key.as_str()));
+    let lang2 = ctx.lang.clone();
+    window.global::<super::Impact>().on_explain(move |id, _rev| {
+        crate::core::tweak_explain::text(id.as_str(), lang2.get()).unwrap_or("").into()
+    });
     window.global::<super::Impact>().on_of(|id| {
         let i = crate::core::tweak_explain::impact(id.as_str());
         super::ImpactVal { heat: i.heat as i32, fan: i.fan as i32, speed: i.speed as i32 }

@@ -51,6 +51,10 @@ pub struct CoreParkingState {
     pub pcore_max_ac_pct: Option<u32>,
     #[serde(default)]
     pub pcore_max_dc_pct: Option<u32>,
+    /// False when the active plan's parking thresholds could not be read: the numbers above are
+    /// then unknown (shown as "—"), never assumed.
+    #[serde(default)]
+    pub thresholds_known: bool,
 }
 
 /// Exact serializable snapshot of all active power scheme core parking thresholds
@@ -137,10 +141,12 @@ impl CoreParkingState {
 
     fn detect_internal(sample_usage: bool) -> Self {
         let on_ac = power::is_on_ac_power();
-        let (min_ac, min_dc) =
-            power::read_power_setting_index(None, SUB_PROCESSOR, CPMINCORES).unwrap_or((100, 10));
-        let (max_ac, max_dc) =
-            power::read_power_setting_index(None, SUB_PROCESSOR, CPMAXCORES).unwrap_or((100, 100));
+        let min = power::read_power_setting_index(None, SUB_PROCESSOR, CPMINCORES).ok();
+        let max = power::read_power_setting_index(None, SUB_PROCESSOR, CPMAXCORES).ok();
+        let thresholds_known = min.is_some() && max.is_some();
+        // Unknown thresholds stay 0 and are flagged; nothing is assumed about them.
+        let (min_ac, min_dc) = min.unwrap_or((0, 0));
+        let (max_ac, max_dc) = max.unwrap_or((0, 0));
         let min1 = power::read_power_setting_index(None, SUB_PROCESSOR, CPMINCORES1).ok();
         let max1 = power::read_power_setting_index(None, SUB_PROCESSOR, CPMAXCORES1).ok();
 
@@ -151,8 +157,8 @@ impl CoreParkingState {
         let topo = crate::hardware::cpu::query_win32_core_topology(total_cores);
         let is_hybrid = topo.as_ref().is_some_and(|t| t.has_hybrid);
 
-        let is_fully_unparked =
-            compute_is_fully_unparked(on_ac, is_hybrid, min_ac, min_dc, max_ac, max_dc, min1, max1);
+        let is_fully_unparked = thresholds_known
+            && compute_is_fully_unparked(on_ac, is_hybrid, min_ac, min_dc, max_ac, max_dc, min1, max1);
 
         let mut cores = Vec::with_capacity(total_cores);
         let mut unparked_count = 0usize;
@@ -203,6 +209,7 @@ impl CoreParkingState {
             pcore_min_dc_pct: min1.map(|(_, dc)| dc),
             pcore_max_ac_pct: max1.map(|(ac, _)| ac),
             pcore_max_dc_pct: max1.map(|(_, dc)| dc),
+            thresholds_known,
         }
     }
 }
@@ -310,11 +317,10 @@ fn write_parking_thresholds(snap: &ParkingSnapshot, unhide: bool) -> Result<()> 
                 unhide,
             ) {
                 if !is_unsupported_power_guid_error(&err) {
-                    tracing::warn!(
-                        "Unexpected error configuring Class 1 core parking setting {}: {}",
-                        guid,
-                        err
-                    );
+                    // A real write failure on the P-core thresholds must not be reported as
+                    // success (the caller's ledger entry is then discarded).
+                    tracing::warn!("Class 1 core parking setting {} failed: {}", guid, err);
+                    return Err(err);
                 }
             }
         }
@@ -359,6 +365,12 @@ pub fn unpark_all_cores() -> Result<()> {
 /// park idle cores again even when the active plan is a performance plan whose own default is 100%.
 pub fn restore_stock_parking() -> Result<()> {
     let active = power::get_active_power_scheme().ok();
+    // Windows' own default must be readable: no invented "stock" value is written.
+    power::read_power_setting_default(BALANCED_SCHEME, SUB_PROCESSOR, CPMINCORES).map_err(|e| {
+        crate::core::error::WinBlastError::Hardware(format!(
+            "Windows' default core parking values could not be read, so nothing was changed ({e})"
+        ))
+    })?;
     let snap = stock_parking_snapshot_with(active, |guid| {
         power::read_power_setting_default(BALANCED_SCHEME, SUB_PROCESSOR, guid).ok()
     });
