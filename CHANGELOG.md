@@ -25,6 +25,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Other
 - The Noto Sans SC subset gained 128 characters used by the new Chinese and Japanese texts.
+- Edge / OneDrive removal is recorded before it runs and takes the change lock; a failed Edge removal puts the reinstall-block policy back. Missing SMART power-on hours and unreadable parking values show "—" instead of invented numbers.
+- Verified in a Hyper-V VM against the real power APIs (read back with `powercfg /qh`): unpark → Undo → Restore Stock → Undo is exact; Silent → Maximum → 20 automatic switches → Balanced restores every setting exactly and adds no undo rows.
+
+### Release
+- `winblast0.exe` SHA-256 `BC557EEFAB881456B929608CCB8079F9D315A51EEDCF23B9F9E3383B83F21959`, Authenticode-signed (CN=Konstrukturmx, `070A70E0…404D`, DigiCert timestamp).
+- VirusTotal: [0 / 67](https://www.virustotal.com/gui/file/bc557eefab881456b929608ccb8079f9d315a51eedcf23b9f9e3383b83f21959) (5 engines: type unsupported).
 
 ## [v1.7.1] - 2026-11-25
 

@@ -7,7 +7,7 @@
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.7.0)-0%2F69%20clean-22c55e?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/a31d6712a830d929ef50bac754b751c5d5d58df2646732a08685acd7945bbb1a)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.7.2)-0%2F67%20clean-22c55e?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/bc557eefab881456b929608ccb8079f9d315a51eedcf23b9f9e3383b83f21959)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
@@ -95,6 +95,8 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 - **Cooling & fan modes** (Sensors → Temperatures): Silent, Cool, Balanced, Performance and Maximum, plus **Automatic**, which switches by CPU temperature (when a trustworthy sensor exists) or load. Without a signed kernel driver no app can set fan RPM directly, so the modes lower the heat the CPU and GPU make — turbo, max CPU state, Windows power mode, EPP, core parking, NVIDIA power limit, ASUS / Lenovo Legion fan modes — biggest effect first. Silent and Cool also switch off heat-adding tweaks. Everything is recorded and undoable.
 - **Plain-language hover explanations** for every tweak and system action, in all 8 languages, with **heat / fan / speed dots** showing the estimated effect.
 - **Fixed: reverting "Unpark All Cores" did nothing.** Undo now restores the exact earlier values in the power plan they came from, "Restore Stock Parking" restores Windows' own defaults, and the Cool / Silent modes let idle cores rest.
+
+**Download check (v1.7.2):** `winblast0.exe` — SHA-256 `BC557EEFAB881456B929608CCB8079F9D315A51EEDCF23B9F9E3383B83F21959`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 0 / 67 engines flag it](https://www.virustotal.com/gui/file/bc557eefab881456b929608ccb8079f9d315a51eedcf23b9f9e3383b83f21959) (5 engines do not scan this file type).
 
 ## 🆕 What's new in 1.7.1
 
