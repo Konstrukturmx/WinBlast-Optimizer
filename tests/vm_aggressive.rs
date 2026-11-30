@@ -719,3 +719,123 @@ default_value = 0
     eprintln!("rules loaded from planted dir: {} tweaks, planted present: {planted}", loaded.len());
     assert!(!planted, "SECURITY: a rules file in the working directory replaced the embedded catalog ({} tweaks loaded, planted tweak present)", loaded.len());
 }
+
+
+// ── v1.7.2: core parking undo and thermal modes against the real power APIs ──────────────
+
+/// `powercfg /q <scheme> SUB_PROCESSOR <setting>` read back independently of WinBlast0's own
+/// reader: (AC, DC) or None if the setting is absent.
+fn powercfg_q(scheme: &str, setting: &str) -> Option<(u32, u32)> {
+    let exe = std::path::Path::new(&std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()))
+        .join(r"System32\powercfg.exe");
+    let out = Command::new(exe).args(["/q", scheme, "54533251-82be-4824-96c1-47b60b740d00", setting]).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    // Language-independent: every "...: 0x…" line is a hex value; the current AC and DC index
+    // are the last two (after the min/max/increment lines).
+    let idx: Vec<u32> = text
+        .lines()
+        .filter(|l| l.contains(": 0x"))
+        .filter_map(|l| l.rsplit("0x").next().and_then(|h| u32::from_str_radix(h.trim(), 16).ok()))
+        .collect();
+    (idx.len() >= 2).then(|| (idx[idx.len() - 2], idx[idx.len() - 1]))
+}
+
+const PARKING_SETTINGS: [&str; 4] = [
+    winblast0::hardware::parking::CPMINCORES,
+    winblast0::hardware::parking::CPMAXCORES,
+    winblast0::hardware::parking::CPMINCORES1,
+    winblast0::hardware::parking::CPMAXCORES1,
+];
+
+fn read_set(scheme: &str, settings: &[&str]) -> Vec<(String, Option<(u32, u32)>)> {
+    settings.iter().map(|s| (s.to_string(), powercfg_q(scheme, s))).collect()
+}
+
+/// G. Unpark → Undo → Restore Stock → Undo with the real powrprof writes, read back by powercfg.
+#[test]
+#[cfg_attr(not(feature = "vm-tests"), ignore = "mutates the real host; VM only")]
+fn vm_core_parking_unpark_undo_restore_is_exact() {
+    if !guard() {
+        return;
+    }
+    use winblast0::app::{run_parking_action, ParkingAction};
+    let b = RealBackend;
+    let scheme = b.get_active_power_scheme().expect("active scheme");
+    let before = read_set(&scheme, &PARKING_SETTINGS);
+    eprintln!("scheme {scheme}, before: {before:?}");
+    let defaults = winblast0::hardware::power::read_power_setting_default(
+        winblast0::hardware::parking::BALANCED_SCHEME,
+        winblast0::hardware::parking::SUB_PROCESSOR,
+        winblast0::hardware::parking::CPMINCORES,
+    );
+    eprintln!("Balanced CPMINCORES factory default (AC, DC): {defaults:?}");
+    let (path, ledger) = temp_ledger("parking");
+
+    run_parking_action(&b, &path, ParkingAction::UnparkAll).expect("unpark");
+    assert_eq!(powercfg_q(&scheme, PARKING_SETTINGS[0]), Some((100, 100)), "min cores after unpark");
+    assert_eq!(powercfg_q(&scheme, PARKING_SETTINGS[1]), Some((100, 100)), "max cores after unpark");
+    assert!(rollback_all(&ledger, &b).is_empty());
+    assert_eq!(read_set(&scheme, &PARKING_SETTINGS), before, "undo of unpark must be exact");
+
+    run_parking_action(&b, &path, ParkingAction::UnparkAll).expect("unpark 2");
+    run_parking_action(&b, &path, ParkingAction::RestoreStock).expect("restore stock");
+    if let Ok(d) = defaults {
+        assert_eq!(powercfg_q(&scheme, PARKING_SETTINGS[0]), Some(d), "stock = Balanced defaults");
+    }
+    assert!(!b.detect_core_parking().is_fully_unparked, "stock must allow parking");
+    assert!(rollback_all(&ledger, &b).is_empty());
+    assert_eq!(read_set(&scheme, &PARKING_SETTINGS), before, "undo of stock + unpark must be exact");
+    drop(ledger);
+    let _ = std::fs::remove_file(path);
+}
+
+/// H. Silent → Max → Balanced with real levers; automatic cycling adds no ledger rows;
+/// GPU / vendor / overlay are "not available" in a VM, never failures.
+#[test]
+#[cfg_attr(not(feature = "vm-tests"), ignore = "mutates the real host; VM only")]
+fn vm_thermal_modes_restore_exact_and_never_flood_ledger() {
+    if !guard() {
+        return;
+    }
+    use winblast0::app::run_thermal_mode;
+    use winblast0::hardware::thermal_modes::{self as tm, StepStatus, ThermalMode};
+    let b = RealBackend;
+    let scheme = b.get_active_power_scheme().expect("active scheme");
+    let settings = [tm::PERFBOOSTMODE, tm::PROCTHROTTLEMAX, tm::PERFEPP, tm::SYSCOOLPOL,
+        winblast0::hardware::parking::CPMINCORES, tm::PROCTHROTTLEMAX1, tm::PERFEPP1,
+        winblast0::hardware::parking::CPMINCORES1];
+    let before = read_set(&scheme, &settings);
+    eprintln!("scheme {scheme}, before: {before:?}");
+    let (path, ledger) = temp_ledger("thermal");
+    let tweaks = load_embedded_rules();
+
+    let silent = run_thermal_mode(&b, &path, &tweaks, ThermalMode::Silent, true, &[], &[]);
+    eprintln!("silent: {:?}", silent.steps);
+    assert!(silent.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{:?}", silent.steps);
+    assert_eq!(powercfg_q(&scheme, tm::PROCTHROTTLEMAX), Some((70, 70)));
+    assert_eq!(powercfg_q(&scheme, tm::PERFBOOSTMODE), Some((0, 0)));
+    for s in &silent.steps {
+        if matches!(s.what.as_str(), "GpuPower" | "VendorFan") {
+            assert!(matches!(s.status, StepStatus::Unsupported(_)), "{} in a VM: {:?}", s.what, s.status);
+        }
+    }
+
+    let max = run_thermal_mode(&b, &path, &tweaks, ThermalMode::Max, true, &[], &[]);
+    assert!(max.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{:?}", max.steps);
+    assert_eq!(powercfg_q(&scheme, tm::PERFEPP), Some((0, 0)));
+    let rows = ledger.get_history().unwrap().len();
+
+    for i in 0..20 {
+        let m = [ThermalMode::Balanced, ThermalMode::Cool, ThermalMode::Performance, ThermalMode::Silent][i % 4];
+        let o = run_thermal_mode(&b, &path, &tweaks, m, false, &[], &[]);
+        assert!(o.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "auto {m:?}: {:?}", o.steps);
+    }
+    assert_eq!(ledger.get_history().unwrap().len(), rows, "automatic switching must not add ledger rows");
+
+    let bal = run_thermal_mode(&b, &path, &tweaks, ThermalMode::Balanced, true, &[], &[]);
+    assert!(bal.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{:?}", bal.steps);
+    assert_eq!(read_set(&scheme, &settings), before, "Balanced must restore every lever exactly");
+    assert!(ledger.get_history().unwrap().iter().all(|e| e.rolled_back));
+    drop(ledger);
+    let _ = std::fs::remove_file(path);
+}

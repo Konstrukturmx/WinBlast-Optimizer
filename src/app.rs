@@ -394,7 +394,7 @@ pub enum ParkingAction {
 
 /// Capture the exact current thresholds (fail-closed), record them in the ledger, then change.
 /// Never records an invented "previous" value, so Undo always restores what was really there.
-pub(crate) fn run_parking_action(
+pub fn run_parking_action(
     backend: &dyn SystemBackend,
     ledger_path: &std::path::Path,
     action: ParkingAction,
@@ -445,7 +445,7 @@ pub struct ThermalOutcome {
 /// Apply a thermal mode: power/driver/firmware levers (biggest CPU-heat effect first) and, for a
 /// manual cooling mode, switch off applied catalog tweaks that add heat (hottest first). Leaving a
 /// cooling mode switches those tweaks back on. Every change goes through the change ledger.
-pub(crate) fn run_thermal_mode(
+pub fn run_thermal_mode(
     backend: &dyn SystemBackend,
     ledger_path: &std::path::Path,
     tweaks: &[TweakDefinition],
