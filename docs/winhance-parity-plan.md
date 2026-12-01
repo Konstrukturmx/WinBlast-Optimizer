@@ -372,7 +372,8 @@ Same settings model with `member_of = "<tweak id>"`; the bundle tweak stays and 
 These 41 were bundled, not missing, so they are extra to the 116 + 29. Uses the Phase 1 shared target guard; undo in either order must be tested.
 
 **As built (2026-12-01):** `assets/wintune/members.toml`, 41 switches of 8 tweaks, each row names its tweak. New operation `flag` (one bit of a number kept as text) for the hotkeys, so other bits stay; the tweaks still write whole numbers. Every bundle is tested: the tweak turns its members off, a member changed later makes it partial and is protected, undo in both orders returns to the start. Blocking a permission asks first. The scan on the dev PC was read without errors.
-- [ ] **Not verified:** writes on a VM; effects in Windows, Edge and Office; whether the Copilot switches of Office are read by every Office version
+- [x] VM (2026-12-01, Windows 10 21H2 Enterprise Eval): all 41 switches (83 options; 283 options over all pages) written, read back by reg.exe, undone byte-exact; on that PC every switch started at its declared Windows default.
+- [ ] **Not verified:** effects in Windows, Edge and Office; whether the Copilot switches of Office are read by every Office version
 
 ## 12. Phase 9: verification and release (L)
 
