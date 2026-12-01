@@ -51,7 +51,9 @@ try {
             "===== $name"
             # Only the VM programs run their system tests; the others run as on any PC.
             $extra = if ($name -like 'vm_*') { @('--include-ignored', '--test-threads=1') } else { @() }
-            & ".\$name" $using:Filter @extra --nocapture 2>&1 | ForEach-Object { "$_" }
+            # The other unit tests read the source folder, which is not in the VM.
+            $only = if ($using:Filter) { @($using:Filter) } elseif ($name -eq 'lib_unit.exe') { @('hardware::', 'core::trust', 'core::background', 'core::process') } else { @() }
+            & ".\$name" @only @extra --nocapture 2>&1 | ForEach-Object { "$_" }
             "===== $name exit code $LASTEXITCODE"
         }
     } | Tee-Object -FilePath $log

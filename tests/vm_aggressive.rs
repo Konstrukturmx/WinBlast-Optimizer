@@ -846,3 +846,96 @@ fn vm_thermal_modes_restore_exact_and_never_flood_ledger() {
     drop(ledger);
     let _ = std::fs::remove_file(path);
 }
+
+/// Automatic under real load: busy within seconds, calm again later, everything put back.
+#[test]
+#[cfg_attr(not(feature = "vm-tests"), ignore = "mutates the real host; VM only")]
+fn vm_automatic_fan_mode_follows_real_load_at_once() {
+    if !guard() {
+        return;
+    }
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::{Duration, Instant};
+    use winblast0::app::AppState;
+    use winblast0::hardware::thermal_modes::{self as tm, ThermalMode};
+    let b = RealBackend;
+    let scheme = b.get_active_power_scheme().expect("active scheme");
+    let before = read_set(&scheme, &[tm::PROCTHROTTLEMAX, tm::PERFBOOSTMODE, tm::PERFEPP]);
+    let (path, ledger) = temp_ledger("auto_load");
+    let mut s = AppState::new_with_backend(std::sync::Arc::new(RealBackend));
+    s.ledger_path = path.clone();
+    s.thermal_mode = ThermalMode::Balanced;
+    s.setup_slint();
+    s.background = true; // as in the tray
+    s.set_thermal_auto(true);
+    let until = |s: &mut AppState, what: &str, max: u64, ok: &dyn Fn(&AppState) -> bool| {
+        let start = Instant::now();
+        while !ok(s) {
+            s.poll_headless();
+            assert!(start.elapsed() < Duration::from_secs(max), "{what}: {:?} {:?}", s.thermal_mode, s.thermal_auto_input);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        start.elapsed()
+    };
+    // Windows may still be busy after the start of the VM.
+    let calm = until(&mut s, "calm", 300, &|s| !s.thermal_busy && s.thermal_mode <= ThermalMode::Cool);
+    eprintln!("calm mode {:?} after {calm:?}", s.thermal_mode);
+    let stop = std::sync::Arc::new(AtomicBool::new(false));
+    let burners: Vec<_> = (0..std::thread::available_parallelism().map_or(2, |n| n.get()))
+        .map(|_| {
+            let stop = stop.clone();
+            std::thread::spawn(move || {
+                let mut x = 1u64;
+                while !stop.load(Ordering::Relaxed) {
+                    x = std::hint::black_box(x.wrapping_mul(31).wrapping_add(7));
+                }
+            })
+        })
+        .collect();
+    let up = until(&mut s, "busy", 30, &|s| !s.thermal_busy && s.thermal_mode == ThermalMode::Performance);
+    assert_eq!(powercfg_q(&scheme, tm::PROCTHROTTLEMAX), Some((100, 100)), "reached Windows without a restart");
+    stop.store(true, Ordering::Relaxed);
+    for t in burners {
+        let _ = t.join();
+    }
+    let down = until(&mut s, "calm again", 300, &|s| !s.thermal_busy && s.thermal_mode <= ThermalMode::Cool);
+    eprintln!("up in {up:?}, down in {down:?}");
+    assert!(up < Duration::from_secs(8), "{up:?}");
+    s.select_thermal_mode(ThermalMode::Balanced);
+    until(&mut s, "balanced", 60, &|s| !s.thermal_busy && s.thermal_mode == ThermalMode::Balanced);
+    assert_eq!(read_set(&scheme, &[tm::PROCTHROTTLEMAX, tm::PERFBOOSTMODE, tm::PERFEPP]), before);
+    drop(s);
+    drop(ledger);
+    let _ = std::fs::remove_file(path);
+}
+
+/// The data folder becomes writable for administrators only, and a link is refused.
+#[test]
+#[cfg_attr(not(feature = "vm-tests"), ignore = "mutates the real host; VM only")]
+fn vm_data_folder_is_protected() {
+    if !guard() {
+        return;
+    }
+    use winblast0::core::trust::{ownership, secure_data_dir};
+    let dir = std::path::Path::new(r"C:\ProgramData\WinBlast0VmTest");
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir).unwrap();
+    std::fs::write(dir.join("kept.db"), b"x").unwrap();
+    secure_data_dir(dir).expect("protect");
+    secure_data_dir(dir).expect("again");
+    assert!(ownership(dir).unwrap().protected);
+    assert!(dir.join("kept.db").is_file(), "own files stay");
+    let acl = std::process::Command::new("icacls").arg(dir).output().unwrap();
+    let acl = String::from_utf8_lossy(&acl.stdout).to_string();
+    eprintln!("{acl}");
+    assert!(!acl.contains("(WD") && !acl.contains("(M)"), "nobody else may write");
+    std::fs::remove_dir_all(dir).unwrap();
+    // A junction planted by a user.
+    let target = std::env::temp_dir().join("wb0-junction-target");
+    std::fs::create_dir_all(&target).unwrap();
+    let made = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(dir).arg(&target).status().unwrap();
+    assert!(made.success());
+    assert!(secure_data_dir(dir).is_err());
+    std::fs::remove_dir(dir).unwrap();
+    std::fs::remove_dir_all(&target).unwrap();
+}

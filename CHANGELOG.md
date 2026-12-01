@@ -16,9 +16,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Windows settings: System Protection of drive C on or off.
 - Windows settings: 41 single switches of what eight tweaks change together (visual effects, AI in Edge and Office, camera, microphone and other permissions, accessibility shortcuts). Each row names its tweak.
 - Windows settings: GPU priority of games, desktop composition, web content in Windows Search, Wi-Fi Sense device defaults, the Copilot key for the whole PC, and the locks of VBS and memory integrity. Rows whose value is undocumented or probably without effect say so. Update notifications also sets the value for active hours.
+- Fan speeds on Sensors → Temperatures and next to the Cooling & fan modes: every fan of an NVIDIA card (RPM and percent), one speed per card for other makers, and chassis/CPU fans from HWiNFO (shared memory), LibreHardwareMonitor, OpenHardwareMonitor, or the ASUS, HP and Dell interfaces. Windows itself cannot read chassis fans; without a source the page says so.
+- Maximum runs the fans of an NVIDIA card at full speed; the other modes leave them to the card or put back your own setting.
+- Setting "Keep running in the tray" (off by default): closing or minimizing hides the window; the icon's menu opens it, switches fan modes and quits. Starting WinBlast0 again shows the window. Hidden or minimized, only Automatic keeps reading, in Windows' efficiency mode.
 - Engine behind it: own catalog that Easy Mode and Select All never touch, exact undo, every write read back, policies and "running as another user" detected, values carried in presets and profiles.
 
 ### Changed
+- Fan modes apply at once: values that are already right are not written again, the NVIDIA limit is set through the driver instead of a separate program, and a click during a change is applied right after it. Silent and Cool leave tweaks that would need a restart as they are and label them.
+- Automatic fan mode follows the busier of processor and graphics card: up within about a second, down after ten calm seconds, one step cooler at once when the CPU is hot.
+- Temperatures, loads and fan speeds are read inside WinBlast0; no PowerShell or nvidia-smi process is started for them any more.
+- The goal planner's A* search finds the cheapest plan (checked against trying every combination), Raven no longer lets a tweak that lost a conflict remove others, and Dijkstra breaks only the cycle, not what depends on it.
 - Instant Mode makes changes take effect without a restart: it passes pointer, menu, animation, accessibility-key and timeout values to the running Windows, sets the running IPv4 values, stops services, and restarts Explorer once where that is needed (not while it copies files; open folder windows close). 73 tweaks that need a restart and 5 that need a sign-out carry a label, and Instant Mode skips them, also in batches, presets and Auto-Tune. Normal Mode still changes them. If a disabled service refuses to stop, the tweak says that it needs a restart.
 - The Smart Card tweak also covers its two helper services, and the Recall task tweak both known sets of task names. If you applied one before, it can show as partially applied.
 - The VBS and memory integrity tweaks say that a lock in the firmware cannot be undone from Windows.
@@ -30,6 +37,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A registry write that Windows refuses no longer leaves an undo entry behind.
 
 ### Fixed
+- Security: the folder with the undo history is restricted to administrators, and files in it from other accounts are set aside; staged updates are held until they are copied; OneDrive's uninstaller runs only when Microsoft signed it; Chocolatey only when administrators own it.
+- "Revert to defaults" applied the other selected tweaks. Clearing the changelog deleted the originals of active changes; it now keeps them.
+- Undo: one row that cannot be restored no longer blocks the rest; removed tasks and services count as restored; rows of the same setting can only be undone newest first; HAGS, MPO, GPU MSI, hibernation, USB hubs and hidden power settings get their exact originals back; an unreadable hosts file is an error; an app removal is never shown as undone; settings of the signed-in user are not changed through another account.
+- Undo is not possible while a fan mode is being applied; undoing something else no longer switches Automatic off.
+- Sensors: a board sensor is not shown as CPU temperature, "no throttling" only where something reports it, the second graphics card no longer hides the fan, wear of hard disks is not invented, and a worn-out SSD shows 0 %.
+- UEFI, SMBIOS version, AVX2, single-core score and RAM speed are measured instead of assumed. Driver updates are compared only with the same driver package.
+- The weekly temp cleaner could not be installed (command too long); TRIM failed on PCs with a hard disk next to an SSD; the icon cache repair did not delete the caches; .NET 4.8, partial DirectX and missing Visual C++ runtimes counted as installed.
+- The DNS page could stay empty; changes could be missing from the undo list; a failed batch left old states; update and "restart as administrator" could leave no window; programs that leave a child process behind could block WinBlast0.
 - `disable_wpbt_execution` wrote the misspelled value `DisableWpbExecution`, so it had no effect. It now writes `DisableWpbtExecution`, the name Windows (smss.exe) reads. PCs where it was applied show it as not applied until it is applied again.
 - `enable_windowed_game_optimizations` replaced the DirectX text setting `DirectXUserGlobalSettings` with a number, which dropped the user's VRR and Auto HDR choices. It now changes only `SwapEffectUpgradeEnable` inside that text; applying it again repairs a value broken by an older version.
 

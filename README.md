@@ -101,7 +101,9 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 
 ## 🆕 What's new in 1.7.2
 
-- **Cooling & fan modes** (Sensors → Temperatures): Silent, Cool, Balanced, Performance and Maximum, plus **Automatic**, which switches by CPU temperature (when a trustworthy sensor exists) or load. Without a signed kernel driver no app can set fan RPM directly, so the modes lower the heat the CPU and GPU make — turbo, max CPU state, Windows power mode, EPP, core parking, NVIDIA power limit, ASUS / Lenovo Legion fan modes — biggest effect first. Silent and Cool also switch off heat-adding tweaks. Everything is recorded and undoable.
+- **Cooling & fan modes** (Sensors → Temperatures): Silent, Cool, Balanced, Performance and Maximum, plus **Automatic**, which follows the load of processor and graphics card within about a second and cools when a trustworthy CPU sensor is hot. Without a signed kernel driver no app can set fan RPM directly, so the modes lower the heat the CPU and GPU make — turbo, max CPU state, Windows power mode, EPP, core parking, NVIDIA power limit, ASUS / Lenovo Legion fan modes — biggest effect first. Silent and Cool also switch off heat-adding tweaks. Everything is recorded and undoable.
+- **Fan speeds**: graphics card fans from the driver, chassis fans through HWiNFO, LibreHardwareMonitor or the ASUS, HP and Dell interfaces. Never estimated.
+- **Tray**: optionally keeps running next to the clock, where only the automatic fan mode works.
 - **Plain-language hover explanations** for every tweak and system action, in all 8 languages, with **heat / fan / speed dots** showing the estimated effect.
 - **Fixed: reverting "Unpark All Cores" did nothing.** Undo now restores the exact earlier values in the power plan they came from, "Restore Stock Parking" restores Windows' own defaults, and the Cool / Silent modes let idle cores rest.
 
