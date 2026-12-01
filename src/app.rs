@@ -702,7 +702,7 @@ pub enum WorkerEvent {
     /// Prerequisite scan finished.
     PrereqsScanned(Vec<crate::tools::game_prereqs::GamePrerequisiteItem>),
     /// One prerequisite install finished (finished = last of a batch).
-    PrereqInstalled { item: crate::tools::game_prereqs::GamePrerequisiteItem, message: String, finished: bool },
+    PrereqInstalled { item: Option<Box<crate::tools::game_prereqs::GamePrerequisiteItem>>, message: String, next: Option<String> },
     /// Network probe finished.
     NetworkProbed(crate::tools::network_diag::NetworkDiagnostics),
     /// DNS action finished (real result, not an assumed success).
@@ -719,6 +719,7 @@ pub enum WorkerEvent {
     FaultActionDone(std::result::Result<String, String>),
     /// System health assessment finished.
     HealthAssessed(crate::tools::automation::SystemHealthAssessment),
+    HealthAssessFailed(String),
     /// Memory / working-set trim finished.
     MemoryTrimmed(crate::tools::automation::MemoryTrimResult),
     /// Scheduled maintenance task statuses (after a refresh or toggle).
@@ -891,6 +892,8 @@ pub struct AppState {
     monitor_kicked: Option<crossbeam_channel::Receiver<()>>,
     /// Re-apply the persisted thermal mode's levers once after launch.
     pub thermal_reapply_pending: bool,
+    /// The running undo is one of a thermal mode's changes.
+    rollback_of_thermal: bool,
     /// Parking action clicked while a refresh was running; started when it finishes.
     pub pending_parking_action: Option<ParkingAction>,
     pub power_scheme_inflight: bool,
@@ -1209,6 +1212,7 @@ impl AppState {
             monitor_kick: monitor_kick.0,
             monitor_kicked: Some(monitor_kick.1),
             thermal_reapply_pending: false,
+            rollback_of_thermal: false,
             pending_parking_action: None,
             power_scheme_inflight: false,
             hibernation_inflight: false,
@@ -1764,7 +1768,9 @@ impl AppState {
                 if removed_sel || removed_staged {
                     self.refresh_pending_actions();
                 }
-                if epoch == self.current_epoch {
+                // Newer than whatever a scan that is still running has read, whatever its epoch.
+                let _ = epoch;
+                {
                     if self.scan_worker_inflight {
                         self.mutated_during_scan.insert(tweak_id.clone());
                     }
@@ -1792,12 +1798,9 @@ impl AppState {
             } => {
                 // Guaranteed removal prevents permanent switch deadlock on IO/registry errors or panics
                 self.in_flight_tweaks.remove(&tweak_id);
-                if epoch == self.current_epoch || self.status_message.is_empty() {
-                    self.set_status_spec(StatusMessageSpec::InstantFailed {
-                        tweak_id,
-                        err: error,
-                    });
-                }
+                // Also after a scan started meanwhile: the user has to learn about a failure.
+                let _ = epoch;
+                self.set_status_spec(StatusMessageSpec::InstantFailed { tweak_id, err: error });
             }
             WorkerEvent::ApplyCompleted(res) => {
                 self.is_applying = false;
@@ -1817,7 +1820,12 @@ impl AppState {
                         self.force_scan();
                     }
                     Err(e) => {
+                        // Part of the batch may have happened: show what is really there.
+                        self.refresh_ledger();
+                        self.force_scan();
                         self.set_status_spec(StatusMessageSpec::BatchFailed(e));
+                        // Shown again after the scan, which replaces the line.
+                        self.live_note = Some(self.status_message.clone());
                     }
                 }
             }
@@ -1892,7 +1900,12 @@ impl AppState {
                 if self.active_view == ActiveView::WinTune {
                     self.scan_wintune_async();
                 }
-                self.sync_thermal_mode_with_ledger();
+                if std::mem::take(&mut self.rollback_of_thermal) && res.is_ok() {
+                    self.sync_thermal_mode_with_ledger();
+                }
+                if self.dns.now.is_some() {
+                    self.load_dns_async();
+                }
                 match res {
                     Ok(refresh) => {
                         self.gpus = refresh.gpus;
@@ -1920,7 +1933,11 @@ impl AppState {
                         }
                     }
                     Err(e) => {
+                        self.refresh_ledger();
+                        self.force_scan();
                         self.set_status_spec(StatusMessageSpec::RollbackFailed(e));
+                        // Shown again after the scan, which replaces the line.
+                        self.live_note = Some(self.status_message.clone());
                     }
                 }
             }
@@ -2268,6 +2285,11 @@ impl AppState {
                 self.startup_entries = startup;
                 self.scheduled_tasks = tasks;
                 self.live_services = services;
+                // Entries that are gone cannot stay selected.
+                let startup = &self.startup_entries;
+                self.selected_startup_entries.retain(|id| startup.iter().any(|e| &e.id == id));
+                let tasks = &self.scheduled_tasks;
+                self.selected_scheduled_tasks.retain(|p| tasks.iter().any(|t| &t.task_path == p));
                 self.set_status_spec(StatusMessageSpec::StartupScanned {
                     startup: self.startup_entries.len(),
                     tasks: self.scheduled_tasks.len(),
@@ -2436,6 +2458,10 @@ impl AppState {
                 self.is_disk_scanning = false;
                 self.disk_report_at_secs = self.current_time_secs;
             }
+            WorkerEvent::HealthAssessFailed(error) => {
+                self.is_assessing_health = false;
+                self.set_status(format!("Health assessment failed: {error}"));
+            }
             WorkerEvent::HealthAssessed(assessment) => {
                 self.is_assessing_health = false;
                 self.system_health = Some(assessment.clone());
@@ -2500,6 +2526,7 @@ impl AppState {
                 self.game_profile_inflight = None;
                 self.game_profiles = profiles;
                 if let Some(m) = message {
+                    self.refresh_ledger();
                     self.set_status(m);
                 }
             }
@@ -2514,15 +2541,15 @@ impl AppState {
                 self.is_prereqs_scanning = false;
                 self.game_prereqs = items;
             }
-            WorkerEvent::PrereqInstalled { item, message, finished } => {
-                match self.game_prereqs.iter_mut().find(|p| p.id == item.id) {
-                    Some(slot) => *slot = item,
-                    None => self.game_prereqs.push(item),
+            WorkerEvent::PrereqInstalled { item, message, next } => {
+                if let Some(item) = item {
+                    match self.game_prereqs.iter_mut().find(|p| p.id == item.id) {
+                        Some(slot) => *slot = *item,
+                        None => self.game_prereqs.push(*item),
+                    }
                 }
                 self.set_status(message);
-                if finished {
-                    self.prereq_install_in_flight = None;
-                }
+                self.prereq_install_in_flight = next;
             }
             WorkerEvent::DiskTrimCompleted(res) => {
                 self.disk_trim_inflight = false;
@@ -2555,8 +2582,9 @@ impl AppState {
                             result.tweaks_applied, result.tweaks_failed, result.duration_ms
                         )));
                         self.auto_tune_result = Some(result);
+                        self.refresh_ledger();
                         self.refresh_system_health();
-                        self.start_scan();
+                        self.force_scan();
                         self.assess_system_health();
                     }
                     Err(e) => {
@@ -2576,6 +2604,7 @@ impl AppState {
                 match res {
                     Ok((count, enable)) => {
                         self.selected_startup_entries.clear();
+                        self.refresh_ledger();
                         self.set_status_spec(StatusMessageSpec::Raw(format!(
                             "Batch updated {} startup items (enabled: {})",
                             count, enable
@@ -2597,6 +2626,7 @@ impl AppState {
                 match res {
                     Ok((count, enable)) => {
                         self.selected_scheduled_tasks.clear();
+                        self.refresh_ledger();
                         self.set_status_spec(StatusMessageSpec::Raw(format!(
                             "Batch updated {} scheduled tasks (enabled: {})",
                             count, enable
@@ -2877,8 +2907,8 @@ impl AppState {
                     self.scan_disk_health_async();
                 }
             }
-            ActiveView::NetworkDiag if self.network_diag.is_none() => {
-                self.network_diag = Some(crate::tools::network_diag::NetworkDiagnostics::default());
+            ActiveView::NetworkDiag if self.dns.now.is_none() => {
+                self.network_diag.get_or_insert_with(Default::default);
                 self.load_dns_async();
             }
             ActiveView::GamePrerequisites => {
@@ -3234,7 +3264,7 @@ impl AppState {
                     None,
                     windows::core::PCWSTR(op_w.as_ptr()),
                     windows::core::PCWSTR(file_w.as_ptr()),
-                    None,
+                    crate::core::background::RESTARTED_ARG_W,
                     None,
                     windows::Win32::UI::WindowsAndMessaging::SW_SHOW,
                 )
@@ -3320,12 +3350,9 @@ impl AppState {
 
     /// Open GitHub new issue URL in default browser for bug reports.
     pub fn open_bug_report(&self) {
-        let _ = crate::core::process::SilentCommand::new("rundll32")
-            .args([
-                "url.dll,FileProtocolHandler",
-                "https://github.com/Konstrukturmx/WinBlast-Optimizer/issues/new",
-            ])
-            .spawn();
+        let _ = crate::core::process::open_url_unelevated(
+            "https://github.com/Konstrukturmx/WinBlast-Optimizer/issues/new",
+        );
     }
 
     /// Toggle bottom changelog and transaction ledger drawer.
@@ -3335,11 +3362,12 @@ impl AppState {
 
     /// Clear transaction history ledger.
     pub fn clear_changelog(&mut self) {
-        if let Ok(ledger) = StateLedger::new(&self.ledger_path) {
-            let _ = ledger.clear_history();
+        let cleared = StateLedger::new(&self.ledger_path).and_then(|l| l.clear_history());
+        match cleared {
+            Ok(()) => self.set_status_spec(StatusMessageSpec::ChangelogCleared),
+            Err(e) => self.set_status(e.to_string()),
         }
-        self.ledger_history.clear();
-        self.set_status_spec(StatusMessageSpec::ChangelogCleared);
+        self.refresh_ledger();
     }
 
     /// Calculate system-wide optimization progress percentage (0.0 ..= 1.0) over applicable tweaks only.
@@ -3528,10 +3556,14 @@ impl AppState {
             .and_then(|l| l.get_history())
             .map(|h| h.iter().any(|e| e.tweak_id == crate::hardware::thermal_modes::LEDGER_ID && !e.rolled_back));
         if let Ok(false) = open {
-            self.thermal_mode = crate::hardware::thermal_modes::ThermalMode::Balanced;
+            use crate::hardware::thermal_modes::ThermalMode;
+            self.thermal_mode = ThermalMode::Balanced;
             self.thermal_auto = false;
-            self.thermal_pending = None;
             self.thermal_reapply_pending = false;
+            // Tweaks the mode had switched off come back now, not with some later mode.
+            if !self.thermal_reverted_tweaks.is_empty() && self.thermal_pending.is_none() {
+                self.thermal_pending = Some(ThermalMode::Balanced);
+            }
         }
     }
 
@@ -4229,11 +4261,20 @@ impl AppState {
     }
 
     /// Roll back an individual ledger mutation by its database ID.
+    /// Undo is possible: nothing else is changing settings right now.
+    pub fn can_undo(&self) -> bool {
+        !self.is_rolling_back && !self.is_applying && !self.thermal_busy && self.in_flight_tweaks.is_empty()
+    }
+
     pub fn rollback_entry(&mut self, entry_id: i64) {
-        if self.is_rolling_back || self.is_applying || !self.in_flight_tweaks.is_empty() {
+        if !self.can_undo() {
             return;
         }
         self.is_rolling_back = true;
+        self.rollback_of_thermal = self
+            .ledger_history
+            .iter()
+            .any(|e| e.id == entry_id && e.tweak_id == crate::hardware::thermal_modes::LEDGER_ID);
         self.set_status_spec(StatusMessageSpec::RollingBack(entry_id));
         let lang = self.language;
         let backend = Arc::clone(&self.backend);
@@ -4316,7 +4357,20 @@ impl AppState {
                     StateLedger::new(&ledger_path).ok().as_ref(),
                     "gpu_msi_mode",
                     &format!("GpuMsi:{}", pnp_id),
-                    &format!("{}|{}", prev_msi, prev_prio),
+                    &{
+                        let irq = format!(
+                            r"SYSTEM\CurrentControlSet\Enum\{pnp_id}\Device Parameters\Interrupt Management"
+                        );
+                        crate::executor::engine::with_exact_priors(
+                            &format!("{}|{}", prev_msi, prev_prio),
+                            &[
+                                ("HKLM", format!(r"{irq}\MessageSignaledInterruptProperties"), "MSISupported"),
+                                ("HKLM", format!(r"{irq}\Affinity Policy"), "DevicePriority"),
+                            ],
+                            None,
+                            &*backend,
+                        )
+                    },
                     &format!("{}|{}", enable, new_prio),
                     || backend.set_gpu_msi_mode(&pnp_id, enable, new_prio),
                 )
@@ -4356,7 +4410,12 @@ impl AppState {
                     StateLedger::new(&ledger_path).ok().as_ref(),
                     "gpu_hags",
                     "GpuHags:HwSchMode",
-                    if prev { "true" } else { "false" },
+                    &crate::executor::engine::with_exact_priors(
+                        if prev { "true" } else { "false" },
+                        &[("HKLM", "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers".into(), "HwSchMode")],
+                        None,
+                        &*backend,
+                    ),
                     if enable { "true" } else { "false" },
                     || backend.set_hags(enable),
                 ).map_err(|e| e.to_string());
@@ -4389,7 +4448,12 @@ impl AppState {
                     StateLedger::new(&ledger_path).ok().as_ref(),
                     "gpu_mpo",
                     "GpuMpo:OverlayTestMode",
-                    if prev { "true" } else { "false" },
+                    &crate::executor::engine::with_exact_priors(
+                        if prev { "true" } else { "false" },
+                        &[("HKLM", "SOFTWARE\\Microsoft\\Windows\\Dwm".into(), "OverlayTestMode")],
+                        None,
+                        &*backend,
+                    ),
                     if disable { "true" } else { "false" },
                     || backend.set_mpo_disabled(disable),
                 ).map_err(|e| e.to_string());
@@ -4857,7 +4921,9 @@ impl AppState {
                         self.staged_transitions
                             .insert(id.clone(), StagedTransition::StageRevert);
                     } else {
+                        // Nothing to revert here: it must not be applied instead.
                         self.staged_transitions.remove(id);
+                        self.selected_tweaks.remove(id);
                     }
                 }
                 self.refresh_pending_actions();
@@ -4882,10 +4948,10 @@ impl AppState {
                     ));
                     return;
                 }
-                for id in &to_revert {
-                    self.staged_transitions
-                        .insert(id.clone(), StagedTransition::StageRevert);
-                }
+                // Only what is reverted: anything else selected would be applied along with it.
+                self.staged_transitions =
+                    to_revert.iter().map(|id| (id.clone(), StagedTransition::StageRevert)).collect();
+                self.selected_tweaks = to_revert.into_iter().collect();
                 self.apply_selected();
             }
         }
@@ -5114,7 +5180,16 @@ impl AppState {
                     StateLedger::new(&ledger_path).ok().as_ref(),
                     "power_hibernation",
                     "PowerCfg:Hibernation",
-                    if prev { "enabled" } else { "disabled" },
+                    &crate::executor::engine::with_exact_priors(
+                        if prev { "enabled" } else { "disabled" },
+                        &[(
+                            "HKLM",
+                            "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power".into(),
+                            "HiberbootEnabled",
+                        )],
+                        None,
+                        &*backend,
+                    ),
                     if enable { "enabled" } else { "disabled" },
                     || backend.set_hibernation_enabled(enable),
                 ) {
@@ -5172,12 +5247,26 @@ impl AppState {
                     .read_power_setting_index(None, USB_SUB, USB_SET)
                     .map(|(ac, _)| ac != 0)
                     .unwrap_or(disable_power_saving);
+                let hubs: Vec<(&str, String, &str)> = backend
+                    .usb_hub_power_keys()
+                    .into_iter()
+                    .flat_map(|key| {
+                        ["EnhancedPowerManagementEnabled", "AllowIdleIrpInD3", "DeviceIdleEnabled"]
+                            .map(|name| ("HKLM", key.clone(), name))
+                    })
+                    .collect();
+                let original = crate::executor::engine::with_exact_priors(
+                    if prev_enabled { "enabled" } else { "disabled" },
+                    &hubs,
+                    Some((USB_SUB, USB_SET)),
+                    &*backend,
+                );
                 let msg =
                     match crate::executor::engine::record_then_change(
                     StateLedger::new(&ledger_path).ok().as_ref(),
                     "power_usb_hub_idle",
                     "PowerCfg:UsbPowerSaving",
-                    if prev_enabled { "enabled" } else { "disabled" },
+                    &original,
                     if disable_power_saving {
                     "disabled"
                     } else {
@@ -5760,10 +5849,12 @@ impl AppState {
         hide_ms: bool,
         filter: StartupStatusFilter,
     ) {
-        let q = query.trim().to_lowercase();
+        // Same text match as the list, and only rows that can be switched at all.
+        let q = crate::core::i18n::I18n::fold_search_str(query.trim());
+        let hit = |t: &str| q.is_empty() || crate::core::i18n::I18n::fold_search_str(t).contains(&q);
         self.selected_startup_entries.clear();
         for e in &self.startup_entries {
-            if hide_ms && e.is_microsoft {
+            if (hide_ms && e.is_microsoft) || e.policy_locked || crate::ui_slint::views::startup::is_run_once(e) {
                 continue;
             }
             let status_ok = match filter {
@@ -5771,11 +5862,7 @@ impl AppState {
                 StartupStatusFilter::ActiveOnly => e.enabled,
                 StartupStatusFilter::InactiveOnly => !e.enabled,
             };
-            if status_ok
-                && (q.is_empty()
-                    || e.name.to_lowercase().contains(&q)
-                    || e.command.to_lowercase().contains(&q))
-            {
+            if status_ok && (hit(&e.name) || hit(&e.command)) {
                 self.selected_startup_entries.insert(e.id.clone());
             }
         }
@@ -5851,7 +5938,8 @@ impl AppState {
         hide_ms: bool,
         filter: StartupStatusFilter,
     ) {
-        let q = query.trim().to_lowercase();
+        let q = crate::core::i18n::I18n::fold_search_str(query.trim());
+        let hit = |t: &str| q.is_empty() || crate::core::i18n::I18n::fold_search_str(t).contains(&q);
         self.selected_scheduled_tasks.clear();
         for t in &self.scheduled_tasks {
             if hide_ms && t.is_microsoft {
@@ -5862,11 +5950,7 @@ impl AppState {
                 StartupStatusFilter::ActiveOnly => t.enabled,
                 StartupStatusFilter::InactiveOnly => !t.enabled,
             };
-            if status_ok
-                && (q.is_empty()
-                    || t.task_name.to_lowercase().contains(&q)
-                    || t.task_path.to_lowercase().contains(&q))
-            {
+            if status_ok && (hit(&t.task_name) || hit(&t.task_path)) {
                 self.selected_scheduled_tasks.insert(t.task_path.clone());
             }
         }
@@ -6100,13 +6184,16 @@ impl AppState {
         }
         self.prereq_install_in_flight = Some(items[0].id.clone());
         let backend = Arc::clone(&self.backend);
-        let fallback = items[0].clone();
         spawn_guarded_worker(
             self.tx_events.clone(),
             self.waker.clone(),
-            move |msg| WorkerEvent::PrereqInstalled { item: fallback, message: format!("Install worker panic: {msg}"), finished: true },
+            |msg| WorkerEvent::PrereqInstalled {
+                item: None,
+                message: format!("Install worker panic: {msg}"),
+                next: None,
+            },
             move |tx| {
-                let n = items.len();
+                let ids: Vec<String> = items.iter().map(|i| i.id.clone()).collect();
                 for (i, mut item) in items.into_iter().enumerate() {
                     let message = match backend.install_game_prereq(&mut item) {
                         Ok(m) => m,
@@ -6118,7 +6205,11 @@ impl AppState {
                             msg
                         }
                     };
-                    let _ = tx.send(WorkerEvent::PrereqInstalled { item, message, finished: i + 1 == n });
+                    let _ = tx.send(WorkerEvent::PrereqInstalled {
+                        item: Some(Box::new(item)),
+                        message,
+                        next: ids.get(i + 1).cloned(),
+                    });
                 }
             },
         );
@@ -6234,7 +6325,7 @@ impl AppState {
         spawn_guarded_worker(
             self.tx_events.clone(),
             self.waker.clone(),
-            |_msg| WorkerEvent::StatusUpdate("Health assessment worker panic".into()),
+            WorkerEvent::HealthAssessFailed,
             move |tx| {
                 let _ = tx.send(WorkerEvent::HealthAssessed(backend.assess_system_health()));
             },

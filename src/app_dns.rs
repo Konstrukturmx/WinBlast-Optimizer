@@ -103,7 +103,9 @@ impl AppState {
     }
 
     fn dns_work(&mut self, work: Work) {
-        if self.network_action_inflight || self.is_rolling_back || self.is_applying {
+        // Reading may run next to other changes.
+        let changing = !matches!(work, Work::Read);
+        if self.network_action_inflight || (changing && (self.is_rolling_back || self.is_applying)) {
             return;
         }
         self.network_action_inflight = true;

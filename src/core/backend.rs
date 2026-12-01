@@ -289,6 +289,14 @@ pub trait SystemBackend: Send + Sync + 'static {
 
     // Hosts File
     fn read_hosts_file(&self) -> Option<String>;
+    /// Whether the hosts file exists, also when its text cannot be read.
+    fn hosts_file_exists(&self) -> bool {
+        self.read_hosts_file().is_some()
+    }
+    /// `HKLM` paths of the USB root hubs' device parameters.
+    fn usb_hub_power_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
     fn write_hosts_file(&self, content: &str) -> Result<()>;
     fn block_telemetry_hosts(&self, hosts: &[&str]) -> Result<usize>;
 
@@ -638,18 +646,26 @@ pub struct RealBackend;
 /// Resolve persistent writable WinBlast0 data directory (`%ProgramData%\WinBlast0` -> `%LocalAppData%\WinBlast0` fallback).
 fn resolve_persistent_app_dir() -> PathBuf {
     let candidates = [
-        std::env::var("ProgramData")
-            .ok()
-            .map(|p| PathBuf::from(p).join("WinBlast0")),
-        std::env::var("LOCALAPPDATA")
-            .ok()
-            .map(|p| PathBuf::from(p).join("WinBlast0")),
+        // Known folders, not environment variables: those belong to whoever started the process.
+        crate::core::process::known_program_data_dir().map(|p| p.join("WinBlast0")),
+        crate::core::process::known_local_app_data_dir().map(|p| p.join("WinBlast0")),
         std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|d| d.to_path_buf())),
     ];
-    for cand in candidates.into_iter().flatten() {
+    let elevated = elevation::is_elevated();
+    for (i, cand) in candidates.into_iter().flatten().enumerate() {
+        if !elevated && cand.join("winblast0_ledger.db").is_file() {
+            return cand; // inspection mode only reads it
+        }
         if std::fs::create_dir_all(&cand).is_ok() {
+            // Undo writes what the ledger says, so nobody else may write the ledger.
+            if elevated && i == 0 {
+                if let Err(e) = crate::core::trust::secure_data_dir(&cand) {
+                    tracing::warn!("data folder not used: {e}");
+                    continue;
+                }
+            }
             // Verify directory write permission with an atomic probe
             let probe = cand.join(".write_probe");
             if let Ok(_buf) = std::fs::File::create(&probe).map(std::io::BufWriter::new) {
@@ -983,7 +999,15 @@ impl SystemBackend for RealBackend {
     }
 
     fn read_hosts_file(&self) -> Option<String> {
-        std::fs::read_to_string(r"C:\Windows\System32\drivers\etc\hosts").ok()
+        std::fs::read_to_string(crate::executor::ps_runner::hosts_file_path()).ok()
+    }
+
+    fn hosts_file_exists(&self) -> bool {
+        crate::executor::ps_runner::hosts_file_path().exists()
+    }
+
+    fn usb_hub_power_keys(&self) -> Vec<String> {
+        power::usb_root_hub_parameter_keys()
     }
 
     fn write_hosts_file(&self, content: &str) -> Result<()> {

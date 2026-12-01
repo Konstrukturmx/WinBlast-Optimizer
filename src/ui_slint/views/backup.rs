@@ -52,9 +52,7 @@ impl BackupView {
         st.on_rollback(move |id| {
             let Ok(id) = id.parse::<i64>() else { return };
             c.act(|s| {
-                if !s.is_rolling_back && !s.is_applying && s.in_flight_tweaks.is_empty() {
-                    s.rollback_entry(id);
-                }
+                s.rollback_entry(id);
             });
         });
         let c = ctx.clone();
@@ -117,7 +115,7 @@ impl BackupView {
                     timestamp: e.timestamp.format("%Y-%m-%d %H:%M:%S").to_string().into(),
                     change: format!(
                         "{} → {}",
-                        crate::core::tweak_i18n::localize_ledger_token(s.language, &e.original_value),
+                        crate::core::tweak_i18n::localize_ledger_token(s.language, crate::executor::engine::plain_original(&e.original_value)),
                         crate::core::tweak_i18n::localize_ledger_token(s.language, &e.new_value)
                     )
                     .into(),
@@ -127,7 +125,7 @@ impl BackupView {
                 .collect(),
         );
         st.set_active_changes(s.ledger_active_count as i32);
-        st.set_can_undo(!s.is_rolling_back && !s.is_applying && s.in_flight_tweaks.is_empty());
+        st.set_can_undo(s.can_undo());
         st.set_rolling_back(s.is_rolling_back);
         st.set_ledger_path(s.ledger_path.display().to_string().into());
         let u = &s.unattend_opts;

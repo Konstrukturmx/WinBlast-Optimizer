@@ -997,6 +997,33 @@ fn find_onedrive_setup_exe() -> Option<std::path::PathBuf> {
     .find(|stub| stub.is_file())
 }
 
+/// Open `path` so that nobody can change or replace it, and check that Microsoft signed it.
+fn hold_microsoft_signed(path: &std::path::Path) -> Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 1;
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(path)
+        .map_err(|e| WinBlastError::TweakFailed(format!("{}: {e}", path.display())))?;
+    let quoted = path.to_string_lossy().replace('\'', "''");
+    let script = format!(
+        "$s = Get-AuthenticodeSignature -LiteralPath '{quoted}'; if ($s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -match 'O=Microsoft Corporation') {{ 'ok' }}"
+    );
+    let out = SilentCommand::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output()
+        .map_err(|e| WinBlastError::TweakFailed(e.to_string()))?;
+    if String::from_utf8_lossy(&out.stdout).trim() == "ok" {
+        Ok(held)
+    } else {
+        Err(WinBlastError::TweakFailed(format!(
+            "{} is not signed by Microsoft and was not started",
+            path.display()
+        )))
+    }
+}
+
 /// Safely uninstall OneDrive only if Known Folder Move (KFM) redirection is NOT active.
 pub fn uninstall_onedrive_safe() -> Result<String> {
     if let Some(active_kfm) = check_onedrive_kfm_active() {
@@ -1010,6 +1037,10 @@ pub fn uninstall_onedrive_safe() -> Result<String> {
             "OneDriveSetup.exe not found (OneDrive already removed).".to_string(),
         )
     })?;
+
+    // The per-user folder is writable without administrator rights, and this runs elevated: only
+    // a file signed by Microsoft is started, and it cannot be replaced until it is done.
+    let _held = hold_microsoft_signed(&setup)?;
 
     let _ = SilentCommand::new("taskkill")
         .args(["/F", "/IM", "OneDrive.exe"])

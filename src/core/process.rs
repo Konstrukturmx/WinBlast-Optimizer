@@ -94,28 +94,10 @@ impl TimedCommand {
     pub fn output(&mut self) -> std::io::Result<Output> {
         self.cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = self.cmd.spawn()?;
-        let mut out_pipe = child.stdout.take();
-        let mut err_pipe = child.stderr.take();
-        let out_reader = std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(p) = out_pipe.as_mut() {
-                let _ = p.read_to_end(&mut buf);
-            }
-            buf
-        });
-        let err_reader = std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(p) = err_pipe.as_mut() {
-                let _ = p.read_to_end(&mut buf);
-            }
-            buf
-        });
+        let out = PipeReader::start(child.stdout.take());
+        let err = PipeReader::start(child.stderr.take());
         let status = self.wait_or_kill(&mut child)?;
-        Ok(Output {
-            status,
-            stdout: out_reader.join().unwrap_or_default(),
-            stderr: err_reader.join().unwrap_or_default(),
-        })
+        Ok(Output { status, stdout: out.finish(), stderr: err.finish() })
     }
 
     /// Run to completion without capturing output, or stop it after the timeout.
@@ -194,6 +176,18 @@ fn known_folder(id: &windows::core::GUID) -> Option<PathBuf> {
     s.map(PathBuf::from)
 }
 
+/// `%LOCALAPPDATA%` of the account this process runs as.
+pub fn known_local_app_data_dir() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        known_folder(&windows::Win32::UI::Shell::FOLDERID_LocalAppData)
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 /// `%ProgramData%` from the shell's known-folder API.
 pub fn known_program_data_dir() -> Option<PathBuf> {
     #[cfg(windows)]
@@ -235,6 +229,41 @@ pub fn open_windows_page(page: &str) -> std::io::Result<()> {
     hand_to_explorer(page)
 }
 
+/// Collects a pipe on its own thread. A program can leave a child behind that keeps the pipe open,
+/// so the end is waited for only for a limited time after the program itself ended.
+struct PipeReader {
+    data: std::sync::Arc<std::sync::Mutex<Vec<u8>>>,
+    done: std::sync::mpsc::Receiver<()>,
+}
+
+impl PipeReader {
+    const GRACE: Duration = Duration::from_secs(5);
+
+    fn start<R: Read + Send + 'static>(pipe: Option<R>) -> Self {
+        let data = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let (tx, done) = std::sync::mpsc::channel();
+        let shared = std::sync::Arc::clone(&data);
+        std::thread::spawn(move || {
+            if let Some(mut pipe) = pipe {
+                let mut buf = [0u8; 16 * 1024];
+                while let Ok(n) = pipe.read(&mut buf) {
+                    if n == 0 {
+                        break;
+                    }
+                    shared.lock().unwrap_or_else(|p| p.into_inner()).extend_from_slice(&buf[..n]);
+                }
+            }
+            let _ = tx.send(());
+        });
+        Self { data, done }
+    }
+
+    fn finish(self) -> Vec<u8> {
+        let _ = self.done.recv_timeout(Self::GRACE);
+        std::mem::take(&mut *self.data.lock().unwrap_or_else(|p| p.into_inner()))
+    }
+}
+
 /// Full path for a bare tool name. Paths (anything with a separator) and unknown names are
 /// returned unchanged.
 pub fn resolve_program(program: &OsStr) -> PathBuf {
@@ -265,6 +294,10 @@ pub fn resolve_program(program: &OsStr) -> PathBuf {
         #[cfg(windows)]
         "choco" => known_program_data_dir()
             .map(|d| d.join("chocolatey").join("bin").join("choco.exe"))
+            // ProgramData is open to every user: only an administrator's Chocolatey is run.
+            .filter(|p| {
+                p.ancestors().take(3).all(crate::core::trust::is_admin_owned)
+            })
             .unwrap_or_else(|| PathBuf::from(program)),
         _ => PathBuf::from(program),
     }

@@ -1,4 +1,4 @@
-# Runs the Windows settings VM tests in a Hyper-V VM and brings the log back.
+# Runs the VM tests (every program in target\vm: Windows settings, fan modes, undo, sensors) in a Hyper-V VM and brings the log back.
 #
 # Start it in an ELEVATED PowerShell 7 window. It asks for the VM account's password; the password
 # stays in memory and is never written anywhere. The VM gets a checkpoint first and is put back to
@@ -12,11 +12,12 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$exe = Join-Path $root 'target\vm\vm_wintune.exe'
+$exes = Get-ChildItem (Join-Path $root 'target\vm') -Filter *.exe | Sort-Object Name
 $log = Join-Path $root 'target\vm\vm_wintune.log'
 # Keeps errors too (for example a refused sign-in). A typed password is never in a transcript.
 Start-Transcript -Path ($log -replace 'log$',"$PID.transcript.txt") -Force | Out-Null
-if (-not (Test-Path $exe)) { throw "Missing $exe" }
+$names = @($exes.Name)
+if (-not $exes) { throw 'No test programs in target\vm' }
 $vm = Get-VM -Name $VMName
 if ($vm.State -ne 'Running') { Start-VM -Name $VMName; Write-Host 'Starting the VM...' }
 $cred = Get-Credential -UserName $User -Message "Password of '$User' inside the VM"
@@ -41,13 +42,18 @@ try {
     if ((Get-VM -Name $VMName).State -ne 'Running') { Start-VM -Name $VMName }
     $session = Connect-TestVm -PasswordProven
     Invoke-Command -Session $session { New-Item -ItemType Directory -Force C:\wbtune | Out-Null }
-    Copy-Item -ToSession $session -Path $exe -Destination C:\wbtune\vm_wintune.exe -Force
-    Write-Host 'Running the tests (about 3 minutes)...'
+    foreach ($exe in $exes) { Copy-Item -ToSession $session -Path $exe.FullName -Destination "C:\wbtune\$($exe.Name)" -Force }
+    Write-Host "Running $($exes.Count) test programs (about 10 minutes)..."
     Invoke-Command -Session $session {
         $env:WINBLAST_VM_AGGRESSIVE = '1'
         Set-Location C:\wbtune
-        & .\vm_wintune.exe $using:Filter --include-ignored --test-threads=1 --nocapture 2>&1 | ForEach-Object { "$_" }
-        "exit code $LASTEXITCODE"
+        foreach ($name in $using:names) {
+            "===== $name"
+            # Only the VM programs run their system tests; the others run as on any PC.
+            $extra = if ($name -like 'vm_*') { @('--include-ignored', '--test-threads=1') } else { @() }
+            & ".\$name" $using:Filter @extra --nocapture 2>&1 | ForEach-Object { "$_" }
+            "===== $name exit code $LASTEXITCODE"
+        }
     } | Tee-Object -FilePath $log
 }
 finally {

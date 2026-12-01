@@ -265,18 +265,22 @@ impl SensorsView {
         let real = t.sensors_available;
         st.set_sensors_available(real);
         let fmt = |v: f32| if real && v.is_finite() && v > 0.0 { format!("{v:.1}°C") } else { DASH.to_string() };
-        let throttle = |b: bool| if b { s.tr_v(ViewTextKey::ThermalThrottlingActive) } else { s.tr_v(ViewTextKey::ThermalThrottlingNone) };
+        let throttle = |b: Option<bool>| match b {
+            Some(true) => format!(" • {}", s.tr_v(ViewTextKey::ThermalThrottlingActive)),
+            Some(false) => format!(" • {}", s.tr_v(ViewTextKey::ThermalThrottlingNone)),
+            None => String::new(),
+        };
         st.set_cpu_temp(fmt(t.cpu_package_temp_c).into());
-        st.set_cpu_tone(if real { temp_tone(t.cpu_package_temp_c, 75.0, 85.0) } else { "muted" }.into());
-        st.set_cpu_detail(if real {
-            format!("{}: {} • {}", s.tr_v(ViewTextKey::ThermalMaxCore), fmt(t.cpu_max_core_temp_c), throttle(t.cpu_throttling_active)).into()
+        st.set_cpu_tone(if real && t.cpu_package_temp_c > 0.0 { temp_tone(t.cpu_package_temp_c, 75.0, 85.0) } else { "muted" }.into());
+        st.set_cpu_detail(if real && t.cpu_package_temp_c > 0.0 {
+            format!("{}: {}{}", s.tr_v(ViewTextKey::ThermalMaxCore), fmt(t.cpu_max_core_temp_c), throttle(t.cpu_throttling_active)).into()
         } else {
             SharedString::new()
         });
         st.set_gpu_temp(fmt(t.gpu_core_temp_c).into());
         st.set_gpu_tone(if real && t.gpu_core_temp_c > 0.0 { temp_tone(t.gpu_core_temp_c, 72.0, 83.0) } else { "muted" }.into());
         st.set_gpu_detail(if real && t.gpu_core_temp_c > 0.0 {
-            format!("Hotspot: {} • {}", fmt(t.gpu_hotspot_temp_c), throttle(t.gpu_throttling_active)).into()
+            format!("Hotspot: {}{}", fmt(t.gpu_hotspot_temp_c), throttle(t.gpu_throttling_active)).into()
         } else {
             SharedString::new()
         });

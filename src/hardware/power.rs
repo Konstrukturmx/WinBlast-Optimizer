@@ -869,6 +869,29 @@ pub fn set_hibernation_enabled(enable: bool) -> Result<HibernationStatus> {
     Ok(query_hibernation_and_standby())
 }
 
+/// `HKLM` paths of the root hubs' `Device Parameters` keys.
+pub fn usb_root_hub_parameter_keys() -> Vec<String> {
+    const ROOT: &str = "SYSTEM\\CurrentControlSet\\Enum\\USB";
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let Ok(usb) = hklm.open_subkey_with_flags(ROOT, KEY_READ | KEY_WOW64_64KEY) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for dev in usb.enum_keys().filter_map(|k| k.ok()) {
+        if !dev.to_ascii_uppercase().contains("ROOT_HUB") {
+            continue;
+        }
+        let Ok(key) = usb.open_subkey_with_flags(&dev, KEY_READ | KEY_WOW64_64KEY) else { continue };
+        for inst in key.enum_keys().filter_map(|k| k.ok()) {
+            let path = format!("{ROOT}\\{dev}\\{inst}\\Device Parameters");
+            if hklm.open_subkey_with_flags(&path, KEY_READ | KEY_WOW64_64KEY).is_ok() {
+                out.push(path);
+            }
+        }
+    }
+    out
+}
+
 /// Configure USB Root Hub selective suspend & D3 idle settings across enumerated `Enum\USB\ROOT_HUB*` nodes.
 pub fn set_usb_root_hub_power_saving(disable_power_saving: bool) -> Result<usize> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);

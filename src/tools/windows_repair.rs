@@ -77,17 +77,25 @@ impl RepairTask {
                 }
             }
             "icon_cache" => {
-                let local_app_data = std::env::var("LOCALAPPDATA").unwrap_or_default();
-                if !local_app_data.is_empty() {
-                    let cache = std::path::Path::new(&local_app_data).join("IconCache.db");
-                    if cache.is_file() {
-                        std::fs::remove_file(&cache)
-                            .map_err(|e| format!("IconCache.db could not be deleted: {e}"))?;
+                let Some(local) = crate::core::process::known_local_app_data_dir() else {
+                    return Err("The local app data folder could not be located".to_string());
+                };
+                // Explorer holds the files open, so they go while it is stopped.
+                let mut removed = 0usize;
+                let mut kept = 0usize;
+                let restarted = crate::tools::explorer_ctrl::restart_explorer_with(|| {
+                    for f in icon_cache_files(&local) {
+                        match std::fs::remove_file(&f) {
+                            Ok(()) => removed += 1,
+                            Err(_) => kept += 1,
+                        }
                     }
+                });
+                restarted.map_err(|e| format!("Explorer did not restart: {e}"))?;
+                if removed == 0 && kept > 0 {
+                    return Err(format!("{kept} cache files are in use and could not be deleted."));
                 }
-                crate::tools::explorer_ctrl::restart_explorer_safely()
-                    .map(|_| "Icon cache cleared and Explorer restarted.".to_string())
-                    .map_err(|e| format!("Icon cache cleared, but Explorer did not restart: {e}"))
+                Ok(format!("{removed} icon and thumbnail cache files deleted, {kept} still in use. Explorer restarted."))
             }
             "sfc" => run_tool("sfc", &["/scannow"]).map(|o| summary("SFC", &o)),
             "dism" => run_tool("dism", &["/Online", "/Cleanup-Image", "/RestoreHealth"]).map(|o| summary("DISM RestoreHealth", &o)),
@@ -169,6 +177,43 @@ fn summary(tool: &str, output: &str) -> String {
         format!("{tool} finished.")
     } else {
         format!("{tool} finished: {tail}")
+    }
+}
+
+/// Icon and thumbnail caches of Windows 8 and later, and the older single file.
+fn icon_cache_files(local_app_data: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let explorer = local_app_data.join("Microsoft").join("Windows").join("Explorer");
+    let mut out: Vec<_> = std::fs::read_dir(explorer)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().to_ascii_lowercase();
+            (n.starts_with("iconcache_") || n.starts_with("thumbcache_")) && n.ends_with(".db")
+        })
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| e.path())
+        .collect();
+    let old = local_app_data.join("IconCache.db");
+    if old.is_file() {
+        out.push(old);
+    }
+    out
+}
+
+#[cfg(test)]
+mod icon_cache_tests {
+    #[test]
+    fn only_the_caches_are_found() {
+        let dir = std::env::temp_dir().join(format!("wb0-icons-{}", std::process::id()));
+        let explorer = dir.join("Microsoft").join("Windows").join("Explorer");
+        std::fs::create_dir_all(&explorer).unwrap();
+        for f in ["iconcache_32.db", "thumbcache_256.db", "ExplorerStartupLog.etl", "iconcache_idx.txt"] {
+            std::fs::write(explorer.join(f), b"x").unwrap();
+        }
+        std::fs::write(dir.join("IconCache.db"), b"x").unwrap();
+        assert_eq!(super::icon_cache_files(&dir).len(), 3);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 

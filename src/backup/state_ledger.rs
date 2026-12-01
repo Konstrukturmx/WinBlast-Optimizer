@@ -419,9 +419,14 @@ impl StateLedger {
         Ok(())
     }
 
-    /// Clear all historical records from the transaction ledger.
+    /// Clear the records that are done: undone changes and those that cannot be undone. Records
+    /// of active changes hold the user's original values and are kept.
     pub fn clear_history(&self) -> crate::core::error::Result<()> {
-        self.conn.execute("DELETE FROM ledger", [])?;
+        for e in self.get_history()? {
+            if e.rolled_back || !e.is_reversible() {
+                self.conn.execute("DELETE FROM ledger WHERE id = ?1", params![e.id])?;
+            }
+        }
         Ok(())
     }
 

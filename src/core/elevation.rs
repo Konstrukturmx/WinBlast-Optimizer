@@ -121,7 +121,7 @@ pub fn relaunch_as_admin() -> Result<(), String> {
             None,
             windows::core::PCWSTR(verb_w.as_ptr()),
             windows::core::PCWSTR(file_w.as_ptr()),
-            None,
+            crate::core::background::RESTARTED_ARG_W,
             None,
             windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
         )

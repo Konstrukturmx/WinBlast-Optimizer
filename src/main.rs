@@ -64,7 +64,7 @@ fn main() {
     // D6: one instance at a time. Two windows would mutate the same settings and ledger and
     // could undo each other's changes. The mutex is held until the process exits.
     #[cfg(windows)]
-    let _single_instance = match acquire_single_instance() {
+    let _single_instance = match acquire_single_instance_or_wait() {
         Some(handle) => handle,
         None => {
             if !winblast0::core::background::show_first_instance() {
@@ -84,19 +84,39 @@ fn main() {
     run_slint();
 }
 
+/// A WinBlast0 that was started to replace the running one waits for it to end.
+#[cfg(windows)]
+fn acquire_single_instance_or_wait() -> Option<windows::Win32::Foundation::HANDLE> {
+    let replaces = std::env::args().any(|a| a == winblast0::core::background::RESTARTED_ARG);
+    for _ in 0..if replaces { 100 } else { 0 } {
+        if let Some(h) = acquire_single_instance() {
+            return Some(h);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    acquire_single_instance()
+}
+
 /// Named mutex shared by every WinBlast0 process in this logon session (and across sessions when
 /// allowed). `None` when another instance already holds it.
 #[cfg(windows)]
 fn acquire_single_instance() -> Option<windows::Win32::Foundation::HANDLE> {
     use windows::core::w;
-    use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS};
     use windows::Win32::System::Threading::CreateMutexW;
     for name in [w!("Global\\WinBlast0.SingleInstance"), w!("Local\\WinBlast0.SingleInstance")] {
-        if let Ok(handle) = unsafe { CreateMutexW(None, true, name) } {
-            if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-                return None;
+        match unsafe { CreateMutexW(None, true, name) } {
+            Ok(handle) => {
+                if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+                    // Keeping it open would keep the name alive after the other one ends.
+                    let _ = unsafe { CloseHandle(handle) };
+                    return None;
+                }
+                return Some(handle);
             }
-            return Some(handle);
+            // Held by a WinBlast0 of another (administrator) account.
+            Err(e) if e.code() == ERROR_ACCESS_DENIED.to_hresult() => return None,
+            Err(_) => {}
         }
     }
     // Could not create either mutex (unusual): do not block startup.

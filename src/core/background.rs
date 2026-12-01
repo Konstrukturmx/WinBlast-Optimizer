@@ -6,6 +6,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// Set by a second start; the UI tick shows the window and clears it.
 static SHOW_REQUESTED: AtomicBool = AtomicBool::new(false);
 
+/// Argument of a WinBlast0 that replaces the running one (update, restart as administrator). It
+/// waits for the old one to end instead of handing over to it.
+pub const RESTARTED_ARG: &str = "--restarted";
+#[cfg(windows)]
+pub const RESTARTED_ARG_W: windows::core::PCWSTR = windows::core::w!("--restarted");
+
 pub fn take_show_request() -> bool {
     SHOW_REQUESTED.swap(false, Ordering::AcqRel)
 }

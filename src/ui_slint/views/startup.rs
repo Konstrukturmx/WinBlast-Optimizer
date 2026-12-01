@@ -51,11 +51,11 @@ fn status_ok(f: StartupStatusFilter, on: bool) -> bool {
 fn sort_rows(rows: &mut [(StartupRow, String)], mode: StartupSortMode) {
     let lc = |r: &StartupRow| r.name.to_lowercase();
     match mode {
-        StartupSortMode::NameAsc => rows.sort_by_key(|(r, _)| lc(r)),
-        StartupSortMode::NameDesc => rows.sort_by_key(|(r, _)| std::cmp::Reverse(lc(r))),
-        StartupSortMode::StatusActiveFirst => rows.sort_by(|(a, _), (b, _)| b.enabled.cmp(&a.enabled).then_with(|| lc(a).cmp(&lc(b)))),
-        StartupSortMode::StatusInactiveFirst => rows.sort_by(|(a, _), (b, _)| a.enabled.cmp(&b.enabled).then_with(|| lc(a).cmp(&lc(b)))),
-        StartupSortMode::Source => rows.sort_by(|(a, ka), (b, kb)| ka.cmp(kb).then_with(|| lc(a).cmp(&lc(b)))),
+        StartupSortMode::NameAsc => rows.sort_by_cached_key(|(r, _)| lc(r)),
+        StartupSortMode::NameDesc => rows.sort_by_cached_key(|(r, _)| std::cmp::Reverse(lc(r))),
+        StartupSortMode::StatusActiveFirst => rows.sort_by_cached_key(|(r, _)| (!r.enabled, lc(r))),
+        StartupSortMode::StatusInactiveFirst => rows.sort_by_cached_key(|(r, _)| (r.enabled, lc(r))),
+        StartupSortMode::Source => rows.sort_by_cached_key(|(r, k)| (k.clone(), lc(r))),
     }
 }
 

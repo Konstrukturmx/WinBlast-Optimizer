@@ -21,6 +21,8 @@ use winblast0::ui_slint::{AppStore, MainWindow, ThermalModeStore, ThermalStore};
 fn app() -> (Arc<SandboxEnv>, AppState) {
     let sbx = SandboxEnv::new();
     sbx.seed_all_tweaks(&load_embedded_rules());
+    let scheme = sbx.get_active_power_scheme().unwrap();
+    sbx.write_power_setting_index(Some(&scheme), SUB_PROCESSOR, PROCTHROTTLEMAX, Some(95), Some(90), false).unwrap();
     let sbx = Arc::new(sbx);
     let state = AppState::new_with_backend(sbx.clone());
     (sbx, state)

@@ -157,10 +157,14 @@ fn secure_staging_dir() -> Result<PathBuf, String> {
     }
     let program_data = crate::core::process::known_program_data_dir()
         .ok_or_else(|| "The ProgramData folder could not be located".to_string())?;
-    let dir = program_data.join("WinBlast0").join("update");
+    // The folder above decides who may replace this one.
+    let parent = program_data.join("WinBlast0");
+    std::fs::create_dir_all(&parent).map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
+    crate::core::trust::secure_data_dir(&parent)?;
+    let dir = parent.join("update");
     if dir.exists() {
         let meta = std::fs::symlink_metadata(&dir).map_err(|e| e.to_string())?;
-        if meta.file_type().is_symlink() {
+        if meta.file_type().is_symlink() || crate::core::trust::is_link(&dir) {
             return Err(format!("{} is a link; refusing to stage an update there", dir.display()));
         }
         std::fs::remove_dir_all(&dir).map_err(|e| format!("Could not clear {}: {e}", dir.display()))?;
@@ -291,7 +295,17 @@ pub fn clean_exe_path(path_str: &str) -> String {
 /// 4. Fallback to detached process spawn if ShellExecute returns an error.
 /// 5. Exit current process cleanly.
 pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
-    // Verified at download; checked again so nothing swapped in since then gets installed.
+    // Verified at download; checked again so nothing swapped in since then gets installed. Held
+    // open until it is copied, so it cannot be replaced between the check and the copy.
+    let _held = {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(new_binary)
+            .map_err(|e| format!("{}: {e}", new_binary.display()))?
+    };
     verify_release_signature(new_binary)?;
     let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let backup_exe = current_exe.with_extension("exe.old");
@@ -349,7 +363,7 @@ pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
                 None,
                 windows::core::PCWSTR(verb_w.as_ptr()),
                 windows::core::PCWSTR(file_w.as_ptr()),
-                None,
+                crate::core::background::RESTARTED_ARG_W,
                 None,
                 windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
             )
@@ -372,6 +386,7 @@ pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
 
     // Fallback: spawn via standard library Command with detached flags
     let mut cmd = std::process::Command::new(&clean_exe_str);
+    cmd.arg(crate::core::background::RESTARTED_ARG);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

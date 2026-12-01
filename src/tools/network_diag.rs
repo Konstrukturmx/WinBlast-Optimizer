@@ -65,7 +65,8 @@ pub fn query_local_ip() -> String {
             }
         }
     }
-    "127.0.0.1".to_string()
+    // No route: unknown, not the loopback address.
+    "—".to_string()
 }
 
 /// Default catalog of the world's leading public and secure DNS providers.
@@ -221,7 +222,7 @@ impl NetworkDiagnostics {
         self.ip_address = query_local_ip();
         #[cfg(windows)]
         {
-            let ps = "Get-NetIPInterface -AddressFamily IPv4 -ConnectionState Connected | Sort-Object InterfaceMetric | Select-Object -First 1 InterfaceAlias,NlMtu | ConvertTo-Json -Compress";
+            let ps = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-NetIPInterface -AddressFamily IPv4 -ConnectionState Connected | Sort-Object InterfaceMetric | Select-Object -First 1 InterfaceAlias,NlMtu | ConvertTo-Json -Compress";
             if let Ok(out) = SilentCommand::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", ps]).output() {
                 if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
                     if let Some(alias) = v.get("InterfaceAlias").and_then(|a| a.as_str()) {

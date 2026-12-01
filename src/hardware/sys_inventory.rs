@@ -492,6 +492,24 @@ fn query_live_code_integrity_options() -> Option<u32> {
     }
 }
 
+/// SMBIOS version of the firmware tables.
+pub fn smbios_version() -> Option<(u8, u8)> {
+    let size = unsafe { GetSystemFirmwareTable(RSMB, 0, None) } as usize;
+    if !(8..=2 * 1024 * 1024).contains(&size) {
+        return None;
+    }
+    let mut buf = vec![0u8; size];
+    let written = unsafe { GetSystemFirmwareTable(RSMB, 0, Some(&mut buf)) } as usize;
+    // RawSMBIOSData: calling method, major, minor, DMI revision, length.
+    (written >= 8 && written <= size && buf[1] > 0).then(|| (buf[1], buf[2]))
+}
+
+/// Started by UEFI (not by a legacy BIOS).
+pub fn is_uefi_boot() -> bool {
+    let mut kind = Default::default();
+    unsafe { GetFirmwareType(&mut kind) }.is_ok() && kind == FirmwareTypeUefi
+}
+
 /// Collect full platform firmware, security posture, RAM DIMMs, and storage volume snapshot.
 pub fn detect_platform_security_info() -> PlatformSecurityInfo {
     let mut fw_type = Default::default();

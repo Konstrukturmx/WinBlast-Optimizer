@@ -164,21 +164,25 @@ impl DiskSubsystemReport {
 
     /// Run TRIM on all SSD volumes via PowerShell `Optimize-Volume -ReTrim`.
     pub fn run_trim_all() -> Result<String, String> {
+        // Per volume, so a hard disk next to the SSD is neither trimmed nor reported as a failure.
+        const SCRIPT: &str = "$n = 0; $bad = @(); \
+            $ssd = @(Get-PhysicalDisk | Where-Object { $_.MediaType -eq 'SSD' } | ForEach-Object { [string]$_.DeviceId }); \
+            foreach ($p in @(Get-Partition | Where-Object { $_.DriveLetter -and ($ssd -contains [string]$_.DiskNumber) })) { \
+            try { Optimize-Volume -DriveLetter $p.DriveLetter -ReTrim -ErrorAction Stop; $n++ } \
+            catch { $bad += ([string]$p.DriveLetter + ': ' + $_.Exception.Message) } }; \
+            if ($bad) { [Console]::Error.WriteLine($bad -join '; '); exit 1 }; Write-Output $n";
         let output = SilentCommand::new("powershell")
-            .timeout(std::time::Duration::from_secs(20))
-            .args([
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                "Get-Volume | Where-Object { $_.DriveType -eq 'Fixed' } | Optimize-Volume -ReTrim -Verbose",
-            ])
+            // Trimming several large drives takes minutes.
+            .timeout(std::time::Duration::from_secs(30 * 60))
+            .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
             .output()
             .map_err(|e| format!("Failed to invoke Optimize-Volume: {}", e))?;
-
-        if output.status.success() {
-            Ok("TRIM optimization successfully issued to all SSD volumes.".to_string())
-        } else {
-            Err(String::from_utf8_lossy(&output.stderr).to_string())
+        if !output.status.success() {
+            return Err(crate::scanner::task_scanner::decode_oem_bytes(&output.stderr).trim().to_string());
+        }
+        match String::from_utf8_lossy(&output.stdout).trim().parse::<u32>() {
+            Ok(0) | Err(_) => Err("No SSD volume was found.".to_string()),
+            Ok(n) => Ok(format!("TRIM finished on {n} SSD volume(s).")),
         }
     }
 }
@@ -379,7 +383,8 @@ fn probe_physical_drive(index: u32, trim_enabled: bool) -> Option<PhysicalDriveH
                 } else {
                     None
                 };
-                let smart = parse_ata_smart_attributes(&table, counter);
+                let wear = WearAttributes::of(is_ssd, &id_model);
+                let smart = parse_ata_smart_attributes(&table, counter, wear);
                 if let Some(tb) = smart.lifetime_writes_tb {
                     host_writes = HostWrites::Reported(tb);
                 }
@@ -815,12 +820,42 @@ pub fn parse_ata_identify(id: &[u8; 512]) -> (String, String) {
     (ata_string(27, 47), ata_string(23, 27))
 }
 
+/// Wear attributes of an ATA drive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WearAttributes {
+    /// Hard disk: none.
+    None,
+    Ssd,
+    /// Crucial / Micron: 0xCA holds the percentage used.
+    MicronSsd,
+}
+
+impl WearAttributes {
+    pub fn of(is_ssd: bool, model: &str) -> Self {
+        let m = model.trim().to_ascii_uppercase();
+        if !is_ssd {
+            WearAttributes::None
+        } else if m.starts_with("CT") || m.contains("CRUCIAL") || m.contains("MICRON") || m.starts_with("MT") {
+            WearAttributes::MicronSsd
+        } else {
+            WearAttributes::Ssd
+        }
+    }
+}
+
 /// Parse ATA SMART attributes table (up to 30 attribute entries of 12 bytes each).
 ///
 /// `writes` names the attribute and unit that hold lifetime host writes for this drive family
 /// (from [`tbw::lookup_sata_write_counter`]); with `None` no TBW value is produced, because 0xF1 /
 /// 0xF6 units differ between vendors and cannot be inferred from the raw value.
-pub fn parse_ata_smart_attributes(buf: &[u8; 512], writes: Option<SataWriteCounter>) -> DriveSmartData {
+///
+/// `wear` says which wear attributes this drive has: their numbers mean something else on hard
+/// disks and on drives of other makers.
+pub fn parse_ata_smart_attributes(
+    buf: &[u8; 512],
+    writes: Option<SataWriteCounter>,
+    wear: WearAttributes,
+) -> DriveSmartData {
     let mut health_pct: Option<u32> = None;
     let mut temp_c: Option<f32> = None;
     let mut lifetime_writes_tb: Option<f64> = None;
@@ -875,19 +910,20 @@ pub fn parse_ata_smart_attributes(buf: &[u8; 512], writes: Option<SataWriteCount
                 }
             }
             // 0xE7 (231): SSD Life Left / Wear indicator (Goodram CX400, Kingston, Crucial, SanDisk)
-            0xE7 => {
+            0xE7 if wear != WearAttributes::None => {
                 if (1..=100).contains(&current_val) {
                     health_pct = Some(current_val as u32);
-                } else if (1..=100).contains(&raw_val) {
+                } else if raw_val <= 100 {
+                    // Also 0: a worn-out drive, not a missing value.
                     health_pct = Some(raw_val as u32);
                 }
             }
             // 0xA9 (169): Remaining Life Percentage (Silicon Motion / Realtek SSDs)
-            0xA9 if health_pct.is_none() && (1..=100).contains(&current_val) => {
+            0xA9 if wear != WearAttributes::None && health_pct.is_none() && (1..=100).contains(&current_val) => {
                 health_pct = Some(current_val as u32);
             }
             // 0xCA (202): Percentage Lifetime Used (Micron)
-            0xCA if health_pct.is_none() && raw_val <= 100 => {
+            0xCA if wear == WearAttributes::MicronSsd && health_pct.is_none() && raw_val <= 100 => {
                 health_pct = Some(100u32.saturating_sub(raw_val as u32));
             }
             _ => {}
@@ -1164,7 +1200,7 @@ mod tests {
         buf[offset3 + 5..offset3 + 11].copy_from_slice(&poh.to_le_bytes()[0..6]);
 
         let lba = SataWriteCounter { attribute: 0xF1, unit: tbw::WriteUnit::Lba512 };
-        let res = parse_ata_smart_attributes(&buf, Some(lba));
+        let res = parse_ata_smart_attributes(&buf, Some(lba), WearAttributes::Ssd);
         assert_eq!(res.health_percentage, Some(96));
         assert_eq!(res.status, "Healthy (Good)");
         assert_eq!(res.temperature_c, Some(34.0));
@@ -1172,7 +1208,28 @@ mod tests {
         assert_eq!(res.power_on_hours, Some(3200));
 
         // Without a known vendor unit the same table yields no TBW at all.
-        assert_eq!(parse_ata_smart_attributes(&buf, None).lifetime_writes_tb, None);
+        assert_eq!(parse_ata_smart_attributes(&buf, None, WearAttributes::Ssd).lifetime_writes_tb, None);
+    }
+
+    #[test]
+    fn wear_is_only_read_where_it_means_wear() {
+        let table = |id: u8, current: u8, raw: u8| {
+            let mut b = [0u8; 512];
+            b[2] = id;
+            b[5] = current;
+            b[7] = raw;
+            b
+        };
+        let health = |b: &[u8; 512], w| parse_ata_smart_attributes(b, None, w).health_percentage;
+        // A hard disk's 0xCA (data address mark errors) and 0xE7 (temperature) are not wear.
+        assert_eq!(health(&table(0xCA, 100, 0), WearAttributes::of(false, "ST1000DM003")), None);
+        assert_eq!(health(&table(0xE7, 40, 0), WearAttributes::of(false, "ST1000DM003")), None);
+        assert_eq!(health(&table(0xCA, 93, 7), WearAttributes::of(true, "CT500MX500SSD1")), Some(93));
+        assert_eq!(health(&table(0xCA, 93, 7), WearAttributes::of(true, "SSDPR-CX400-01T-G2")), None);
+        // Worn out: 0 % left, not unknown.
+        let dead = parse_ata_smart_attributes(&table(0xE7, 0, 0), None, WearAttributes::Ssd);
+        assert_eq!(dead.health_percentage, Some(0));
+        assert_eq!(dead.status, "Degraded");
     }
 
     /// Bytes from a hex-dump fixture (`offset: xx xx ...` lines, `#` comments).
@@ -1239,7 +1296,7 @@ mod tests {
         // unknown and no TBW is reported (the raw value 4718 could be GiB or 32 MiB blocks).
         let counter = tbw::lookup_sata_write_counter(&model, &fw);
         assert_eq!(counter, None);
-        let smart = parse_ata_smart_attributes(&table, counter);
+        let smart = parse_ata_smart_attributes(&table, counter, WearAttributes::Ssd);
         assert_eq!(smart.lifetime_writes_tb, None);
         assert_eq!(smart.power_on_hours, Some(496));
         assert_eq!(smart.temperature_c, Some(28.0));
@@ -1248,7 +1305,7 @@ mod tests {
 
         // The raw48 decoding itself: the same bytes read as GiB give 4718 GiB = 5.07 TB.
         let gib = SataWriteCounter { attribute: 0xF1, unit: tbw::WriteUnit::GiB };
-        assert_eq!(parse_ata_smart_attributes(&table, Some(gib)).lifetime_writes_tb, Some(5.07));
+        assert_eq!(parse_ata_smart_attributes(&table, Some(gib), WearAttributes::Ssd).lifetime_writes_tb, Some(5.07));
     }
 
     #[test]

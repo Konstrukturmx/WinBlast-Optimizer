@@ -39,26 +39,22 @@ impl GameSuitabilityReport {
         // 1. DirectX 12 / Modern GPU architecture
         let gpu_upper = gpu_name.to_uppercase();
         let dx12_supported = gpu_upper.contains("RTX")
-            || gpu_upper.contains("RX 6")
-            || gpu_upper.contains("RX 7")
-            || gpu_upper.contains("ARC")
-            || gpu_upper.contains("GTX 16")
-            || gpu_upper.contains("GTX 10")
-            || gpu_upper.contains("RADEON");
+            || ["RX 5", "RX 6", "RX 7", "RX 9", "RX VEGA", "ARC ", "GTX 10", "GTX 16"]
+                .iter()
+                .any(|m| gpu_upper.contains(m));
 
         if dx12_supported {
             passed += 1;
             checks.push(SuitabilityCheck {
                 feature_name: "DirectX 12 (Feature Level 12_1+)",
-                description: "Supports Ray Tracing Tier 1.1, Mesh Shaders & Sampler Feedback"
-                    .to_string(),
+                description: format!("Known for this model series: {gpu_name}"),
                 is_supported: true,
                 recommendation: "Fully compatible with modern game engines.",
             });
         } else {
             checks.push(SuitabilityCheck {
                 feature_name: "DirectX 12",
-                description: "Legacy GPU architecture detected".to_string(),
+                description: format!("Not confirmed for this model: {gpu_name}"),
                 is_supported: false,
                 recommendation: "May experience reduced performance in modern DX12 titles.",
             });
@@ -105,14 +101,22 @@ impl GameSuitabilityReport {
             });
         }
 
-        // 4. AVX2 Vector Extensions
-        passed += 1;
+        // 4. AVX2 Vector Extensions, asked of the CPU
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        let avx2 = std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("bmi2");
+        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        let avx2 = false;
+        passed += avx2 as u32;
         checks.push(SuitabilityCheck {
             feature_name: "AVX2 & BMI2 CPU Vector Extensions",
             description: "Hardware acceleration for game physics and asset decompression"
                 .to_string(),
-            is_supported: true,
-            recommendation: "Supported on all active cores.",
+            is_supported: avx2,
+            recommendation: if avx2 {
+                "Reported by the processor."
+            } else {
+                "Not reported by the processor. Some new games need it."
+            },
         });
 
         // 5. DirectStorage / NVMe Fast Storage

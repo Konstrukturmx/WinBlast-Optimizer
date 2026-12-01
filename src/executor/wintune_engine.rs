@@ -426,11 +426,32 @@ pub fn apply_imported(
     let (known, unknown) = crate::core::wintune_catalog::split_known(catalog, values);
     let mut report =
         ImportReport { unknown: unknown.into_keys().collect(), ..ImportReport::default() };
-    for (id, v) in &known {
-        let Some(def) = catalog.iter().find(|d| &d.id == id) else { continue };
-        match apply_setting(def, v, ledger, backend) {
-            Ok(_) => report.applied.push(id.clone()),
-            Err(e) => report.failed.push((id.clone(), e)),
+    let mut open: Vec<_> =
+        known.iter().filter_map(|(id, v)| Some((id, catalog.iter().find(|d| &d.id == id)?, v))).collect();
+    // Values that have to stay in order (battery levels) may only fit after a later one was set.
+    loop {
+        let before = open.len();
+        report.failed.clear();
+        open.retain(|(id, def, v)| match apply_setting(def, v, ledger, backend) {
+            Ok(_) => {
+                report.applied.push((*id).clone());
+                false
+            }
+            Err(e) => {
+                report.failed.push(((*id).clone(), e));
+                true
+            }
+        });
+        let order = |e: &crate::core::error::WinBlastError| {
+            matches!(
+                e,
+                crate::core::error::WinBlastError::Setting(
+                    SettingError::BelowOther { .. } | SettingError::AboveOther { .. }
+                )
+            )
+        };
+        if open.len() == before || !report.failed.iter().any(|(_, e)| order(e)) {
+            break;
         }
     }
     report

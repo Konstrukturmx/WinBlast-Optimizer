@@ -56,7 +56,7 @@ impl PdhCounter {
         for _ in 0..4 {
             let mut size = (self.items.len() * item_size) as u32;
             let mut count = 0u32;
-            let buffer = (!self.items.is_empty()).then(|| self.items.as_mut_ptr());
+            let buffer = (!self.items.is_empty()).then_some(self.items.as_mut_ptr());
             let rc =
                 unsafe { PdhGetFormattedCounterArrayW(self.counter, PDH_FMT_DOUBLE, &mut size, &mut count, buffer) };
             if rc == PDH_MORE_DATA {
@@ -145,18 +145,19 @@ impl ThermalZones {
         })
     }
 
-    /// Hottest zone and whether Windows reports a throttle reason.
-    pub fn sample(&mut self) -> Option<(f32, bool)> {
+    /// Hottest zone and whether Windows reports a throttle reason (`None` = not reported).
+    pub fn sample(&mut self) -> Option<(f32, Option<bool>)> {
         let mut hottest: Option<f32> = None;
         self.counter.for_each(|_, v| {
             if let Some(c) = decikelvin_to_c(v) {
                 hottest = Some(hottest.map_or(c, |h| h.max(c)));
             }
         });
-        let mut throttling = false;
-        if let Some(t) = self.throttle.as_mut() {
-            t.for_each(|_, v| throttling |= v as u64 != 0);
-        }
+        let throttling = self.throttle.as_mut().and_then(|t| {
+            let mut any = None;
+            t.for_each(|_, v| any = Some(any.unwrap_or(false) || v as u64 != 0));
+            any
+        });
         hottest.map(|c| (c, throttling))
     }
 }

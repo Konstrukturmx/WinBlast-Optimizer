@@ -51,7 +51,7 @@ impl BiosSystemInfo {
 
             info.motherboard_version = bios_key
                 .get_value("BaseBoardVersion")
-                .unwrap_or_else(|_| "1.0".to_string());
+                .unwrap_or_else(|_| "—".to_string());
 
             info.bios_vendor = bios_key
                 .get_value("BIOSVendor")
@@ -66,25 +66,12 @@ impl BiosSystemInfo {
                 .unwrap_or_else(|_| "Unknown Date".to_string());
         }
 
-        // 2. SMBIOS Major/Minor version
-        if let Ok(sys_key) = hklm.open_subkey("HARDWARE\\DESCRIPTION\\System") {
-            let major: Result<u32, _> = sys_key.get_value("SmbiosMajorVersion");
-            let minor: Result<u32, _> = sys_key.get_value("SmbiosMinorVersion");
-            if let (Ok(maj), Ok(min)) = (major, minor) {
-                info.smbios_version = format!("{}.{}", maj, min);
-            } else {
-                info.smbios_version = "v3.x".to_string();
-            }
-        }
+        // 2. SMBIOS version from the firmware table header
+        info.smbios_version = crate::hardware::sys_inventory::smbios_version()
+            .map_or("—".to_string(), |(major, minor)| format!("{major}.{minor}"));
 
         // 3. Secure Boot State & Firmware Boot Type (UEFI vs Legacy)
-        let mut is_uefi = true;
-        if let Ok(ctrl_key) = hklm.open_subkey("SYSTEM\\CurrentControlSet\\Control") {
-            if let Ok(fw_type) = ctrl_key.get_value::<u32, _>("PEFirmwareType") {
-                is_uefi = fw_type == 2;
-            }
-        }
-        info.uefi_boot = is_uefi;
+        info.uefi_boot = crate::hardware::sys_inventory::is_uefi_boot();
 
         if let Ok(sb_key) =
             hklm.open_subkey("SYSTEM\\CurrentControlSet\\Control\\SecureBoot\\State")

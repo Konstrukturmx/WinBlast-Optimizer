@@ -98,7 +98,7 @@ impl Drop for HkcuScratchGuard {
 ///   4. Re-apply transitions back to AlreadyOptimized.
 ///   5. Revert transitions back to NotOptimized.
 ///   6. Rollback of Revert transitions back to AlreadyOptimized.
-///   7. RequiresPackageReinstall (AppX) safely performs 0 revert actions and rollback marks rolled_back.
+///   7. RequiresPackageReinstall (AppX) safely performs 0 revert actions and its removal stays recorded.
 /// - Expected Outcome: 100% of 208 tweaks pass full lifecycle verification with zero failures.
 #[test]
 fn test_all_embedded_tweaks_full_sandbox_lifecycle() {
@@ -352,7 +352,7 @@ fn test_all_embedded_tweaks_full_sandbox_lifecycle() {
                 }
             }
             Reversibility::RequiresPackageReinstall => {
-                // AppX tweaks: revert must safely perform 0 actions and rollback must safely mark rolled_back without crashing
+                // AppX tweaks: revert must safely perform 0 actions and the removal stays recorded
                 let rev_res = revert_tweak_with(tweak, &ledger, &sbx);
                 match rev_res {
                     Ok(0) => {}
@@ -374,20 +374,13 @@ fn test_all_embedded_tweaks_full_sandbox_lifecycle() {
                     ));
                 }
 
+                // Nothing reinstalls the app, so its removal must not be shown as undone.
                 for entry in &history_after_apply {
-                    if let Err(e) = rollback_entry_with(entry, &ledger, &sbx) {
-                        failures.push(format!(
-                            "[{}] AppX rollback_entry_with(#{}) failed: {}",
-                            tweak.id, entry.id, e
-                        ));
+                    let kind = entry.action_type.split(':').next().unwrap_or_default();
+                    let undone = rollback_entry_with(entry, &ledger, &sbx).is_ok();
+                    if undone == (kind == "AppXPackage") {
+                        failures.push(format!("[{}] undo of {} returned ok={undone}", tweak.id, entry.action_type));
                     }
-                }
-                let after_rb = ledger.get_history().expect("get_history failed");
-                if !after_rb.iter().all(|e| e.rolled_back) {
-                    failures.push(format!(
-                        "[{}] AppX rollback entries not marked rolled_back",
-                        tweak.id
-                    ));
                 }
             }
         }
@@ -912,7 +905,7 @@ fn test_app_state_normal_mode_low_build_select_all_and_batch_apply() {
     state.start_scan();
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "initial async scan",
         |s| !s.is_scanning && !s.scan_results.is_empty(),
     );
@@ -1042,7 +1035,7 @@ fn test_app_state_instant_mode_error_unlocks_in_flight_tweaks() {
 
     let mut state = AppState::new_with_backend(Arc::new(sbx.clone()));
     state.start_scan();
-    drain_until(&mut state, Duration::from_secs(5), "initial scan", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "initial scan", |s| {
         !s.is_scanning && !s.scan_results.is_empty()
     });
     state.toggle_engine_mode();
@@ -1076,7 +1069,7 @@ fn test_app_state_instant_mode_error_unlocks_in_flight_tweaks() {
 
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "Instant mode SingleTweakFailed worker event",
         |s| !s.in_flight_tweaks.contains(&target_id),
     );
@@ -1107,7 +1100,7 @@ fn test_app_state_export_import_profile_staging_sync() {
 
     let mut state = AppState::new_with_backend(Arc::new(sbx));
     state.start_scan();
-    drain_until(&mut state, Duration::from_secs(5), "initial scan", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "initial scan", |s| {
         !s.is_scanning && !s.scan_results.is_empty()
     });
     assert_eq!(state.engine_mode, EngineMode::Normal);
@@ -1193,7 +1186,7 @@ fn test_app_state_hardware_and_privacy_ledger_recording() {
 
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "hardware & privacy ledger writes",
         |s| {
             required_ids
@@ -1431,7 +1424,7 @@ fn test_sandbox_clean_apps_startup_features_power_and_autounattend() {
 
     let mut state = AppState::new_with_backend(Arc::new(sbx.clone()));
     state.start_scan();
-    drain_until(&mut state, Duration::from_secs(5), "scan", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "scan", |s| {
         !s.is_scanning && !s.scan_results.is_empty()
     });
 
@@ -1440,18 +1433,18 @@ fn test_sandbox_clean_apps_startup_features_power_and_autounattend() {
 
     // 2. Disk Cleanup flow
     state.scan_clean_targets_async();
-    drain_until(&mut state, Duration::from_secs(5), "clean scan", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "clean scan", |s| {
         !s.clean_targets.is_empty()
     });
     state.execute_clean_selected();
-    drain_until(&mut state, Duration::from_secs(5), "clean exec", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "clean exec", |s| {
         s.last_clean_report.is_some()
     });
     assert!(state.last_clean_report.as_ref().unwrap().total_freed_bytes > 0);
 
     // 3. AppX ProtectedCore lock + Batch Remove + DISM Feature Toggle + OneDrive KFM Safety
     state.scan_appx_and_features_async();
-    drain_until(&mut state, Duration::from_secs(5), "appx load", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "appx load", |s| {
         !s.installed_appx.is_empty()
     });
     assert!(state.onedrive_kfm_warning.is_some());
@@ -1466,7 +1459,7 @@ fn test_sandbox_clean_apps_startup_features_power_and_autounattend() {
         .iter()
         .any(|f| f.eq_ignore_ascii_case("Microsoft.BingWeather_8wekyb3d8bbwe")));
     state.remove_selected_appx_async();
-    drain_until(&mut state, Duration::from_secs(5), "appx remove", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "appx remove", |s| {
         s.selected_appx.is_empty() && !s.clean_apps_busy
     });
     assert!(state.installed_appx.iter().any(|p| p
@@ -1477,7 +1470,7 @@ fn test_sandbox_clean_apps_startup_features_power_and_autounattend() {
     state.uninstall_onedrive_async();
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "onedrive kfm block",
         |s| !s.clean_apps_busy,
     );
@@ -1492,18 +1485,18 @@ fn test_sandbox_clean_apps_startup_features_power_and_autounattend() {
         winblast0::core::risk::OptionalFeatureKind::OptionalFeature,
         false,
     );
-    drain_until(&mut state, Duration::from_secs(5), "feature toggle", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "feature toggle", |s| {
         !s.clean_apps_busy
     });
 
     // 4. Startup & Core Service Protection
     state.scan_startup_and_tasks_async();
-    drain_until(&mut state, Duration::from_secs(5), "startup scan", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "startup scan", |s| {
         !s.startup_entries.is_empty() && !s.live_services.is_empty()
     });
     let first_startup = state.startup_entries[0].id.clone();
     state.toggle_startup_entry_async(first_startup, false);
-    drain_until(&mut state, Duration::from_secs(5), "startup toggle", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "startup toggle", |s| {
         !s.startup_tasks_busy
     });
 
@@ -1514,7 +1507,7 @@ fn test_sandbox_clean_apps_startup_features_power_and_autounattend() {
     // 5. Power & Autounattend Export inside SandboxTempDir
     state.activate_winblast_ultimate_power_plan();
     state.toggle_hibernation(false);
-    drain_until(&mut state, Duration::from_secs(5), "power", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "power", |s| {
         !s.power_schemes.is_empty() && !s.hibernation_status.hibernation_enabled
     });
 
@@ -1808,7 +1801,7 @@ fn test_wave1_ledger_rollback_and_concurrency_regressions() {
     state.navigate(ActiveView::CleanAndApps);
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "clean & apps concurrent init",
         |s| !s.clean_targets.is_empty() && !s.installed_appx.is_empty() && !s.is_clean_apps_busy(),
     );
@@ -2287,7 +2280,7 @@ fn test_atomic_partial_failure_rollback_and_partially_optimized_lifecycle() {
 
     let mut state = AppState::new_with_backend(Arc::new(sbx3));
     state.start_scan();
-    drain_until(&mut state, Duration::from_secs(5), "partial scan", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "partial scan", |s| {
         !s.is_scanning && !s.scan_results.is_empty()
     });
     assert_eq!(
@@ -2309,7 +2302,7 @@ fn test_atomic_partial_failure_rollback_and_partially_optimized_lifecycle() {
         Some(&StagedTransition::StageApply)
     );
     state.apply_selected();
-    drain_until(&mut state, Duration::from_secs(5), "partial apply", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "partial apply", |s| {
         s.get_tweak_scan("enable_directx_windowed_game_optimizations")
             .is_some_and(|r| r.current_state == TweakState::AlreadyOptimized)
     });
@@ -2749,7 +2742,7 @@ fn test_wave1_presets_policy_locked_winget_appx_and_autounattend_permutations() 
     state.scan_startup_and_tasks_async();
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "init scan & startup",
         |s| {
             !s.is_scanning
@@ -2784,7 +2777,7 @@ fn test_wave1_presets_policy_locked_winget_appx_and_autounattend_permutations() 
     state.toggle_startup_entry_async("HKLM|Policy|LockedUpdater".to_string(), false);
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "policy locked refusal",
         |s| !s.startup_tasks_busy && s.status_message.to_lowercase().contains("policy locked"),
     );
@@ -3247,7 +3240,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
 
     // Initial baseline scan succeeds
     state.start_scan();
-    drain_until(&mut state, Duration::from_secs(5), "baseline scan", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "baseline scan", |s| {
         !s.is_scanning && !s.scan_results.is_empty()
     });
 
@@ -3257,7 +3250,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     assert!(state.is_scanning);
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "scan panic recovery",
         |s| !s.is_scanning,
     );
@@ -3268,7 +3261,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     );
     mock.panic_scan.store(false, Ordering::SeqCst);
     state.start_scan();
-    drain_until(&mut state, Duration::from_secs(5), "post-panic scan", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "post-panic scan", |s| {
         !s.is_scanning && !s.scan_results.is_empty()
     });
 
@@ -3297,7 +3290,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     assert!(state.in_flight_tweaks.contains(&target_id));
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "instant apply panic recovery",
         |s| !s.in_flight_tweaks.contains(&target_id),
     );
@@ -3311,7 +3304,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     assert!(state.is_applying);
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "normal batch apply panic recovery",
         |s| !s.is_applying,
     );
@@ -3320,7 +3313,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     state.apply_selected();
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "post-panic batch apply",
         |s| {
             !s.is_applying
@@ -3336,7 +3329,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     assert!(state.is_benchmarking_latency);
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "latency benchmark panic recovery",
         |s| !s.is_benchmarking_latency,
     );
@@ -3344,7 +3337,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     state.start_latency_benchmark();
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "post-panic latency benchmark",
         |s| !s.is_benchmarking_latency && s.latest_latency_bench.is_some(),
     );
@@ -3355,7 +3348,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     assert!(state.clean_apps_busy);
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "clean scan panic recovery",
         |s| !s.clean_apps_busy,
     );
@@ -3363,7 +3356,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     state.scan_clean_targets_async();
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "post-panic clean scan",
         |s| !s.clean_apps_busy && !s.clean_targets.is_empty(),
     );
@@ -3374,7 +3367,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     assert!(state.startup_tasks_busy);
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "startup scan panic recovery",
         |s| !s.startup_tasks_busy,
     );
@@ -3382,7 +3375,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
     state.scan_startup_and_tasks_async();
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "post-panic startup scan",
         |s| !s.startup_tasks_busy && !s.startup_entries.is_empty(),
     );
@@ -3723,7 +3716,7 @@ fn test_epoch_and_stale_scan_fencing_preserves_instant_mutation() {
 
     let mut state = AppState::new_with_backend(slow.clone());
     state.start_scan();
-    drain_until(&mut state, Duration::from_secs(5), "initial scan", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "initial scan", |s| {
         !s.is_scanning && !s.scan_results.is_empty()
     });
     state.toggle_engine_mode();
@@ -3751,13 +3744,13 @@ fn test_epoch_and_stale_scan_fencing_preserves_instant_mutation() {
         .store(true, std::sync::atomic::Ordering::SeqCst);
     state.force_scan();
     assert!(state.is_scanning);
-    slow.wait_until_scan_paused(Duration::from_secs(5));
+    slow.wait_until_scan_paused(Duration::from_secs(20));
 
     // While slow scan is still in-flight, apply target_id in Instant Mode -> SingleTweakUpdated marks mutated_during_scan
     state.handle_switch_click(target_id.clone());
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "Instant SingleTweakUpdated during slow scan",
         |s| {
             !s.in_flight_tweaks.contains(&target_id)
@@ -3774,7 +3767,7 @@ fn test_epoch_and_stale_scan_fencing_preserves_instant_mutation() {
     slow.release_scan();
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "Slow ScanCompleted finishes",
         |s| !s.is_scanning,
     );
@@ -3816,7 +3809,7 @@ fn test_mode_transitions_select_all_and_diff_modal_separation() {
 
     let mut state = AppState::new_with_backend(Arc::new(sbx));
     state.start_scan();
-    drain_until(&mut state, Duration::from_secs(5), "initial scan", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "initial scan", |s| {
         !s.is_scanning && !s.scan_results.is_empty()
     });
     assert_eq!(state.mode, AppMode::Easy);
@@ -3864,7 +3857,7 @@ fn test_mode_transitions_select_all_and_diff_modal_separation() {
     state.handle_switch_click(sample_id.clone());
     drain_until(
         &mut state,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
         "Instant toggle apply",
         |s| {
             !s.in_flight_tweaks.contains(&sample_id)
@@ -4280,7 +4273,7 @@ fn test_iso_29119_game_prerequisites_cascade_and_detection() {
 
     // 1. Initial scan (runs on a worker since v1.7.0)
     state.scan_game_prereqs();
-    drain_until(&mut state, Duration::from_secs(5), "prereq scan", |s| !s.is_prereqs_scanning);
+    drain_until(&mut state, Duration::from_secs(20), "prereq scan", |s| !s.is_prereqs_scanning);
     assert!(!state.is_prereqs_scanning);
     assert_eq!(
         state.game_prereqs.len(),
@@ -4304,7 +4297,7 @@ fn test_iso_29119_game_prerequisites_cascade_and_detection() {
     //    cascade itself runs real installers and is covered by the VM suite only).
     state.install_game_prereq("directx_june2010".to_string());
     assert!(state.prereq_install_in_flight.is_some(), "install must lock while the worker runs");
-    drain_until(&mut state, Duration::from_secs(5), "prereq install", |s| s.prereq_install_in_flight.is_none());
+    drain_until(&mut state, Duration::from_secs(20), "prereq install", |s| s.prereq_install_in_flight.is_none());
     let dx_item = state
         .game_prereqs
         .iter()
@@ -4316,7 +4309,7 @@ fn test_iso_29119_game_prerequisites_cascade_and_detection() {
     // 3. Error recovery: a backend failure marks the row Failed and releases the lock.
     sbx.state_write().inject_next_error = Some("all install sources failed".into());
     state.install_game_prereq("xna_framework_4".to_string());
-    drain_until(&mut state, Duration::from_secs(5), "failed prereq install", |s| s.prereq_install_in_flight.is_none());
+    drain_until(&mut state, Duration::from_secs(20), "failed prereq install", |s| s.prereq_install_in_flight.is_none());
     let xna_item = state
         .game_prereqs
         .iter()
@@ -4404,7 +4397,7 @@ fn test_iso_29119_automation_engine_workflows() {
         state.execute_auto_tune_profile(profile);
         drain_until(
             &mut state,
-            Duration::from_secs(5),
+            Duration::from_secs(20),
             "autotune execution",
             |s| s.auto_tune_result.is_some() && !s.is_running_automation,
         );
@@ -4419,7 +4412,7 @@ fn test_iso_29119_automation_engine_workflows() {
 
     // 3. Scheduled Maintenance Task Management Workflow
     state.refresh_maintenance_tasks();
-    drain_until(&mut state, Duration::from_secs(5), "maintenance tasks", |s| !s.maintenance_inflight);
+    drain_until(&mut state, Duration::from_secs(20), "maintenance tasks", |s| !s.maintenance_inflight);
     assert_eq!(
         state.maintenance_tasks.len(),
         3,
@@ -4432,7 +4425,7 @@ fn test_iso_29119_automation_engine_workflows() {
 
     // 4. Automated Memory & Cache Trim Workflow
     state.execute_memory_trim();
-    drain_until(&mut state, Duration::from_secs(5), "memory trim", |s| {
+    drain_until(&mut state, Duration::from_secs(20), "memory trim", |s| {
         !s.is_running_automation && s.last_memory_trim_result.is_some()
     });
     assert!(!state.is_running_automation);

@@ -133,10 +133,33 @@ pub fn undo_tweak_under_cooling_mode(
     for e in &entries {
         refuse_if_changed_later(e, &history, &ignored)?;
     }
-    for e in &entries {
-        rollback_entry_unchecked(e, ledger, backend)?;
+    roll_back_all(entries.into_iter(), ledger, backend).map(Some)
+}
+
+/// Roll back every entry; one that cannot be restored does not keep the others from it. The
+/// failed ones stay recorded and are named in the error.
+fn roll_back_all<'a>(
+    entries: impl Iterator<Item = &'a LedgerEntry>,
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> Result<usize> {
+    let (mut done, mut first, mut failed) = (0usize, None, 0usize);
+    for e in entries {
+        match rollback_entry_unchecked(e, ledger, backend) {
+            Ok(()) => done += 1,
+            Err(err) => {
+                tracing::warn!("undo of entry {} ({}) failed: {err}", e.id, e.action_type);
+                failed += 1;
+                first.get_or_insert(err);
+            }
+        }
     }
-    Ok(Some(entries.len()))
+    match first {
+        None => Ok(done),
+        // A single failure keeps its own error (callers and messages know its kind).
+        Some(err) if failed == 1 && done == 0 => Err(err),
+        Some(err) => Err(WinBlastError::Rollback(format!("{failed} of {} changes: {err}", failed + done))),
+    }
 }
 
 /// Roll back a set of entries newest first. All of them are checked before any is undone, so a
@@ -152,10 +175,7 @@ fn undo_entries(
     for e in &entries {
         refuse_if_changed_later(e, &history, &going)?;
     }
-    for e in &entries {
-        rollback_entry_unchecked(e, ledger, backend)?;
-    }
-    Ok(entries.len())
+    roll_back_all(entries.iter(), ledger, backend)
 }
 
 /// What a ledger row changed. Two rows conflict when their targets overlap.
@@ -220,7 +240,18 @@ impl LedgerTarget {
                         .collect()
                 })
                 .unwrap_or_default(),
-            _ => Self::parse(e).into_iter().collect(),
+            _ => {
+                let priors = exact_priors(&e.original_value).into_iter().map(|p| match p {
+                    ExactPrior::Reg(h, p, n, _) => Self::whole(format!(
+                        "reg|{}\\{}|{}",
+                        h.trim(),
+                        p.trim().trim_matches('\\'),
+                        crate::core::risk::normalize_reg_value_name(&n)
+                    )),
+                    ExactPrior::Power(scheme, sub, set, ..) => Self::power(&scheme, &sub, &set),
+                });
+                Self::parse(e).into_iter().chain(priors).collect()
+            }
         }
     }
 
@@ -319,7 +350,6 @@ fn refuse_if_changed_later(
     let newer = history.iter().find(|h| {
         h.id > entry.id
             && !h.rolled_back
-            && h.tweak_id != entry.tweak_id
             && !also_undone.contains(&h.id)
             && LedgerTarget::all(h).iter().any(|t| targets.iter().any(|x| t.overlaps(x)))
     });
@@ -395,6 +425,76 @@ pub struct RegValuePrior {
     /// Topmost key that did not exist before the change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_key: Option<String>,
+}
+
+/// Separates the plain original of an entry from the exact values around it.
+const PRIORS: &str = "|priors:";
+
+/// One value a change touches besides the state it is named after.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+enum ExactPrior {
+    /// Registry value (hive, path, name); `None` = it did not exist.
+    Reg(String, String, String, Option<RegRawSnapshot>),
+    /// Power setting (scheme, subgroup, setting, AC, DC).
+    Power(String, String, String, u32, u32),
+}
+
+/// `original` plus the exact registry values (hive, path, name) and power settings (subgroup,
+/// setting) of the active plan as they are now. Undo puts those back byte by byte.
+pub fn with_exact_priors(
+    original: &str,
+    values: &[(&str, String, &str)],
+    power: Option<(&str, &str)>,
+    backend: &dyn SystemBackend,
+) -> String {
+    let mut all: Vec<ExactPrior> = values
+        .iter()
+        .map(|(h, p, n)| {
+            ExactPrior::Reg(h.to_string(), p.clone(), n.to_string(), backend.reg_get_raw(h, p, n))
+        })
+        .collect();
+    if let Some((sub, set)) = power {
+        if let Ok(scheme) = backend.get_active_power_scheme() {
+            if let Ok((ac, dc)) = backend.read_power_setting_index(Some(&scheme), sub, set) {
+                all.push(ExactPrior::Power(scheme, sub.into(), set.into(), ac, dc));
+            }
+        }
+    }
+    match serde_json::to_string(&all) {
+        Ok(json) if !all.is_empty() => format!("{original}{PRIORS}{json}"),
+        _ => original.to_string(),
+    }
+}
+
+/// The plain original of an entry, as shown to the user.
+pub fn plain_original(original: &str) -> &str {
+    original.split_once(PRIORS).map_or(original, |(plain, _)| plain)
+}
+
+fn exact_priors(original: &str) -> Vec<ExactPrior> {
+    original
+        .split_once(PRIORS)
+        .and_then(|(_, json)| serde_json::from_str(json).ok())
+        .unwrap_or_default()
+}
+
+fn restore_exact_priors(original: &str, backend: &dyn SystemBackend) -> Result<()> {
+    for p in exact_priors(original) {
+        match p {
+            ExactPrior::Reg(hive, path, name, raw) => {
+                if backend.reg_get_raw(&hive, &path, &name) != raw {
+                    match &raw {
+                        Some(raw) => backend.reg_set_raw(&hive, &path, &name, raw)?,
+                        None => backend.reg_delete_value_literal(&hive, &path, &name)?,
+                    }
+                }
+            }
+            ExactPrior::Power(scheme, sub, set, ac, dc) => {
+                backend.write_power_setting_index(Some(&scheme), &sub, &set, Some(ac), Some(dc), false)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Target state of a registry value change.
@@ -565,7 +665,30 @@ fn parse_power_indices(s: &str) -> (Option<u32>, Option<u32>) {
     (ac, dc)
 }
 
+/// `HKCU` belongs to somebody else than the signed-in user (started with another account's
+/// password): changing it would not change what that user sees.
+fn ensure_own_hkcu(tweak: &TweakDefinition, backend: &dyn SystemBackend) -> Result<()> {
+    if tweak.actions.iter().any(touches_hkcu) && backend.hkcu_is_session_user() == Some(false) {
+        return Err(crate::core::error::SettingError::OtherUser.into());
+    }
+    Ok(())
+}
+
+fn touches_hkcu(a: &TweakAction) -> bool {
+    let hive = match a {
+        TweakAction::RegistryDword { hive, .. }
+        | TweakAction::RegistryString { hive, .. }
+        | TweakAction::RegistryDelete { hive, .. }
+        | TweakAction::RegistryDeleteTree { hive, .. }
+        | TweakAction::RegistryBinaryBit { hive, .. } => hive,
+        _ => return false,
+    };
+    let h = hive.trim();
+    h.eq_ignore_ascii_case("HKCU") || h.eq_ignore_ascii_case("HKEY_CURRENT_USER")
+}
+
 fn ensure_tweak_compatible(tweak: &TweakDefinition, backend: &dyn SystemBackend) -> Result<()> {
+    ensure_own_hkcu(tweak, backend)?;
     let os = backend.detect_os()?;
     if !tweak.is_compatible(os.build_number, &os.edition) {
         return Err(WinBlastError::OsIncompatible(format!(
@@ -932,10 +1055,19 @@ fn apply_action_slice_with(
                         crate::hardware::power::normalize_guid_str(subgroup_guid),
                         crate::hardware::power::normalize_guid_str(setting_guid)
                     );
+                    let mut original = format_power_indices(*scope, prev_ac, prev_dc);
+                    if *unhide_attribute {
+                        let key = format!(
+                            "SYSTEM\\CurrentControlSet\\Control\\Power\\PowerSettings\\{}\\{}",
+                            crate::hardware::power::normalize_guid_str(subgroup_guid),
+                            crate::hardware::power::normalize_guid_str(setting_guid)
+                        );
+                        original = with_exact_priors(&original, &[("HKLM", key, "Attributes")], None, backend);
+                    }
                     let id = ledger.begin_change(
                         &tweak.id,
                         &action_key,
-                        &format_power_indices(*scope, prev_ac, prev_dc),
+                        &original,
                         &format_power_indices(*scope, *optimized_ac, *optimized_dc),
                     )?;
                     recorded_ids.push(id);
@@ -953,6 +1085,15 @@ fn apply_action_slice_with(
                                 subgroup_guid,
                                 setting_guid,
                                 e
+                            );
+                            // One side may have been written before the other was refused.
+                            let _ = backend.write_power_setting_index(
+                                Some(&resolved_scheme),
+                                subgroup_guid,
+                                setting_guid,
+                                ac_opt.map(|_| prev_ac),
+                                None,
+                                false,
                             );
                             recorded_ids.pop();
                             ledger.discard_change(id)?;
@@ -988,6 +1129,9 @@ fn apply_action_slice_with(
                     if prev == Some(*target_start_type) {
                         continue; // already at target (F-15)
                     }
+                    if prev.is_none() && matches!(*target_start_type, 3 | 4) {
+                        continue; // not installed: nothing to switch off
+                    }
                     let action_key = format!("ServiceState:{}", service_name);
                     let orig_str = match prev {
                         Some(2) if prev_delayed == 1 => "2|delayed=1".to_string(),
@@ -1009,6 +1153,9 @@ fn apply_action_slice_with(
                     let prev = backend.get_task_enabled(task_path);
                     if prev == Some(*enable) {
                         continue; // already at target (F-15)
+                    }
+                    if prev.is_none() && !*enable {
+                        continue; // not there: nothing to switch off
                     }
                     let action_key = format!("ScheduledTask:{}", task_path);
                     let orig_str = prev
@@ -1629,7 +1776,7 @@ pub fn revert_tweak_with(
                 TweakAction::ScheduledTask { task_path, enable } => {
                     let default_state = !*enable;
                     let prev = backend.get_task_enabled(task_path);
-                    if prev.is_none() && default_state {
+                    if prev.is_none() {
                         continue;
                     }
                     let current_str = prev
@@ -1814,6 +1961,21 @@ pub(crate) fn rollback_entry_unchecked(
 
     let kind = parts[0];
     let target = parts.get(1).copied().unwrap_or_default();
+    if kind.starts_with("Registry")
+        && target.get(..5).is_some_and(|t| t.eq_ignore_ascii_case("HKCU\\"))
+        && backend.hkcu_is_session_user() == Some(false)
+    {
+        return Err(crate::core::error::SettingError::OtherUser.into());
+    }
+    // Plain original for the actions below; exact values around it follow at the end.
+    let with_priors = entry;
+    let plain;
+    let entry = if entry.original_value.contains(PRIORS) {
+        plain = LedgerEntry { original_value: plain_original(&entry.original_value).into(), ..entry.clone() };
+        &plain
+    } else {
+        entry
+    };
 
     match kind {
         "RegistryValue" => {
@@ -2143,7 +2305,12 @@ pub(crate) fn rollback_entry_unchecked(
                         );
                     }
                 }
-                backend.set_service_start_type(service_name, original_start)?;
+                // A service that was uninstalled meanwhile has nothing to restore.
+                if let Err(e) = backend.set_service_start_type(service_name, original_start) {
+                    if backend.get_service_start_type(service_name).is_some() {
+                        return Err(e);
+                    }
+                }
             }
         }
         "ScheduledTask" => {
@@ -2161,13 +2328,15 @@ pub(crate) fn rollback_entry_unchecked(
                         entry.original_value
                     )));
                 };
-                backend.set_scheduled_task_enabled(task_path, original_enabled)?;
+                // Removed or renamed meanwhile (an update did it): nothing to restore.
+                if let Err(e) = backend.set_scheduled_task_enabled(task_path, original_enabled) {
+                    if backend.get_task_enabled(task_path).is_some() {
+                        return Err(e);
+                    }
+                }
             }
         }
-        "AppXPackage" => {
-            tracing::warn!("{} '{}' cannot be automatically restored.", kind, target);
-        }
-        "CleanTargets" | "DiskCleanup" | "AppXBatch" | "App" => {
+        "CleanTargets" | "DiskCleanup" | "AppXBatch" | "AppXPackage" | "App" => {
             return Err(WinBlastError::Rollback(format!(
                 "{} '{}' is non-reversible",
                 kind, target
@@ -2245,15 +2414,24 @@ pub(crate) fn rollback_entry_unchecked(
                         .filter(|h| !h.is_empty())
                         .map(String::from)
                         .collect();
-                    if let Some(existing) = backend.read_hosts_file() {
-                        let (updated, changed) =
-                            crate::executor::ps_runner::unblock_hosts_in_content(&existing, &hosts);
-                        if changed {
-                            backend.write_hosts_file(&updated)?;
+                    match backend.read_hosts_file() {
+                        Some(existing) => {
+                            let (updated, changed) =
+                                crate::executor::ps_runner::unblock_hosts_in_content(&existing, &hosts);
+                            if changed {
+                                backend.write_hosts_file(&updated)?;
+                            }
                         }
+                        None if backend.hosts_file_exists() => {
+                            return Err(WinBlastError::Rollback("The hosts file cannot be read".into()));
+                        }
+                        None => {}
                     }
                 }
                 None => {
+                    if backend.read_hosts_file().is_none() && backend.hosts_file_exists() {
+                        return Err(WinBlastError::Rollback("The hosts file cannot be read".into()));
+                    }
                     crate::executor::ps_runner::unblock_telemetry_hosts_with(backend)?;
                 }
             },
@@ -2312,6 +2490,7 @@ pub(crate) fn rollback_entry_unchecked(
         }
     }
 
+    restore_exact_priors(&with_priors.original_value, backend)?;
     ledger.rollback_entry(entry.id)?;
     Ok(())
 }

@@ -521,7 +521,7 @@ impl Shell {
         // Changelog
         store.set_show_changelog(s.show_changelog);
         store.set_is_rolling_back(s.is_rolling_back);
-        store.set_can_undo(!s.is_rolling_back && !s.is_applying && s.in_flight_tweaks.is_empty());
+        store.set_can_undo(s.can_undo());
         if s.show_changelog {
             sync_vec(
                 &self.changelog,

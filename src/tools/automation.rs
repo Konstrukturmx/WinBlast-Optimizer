@@ -495,17 +495,9 @@ pub fn is_maintenance_task_installed(kind: MaintenanceTaskKind) -> bool {
     }
 }
 
-/// Schedules a maintenance task into Windows Task Scheduler.
-pub fn install_maintenance_task(kind: MaintenanceTaskKind) -> Result<(), String> {
-    let task_name = kind.task_name();
-    let frequency = kind.schedule_frequency();
-    let time = kind.trigger_time();
-
-    let _exe_path = std::env::current_exe()
-        .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "winblast0.exe".to_string());
-
-    let action_cmd = match kind {
+/// Command line of a maintenance task. `schtasks /TR` takes at most 261 characters.
+fn maintenance_command(kind: MaintenanceTaskKind) -> Result<String, String> {
+    Ok(match kind {
         // C12: [GC]::Collect() in a fresh PowerShell process only collects that process's own
         // heap; it never freed system memory. The task is no longer installed.
         MaintenanceTaskKind::DailyMemoryPurge => {
@@ -516,14 +508,23 @@ pub fn install_maintenance_task(kind: MaintenanceTaskKind) -> Result<(), String>
         // signed-in user, only on that user's own %TEMP%, deletes files only (never follows or
         // removes directories) and keeps anything changed in the last two days.
         MaintenanceTaskKind::WeeklyTempCleaner => format!(
-            "\"{}\" -NoProfile -NonInteractive -Command \"Get-ChildItem -LiteralPath $env:TEMP -Force -File -Recurse -Attributes !ReparsePoint -ErrorAction SilentlyContinue | Where-Object {{ $_.LastWriteTime -lt (Get-Date).AddDays(-2) }} | Remove-Item -Force -ErrorAction SilentlyContinue\"",
+            "\"{}\" -NoProfile -Command \"gci $env:TEMP -Force -File -Recurse -Attributes !ReparsePoint -ea 0|? LastWriteTime -lt (Get-Date).AddDays(-2)|ri -Force -ea 0\"",
             crate::core::process::resolve_program(std::ffi::OsStr::new("powershell")).display()
         ),
         MaintenanceTaskKind::TelemetryGuard => format!(
             "\"{}\" config DiagTrack start= disabled",
             crate::core::process::resolve_program(std::ffi::OsStr::new("sc")).display()
         ),
-    };
+    })
+}
+
+/// Schedules a maintenance task into Windows Task Scheduler.
+pub fn install_maintenance_task(kind: MaintenanceTaskKind) -> Result<(), String> {
+    let task_name = kind.task_name();
+    let frequency = kind.schedule_frequency();
+    let time = kind.trigger_time();
+
+    let action_cmd = maintenance_command(kind)?;
     // Tasks that only touch the user's own files run as that user (interactive, no stored
     // password); only the service change needs SYSTEM.
     let run_as: &[&str] = match kind {
@@ -870,6 +871,14 @@ mod tests {
         for item in &queried {
             assert!(!item.task_name.is_empty());
             assert!(!item.schedule.is_empty());
+        }
+    }
+
+    #[test]
+    fn maintenance_commands_fit_into_schtasks() {
+        for kind in [MaintenanceTaskKind::WeeklyTempCleaner, MaintenanceTaskKind::TelemetryGuard] {
+            let c = maintenance_command(kind).unwrap();
+            assert!(c.chars().count() <= 261, "{} characters: {c}", c.chars().count());
         }
     }
 }

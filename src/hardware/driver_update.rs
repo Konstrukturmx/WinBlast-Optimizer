@@ -266,7 +266,6 @@ struct PnpDriverPackage {
     original_name: String,
     class_guid: String,
     driver_version: String,
-    provider: String,
 }
 
 
@@ -333,7 +332,6 @@ fn parse_store_packages(text: &str) -> Vec<PnpDriverPackage> {
                 original_name,
                 class_guid: json_str(v, "ClassGuid").to_lowercase(),
                 driver_version: json_str(v, "Version"),
-                provider: json_str(v, "ProviderName"),
             }
         })
         .filter(|p| !p.published_name.is_empty() || !p.original_name.is_empty())
@@ -456,7 +454,10 @@ fn scan_class_registry(
             .find(|d| {
                 d.class_guid == class_guid
                     && (d.description.eq_ignore_ascii_case(&name)
-                        || d.instance_id.contains(&hardware_id))
+                        || (!hardware_id.is_empty()
+                            && d.instance_id
+                                .to_ascii_lowercase()
+                                .contains(&hardware_id.to_ascii_lowercase())))
             })
             .map(|d| d.is_signed)
             .unwrap_or(false);
@@ -517,7 +518,6 @@ fn evaluate_version_from_store(
     driver_store: &[PnpDriverPackage],
 ) -> (String, DriverUpdateState, f32, String) {
     let class_guid = category.class_guid();
-    let prov_lower = provider.to_lowercase();
     let name_upper = name.to_uppercase();
     let inf_lower = inf_file.to_lowercase();
 
@@ -538,27 +538,11 @@ fn evaluate_version_from_store(
             continue;
         }
 
-        let is_same_model = if let Some(ref orig) = target_original_inf {
-            !orig.is_empty() && pkg.original_name.eq_ignore_ascii_case(orig)
-        } else {
-            let pkg_prov_lower = pkg.provider.to_lowercase();
-            let prov_match = pkg_prov_lower.contains(&prov_lower)
-                || prov_lower.contains(&pkg_prov_lower)
-                || (prov_lower.contains("nvidia") && pkg_prov_lower.contains("nvidia"))
-                || (prov_lower.contains("amd") && pkg_prov_lower.contains("advanced micro"))
-                || (prov_lower.contains("advanced micro") && pkg_prov_lower.contains("amd"))
-                || (prov_lower.contains("intel") && pkg_prov_lower.contains("intel"))
-                || (prov_lower.contains("realtek") && pkg_prov_lower.contains("realtek"));
-
-            if !prov_match {
-                false
-            } else {
-                let is_virtual_pkg =
-                    pkg.original_name.contains("vad") || pkg.original_name.contains("virt");
-                let is_virtual_dev = name_upper.contains("VIRTUAL") || name_upper.contains("VAD");
-                is_virtual_pkg == is_virtual_dev
-            }
-        };
+        // Windows' own drivers are not in this list, and another package of the same maker and
+        // class is a different device: without the same INF nothing can be compared.
+        let is_same_model = target_original_inf
+            .as_ref()
+            .is_some_and(|orig| !orig.is_empty() && pkg.original_name.eq_ignore_ascii_case(orig));
 
         if is_same_model {
             let ver = pkg.driver_version.as_str();

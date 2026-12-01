@@ -5,6 +5,7 @@
 //! availability without displaying fabricated values.
 
 use crate::hardware::fans::{self, FanReading};
+use crate::hardware::thermal_modes::trusted_cpu_temp;
 use crate::hardware::{d3dkmt, nvml, pdh};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
@@ -45,10 +46,11 @@ pub struct SystemThermalSnapshot {
     pub sensors_available: bool,
     pub cpu_package_temp_c: f32,
     pub cpu_max_core_temp_c: f32,
-    pub cpu_throttling_active: bool,
+    /// `None` = nothing reports it.
+    pub cpu_throttling_active: Option<bool>,
     pub gpu_core_temp_c: f32,
     pub gpu_hotspot_temp_c: f32,
-    pub gpu_throttling_active: bool,
+    pub gpu_throttling_active: Option<bool>,
     pub ambient_estimate_c: f32,
     pub status_message: String,
     pub components: Vec<ComponentThermal>,
@@ -78,17 +80,22 @@ impl SystemThermalSnapshot {
         };
 
         // 1. ACPI thermal zones. One reading per zone; a per-core maximum is not measured here.
-        let cpu = cpu_zone();
+        // A zone can be any sensor of the board, so it only counts as the CPU when the value can
+        // be one (a constant 17 °C cannot).
+        let zone = cpu_zone();
+        let cpu = zone.filter(|(t, _)| trusted_cpu_temp(*t).is_some());
         if let Some((temp, throttling)) = cpu {
             snapshot.cpu_package_temp_c = temp;
             // Throttling comes from the "Throttle Reasons" counter only, never from a temperature.
             snapshot.cpu_throttling_active = throttling;
             snapshot.sensors_available = true;
+        }
+        if let Some((temp, throttling)) = zone {
             snapshot.components.push(ComponentThermal {
-                name: "CPU Package (ACPI)".to_string(),
+                name: "ACPI thermal zone".to_string(),
                 current_temp_c: temp,
                 max_temp_c: 100.0,
-                throttling,
+                throttling: throttling.unwrap_or(false),
                 fan_speed_pct: None,
                 status: health(temp, 85.0, 75.0, 60.0),
             });
@@ -97,16 +104,16 @@ impl SystemThermalSnapshot {
         // 2. Graphics cards: NVIDIA driver library, otherwise the graphics kernel (every vendor).
         let nvidia = nvml::gpus();
         let adapters = d3dkmt::adapters();
-        let gpus: Vec<(String, f32, bool, Option<f32>)> = if nvidia.iter().any(|g| g.temp_c.is_some()) {
+        let gpus: Vec<(String, f32, Option<bool>, Option<f32>)> = if nvidia.iter().any(|g| g.temp_c.is_some()) {
             nvidia
                 .iter()
                 .filter_map(|g| {
                     let pct = g.fans.iter().filter_map(|f| f.pct).max().map(|p| p as f32);
-                    Some((g.name.clone(), g.temp_c?, g.thermal_throttling.unwrap_or(false), pct))
+                    Some((g.name.clone(), g.temp_c?, g.thermal_throttling, pct))
                 })
                 .collect()
         } else {
-            adapters.iter().filter_map(|a| Some((a.name.clone(), a.temp_c?, false, None))).collect()
+            adapters.iter().filter_map(|a| Some((a.name.clone(), a.temp_c?, None, None))).collect()
         };
         for (i, (name, temp, throttling, fan_pct)) in gpus.into_iter().enumerate() {
             snapshot.sensors_available = true;
@@ -118,7 +125,7 @@ impl SystemThermalSnapshot {
                 name,
                 current_temp_c: temp,
                 max_temp_c: 90.0,
-                throttling,
+                throttling: throttling.unwrap_or(false),
                 fan_speed_pct: fan_pct,
                 status: health(temp, 83.0, 72.0, 55.0),
             });
@@ -167,7 +174,7 @@ fn kept<T, R>(slot: &Kept<T>, open: fn() -> Option<T>, read: impl FnOnce(&mut T)
 }
 
 /// Hottest ACPI zone and whether Windows reports throttling.
-fn cpu_zone() -> Option<(f32, bool)> {
+fn cpu_zone() -> Option<(f32, Option<bool>)> {
     static ZONES: Kept<pdh::ThermalZones> = Mutex::new(None);
     kept(&ZONES, pdh::ThermalZones::new, |z| z.sample())
 }

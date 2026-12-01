@@ -27,3 +27,4 @@ pub mod theme;
 pub mod window_icon;
 pub mod settings;
 pub mod text_render;
+pub mod trust;

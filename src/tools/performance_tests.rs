@@ -127,30 +127,35 @@ impl BenchmarkRunner {
             .unwrap_or(1);
 
         // 1. CPU: the same fixed work on every thread; score = work per second (no clamping).
+        fn work() -> f64 {
+            let mut acc = 1.0f64;
+            for i in 1..5_000_000 {
+                acc = (acc * 1.000001 + (i as f64).sin()).sqrt();
+            }
+            std::hint::black_box(acc)
+        }
+        // One thread alone: boost clock and no shared core, so not a fraction of the total.
         let start = Instant::now();
-        let ops = 5_000_000;
+        let _ = std::thread::spawn(work).join();
+        let single_score = 100_000_000 / start.elapsed().as_millis().max(1) as u64;
+        let start = Instant::now();
         let mut handles = Vec::new();
         for _ in 0..threads {
-            handles.push(std::thread::spawn(move || {
-                let mut acc = 1.0f64;
-                for i in 1..ops {
-                    acc = (acc * 1.000001 + (i as f64).sin()).sqrt();
-                }
-                std::hint::black_box(acc)
-            }));
+            handles.push(std::thread::spawn(work));
         }
         for h in handles {
             let _ = h.join();
         }
         let elapsed_ms = start.elapsed().as_millis().max(1) as u64;
         let multi_score = (threads as u64 * 100_000_000) / elapsed_ms;
-        let single_score = multi_score / (threads as u64).max(1);
 
         // 2. RAM bandwidth: 4 × 32 MiB copies.
-        let ram_start = Instant::now();
         let buf_size = 32 * 1024 * 1024;
         let mut src = vec![0xAAu8; buf_size];
-        let mut dst = vec![0x00u8; buf_size];
+        // Written once before the clock starts: Windows hands out the memory on first use.
+        let mut dst = vec![0x55u8; buf_size];
+        std::hint::black_box(&mut dst);
+        let ram_start = Instant::now();
         for _ in 0..4 {
             dst.copy_from_slice(&src);
             src[0] = src[0].wrapping_add(1);

@@ -266,7 +266,7 @@ fn detect_directx_legacy() -> (bool, Option<String>) {
     if has_d3dx9 && has_d3dx11 {
         (true, Some("9.29.1974 (June 2010)".to_string()))
     } else if has_d3dx9 || has_d3dx10 || has_d3dx11 {
-        (true, Some("Partial DirectX Legacy".to_string()))
+        (false, Some("Partial DirectX Legacy".to_string()))
     } else {
         (false, None)
     }
@@ -317,8 +317,16 @@ fn detect_vcredist_all_in_one() -> (bool, Option<String>) {
         .map(|p| p.join("WinSxS"))
         .unwrap_or_else(|| PathBuf::from("C:\\Windows\\WinSxS"));
     // Check multiple legacy VC runtime DLLs
-    let has_2005 = s32.join("msvcr80.dll").exists() || winsxs.exists();
-    let has_2008 = s32.join("msvcr90.dll").exists();
+    // 2005 and 2008 are installed side by side in WinSxS, not in System32.
+    let (mut has_2005, mut has_2008) = (s32.join("msvcr80.dll").exists(), s32.join("msvcr90.dll").exists());
+    for e in std::fs::read_dir(&winsxs).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+        has_2005 |= name.contains("_microsoft.vc80.crt_");
+        has_2008 |= name.contains("_microsoft.vc90.crt_");
+        if has_2005 && has_2008 {
+            break;
+        }
+    }
     let has_2010 = s32.join("msvcr100.dll").exists();
     let has_2012 = s32.join("msvcr110.dll").exists();
     let has_2013 = s32.join("msvcr120.dll").exists();
@@ -387,9 +395,9 @@ fn detect_dotnet_framework_481() -> (bool, Option<String>) {
             if rel >= 533320 {
                 return (true, Some("4.8.1".to_string()));
             } else if rel >= 528040 {
-                return (true, Some("4.8".to_string()));
+                return (false, Some("4.8".to_string()));
             } else if rel >= 461808 {
-                return (true, Some("4.7.2".to_string()));
+                return (false, Some("4.7.2".to_string()));
             }
         }
     }
@@ -485,9 +493,8 @@ pub fn install_prereq_cascade(item: &mut GamePrerequisiteItem) -> Result<String,
             "Package managers unavailable. Opening official portal: {}",
             item.direct_url
         );
-        let _ = SilentCommand::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", &item.direct_url])
-            .spawn();
+        // Not from this elevated process: the browser runs as the user.
+        crate::core::process::open_url_unelevated(&item.direct_url).map_err(|e| e.to_string())?;
 
         item.state = PrereqInstallState::NotInstalled;
         return Ok(format!(

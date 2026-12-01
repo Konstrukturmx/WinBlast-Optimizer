@@ -104,6 +104,11 @@ pub fn file_operation_running() -> bool {
 /// under that standard medium-integrity token via `CreateProcessWithTokenW` so the desktop shell
 /// does NOT inherit Admin privileges and the user is never stranded without a shell.
 pub fn restart_explorer_safely() -> Result<String> {
+    restart_explorer_with(|| {})
+}
+
+/// [`restart_explorer_safely`] that runs `while_stopped` before Explorer starts again.
+pub fn restart_explorer_with(while_stopped: impl FnOnce()) -> Result<String> {
     broadcast_shell_settings_changed();
 
     if !elevation::is_elevated() {
@@ -179,6 +184,7 @@ pub fn restart_explorer_safely() -> Result<String> {
     unsafe {
         let _ = WaitForSingleObject(term_handle, 5000);
     }
+    while_stopped();
 
     let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".to_string());
     let explorer_exe = format!("{}\\explorer.exe", windir.trim_end_matches('\\'));

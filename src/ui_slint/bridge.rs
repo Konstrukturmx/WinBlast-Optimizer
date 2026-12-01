@@ -155,7 +155,7 @@ impl SlintBridge {
         if crate::core::background::take_show_request() {
             self.show_window();
         }
-        if self.shell.tray_enabled() && w.is_visible() && w.is_minimized() {
+        if self.shell.tray_enabled() && self.tray.borrow().is_some() && w.is_visible() && w.is_minimized() {
             let _ = self.window.hide();
         }
         self.set_background(!w.is_visible() || w.is_minimized());
@@ -196,7 +196,7 @@ impl SlintBridge {
         let Some(tray) = slot.as_mut() else { return };
         let Ok(s) = self.ctx.state.try_borrow() else { return };
         let key = (s.language, s.thermal_mode, s.thermal_auto, on);
-        if self.tray_shows.replace(Some(key)) == Some(key) {
+        if self.tray_shows.get() == Some(key) {
             return;
         }
         use crate::hardware::thermal_modes::ThermalMode;
@@ -214,7 +214,9 @@ impl SlintBridge {
             })
             .collect();
         tray.set_modes(slint::ModelRc::new(slint::VecModel::from(modes)));
-        let _ = if on { tray.show() } else { tray.hide() };
+        // A failed attempt is repeated with the next sync.
+        let done = if on { tray.show() } else { tray.hide() };
+        self.tray_shows.set(done.is_ok().then_some(key));
     }
 
     fn start_tray(self: &Rc<Self>) {
