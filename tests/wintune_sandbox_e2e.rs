@@ -835,6 +835,10 @@ fn hiding_the_settings_home_page_keeps_every_other_page() {
     put(&s, "hide:a;theirs");
     undo_setting(def, &l, &s).unwrap();
     assert_eq!(text(&s).as_deref(), Some("hide:a;theirs;home"));
+    // The per-user policy hides pages too, so "show" would not be the truth.
+    let s = SandboxEnv::new();
+    s.reg_set_string("HKCU", path, name, "hide:home", false, None).unwrap();
+    assert!(matches!(scan_setting(def, &s).blocked, Some(Blocked::ManagedByPolicy(_))));
     // An administrator's list of allowed pages is never edited.
     let s = SandboxEnv::new();
     put(&s, "showonly:about;home");

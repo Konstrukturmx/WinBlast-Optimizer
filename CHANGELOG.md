@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - Advertising ID, inking and typing, and AllowTelemetry tweaks also set Windows' newer copies of the choice where they exist. If you applied one of them before, it can show as partially applied; apply it again to complete it.
-- The Paint AI tweak no longer promises Generative Erase and background removal: the current Paint does not read those two values.
+- The Paint AI tweak no longer promises Generative Erase and background removal: Paint 11.2609 contains no reference to those two values.
 - Messages of refused or failed undo are shown in the chosen language.
 - Undo is refused, and nothing is changed, when another tweak or setting changed the same value later; the message names it. Undoing several tweaks together works in any order.
 - A registry write that Windows refuses no longer leaves an undo entry behind.

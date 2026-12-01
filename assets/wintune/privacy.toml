@@ -686,6 +686,7 @@ group = "suggestions"
 kind = "choice"
 default = "show"
 requires = { builds = [{ min = 22621 }] }
+policies = [{ key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer', name = "SettingsPageVisibility" }]
 
 [[settings.options]]
 id = "show"
