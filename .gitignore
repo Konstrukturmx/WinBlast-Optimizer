@@ -19,6 +19,10 @@ virustotalapi.txt
 .*
 !.gitignore
 !.gitkeep
+# Links the C runtime statically; builds from a clone need it too
+!.cargo/
+.cargo/*
+!.cargo/config.toml
 
 # Agent rules (also covered by .* above; listed explicitly)
 .agents/rules/
