@@ -11,10 +11,8 @@ enum Where {
     T(&'static str, &'static str),
     /// The DNS panel of the network page.
     Dns,
-    /// Deliberately not built, with the reason.
-    Left(&'static str),
 }
-use Where::{Dns, Left, S, T};
+use Where::{Dns, S, T};
 
 #[rustfmt::skip]
 const PLAN: &[(&str, Where)] = &[
@@ -89,12 +87,12 @@ const PLAN: &[(&str, Where)] = &[
     ("PS-13", S("narrator_scripting")),
     ("PS-14", S("ads_suggestions")),
     ("P-PS1", T("disable_wpbt_execution", "DisableWpbtExecution")),
-    ("P-PS2", T("disable_wifi_sense_and_location_extras", "AutoConnectAllowedOEM")),
+    ("P-PS2", S("wifi_hotspot_defaults")),
     ("P-PS3", T("disable_advertising_id", "CPSS\\Store\\AdvertisingInfo")),
     ("P-PS4", T("disable_typing_and_inking_telemetry", "CPSS\\Store\\ImproveInkingAndTyping")),
     ("P-PS5", T("disable_typing_and_inking_telemetry", "CPSS\\Store\\InkingAndTypingPersonalization")),
     ("P-PS6", T("disable_telemetry_registry", "ShowedToastAtLevel")),
-    ("P-PS7", T("disable_copilot_shell_and_hardware_key", "SetCopilotHardwareKey")),
+    ("P-PS7", S("copilot_key_pc")),
     ("P-PS8", T("disable_paint_ai_features", "DisableCocreator")),
     ("P-PS9", T("disable_paint_ai_features", "DisableImageCreator")),
     ("P-PS10", T("disable_paint_ai_features", "DisableGenerativeFill")),
@@ -125,12 +123,12 @@ const PLAN: &[(&str, Where)] = &[
     ("GP-4", S("storage_downloads")),
     ("GP-5", S("storage_archive")),
     ("GP-6", S("search_whole_fs")),
-    ("GP-7", Left("the effect could not be shown without a Windows 11 VM")),
+    ("GP-7", S("search_webview")),
     ("GP-8", S("alt_tab_tabs")),
     ("GP-9", S("system_protection")),
-    ("GP-10", Left("Microsoft documents GPU Priority as not yet used")),
+    ("GP-10", S("games_gpu_priority")),
     ("GP-11", S("auto_hdr")),
-    ("GP-12", Left("no Windows component names CompositionPolicy")),
+    ("GP-12", S("desktop_composition")),
     ("GP-13", S("auto_color")),
     ("GP-14", S("visual_preset")),
     ("GP-15", S("thumb_cache")),
@@ -162,11 +160,11 @@ const PLAN: &[(&str, Where)] = &[
     ("P-GP1", Dns),
     ("P-GP2", T("disable_smart_card_service", "SCPolicySvc")),
     ("P-GP3", T("disable_windows_ai_scheduled_tasks", "RecallPipeline")),
-    ("P-GP4", Left("Locked and WasEnabledBy do not release a UEFI lock; the tweak says so")),
+    ("P-GP4", S("vbs_locks")),
 ];
 
 #[test]
-fn every_planned_item_is_built_or_left_out_for_a_stated_reason() {
+fn every_planned_item_is_built() {
     assert_eq!(PLAN.len(), 145);
     let mut ids: Vec<&str> = PLAN.iter().map(|(i, _)| *i).collect();
     ids.sort_unstable();
@@ -177,7 +175,6 @@ fn every_planned_item_is_built_or_left_out_for_a_stated_reason() {
     assert_eq!(["P-WU", "P-PW", "P-PS", "P-SN", "P-GP"].map(count), [1, 11, 12, 1, 4]);
 
     let tweaks = winblast0::core::risk::load_embedded_rules();
-    let mut left = Vec::new();
     for (id, place) in PLAN {
         match place {
             S(s) => assert!(find(s).is_some(), "{id}: setting {s}"),
@@ -187,11 +184,51 @@ fn every_planned_item_is_built_or_left_out_for_a_stated_reason() {
                 assert!(json.contains(text), "{id}: {text} not in {}", t.id);
             }
             Dns => assert_eq!(winblast0::tools::dns_config::LEDGER_ID, "dns_config"),
-            Left(why) => {
-                assert!(!why.is_empty());
-                left.push(*id);
+        }
+    }
+}
+
+/// Values the gap list names that WinBlast does not write, each with the reason.
+const NOT_WRITTEN: &[(&str, &str)] = &[
+    ("NoAUShutdownOption", "older policy; a pause ends by itself without it"),
+    ("AlwaysAutoRebootAtScheduledTime", "older policy; a pause ends by itself without it"),
+    ("AutoInstallMinorUpdates", "policy for Windows 8.1 and older"),
+    ("UseWUServer", "only for an own update server"),
+    ("BranchReadinessLevel", "belongs to preview builds"),
+    ("DisableWpbExecution", "the misspelled value of the old bug"),
+    ("SpeechOneCore", "Windows reads Speech_OneCore, which is written"),
+];
+
+/// Every registry value name and power GUID of the gap list is in a setting or a tweak, so a value
+/// cannot be missing inside a setting that exists.
+#[test]
+fn every_value_the_gap_list_names_is_written_or_has_a_reason() {
+    let list = include_str!("../docs/winhance-gap-list.md");
+    let mut written = serde_json::to_string(winblast0::core::wintune_catalog::catalog()).unwrap();
+    written += &serde_json::to_string(&winblast0::core::risk::load_embedded_rules()).unwrap();
+    let written = written.to_lowercase();
+    // Words of the text that look like value names.
+    let words = ["WinBlast", "WebView2", "MMCSS", "CPSS", "VoIP", "PowerShell", "BitLocker", "PowerPlay"];
+    let mut seen = 0;
+    let mut missing = Vec::new();
+    for line in list.lines().filter(|l| l.starts_with("- [") || l.starts_with("Partial")) {
+        for w in line.split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-') {
+            let guid = w.len() == 36 && w.matches('-').count() == 4;
+            let uppers = w.chars().filter(char::is_ascii_uppercase).count();
+            let camel = w.len() > 7
+                && uppers >= 2
+                && w.starts_with(|c: char| c.is_ascii_uppercase())
+                && w.chars().any(|c| c.is_ascii_lowercase())
+                && !w.contains('-');
+            if !(guid || camel || w.starts_with("NOC_")) || words.contains(&w) {
+                continue;
+            }
+            seen += 1;
+            if !written.contains(&w.to_lowercase()) && !NOT_WRITTEN.iter().any(|(n, _)| *n == w) {
+                missing.push(w);
             }
         }
     }
-    assert_eq!(left, ["GP-7", "GP-10", "GP-12", "P-GP4"]);
+    assert!(seen > 100, "only {seen} names found");
+    assert!(missing.is_empty(), "{missing:?}");
 }

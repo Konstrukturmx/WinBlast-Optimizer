@@ -744,10 +744,13 @@ fn every_planned_privacy_setting_is_in_the_catalog() {
         "narrator_online",
         "narrator_scripting",
         "ads_suggestions",
+        "wifi_hotspot_defaults",
+        "copilot_key_pc",
+        "vbs_locks",
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.len(), 15);
+    assert_eq!(ids.len(), 18);
 }
 
 #[test]
@@ -1049,14 +1052,14 @@ fn every_planned_gaming_setting_is_in_the_catalog() {
     use winblast0::core::wintune_catalog::Page;
     let ids: Vec<&str> =
         catalog().iter().filter(|d| d.page == Page::Gaming && !is_member(d)).map(|d| d.id.as_str()).collect();
-    // GP-1..GP-19 without GP-7, GP-10 and GP-12 (see the plan), then GP-20..GP-40.
+    // GP-1..GP-40.
     assert_eq!(
         ids,
         [
             "storage_temp", "storage_schedule", "storage_recycle", "storage_downloads",
-            "storage_archive", "system_protection", "search_whole_fs", "alt_tab_tabs", "scrollbars", "auto_hdr",
-            "auto_color", "visual_preset", "thumb_cache", "thumbnails", "drag_contents",
-            "font_smoothing", "svc_spooler", "svc_cdp", "svc_pca", "svc_insider", "svc_phone",
+            "storage_archive", "system_protection", "search_whole_fs", "alt_tab_tabs", "scrollbars", "search_webview", "auto_hdr",
+            "auto_color", "games_gpu_priority", "visual_preset", "thumb_cache", "thumbnails", "drag_contents",
+            "font_smoothing", "desktop_composition", "svc_spooler", "svc_cdp", "svc_pca", "svc_insider", "svc_phone",
             "svc_openxr", "svc_hotspot", "svc_sms", "svc_family", "svc_nfc", "svc_spot",
             "svc_rasman", "svc_rasauto", "svc_rdp", "svc_rdp_config", "svc_rdp_ports",
             "svc_biometric", "svc_text_input", "svc_telephony", "svc_sensor_monitor",

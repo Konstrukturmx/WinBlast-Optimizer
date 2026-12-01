@@ -198,3 +198,32 @@ pub fn start_service(service_name: &str) -> Result<()> {
     }
     Ok(())
 }
+
+fn is_running(service_name: &str) -> bool {
+    crate::tools::startup::list_live_services().is_ok_and(|l| {
+        l.iter().any(|s| s.is_running && s.service_name.eq_ignore_ascii_case(service_name))
+    })
+}
+
+/// True if the service still runs three seconds after it was told to stop.
+pub fn keeps_running(service_name: &str) -> bool {
+    for wait in [0, 500, 1000, 1500] {
+        std::thread::sleep(std::time::Duration::from_millis(wait));
+        if !is_running(service_name) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Restart a running service so it reads its settings again; a stopped one reads them at its start.
+pub fn reload_service(service_name: &str) -> Result<()> {
+    if !is_running(service_name) {
+        return Ok(());
+    }
+    stop_service(service_name)?;
+    if keeps_running(service_name) {
+        return Err(WinBlastError::service(1053, format!("{service_name} did not stop")));
+    }
+    start_service(service_name)
+}

@@ -493,6 +493,10 @@ name = "SetUpdateNotificationLevel"
 type = "absent"
 key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 name = "UpdateNotificationLevel"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "NoUpdateNotificationsDuringActiveHours"
 
 [[settings.options]]
 id = "restart_only"
@@ -507,6 +511,12 @@ type = "dword"
 key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 name = "UpdateNotificationLevel"
 value = 1
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "NoUpdateNotificationsDuringActiveHours"
+value = 0
+flags = { absent_ok = true }
 
 [[settings.options]]
 id = "none"
@@ -523,6 +533,12 @@ type = "dword"
 key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 name = "UpdateNotificationLevel"
 value = 2
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "NoUpdateNotificationsDuringActiveHours"
+value = 0
+flags = { absent_ok = true }
 
 [[settings]]
 id = "wu_drivers"

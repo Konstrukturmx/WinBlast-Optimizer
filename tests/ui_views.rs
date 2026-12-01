@@ -592,7 +592,7 @@ fn backup_ledger_undo_reverts_an_applied_tweak() {
         .collect();
     let target = tweak_rows(&h)
         .into_iter()
-        .find(|r| !r.not_applicable && !r.active && r.risk_level <= 1 && reg_ids.contains(r.id.as_str()))
+        .find(|r| !r.not_applicable && !r.locked && !r.active && r.risk_level <= 1 && reg_ids.contains(r.id.as_str()))
         .expect("a low-risk registry tweak");
     h.window.global::<MatrixStore>().invoke_switch_clicked(target.id.clone());
     h.wait("applied", |s| s.in_flight_tweaks.is_empty() && !s.is_applying && s.is_switch_active(target.id.as_str()));

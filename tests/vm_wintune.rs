@@ -489,3 +489,93 @@ fn vm_dns_servers_change_and_come_back() {
     let _ = std::fs::remove_file(path);
     assert!(problems.is_empty(), "{problems:#?}");
 }
+
+/// The values Windows uses right now, not the stored ones.
+fn running_values() -> BTreeMap<String, String> {
+    use std::ffi::c_void;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    };
+    let get = |action: u32, words: usize, sized: bool| {
+        let mut buf = [0u32; 8];
+        let bytes = (words * 4) as u32;
+        if sized {
+            buf[0] = bytes;
+        }
+        // SAFETY: the buffer is larger than any of the structures asked for.
+        let r = unsafe {
+            SystemParametersInfoW(
+                SYSTEM_PARAMETERS_INFO_ACTION(action),
+                if sized { bytes } else { 0 },
+                Some(buf.as_mut_ptr().cast::<c_void>()),
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+            )
+        };
+        r.map(|()| format!("{:?}", &buf[..words])).unwrap_or_else(|e| e.to_string())
+    };
+    let mut out = BTreeMap::new();
+    for (name, action, words, sized) in [
+        ("mouse", 0x03, 3, false),
+        ("hover", 0x66, 1, false),
+        ("menu", 0x6A, 1, false),
+        ("waitkill", 0x7A, 1, false),
+        ("hung", 0x78, 1, false),
+        ("animation", 0x48, 2, true),
+        ("sticky", 0x3A, 2, true),
+        ("filter", 0x32, 6, true),
+        ("toggle", 0x34, 2, true),
+    ] {
+        out.insert(name.to_string(), get(action, words, sized));
+    }
+    for bit in [1u32, 2, 3, 10, 11, 13, 18, 33] {
+        out.insert(format!("effect{bit}"), get(0x1000 + 2 * bit, 1, false));
+    }
+    out.insert("ipv4".into(), run("netsh", &["interface", "ipv4", "show", "global"]));
+    out
+}
+
+#[test]
+#[cfg_attr(not(feature = "vm-tests"), ignore = "mutates Windows; run only inside the test VM")]
+fn vm_instant_tweaks_reach_the_running_system() {
+    use winblast0::core::live_effect::{live_steps, refresh, takes_effect};
+    use winblast0::executor::engine::{apply_tweak_with, undo_tweak_with};
+    if !guard() {
+        return;
+    }
+    let b = RealBackend;
+    let mut problems = Vec::new();
+    for t in winblast0::core::risk::load_embedded_rules() {
+        if !takes_effect(&t.id).is_live() || live_steps(&t, &b).is_empty() {
+            continue;
+        }
+        let (path, l) = temp_ledger("instant");
+        let before = running_values();
+        match apply_tweak_with(&t, &l, &b) {
+            Err(e) => println!("{}: not applied here: {e}", t.id),
+            Ok(_) => {
+                let o = refresh(&[&t], &b);
+                if !o.pending.is_empty() {
+                    problems.push(format!("{}: {o:?}", t.id));
+                }
+                let now = running_values();
+                for (k, v) in now.iter().filter(|(k, v)| before.get(*k) != Some(*v)) {
+                    println!("{}: {k} {} -> {v}", t.id, before[k]);
+                }
+                if now == before {
+                    println!("{}: no running value changed", t.id);
+                }
+                if let Err(e) = undo_tweak_with(&t.id, &l, &b) {
+                    problems.push(format!("{}: undo {e}", t.id));
+                }
+                refresh(&[&t], &b);
+                let after = running_values();
+                for (k, v) in after.iter().filter(|(k, v)| before.get(*k) != Some(*v)) {
+                    problems.push(format!("{}: {k} was {}, is {v}", t.id, before[k]));
+                }
+            }
+        }
+        drop(l);
+        let _ = std::fs::remove_file(path);
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}

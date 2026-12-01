@@ -5,6 +5,7 @@
 pub mod adaptive_tuning;
 pub mod dns_engine;
 pub mod engine;
+pub mod live_steps;
 pub mod ps_runner;
 pub mod reg_mutator;
 pub mod svc_mutator;

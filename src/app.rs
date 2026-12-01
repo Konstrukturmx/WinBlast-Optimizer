@@ -660,6 +660,12 @@ pub enum WorkerEvent {
         msg: Result<String, String>,
     },
     ExplorerRestarted(Result<String, String>),
+    /// The running system was refreshed after tweaks were applied or undone.
+    LiveRefreshed {
+        ids: Vec<String>,
+        outcome: crate::core::live_effect::LiveOutcome,
+        skipped: usize,
+    },
     BaselineReset(Result<(Option<SystemBaseline>, Option<SystemBaseline>), String>),
     StatusUpdate(String),
     PerfBenchmarkCompleted(crate::tools::performance_tests::BenchmarkScore),
@@ -805,6 +811,10 @@ pub struct AppState {
     pub selected_tweaks: HashSet<String>,
     pub staged_transitions: HashMap<String, StagedTransition>,
     pub in_flight_tweaks: HashSet<String>,
+    /// Changed, but a part only takes effect after a restart.
+    pub restart_pending: HashSet<String>,
+    live_note: Option<String>,
+    explorer_turn: Arc<std::sync::atomic::AtomicU64>,
     pub pending_actions: Vec<TweakAction>,
     /// Pending mutations paired with direction flag (`true` = revert to default, `false` = apply optimization).
     pub pending_items: Vec<(TweakAction, bool)>,
@@ -1120,6 +1130,9 @@ impl AppState {
             selected_tweaks: HashSet::new(),
             staged_transitions: HashMap::new(),
             in_flight_tweaks: HashSet::new(),
+            restart_pending: HashSet::new(),
+            live_note: None,
+            explorer_turn: Arc::default(),
             pending_actions: Vec::new(),
             pending_items: Vec::new(),
             inspected_tweak: None,
@@ -1619,6 +1632,9 @@ impl AppState {
                     self.progress = self.optimization_progress();
                     self.progress_message = None;
                     self.set_status_spec(StatusMessageSpec::ScanCompleted(self.scan_results.len()));
+                    if let Some(note) = self.live_note.take() {
+                        self.set_status(note);
+                    }
 
                     if self.initial_baseline.is_none() {
                         if let (Ok(l), Some(ref m)) =
@@ -2251,6 +2267,9 @@ impl AppState {
                     Ok(ok) => self.set_status_spec(StatusMessageSpec::ActionMessage(ok)),
                     Err(err) => self.set_status_spec(StatusMessageSpec::PowerPlanError(err)),
                 }
+            }
+            WorkerEvent::LiveRefreshed { ids, outcome, skipped } => {
+                self.on_live_refreshed(&ids, outcome, skipped);
             }
             WorkerEvent::ExplorerRestarted(res) => match res {
                 Ok(_) => self.set_status_spec(StatusMessageSpec::ExplorerRestartedOk),
@@ -3612,6 +3631,94 @@ impl AppState {
         }
     }
 
+    /// Instant Mode leaves this tweak alone, because it would need a restart or a sign-out.
+    pub fn instant_skips(&self, tweak_id: &str) -> bool {
+        self.engine_mode == EngineMode::Instant
+            && !crate::core::live_effect::takes_effect(tweak_id).is_live()
+    }
+
+    /// Label of a tweak that does not work before a restart or sign-out.
+    pub fn restart_label(&self, tweak_id: &str) -> Option<String> {
+        let key = if self.restart_pending.contains(tweak_id) {
+            Some("WtRestartReboot")
+        } else {
+            crate::core::live_effect::label_key(tweak_id)
+        };
+        key.map(|k| self.tr_x(k, &[]))
+    }
+
+    /// Take the tweaks Instant Mode skips out of `ids` and return how many there were.
+    fn drop_instant_skips(&self, ids: &mut Vec<String>) -> usize {
+        let before = ids.len();
+        ids.retain(|id| !self.instant_skips(id));
+        before - ids.len()
+    }
+
+    /// After a change: restart Explorer if needed (Instant Mode only) and say what is left.
+    fn on_live_refreshed(
+        &mut self,
+        ids: &[String],
+        out: crate::core::live_effect::LiveOutcome,
+        skipped: usize,
+    ) {
+        for id in ids {
+            self.restart_pending.remove(id);
+        }
+        let mut notes = Vec::new();
+        if skipped > 0 {
+            notes.push(self.tr_x("InstantSkipped", &[&skipped.to_string()]));
+        }
+        if !out.pending.is_empty() {
+            let names: Vec<String> = out
+                .pending
+                .iter()
+                .map(|id| {
+                    let title = self.tweaks.iter().find(|t| &t.id == id).map_or(id.as_str(), |t| &t.title);
+                    self.tweak_title(id, title).to_string()
+                })
+                .collect();
+            notes.push(self.tr_x("InstantPending", &[&names.join(", ")]));
+            self.restart_pending.extend(out.pending);
+        }
+        if out.explorer && self.engine_mode == EngineMode::Instant {
+            notes.push(self.tr_x("InstantExplorer", &[]));
+            self.restart_explorer_soon();
+        }
+        if !notes.is_empty() {
+            let note = notes.join(" ");
+            // A scan may follow and would replace the line; it shows the note again at its end.
+            self.live_note = self.is_scanning.then(|| note.clone());
+            self.set_status(note);
+        }
+    }
+
+    /// Restart Explorer once, two seconds after the last change that needs it.
+    fn restart_explorer_soon(&mut self) {
+        use std::sync::atomic::Ordering;
+        let turn = self.explorer_turn.fetch_add(1, Ordering::SeqCst) + 1;
+        let latest = Arc::clone(&self.explorer_turn);
+        let backend = Arc::clone(&self.backend);
+        let busy = self.tr_x("InstantExplorerBusy", &[]);
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            |msg| WorkerEvent::ExplorerRestarted(Err(format!("Explorer restart panic: {msg}"))),
+            move |tx| {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                if latest.load(Ordering::SeqCst) != turn {
+                    return;
+                }
+                let _ = tx.send(if backend.explorer_is_copying() {
+                    WorkerEvent::StatusUpdate(busy)
+                } else {
+                    WorkerEvent::ExplorerRestarted(
+                        backend.restart_explorer_safely().map_err(|e| e.to_string()),
+                    )
+                });
+            },
+        );
+    }
+
     /// Handle user interaction with a tweak's toggle switch.
     pub fn handle_switch_click(&mut self, tweak_id: String) {
         if self.is_applying || self.is_rolling_back || self.in_flight_tweaks.contains(&tweak_id) {
@@ -3644,6 +3751,12 @@ impl AppState {
                 self.set_status_spec(StatusMessageSpec::StagedCount(
                     self.staged_transitions.len(),
                 ));
+            }
+            EngineMode::Instant if self.instant_skips(&tweak_id) => {
+                let title = self.tweaks.iter().find(|t| t.id == tweak_id).map_or("", |t| &t.title);
+                let title = self.tweak_title(&tweak_id, title).to_string();
+                let text = self.tr_x("InstantSkipOne", &[&title]);
+                self.set_status(text);
             }
             EngineMode::Instant => {
                 self.in_flight_tweaks.insert(tweak_id.clone());
@@ -3718,12 +3831,19 @@ impl AppState {
 
                         match res {
                             Ok(_) => {
+                                let live =
+                                    crate::core::live_effect::refresh(&[&tweak_def], &*backend);
                                 let updated_result =
                                     scan_single_tweak_with(&*backend, &tweak_def, build, &edition);
                                 let _ = tx.send(WorkerEvent::SingleTweakUpdated {
                                     epoch,
                                     tweak_id: tweak_def.id.clone(),
                                     result: updated_result,
+                                });
+                                let _ = tx.send(WorkerEvent::LiveRefreshed {
+                                    ids: vec![tweak_def.id.clone()],
+                                    outcome: live,
+                                    skipped: 0,
                                 });
                             }
                             Err(e) => {
@@ -3806,8 +3926,15 @@ impl AppState {
             }
         }
 
+        let skipped =
+            self.drop_instant_skips(&mut to_apply) + self.drop_instant_skips(&mut to_revert);
         if to_apply.is_empty() && to_revert.is_empty() {
-            self.set_status_spec(StatusMessageSpec::NothingStaged);
+            if skipped > 0 {
+                let text = self.tr_x("InstantSkipped", &[&skipped.to_string()]);
+                self.set_status(text);
+            } else {
+                self.set_status_spec(StatusMessageSpec::NothingStaged);
+            }
             return;
         }
 
@@ -3847,7 +3974,12 @@ impl AppState {
                     }
                     Ok(count)
                 })();
+                // Also after an error: part of the batch may be applied, and the values are read back.
+                let ids: Vec<String> = to_revert.into_iter().chain(to_apply).collect();
+                let changed: Vec<_> = tweaks.iter().filter(|t| ids.contains(&t.id)).collect();
+                let outcome = crate::core::live_effect::refresh(&changed, &*backend);
                 let _ = tx.send(WorkerEvent::ApplyCompleted(res));
+                let _ = tx.send(WorkerEvent::LiveRefreshed { ids, outcome, skipped });
             },
         );
     }
@@ -6074,7 +6206,8 @@ impl AppState {
             return;
         }
         self.is_running_automation = true;
-        let plan = crate::tools::automation::create_auto_tune_plan(&self.tweaks, profile);
+        let mut plan = crate::tools::automation::create_auto_tune_plan(&self.tweaks, profile);
+        let skipped = self.drop_instant_skips(&mut plan.recommended_tweak_ids);
         let tweaks = self.tweaks.clone();
         let backend = Arc::clone(&self.backend);
         let ledger_path = self.ledger_path.clone();
@@ -6100,6 +6233,9 @@ impl AppState {
                         }
                     }
                 }
+                let changed: Vec<_> =
+                    tweaks.iter().filter(|t| plan.recommended_tweak_ids.contains(&t.id)).collect();
+                let outcome = crate::core::live_effect::refresh(&changed, &*backend);
                 let duration_ms = start.elapsed().as_millis() as u64;
                 let res = crate::tools::automation::AutoTuneResult {
                     profile,
@@ -6112,6 +6248,11 @@ impl AppState {
                     ),
                 };
                 let _ = tx.send(WorkerEvent::AutoTuneCompleted(Ok(res)));
+                let _ = tx.send(WorkerEvent::LiveRefreshed {
+                    ids: plan.recommended_tweak_ids,
+                    outcome,
+                    skipped,
+                });
             },
         );
     }

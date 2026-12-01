@@ -1056,6 +1056,7 @@ fn test_app_state_instant_mode_error_unlocks_in_flight_tweaks() {
             t.actions
                 .iter()
                 .all(|a| matches!(a, TweakAction::RegistryDword { .. }))
+                && winblast0::core::live_effect::takes_effect(&t.id).is_live()
                 && state
                     .scan_results
                     .iter()
@@ -3279,6 +3280,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
             t.actions
                 .iter()
                 .all(|a| matches!(a, TweakAction::RegistryDword { .. }))
+                && winblast0::core::live_effect::takes_effect(&t.id).is_live()
                 && state
                     .get_tweak_scan(&t.id)
                     .is_some_and(|r| r.current_state == TweakState::NotOptimized)
@@ -3735,6 +3737,7 @@ fn test_epoch_and_stale_scan_fencing_preserves_instant_mutation() {
             t.actions
                 .iter()
                 .all(|a| matches!(a, TweakAction::RegistryDword { .. }))
+                && winblast0::core::live_effect::takes_effect(&t.id).is_live()
                 && state
                     .get_tweak_scan(&t.id)
                     .is_some_and(|r| r.current_state == TweakState::NotOptimized)
@@ -3826,6 +3829,7 @@ fn test_mode_transitions_select_all_and_diff_modal_separation() {
             t.actions
                 .iter()
                 .all(|a| matches!(a, TweakAction::RegistryDword { .. }))
+                && winblast0::core::live_effect::takes_effect(&t.id).is_live()
                 && state
                     .get_tweak_scan(&t.id)
                     .is_some_and(|r| r.current_state == TweakState::NotOptimized)

@@ -53,6 +53,7 @@ impl Drop for EnvBlockGuard {
 /// File Extensions, and Desktop icon settings refresh without killing user Explorer windows.
 pub fn broadcast_shell_settings_changed() {
     let policy_w: Vec<u16> = "TraySettings\0".encode_utf16().collect();
+    let group_policy_w: Vec<u16> = "Policy\0".encode_utf16().collect();
     let env_w: Vec<u16> = "ImmersiveColorSet\0".encode_utf16().collect();
     unsafe {
         let mut _res = 0usize;
@@ -74,7 +75,25 @@ pub fn broadcast_shell_settings_changed() {
             300,
             Some(&mut _res),
         );
+        let _ = SendMessageTimeoutW(
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            WPARAM(0),
+            LPARAM(group_policy_w.as_ptr() as isize),
+            SMTO_ABORTIFHUNG,
+            300,
+            Some(&mut _res),
+        );
         SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_FLUSH, None, None);
+    }
+}
+
+/// Explorer shows a copy, move or delete progress window.
+pub fn file_operation_running() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindowVisible};
+    unsafe {
+        FindWindowW(windows::core::w!("OperationStatusWindow"), PCWSTR::null())
+            .is_ok_and(|w| IsWindowVisible(w).as_bool())
     }
 }
 

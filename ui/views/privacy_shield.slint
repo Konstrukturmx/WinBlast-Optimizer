@@ -114,7 +114,8 @@ export component PrivacyShieldView inherits Rectangle {
                     alignment: stretch;
                     cross-axis-alignment: center;
                     if r.not-applicable : WbPill { text: Tr.s("StatusNotApplicable"); }
-                    if !r.not-applicable : WbToggle {
+                    if !r.not-applicable && r.locked : WbPill { text: r.restart; tone: "warning"; }
+                    if !r.not-applicable && !r.locked : WbToggle {
                         on: r.active;
                         busy: r.in-flight;
                         accessible-name: r.title;
@@ -124,6 +125,7 @@ export component PrivacyShieldView inherits Rectangle {
                         horizontal-stretch: 1;
                         min-width: Scale.px(200px);
                         Text { text: r.title; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                        if r.restart != "" && !r.locked && !r.not-applicable : Text { text: r.restart; font-size: Scale.font-2xs; font-weight: 600; color: Theme.warning; }
                         Text { text: r.category-label; font-size: Scale.font-2xs; color: Theme.text-muted; }
                         WbImpactDots { heat: r.heat; fan: r.fan; speed: r.speed; }
                     }

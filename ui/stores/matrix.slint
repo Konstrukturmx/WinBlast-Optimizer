@@ -30,6 +30,8 @@ export struct MatrixRow {
     active: bool,
     in-flight: bool,
     not-applicable: bool,
+    restart: string,        // "Needs restart" / "Needs sign-out", empty when it works at once
+    locked: bool,           // Instant Mode skips it
     // plain-language hover explanation + estimated impact (-3..3)
     explain: string,
     heat: int,

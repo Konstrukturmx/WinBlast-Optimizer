@@ -597,6 +597,18 @@ pub trait SystemBackend: Send + Sync + 'static {
     fn run_scheduled_task(&self, task_path: &str) -> Result<()>;
     fn restart_explorer_safely(&self) -> Result<String>;
     fn broadcast_shell_settings_changed(&self);
+    /// Make the running system use a value that is already stored.
+    fn run_live_step(&self, _step: &crate::core::live_effect::LiveStep) -> Result<()> {
+        Ok(())
+    }
+    /// A disabled service that still runs after it was told to stop.
+    fn service_keeps_running(&self, _service_name: &str) -> bool {
+        false
+    }
+    /// Explorer is copying, moving or deleting files; restarting it would break that off.
+    fn explorer_is_copying(&self) -> bool {
+        false
+    }
     fn request_system_reboot(&self) -> Result<()>;
 }
 
@@ -1156,6 +1168,18 @@ impl SystemBackend for RealBackend {
         explorer_ctrl::broadcast_shell_settings_changed();
     }
 
+    fn run_live_step(&self, step: &crate::core::live_effect::LiveStep) -> Result<()> {
+        crate::executor::live_steps::run(step)
+    }
+
+    fn service_keeps_running(&self, service_name: &str) -> bool {
+        crate::executor::svc_mutator::keeps_running(service_name)
+    }
+
+    fn explorer_is_copying(&self) -> bool {
+        explorer_ctrl::file_operation_running()
+    }
+
     fn request_system_reboot(&self) -> Result<()> {
         explorer_ctrl::request_system_reboot()
     }
@@ -1291,6 +1315,8 @@ pub enum SandboxOp {
         enable: bool,
     },
     ExplorerRestarted,
+    SettingsBroadcast,
+    Live(crate::core::live_effect::LiveStep),
     RebootRequested,
     BlockHosts {
         added: usize,
@@ -1336,6 +1362,9 @@ impl Drop for SandboxTempDir {
 /// Mutable state container inside [`SandboxEnv`].
 #[derive(Debug, Clone)]
 pub struct SandboxState {
+    /// Lower-case names of services that ignore a stop request.
+    pub stubborn_services: HashSet<String>,
+    pub explorer_copying: bool,
     /// Whether the simulated process runs as the signed-in user.
     pub session_user: Option<bool>,
     pub remote_session: bool,
@@ -1455,6 +1484,8 @@ impl Default for SandboxState {
                 .collect();
 
         Self {
+            stubborn_services: HashSet::new(),
+            explorer_copying: false,
             elevated: true,
             os_info: WindowsInfo {
                 build_number: 26100,
@@ -3987,7 +4018,22 @@ impl SystemBackend for SandboxEnv {
         Ok("Explorer restarted safely in sandbox.".to_string())
     }
 
-    fn broadcast_shell_settings_changed(&self) {}
+    fn broadcast_shell_settings_changed(&self) {
+        self.state_write().ops.push(SandboxOp::SettingsBroadcast);
+    }
+
+    fn run_live_step(&self, step: &crate::core::live_effect::LiveStep) -> Result<()> {
+        self.state_write().ops.push(SandboxOp::Live(step.clone()));
+        Ok(())
+    }
+
+    fn service_keeps_running(&self, service_name: &str) -> bool {
+        self.state_read().stubborn_services.contains(&service_name.to_lowercase())
+    }
+
+    fn explorer_is_copying(&self) -> bool {
+        self.state_read().explorer_copying
+    }
 
     fn request_system_reboot(&self) -> Result<()> {
         self.take_injected_error()?;

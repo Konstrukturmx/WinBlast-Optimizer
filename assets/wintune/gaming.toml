@@ -403,6 +403,72 @@ value = 1
 flags = { absent_ok = true }
 
 [[settings]]
+id = "search_webview"
+title = "Web content in Windows Search"
+text = "Off uses an undocumented switch that stops Edge processes of the search box. A Windows update can make it ineffective."
+page = "gaming"
+group = "shell"
+kind = "choice"
+default = "on"
+restart = "reboot"
+requires = { builds = [{ min = 22000 }] }
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "EnabledState"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "EnabledStateOptions"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "Variant"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "VariantPayload"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "VariantPayloadKind"
+
+[[settings.options]]
+id = "off"
+title = "Off"
+risk = "expert"
+warning = "The switch is not documented by Microsoft. Search can look different or stop working after a Windows update."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "EnabledState"
+value = 1
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "EnabledStateOptions"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "Variant"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "VariantPayload"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "VariantPayloadKind"
+value = 0
+
+[[settings]]
 id = "auto_hdr"
 title = "Auto HDR"
 text = "Gives older games HDR colors. Works only with a display that has HDR turned on."
@@ -462,6 +528,35 @@ key = 'HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MonitorDataStore\<M
 name = "AutoColorManagementEnabled"
 value = 0
 flags = { absent_ok = true }
+
+[[settings]]
+id = "games_gpu_priority"
+title = "GPU priority of games"
+text = "A value of the multimedia scheduler. Microsoft describes it as not used yet, so expect no difference."
+page = "gaming"
+group = "picture"
+kind = "choice"
+default = "high"
+recommended = "high"
+restart = "reboot"
+
+[[settings.options]]
+id = "high"
+title = "High (Windows default)"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
+name = "GPU Priority"
+value = 8
+
+[[settings.options]]
+id = "low"
+title = "Low"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
+name = "GPU Priority"
+value = 2
 
 [[settings]]
 id = "visual_preset"
@@ -877,6 +972,34 @@ type = "text"
 key = 'HKCU\Control Panel\Desktop'
 name = "FontSmoothing"
 value = "0"
+
+[[settings]]
+id = "desktop_composition"
+title = "Desktop composition effects"
+text = "A value from older Windows versions. No part of current Windows was found that reads it, so it probably does nothing."
+page = "gaming"
+group = "visual"
+kind = "choice"
+default = "on"
+recommended = "on"
+restart = "signout"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "CompositionPolicy"
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "CompositionPolicy"
+value = 0
 
 [[settings]]
 id = "svc_spooler"

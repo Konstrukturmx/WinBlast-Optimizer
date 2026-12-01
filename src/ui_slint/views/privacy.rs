@@ -116,6 +116,8 @@ impl PrivacyView {
                         active: s.is_switch_active(&sr.tweak_id),
                         in_flight: s.in_flight_tweaks.contains(&sr.tweak_id),
                         not_applicable: sr.current_state == TweakState::NotApplicable,
+                        restart: s.restart_label(&sr.tweak_id).unwrap_or_default().into(),
+                        locked: s.instant_skips(&sr.tweak_id),
                         explain: crate::core::tweak_explain::text(&sr.tweak_id, s.language).unwrap_or("").into(),
                         heat: crate::core::tweak_explain::impact(&sr.tweak_id).heat as i32,
                         fan: crate::core::tweak_explain::impact(&sr.tweak_id).fan as i32,

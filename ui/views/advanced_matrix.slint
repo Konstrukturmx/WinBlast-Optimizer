@@ -64,7 +64,8 @@ component MatrixTweakRow inherits Rectangle {
         HorizontalLayout {
             spacing: Scale.px(10px);
             if data.not-applicable : WbPill { text: Tr.s("StatusNotApplicable"); tone: "muted"; y: (parent.height - self.height) / 2; }
-            if !data.not-applicable : WbToggle {
+            if !data.not-applicable && data.locked : WbPill { text: data.restart; tone: "warning"; y: (parent.height - self.height) / 2; }
+            if !data.not-applicable && !data.locked : WbToggle {
                 on: data.active;
                 busy: data.in-flight;
                 accessible-name: data.title;
@@ -76,6 +77,7 @@ component MatrixTweakRow inherits Rectangle {
                 min-width: 0;
                 spacing: Scale.px(2px);
                 Text { text: data.title; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                if data.restart != "" && !data.locked && !data.not-applicable : Text { text: data.restart; font-size: Scale.font-2xs; font-weight: 600; color: Theme.warning; wrap: word-wrap; }
                 if data.broken != "" : Text { text: data.broken; font-size: Scale.font-2xs; color: Theme.warning; wrap: word-wrap; }
                 WbImpactDots { heat: data.heat; fan: data.fan; speed: data.speed; }
             }

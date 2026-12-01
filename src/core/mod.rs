@@ -10,6 +10,7 @@ pub mod events;
 pub mod extra_i18n;
 pub mod generational_cache;
 pub mod i18n;
+pub mod live_effect;
 pub mod os_detect;
 pub mod process;
 pub mod reg_helpers;

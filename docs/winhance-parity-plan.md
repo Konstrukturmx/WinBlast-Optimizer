@@ -345,6 +345,7 @@ Partials:
 | P-GP4 | VBS / HVCI: add Locked 0 and, for HVCI, WasEnabledBy 0. Detect UEFI lock and say it cannot be turned off from Windows. Security confirm |
 
 **Part A as built (2026-12-01):** `assets/wintune/gaming.toml`, 36 settings (15 general, 21 services). The scan on the dev PC matches the values read beforehand.
+- Added later (2026-12-01, requested): GP-7 `search_webview`, GP-10 `games_gpu_priority`, GP-12 `desktop_composition`, P-GP4 `vbs_locks`, P-PS2 `wifi_hotspot_defaults`, P-PS7 `copilot_key_pc` as settings of their own, and NoUpdateNotificationsDuringActiveHours in `wu_notifications` (was forgotten). Resetting never writes Locked 1. Not run on Windows 11. First decision, now replaced:
 - Left out: GP-10, because Microsoft documents "GPU Priority" as not yet used; GP-12, because no system component names CompositionPolicy; GP-7, because the VM is Windows 10 and cannot show an effect (question 3).
 - GP-11 has no HDR display check; the text says it needs HDR. GP-19 has no build gate.
 - GP-14: SPI flags and defaults taken from `HKLM\...\Explorer\VisualEffects`. "Custom" is computed, not written. AlwaysHibernateThumbnails (GP-15) is offered by Windows' own dialog, but no component reading it was found.

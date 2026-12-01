@@ -15,9 +15,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Network page: your own IPv4 and IPv6 DNS servers, encrypted DNS (Windows 11), a check that names still resolve, and undo. The DNS presets and the reset button can be undone too.
 - Windows settings: System Protection of drive C on or off.
 - Windows settings: 41 single switches of what eight tweaks change together (visual effects, AI in Edge and Office, camera, microphone and other permissions, accessibility shortcuts). Each row names its tweak.
+- Windows settings: GPU priority of games, desktop composition, web content in Windows Search, Wi-Fi Sense device defaults, the Copilot key for the whole PC, and the locks of VBS and memory integrity. Rows whose value is undocumented or probably without effect say so. Update notifications also sets the value for active hours.
 - Engine behind it: own catalog that Easy Mode and Select All never touch, exact undo, every write read back, policies and "running as another user" detected, values carried in presets and profiles.
 
 ### Changed
+- Instant Mode makes changes take effect without a restart: it passes pointer, menu, animation, accessibility-key and timeout values to the running Windows, sets the running IPv4 values, stops services, and restarts Explorer once where that is needed (not while it copies files; open folder windows close). 73 tweaks that need a restart and 5 that need a sign-out carry a label, and Instant Mode skips them, also in batches, presets and Auto-Tune. Normal Mode still changes them. If a disabled service refuses to stop, the tweak says that it needs a restart.
 - The Smart Card tweak also covers its two helper services, and the Recall task tweak both known sets of task names. If you applied one before, it can show as partially applied.
 - The VBS and memory integrity tweaks say that a lock in the firmware cannot be undone from Windows.
 - The startup sound tweak also sets the copy of the value newer Windows versions use, where it exists (it can show as partially applied until applied again).

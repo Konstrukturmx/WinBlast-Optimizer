@@ -95,6 +95,7 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 - **Windows settings**, a new page with choices instead of on/off tweaks: Windows Update (policy, pause, notifications, drivers), power values of the active plan, privacy and security, notifications, sound, gaming and performance, and 21 Windows services. Every choice shows its Windows default and the recommendation, is read back after writing and can be undone exactly. A setting that a policy controls is locked and says which policy. Anything that weakens protection asks first.
 - **41 single switches** for visual effects, AI in Edge and Office, app permissions and accessibility shortcuts. The bundled tweaks stay.
 - **Your own DNS servers** (IPv4 and IPv6), encrypted DNS on Windows 11, a check that names still resolve, and undo for every DNS change.
+- **Instant Mode works without restarts.** Changes are passed to the running Windows, Explorer restarts by itself where needed, and tweaks that need a restart or sign-out are labelled and skipped (Normal Mode still changes them).
 - **Profiles** carry the Windows settings; importing asks again for each risky one.
 - **Fixed:** the WPBT tweak wrote a misspelled value, and the windowed-games tweak dropped the VRR and Auto HDR choices. Undo is refused when something else changed the same value later.
 

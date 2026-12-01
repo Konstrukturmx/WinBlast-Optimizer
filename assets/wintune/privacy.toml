@@ -218,6 +218,92 @@ name = "DisableLockWorkstation"
 value = 1
 
 [[settings]]
+id = "wifi_hotspot_defaults"
+title = "Wi-Fi Sense: device defaults"
+text = "Sharing and automatic connection of open hotspots in the device management defaults. A Windows update can reset them."
+page = "privacy"
+group = "security"
+kind = "choice"
+recommended = "off"
+restart = "reboot"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\default\WiFi\AllowWiFiHotSpotReporting'
+name = "value"
+value = 1
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\default\WiFi\AllowAutoConnectToWiFiSenseHotspots'
+name = "value"
+value = 1
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\default\WiFi\AllowWiFiHotSpotReporting'
+name = "value"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\default\WiFi\AllowAutoConnectToWiFiSenseHotspots'
+name = "value"
+value = 0
+
+[[settings]]
+id = "vbs_locks"
+title = "Locks of VBS and memory integrity"
+text = "Values that say that these protections are locked or who turned them on. Clearing them does not release a lock in the firmware."
+page = "privacy"
+group = "security"
+kind = "choice"
+restart = "reboot"
+
+[[settings.options]]
+id = "cleared"
+title = "Cleared"
+risk = "security"
+warning = "Windows may no longer protect these settings against being turned off."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard'
+name = "Locked"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+name = "Locked"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+name = "WasEnabledBy"
+value = 0
+
+[[settings.options]]
+id = "absent"
+title = "Not set"
+risk = "security"
+warning = "Windows may no longer protect these settings against being turned off."
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard'
+name = "Locked"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+name = "Locked"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+name = "WasEnabledBy"
+
+[[settings]]
 id = "ps_policy_machine"
 title = "PowerShell scripts: all users"
 text = "Which scripts Windows PowerShell 5.1 runs. The choice for your account wins over this one. PowerShell 7 has its own setting."
@@ -709,6 +795,35 @@ name = "SettingsPageVisibility"
 prefix = "hide:"
 item = "home"
 present = true
+
+[[settings]]
+id = "copilot_key_pc"
+title = "Copilot key, whole PC"
+text = "Whether the Copilot key opens Copilot for all users. The Copilot tweak sets it for your user."
+page = "privacy"
+group = "suggestions"
+kind = "choice"
+default = "on"
+recommended = "off"
+restart = "signout"
+requires = { builds = [{ min = 22000 }] }
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\CopilotKey'
+name = "SetCopilotHardwareKey"
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\CopilotKey'
+name = "SetCopilotHardwareKey"
+value = ""
 
 [[settings]]
 id = "notepad_ai"
