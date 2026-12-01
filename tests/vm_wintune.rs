@@ -374,12 +374,14 @@ fn vm_update_pause_and_deferral_reach_windows() {
     let read = |n: &str| update_state("PolicyState", n);
     let deferral = [
         read("DeferQualityUpdates"),
-        read("DeferQualityUpdatesPeriodInDays"),
+        read("QualityUpdatesDeferralInDays"),
         read("DeferFeatureUpdates"),
-        read("DeferFeatureUpdatesPeriodInDays"),
+        read("FeatureUpdatesDeferralInDays"),
     ];
     println!("security: Windows' own policy state {deferral:?}, offered {now:?}");
-    println!("{}", run("reg", &["query", r"HKLM\SOFTWARE\Microsoft\WindowsUpdate\UpdatePolicy\PolicyState"]));
+    if deferral != [Some(1), Some(7), Some(1), Some(365)] {
+        problems.push(format!("Windows did not take over the delays: {deferral:?}"));
+    }
     undo_setting(def, &l, &b).unwrap();
     let end = offered();
     let paused = update_state("Settings", "PausedQualityStatus");

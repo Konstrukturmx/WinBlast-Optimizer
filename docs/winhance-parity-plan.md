@@ -151,8 +151,8 @@ WU-1, in POL\AU unless noted. Every option first removes the values of the other
 - [x] PauseFeatureUpdatesStartTime / PauseQualityUpdatesStartTime are documented under POL; the remaining Pause* and Paused* values are Settings-app state under UX and need VM proof. VM proof 2026-12-01: after a scan the update service copied the pause to its own `UpdatePolicy\Settings` (PausedFeatureStatus = PausedQualityStatus = 1), for 35 and 365 days. Update searches in the VM: while paused Windows hides the cumulative update (Defender definitions still come); after undo the next search offers it again. The service's own PausedQualityStatus stays 1 until that search, which is only a note, not the pause
 - [x] Leave the user's TargetReleaseVersion, ExcludeWUDriversInQualityUpdate and other POL values untouched; "Normal" removes only the values WU-1 owns
 - [x] Split `harden_windows_update_ux_and_store` into four settings as well (tweak stays). Its FlightSettingsMaxPauseDays overlaps WU-1; covered by the shared target guard
-- [x] VM (2026-12-01, Windows 10 21H2 Enterprise Eval, 19044): all 35 options of the choice settings that apply there written, read back by reg.exe, undone byte-exact; the update agent (COM NotificationLevel) reports notify = 2, off = 1, everything else 4; pauses survive a real scan (`tests/vm_wintune.rs`, `scripts/run_vm_wintune.ps1`)
-- [ ] **Not verified:** does the Settings page show our pause and let the user end it; are the POL deferrals honored; does the policy act on Home; what does an absent IsContinuousInnovationOptedIn mean; anything on Windows 11
+- [x] VM (2026-12-01, Windows 10 21H2 Enterprise Eval, 19044): all 35 options of the choice settings that apply there written, read back by reg.exe, undone byte-exact; the update agent (COM NotificationLevel) reports notify = 2, off = 1, everything else 4; pauses survive a real scan; with "security" Windows' own policy state shows 7 and 365 days of delay (`tests/vm_wintune.rs`, `scripts/run_vm_wintune.ps1`)
+- [ ] **Not verified:** does the Settings page show our pause and let the user end it; does the policy act on Home; what does an absent IsContinuousInnovationOptedIn mean; anything on Windows 11
 
 **As built, different from Winhance on purpose (WU-1):**
 - Security option: only the documented POL deferrals. Winhance also sets AUOptions 2, which makes Windows ask before downloading, so security fixes would wait for the user.
@@ -280,7 +280,8 @@ Winhance gates NT-6 and NT-7 to build 26300+; MessageDuration is older, so test 
 - [x] NT-6 and NT-7 have no build gate: the values are read by components of older builds too (MessageDuration is documented since Windows 8).
 - [x] Recommendations only where it is not taste: security and maintenance on, location requests on, Windows Security all, voice activation off.
 - [x] The scan on the dev PC matches the registry values read beforehand.
-- [ ] **Not verified:** writes on a VM; the effect in Windows; whether sign-out is really needed where the row says so.
+- [x] VM (2026-12-01, Windows 10 21H2 Enterprise Eval): 15 of 18 settings (37 options) written, read back by reg.exe, undone byte-exact. Skipped: bell icon, startup apps, location (Windows 11 only).
+- [ ] **Not verified:** those three; the effect in Windows; whether sign-out is really needed where the row says so.
 
 ## 10. Phase 7: Gaming & Performance (L)
 

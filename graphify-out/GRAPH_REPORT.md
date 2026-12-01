@@ -1,7 +1,7 @@
 # Graph Report - WinBlast0  (2026-12-01)
 
 ## Corpus Check
-- 178 files · ~444,992 words
+- 178 files · ~445,042 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 119 file(s) not represented in the graph (top: .slint 78, .toml 17, .ttf 7)
 - WARNING: 119 of 339 files seen (35%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
@@ -12,7 +12,7 @@
 - Token cost: 13,424 input · 14,275 output
 
 ## Graph Freshness
-- Built from commit: `6181402a`
+- Built from commit: `8b0e1309`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -244,21 +244,21 @@
 10. `Language` - 81 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `every_planned_notification_and_sound_setting_is_in_the_catalog()` --calls--> `catalog()`  [INFERRED]
-  tests/wintune_sandbox_e2e.rs → src/core/wintune_catalog.rs
-- `every_planned_power_setting_is_in_the_catalog()` --calls--> `catalog()`  [INFERRED]
-  tests/wintune_sandbox_e2e.rs → src/core/wintune_catalog.rs
-- `every_planned_privacy_setting_is_in_the_catalog()` --calls--> `catalog()`  [INFERRED]
-  tests/wintune_sandbox_e2e.rs → src/core/wintune_catalog.rs
 - `WinBlast Optimizer — Developer & Architecture Guide` --references--> `SandboxEnv`  [EXTRACTED]
   DEVELOPMENT.md → src/core/backend.rs
 - `Changelog` --references--> `AppState`  [EXTRACTED]
   CHANGELOG.md → src/app.rs
+- `WinBlast Optimizer — Developer & Architecture Guide` --references--> `AppState`  [EXTRACTED]
+  DEVELOPMENT.md → src/app.rs
+- `Changelog` --references--> `SystemBackend`  [EXTRACTED]
+  CHANGELOG.md → src/core/backend.rs
+- `WinBlast Optimizer — Developer & Architecture Guide` --references--> `SystemBackend`  [EXTRACTED]
+  DEVELOPMENT.md → src/core/backend.rs
 
 ## Import Cycles
 - 1-file cycle: `src/ui_sync/diff_sync.rs -> src/ui_sync/diff_sync.rs`
-- 2-file cycle: `src/ui_slint/palette.rs -> src/ui_slint/shell.rs -> src/ui_slint/palette.rs`
 - 2-file cycle: `src/core/backend.rs -> src/hardware/parking.rs -> src/core/backend.rs`
+- 2-file cycle: `src/ui_slint/palette.rs -> src/ui_slint/shell.rs -> src/ui_slint/palette.rs`
 - 2-file cycle: `vendor/i-slint-renderer-femtovg/itemrenderer.rs -> vendor/i-slint-renderer-femtovg/lib.rs -> vendor/i-slint-renderer-femtovg/itemrenderer.rs`
 - 2-file cycle: `vendor/i-slint-renderer-femtovg/images.rs -> vendor/i-slint-renderer-femtovg/itemrenderer.rs -> vendor/i-slint-renderer-femtovg/images.rs`
 - 2-file cycle: `vendor/i-slint-renderer-femtovg/lib.rs -> vendor/i-slint-renderer-femtovg/wgpu.rs -> vendor/i-slint-renderer-femtovg/lib.rs`
@@ -1008,7 +1008,7 @@ Cohesion: 0.67
 Nodes (3): StagedTransition, StageApply, StageRevert
 
 ## Knowledge Gaps
-- **1622 isolated node(s):** `Update`, `Power`, `Privacy`, `Notify`, `Sound` (+1617 more)
+- **1622 isolated node(s):** `CacheSet<K, V>`, `CacheSlot<K, V>`, `AboutBuiltWith`, `AboutNew1`, `AboutNew2` (+1617 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2639 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **152 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1016,16 +1016,16 @@ Nodes (3): StagedTransition, StageApply, StageRevert
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `TextKey` connect `Core UI Internationalization & Text Catalog` to `views/gpu.rs`, `hardware.rs`, `theme.rs`, `views/latency.rs`, `diff.rs`, `clean_apps.rs`, `planner.rs`, `.set_status_spec`, `views/automation.rs`, `sensors.rs`, `ColorScheme`, `dashboard.rs`, `AutoTuneProfile`, `app.rs`, `shell.rs`, `matrix.rs`, `tweak_explain.rs`, `ui_parity.rs`, `drivers.rs`, `ui_scrollbar_test.rs`, `views/startup.rs`, `gaming.rs`?**
-  _High betweenness centrality (0.214) - this node is a cross-community bridge._
+  _High betweenness centrality (0.212) - this node is a cross-community bridge._
 - **Are the 29 inferred relationships involving `AppState` (e.g. with `WinTuneState` and `UiThemeStyle`) actually correct?**
   _`AppState` has 29 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Update`, `Power`, `Privacy` to the rest of the system?**
+- **What connects `CacheSet<K, V>`, `CacheSlot<K, V>`, `AboutBuiltWith` to the rest of the system?**
   _1622 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Core UI Internationalization & Text Catalog` be split into smaller, more focused modules?**
   _Cohesion score 0.00315955766192733 - nodes in this community are weakly interconnected._
 - **Why does `AppState` connect `Disk Cleaning & Temporary File Purger` to `spawn_guarded_worker`, `FailAtMutationBackend`, `astar.rs`, `in_progress_hud.rs`, `spawn_guarded_worker`, `System Architecture Changelog`, `clean_apps.rs`, `UiThemeStyle`, `WorkerEvent`, `registry_scanner.rs`, `game_prereqs.rs`, `parking.rs`, `FailAtMutationBackend`, `CleanTargetKind`, `ui_views.rs`, `LazyPayload`, `CoreEvent`, `TaskCache`, `net_latency.rs`, `tools/startup.rs`, `.setup`, `app.rs`, `shell.rs`, `ThermalMode`, `matrix.rs`, `FeatureInstallState`, `RestorePoint`, `SettingValues`, `InstalledAppxPackage`, `ui_parity.rs`, `HibernationStatus`, `PdhParkingCollector`, `drivers.rs`, `Changelog`, `views/startup.rs`, `GameOverlaySettings`, `gaming.rs`, `SharedString`, `SystemMetrics`, `parking.rs`, `disks.rs`, `ui_layout_collision.rs`, `dijkstra.rs`, `hardware.rs`, `FaultDiagnosticsReport`, `.navigate`, `ColorScheme`, `hashmap`, `diff.rs`, `componenthandle`, `tools/automation.rs`, `apply_lever`, `DriverUpdateItem`, `windows_repair.rs`, `WinBlast Optimizer — Developer & Architecture Guide`, `views/automation.rs`, `sensors.rs`, `network_diag.rs`, `CleanTargetScan`, `ColorScheme`, `dashboard.rs`, `TweakAction`, `wintune_i18n.rs`, `MaintenanceTaskKind`, `instant`, `views/gpu.rs`, `run_parking_action`, `autounattend.rs`, `views/latency.rs`, `edge_cases_unorthodox.rs`, `LiveServiceInfo`, `planner.rs`, `.set_status_spec`, `app_wintune.rs`, `UpdateStatus`, `serialize`, `HardwareSubTab`, `WindowsInfo`, `AutoTuneProfile`, `WindowsOptionalFeature`, `CleanSortMode`, `ActiveDropdown`, `DriverSortMode`, `PowerSchemeInfo`, `MaintenanceTaskStatus`, `PrereqsSortMode`, `DiskSubsystemReport`, `PrivacySortMode`, `RepairSubTab`, `StagedTransition`?**
-  _High betweenness centrality (0.165) - this node is a cross-community bridge._
+  _High betweenness centrality (0.191) - this node is a cross-community bridge._
 - **Should `action_button_guarded` be split into smaller, more focused modules?**
   _Cohesion score 0.008298755186721992 - nodes in this community are weakly interconnected._
-- **Why does `ViewTextKey` connect `action_button_guarded` to `tweak_explain.rs`, `sensors.rs`, `Disk Cleaning & Temporary File Purger`, `hardware.rs`, `componenthandle`, `dashboard.rs`, `wintune_i18n.rs`, `gaming.rs`?**
-  _High betweenness centrality (0.084) - this node is a cross-community bridge._
+- **Why does `SystemBackend` connect `FailAtMutationBackend` to `instant`, `parking.rs`, `disks.rs`, `Disk Cleaning & Temporary File Purger`, `run_parking_action`, `SandboxEnv`, `Scandetailkind Appxinstalled Appxinstalledps`, `FaultDiagnosticsReport`, `TaskCache`, `automation.rs`, `Integration Suite: Tweak Sandbox E2E`, `in_progress_hud.rs`, `tools/automation.rs`, `AppState`, `LeverValue`, `apply_lever`, `DriverUpdateItem`, `load_embedded_rules`, `LiveServiceInfo`, `VendorKind`, `GpuPowerLimits`, `WinBlast Optimizer — Developer & Architecture Guide`, `Win32 Registry Scanner & Mutator`, `app_wintune.rs`, `RealBackend`, `NetAction`, `FailAtMutationBackend`, `registry_scanner.rs`, `wintune_catalog.rs`, `network_diag.rs`, `game_prereqs.rs`, `parking.rs`, `CleanTargetScan`, `FailAtMutationBackend`, `serialize`, `WindowsInfo`, `CleanTargetKind`, `CoreEvent`, `State Ledger & Restore Point Engine`, `WindowsOptionalFeature`, `.reg_delete_value`, `MaintenanceTaskKind`, `TweakAction`, `super`, `real_windows_env.rs`, `.take_injected_error`, `PowerSchemeInfo`, `thermal_modes.rs`, `MaintenanceTaskStatus`, `wintune_scanner.rs`, `DiskSubsystemReport`, `net_latency.rs`, `PowerCapabilities`, `tools/startup.rs`, `ps_runner.rs`, `autounattend.rs`, `.setup`, `app.rs`, `backend.rs`, `test_wave1_compound_actions_deep_edge_cases`, `wintune_sandbox_e2e.rs`, `edge_cases_unorthodox.rs`, `FeatureInstallState`, `RestorePoint`, `decode_oem_bytes`, `InstalledAppxPackage`, `Project History & Release Version Ledger`, `HibernationStatus`, `PdhParkingCollector`, `Changelog`, `storage.rs`, `GameOverlaySettings`?**
+  _High betweenness centrality (0.090) - this node is a cross-community bridge._
