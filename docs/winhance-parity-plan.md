@@ -148,10 +148,11 @@ WU-1, in POL\AU unless noted. Every option first removes the values of the other
 
 - [x] Detect a real WSUS/MDM setup (WUServer, enrollment) and make WU-1 read-only there
 - [x] Defer values: `WindowsUpdate.admx` defines DeferFeatureUpdates, DeferQualityUpdates and their periods under POL, so write those. Winhance's page does not say which of its three keys each value goes to; this PC has UX copies. Read UX copies only to detect state; write them only if the VM shows POL is not enough. BranchReadinessLevel belongs to preview builds in the ADMX, so do not write it
-- [x] PauseFeatureUpdatesStartTime / PauseQualityUpdatesStartTime are documented under POL; the remaining Pause* and Paused* values are Settings-app state under UX and need VM proof
+- [x] PauseFeatureUpdatesStartTime / PauseQualityUpdatesStartTime are documented under POL; the remaining Pause* and Paused* values are Settings-app state under UX and need VM proof. VM proof 2026-12-01: after a scan the update service copied the pause to its own `UpdatePolicy\Settings` (PausedFeatureStatus = PausedQualityStatus = 1), for 35 and 365 days
 - [x] Leave the user's TargetReleaseVersion, ExcludeWUDriversInQualityUpdate and other POL values untouched; "Normal" removes only the values WU-1 owns
 - [x] Split `harden_windows_update_ux_and_store` into four settings as well (tweak stays). Its FlightSettingsMaxPauseDays overlaps WU-1; covered by the shared target guard
-- [ ] VM: each option, check in Settings, undo. **Not done.** In particular: does Settings show our pause and let the user end it; are the POL deferrals honored; does the policy act on Home; what does an absent IsContinuousInnovationOptedIn mean
+- [x] VM (2026-12-01, Windows 10 21H2 Enterprise Eval, 19044): all 35 options of the choice settings that apply there written, read back by reg.exe, undone byte-exact; the update agent (COM NotificationLevel) reports notify = 2, off = 1, everything else 4; pauses survive a real scan (`tests/vm_wintune.rs`, `scripts/run_vm_wintune.ps1`)
+- [ ] **Not verified:** does the Settings page show our pause and let the user end it; are the POL deferrals honored; does the policy act on Home; what does an absent IsContinuousInnovationOptedIn mean; anything on Windows 11
 
 **As built, different from Winhance on purpose (WU-1):**
 - Security option: only the documented POL deferrals. Winhance also sets AUOptions 2, which makes Windows ask before downloading, so security fixes would wait for the user.
@@ -200,7 +201,7 @@ Parking min/max in the editor call the existing `parking.rs` unit write, so P-co
 **Tests:** sandbox with missing GUIDs, AC-only, out of range, plan switched between change and undo (undo targets the recorded scheme). VM: `powercfg /qh` read-back for each available setting.
 
 **As built**
-- All 47 (PW-1..36, P-PW1..11) are in `assets/wintune/power.toml`. On the dev PC 27 exist; the rest are gated or missing and hidden. Read values match `powercfg /qh`. **Not done: writes on a VM, anything on a laptop, Intel/AMD/ATI graphics settings.**
+- All 47 (PW-1..36, P-PW1..11) are in `assets/wintune/power.toml`. On the dev PC 27 exist; the rest are gated or missing and hidden. Read values match `powercfg /qh`. VM (2026-12-01): 23 written on both sides, read back by `powercfg /qh`, undone, whole plan unchanged; 21 skipped (no sleep, battery, lid, button or vendor graphics there). **Not verified: those 21, hibernate and sleep menu entries, anything on a laptop, Intel/AMD/ATI graphics settings.**
 - No unhiding: powrprof reads and writes hidden settings as they are, so nothing has to be recorded.
 - No full enumeration: the catalog names the settings and Windows supplies names of entries, ranges, units and factory values. A value left in a plan for a setting Windows no longer describes counts as missing.
 - Cooling modes: while a mode has recorded a lever on the active plan, the setting is locked with a note, instead of asking before overriding. Automatic mode therefore cannot fight the user. After Balanced it is free again. The modes may still undo tweaks below their levers.

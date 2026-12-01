@@ -1,0 +1,62 @@
+# Runs the Windows settings VM tests in a Hyper-V VM and brings the log back.
+#
+# Start it in an ELEVATED PowerShell 7 window. It asks for the VM account's password; the password
+# stays in memory and is never written anywhere. The VM gets a checkpoint first and is put back to
+# it at the end, so its current state is not lost.
+param(
+    [string]$VMName = 'Windows 10 MSIX packaging environment',
+    [string]$User = 'test',
+    [switch]$KeepChanges
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$exe = Join-Path $root 'target\vm\vm_wintune.exe'
+$log = Join-Path $root 'target\vm\vm_wintune.log'
+# Keeps errors too (for example a refused sign-in). A typed password is never in a transcript.
+Start-Transcript -Path ($log -replace 'log$',"$PID.transcript.txt") -Force | Out-Null
+if (-not (Test-Path $exe)) { throw "Missing $exe" }
+$vm = Get-VM -Name $VMName
+if ($vm.State -ne 'Running') { Start-VM -Name $VMName; Write-Host 'Starting the VM...' }
+$cred = Get-Credential -UserName $User -Message "Password of '$User' inside the VM"
+function Connect-TestVm([switch]$PasswordProven) {
+    for ($i = 0; $i -lt 60; $i++) {
+        try { return New-PSSession -VMName $VMName -Credential $cred }
+        catch {
+            if (-not $PasswordProven -and $_.Exception.Message -match 'credential') { throw }
+            Start-Sleep -Seconds 5
+        }
+    }
+    throw 'The VM did not answer.'
+}
+# Proves the password before anything is changed. A checkpoint (and a restore) cuts an open
+# session, so this one is closed again.
+Remove-PSSession (Connect-TestVm)
+$snap = "before-wintune-$(Get-Date -Format yyyyMMdd-HHmmss)"
+Checkpoint-VM -Name $VMName -SnapshotName $snap
+Write-Host "Checkpoint '$snap' made."
+$session = $null
+try {
+    if ((Get-VM -Name $VMName).State -ne 'Running') { Start-VM -Name $VMName }
+    $session = Connect-TestVm -PasswordProven
+    Invoke-Command -Session $session { New-Item -ItemType Directory -Force C:\wbtune | Out-Null }
+    Copy-Item -ToSession $session -Path $exe -Destination C:\wbtune\vm_wintune.exe -Force
+    Write-Host 'Running the tests (about 3 minutes)...'
+    Invoke-Command -Session $session {
+        $env:WINBLAST_VM_AGGRESSIVE = '1'
+        Set-Location C:\wbtune
+        & .\vm_wintune.exe --include-ignored --test-threads=1 --nocapture 2>&1 | ForEach-Object { "$_" }
+        "exit code $LASTEXITCODE"
+    } | Tee-Object -FilePath $log
+}
+finally {
+    if ($session) { Remove-PSSession $session }
+    if ($KeepChanges) { Write-Host "Left as it is; checkpoint '$snap' is there to go back to." }
+    else {
+        Restore-VMSnapshot -VMName $VMName -Name $snap -Confirm:$false
+        Remove-VMSnapshot -VMName $VMName -Name $snap
+        if ((Get-VM -Name $VMName).State -ne 'Running') { Start-VM -Name $VMName }
+        Write-Host 'VM put back to its state before the tests.'
+    }
+}
+Write-Host "Log: $log"
+Stop-Transcript | Out-Null

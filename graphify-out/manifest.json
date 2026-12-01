@@ -1248,9 +1248,9 @@
     "semantic_hash": ""
   },
   "docs/winhance-parity-plan.md": {
-    "mtime": 1796082330.2245512,
-    "seen": 1796082821.5500987,
-    "ast_hash": "5415ca24f146cee6d5350a48ff026c30",
+    "mtime": 1796113206.6519132,
+    "seen": 1796113219.7110047,
+    "ast_hash": "09d20da21db19abd7a62455aabfdacd9",
     "semantic_hash": ""
   },
   "src/core/wintune_catalog.rs": {
@@ -1305,6 +1305,18 @@
     "mtime": 1796078053.3409588,
     "seen": 1796079030.410407,
     "ast_hash": "97613a7e62fc99951861bc83e0cc230e",
+    "semantic_hash": ""
+  },
+  "scripts/run_vm_wintune.ps1": {
+    "mtime": 1796112504.2212424,
+    "seen": 1796113219.7107556,
+    "ast_hash": "3818257b7f74d68e128144e6fb7baa8b",
+    "semantic_hash": ""
+  },
+  "tests/vm_wintune.rs": {
+    "mtime": 1796083649.7721584,
+    "seen": 1796113219.7109742,
+    "ast_hash": "b2dc30669633ca4c09fe255db6c9b250",
     "semantic_hash": ""
   }
 }
