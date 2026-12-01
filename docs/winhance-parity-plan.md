@@ -148,7 +148,7 @@ WU-1, in POL\AU unless noted. Every option first removes the values of the other
 
 - [x] Detect a real WSUS/MDM setup (WUServer, enrollment) and make WU-1 read-only there
 - [x] Defer values: `WindowsUpdate.admx` defines DeferFeatureUpdates, DeferQualityUpdates and their periods under POL, so write those. Winhance's page does not say which of its three keys each value goes to; this PC has UX copies. Read UX copies only to detect state; write them only if the VM shows POL is not enough. BranchReadinessLevel belongs to preview builds in the ADMX, so do not write it
-- [x] PauseFeatureUpdatesStartTime / PauseQualityUpdatesStartTime are documented under POL; the remaining Pause* and Paused* values are Settings-app state under UX and need VM proof. VM proof 2026-12-01: after a scan the update service copied the pause to its own `UpdatePolicy\Settings` (PausedFeatureStatus = PausedQualityStatus = 1), for 35 and 365 days
+- [x] PauseFeatureUpdatesStartTime / PauseQualityUpdatesStartTime are documented under POL; the remaining Pause* and Paused* values are Settings-app state under UX and need VM proof. VM proof 2026-12-01: after a scan the update service copied the pause to its own `UpdatePolicy\Settings` (PausedFeatureStatus = PausedQualityStatus = 1), for 35 and 365 days. Update searches in the VM: while paused Windows hides the cumulative update (Defender definitions still come); after undo the next search offers it again. The service's own PausedQualityStatus stays 1 until that search, which is only a note, not the pause
 - [x] Leave the user's TargetReleaseVersion, ExcludeWUDriversInQualityUpdate and other POL values untouched; "Normal" removes only the values WU-1 owns
 - [x] Split `harden_windows_update_ux_and_store` into four settings as well (tweak stays). Its FlightSettingsMaxPauseDays overlaps WU-1; covered by the shared target guard
 - [x] VM (2026-12-01, Windows 10 21H2 Enterprise Eval, 19044): all 35 options of the choice settings that apply there written, read back by reg.exe, undone byte-exact; the update agent (COM NotificationLevel) reports notify = 2, off = 1, everything else 4; pauses survive a real scan (`tests/vm_wintune.rs`, `scripts/run_vm_wintune.ps1`)
@@ -245,7 +245,8 @@ Adding actions to existing tweaks makes PCs where they were applied show as "par
 - [x] PS-14: 19 values (Winhance's list of 16 without FeatureManagementEnabled, which is off by default), plus nothing stored.
 - [x] P-PS3..6 added to the existing tweaks, only where the key exists. P-PS8..12: PaintUI.dll 11.2609 contains DisableCocreator, DisableImageCreator and DisableGenerativeFill but not DisableGenerativeErase and DisableRemoveBackground; both are still written, the texts no longer promise them.
 - [x] Strings found in the Windows component that reads them: IsStoreSuggestionsEnabled (SearchUx), EnablePromotionalAppsForShare (SharePickerUI), AicEnabled (smartscreen.dll), DisableAIFeatures (Notepad.exe), MaintenanceDisabled (ubpm.dll), Narrator values (SRH.dll).
-- [ ] **Not verified:** writes on a VM; the effect of any setting in Windows itself; whether PS-8 and PS-9 need a UBR gate; the "Open Windows Security" button on a real desktop; undo of UAC under group policy.
+- [x] VM (2026-12-01, Windows 10 21H2 Enterprise Eval): the 9 settings that apply there (31 options) written, read back by reg.exe, undone byte-exact.
+- [ ] **Not verified:** PS-2 and PS-7..PS-11 on any VM (Windows 11 only); the effect of any setting in Windows itself; whether PS-8 and PS-9 need a UBR gate; the "Open Windows Security" button on a real desktop; undo of UAC under group policy.
 
 ## 9. Phase 6: Notifications and Sound (M)
 

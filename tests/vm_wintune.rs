@@ -325,38 +325,72 @@ fn vm_windows_update_agent_sees_the_policy() {
     }
 }
 
-/// Whether the update service keeps or rewrites the pause dates when it scans for updates.
+/// Titles the Windows Update agent offers right now (online search).
+fn offered() -> Vec<String> {
+    let text = run(
+        "powershell",
+        &["-NoProfile", "-Command", "(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher().Search('IsInstalled=0').Updates | % { 'UPD ' + $_.Title }"],
+    );
+    text.lines().filter_map(|l| l.trim().strip_prefix("UPD ")).map(String::from).collect()
+}
+
+fn update_state(sub: &str, name: &str) -> Option<u32> {
+    let key = format!(r"HKLM\SOFTWARE\Microsoft\WindowsUpdate\UpdatePolicy\{sub}");
+    let text = run("reg", &["query", &key, "/v", name]);
+    u32::from_str_radix(text.split_whitespace().last()?.strip_prefix("0x")?, 16).ok()
+}
+
+/// A pause hides quality updates from Windows itself, survives a scan, and undo brings them back.
+/// The service's own note of the pause follows the next search, so a search is what counts.
 #[test]
 #[cfg_attr(not(feature = "vm-tests"), ignore = "mutates Windows; run only inside the test VM")]
-fn vm_update_service_keeps_the_pause() {
+fn vm_update_pause_and_deferral_reach_windows() {
     if !guard() {
         return;
     }
     let b = RealBackend;
     let def = catalog().iter().find(|d| d.id == "wu_policy").unwrap();
     let (path, l) = temp_ledger("pause");
-    let key = r"HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings";
+    let quality = |t: &[String]| t.iter().any(|t| t.contains("Cumulative Update"));
+    let start = offered();
+    println!("offered at start: {start:?}");
+    let mut problems = Vec::new();
     for id in ["paused_35", "paused_365"] {
         apply_setting(def, &SettingValue::Option(id.into()), &l, &b).unwrap();
-        println!("{id} written: {}", key_dump(key).len());
-        run("net", &["stop", "usosvc"]);
-        run("net", &["start", "usosvc"]);
         run("UsoClient", &["StartScan"]);
-        std::thread::sleep(std::time::Duration::from_secs(40));
+        let now = offered();
         let state = scan_setting(def, &b).state;
-        println!("{id} after a scan by the update service: {state:?}");
-        for n in ["PauseUpdatesStartTime", "PauseUpdatesExpiryTime", "FlightSettingsMaxPauseDays"] {
-            println!("  {}", run("reg", &["query", key, "/v", n]).trim().replace(['\r', '\n'], " "));
+        let paused = update_state("Settings", "PausedQualityStatus");
+        println!("{id}: {state:?}, service {paused:?}, offered {now:?}");
+        if state != SettingState::Option(id.into()) {
+            problems.push(format!("{id}: Windows changed the values: {state:?}"));
         }
-        println!(
-            "  UpdatePolicy: {}",
-            run("reg", &["query", r"HKLM\SOFTWARE\Microsoft\WindowsUpdate\UpdatePolicy\Settings"])
-                .replace(['\r', '\n'], " ")
-        );
-        assert_eq!(state, SettingState::Option(id.into()));
+        if quality(&now) || paused != Some(1) {
+            problems.push(format!("{id}: not paused for Windows"));
+        }
     }
+    apply_setting(def, &SettingValue::Option("security".into()), &l, &b).unwrap();
+    let now = offered();
+    let read = |n: &str| update_state("PolicyState", n);
+    let deferral = [
+        read("DeferQualityUpdates"),
+        read("DeferQualityUpdatesPeriodInDays"),
+        read("DeferFeatureUpdates"),
+        read("DeferFeatureUpdatesPeriodInDays"),
+    ];
+    println!("security: Windows' own policy state {deferral:?}, offered {now:?}");
+    println!("{}", run("reg", &["query", r"HKLM\SOFTWARE\Microsoft\WindowsUpdate\UpdatePolicy\PolicyState"]));
     undo_setting(def, &l, &b).unwrap();
-    println!("after undo: {:?}", scan_setting(def, &b).state);
+    let end = offered();
+    let paused = update_state("Settings", "PausedQualityStatus");
+    println!("after undo: {:?}, service {paused:?}, offered {end:?}", scan_setting(def, &b).state);
+    if quality(&start) && !quality(&end) {
+        problems.push("after undo the quality update is still hidden".into());
+    }
+    if paused == Some(1) {
+        problems.push("after undo Windows is still paused".into());
+    }
     drop(l);
     let _ = std::fs::remove_file(path);
+    assert!(problems.is_empty(), "{problems:#?}");
 }

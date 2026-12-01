@@ -6,6 +6,8 @@
 param(
     [string]$VMName = 'Windows 10 MSIX packaging environment',
     [string]$User = 'test',
+    # Only tests whose name contains this.
+    [string]$Filter = "",
     [switch]$KeepChanges
 )
 $ErrorActionPreference = 'Stop'
@@ -44,7 +46,7 @@ try {
     Invoke-Command -Session $session {
         $env:WINBLAST_VM_AGGRESSIVE = '1'
         Set-Location C:\wbtune
-        & .\vm_wintune.exe --include-ignored --test-threads=1 --nocapture 2>&1 | ForEach-Object { "$_" }
+        & .\vm_wintune.exe $using:Filter --include-ignored --test-threads=1 --nocapture 2>&1 | ForEach-Object { "$_" }
         "exit code $LASTEXITCODE"
     } | Tee-Object -FilePath $log
 }
