@@ -90,6 +90,14 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 
 ---
 
+## 🆕 What's new in 1.8.0 (not released yet)
+
+- **Windows settings**, a new page with choices instead of on/off tweaks: Windows Update (policy, pause, notifications, drivers), power values of the active plan, privacy and security, notifications, sound, gaming and performance, and 21 Windows services. Every choice shows its Windows default and the recommendation, is read back after writing and can be undone exactly. A setting that a policy controls is locked and says which policy. Anything that weakens protection asks first.
+- **41 single switches** for visual effects, AI in Edge and Office, app permissions and accessibility shortcuts. The bundled tweaks stay.
+- **Your own DNS servers** (IPv4 and IPv6), encrypted DNS on Windows 11, a check that names still resolve, and undo for every DNS change.
+- **Profiles** carry the Windows settings; importing asks again for each risky one.
+- **Fixed:** the WPBT tweak wrote a misspelled value, and the windowed-games tweak dropped the VRR and Auto HDR choices. Undo is refused when something else changed the same value later.
+
 ## 🆕 What's new in 1.7.2
 
 - **Cooling & fan modes** (Sensors → Temperatures): Silent, Cool, Balanced, Performance and Maximum, plus **Automatic**, which switches by CPU temperature (when a trustworthy sensor exists) or load. Without a signed kernel driver no app can set fan RPM directly, so the modes lower the heat the CPU and GPU make — turbo, max CPU state, Windows power mode, EPP, core parking, NVIDIA power limit, ASUS / Lenovo Legion fan modes — biggest effect first. Silent and Cool also switch off heat-adding tweaks. Everything is recorded and undoable.

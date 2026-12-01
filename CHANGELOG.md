@@ -4,7 +4,7 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
-## [Unreleased]
+## [v1.8.0] - not released yet
 
 ### Added
 - New page "Windows settings" (Optimization): dropdowns and number fields for Windows Update and power values, separate plugged-in and battery values, search, filters, recommended and default values, what is written, undo per setting, and a confirmation for expert and security settings, in 8 languages. It starts with 12 Windows Update settings (update policy with pauses, restarts, notifications, drivers, Delivery Optimization, Store) and 47 power settings (sleep, buttons and lid, processor, core parking, USB, PCI Express, battery, Energy Saver), shown only where the PC has them; more follow.

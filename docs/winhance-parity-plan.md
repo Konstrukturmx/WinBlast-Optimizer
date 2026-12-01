@@ -377,12 +377,12 @@ These 41 were bundled, not missing, so they are extra to the 116 + 29. Uses the 
 
 ## 12. Phase 9: verification and release (L)
 
-- [ ] Catalog parity test listing all 145 IDs so none can be dropped silently
-- [ ] 100 % of suites with `--no-fail-fast -j 4`; `cargo check --all-targets` and clippy `-D warnings` clean
-- [ ] VM (Windows 11, and Windows 10 if an image is available): every setting set, read back by a Windows tool, undone, byte-compared. Laptop, battery and lid items need a laptop: run or mark not verified
-- [ ] Screenshots of every tab in 8 languages at three widths
-- [ ] Scan time and memory no worse than 1.7.2 by more than 10 %
-- [ ] README, CHANGELOG, About notes in 8 languages, `/graphify`
+- [x] `tests/winhance_parity.rs`: catalog parity test listing all 145 IDs so none can be dropped silently
+- [x] 100 % of suites with `--no-fail-fast -j 4`; `cargo check --all-targets` and clippy `-D warnings` clean
+- [ ] (Windows 10 done: 283 options, 23 power settings, DNS; Windows 11, laptop, Home open) VM (Windows 11, and Windows 10 if an image is available): every setting set, read back by a Windows tool, undone, byte-compared. Laptop, battery and lid items need a laptop: run or mark not verified
+- [x] Screenshots of every tab in 8 languages at three widths (144 rendered, `WINBLAST_PREVIEW_ALL=1`; 18 of them looked at, at least one per tab, language and width; only the top of each tab)
+- [x] Scan time and memory no worse than 1.7.2 by more than 10 % (release builds on the dev PC: scan 1275 ms against 1275 to 1287 ms, peak memory 18 MB both, headless UI 31 MB both; reading all 170 settings 52 ms, `tests/perf_scan.rs`)
+- [x] README, CHANGELOG, About notes in 8 languages, `/graphify` (version 1.8.0; README download links still point to 1.7.2 until it is published)
 - [ ] Sign last (a `vm-tests` build strips the signature), VirusTotal, checksum. **Publish only with explicit approval**
 
 ## 13. Order and size

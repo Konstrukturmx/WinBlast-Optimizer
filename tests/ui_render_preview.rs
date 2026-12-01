@@ -227,7 +227,13 @@ fn render_wintune_page() {
     let st = ui.global::<WinTuneStore>();
     app.invoke_navigate(ActiveView::WinTune.name().into());
     idle();
-    for (lang, width) in [(0, 1280), (2, 1280), (6, 1280), (7, 1280), (0, 800), (2, 560)] {
+    // WINBLAST_PREVIEW_ALL: every language at every width, otherwise a quick selection.
+    let shots: Vec<(i32, u32)> = if std::env::var_os("WINBLAST_PREVIEW_ALL").is_some() {
+        (0..8).flat_map(|l| [1280, 800, 560].map(|w| (l, w))).collect()
+    } else {
+        vec![(0, 1280), (2, 1280), (6, 1280), (7, 1280), (0, 800), (2, 560)]
+    };
+    for (lang, width) in shots {
         window.set_size(PhysicalSize::new(width, H));
         app.invoke_set_language(lang);
         for tab in 0..6 {
