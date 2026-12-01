@@ -7,12 +7,12 @@
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.7.2)-0%2F67%20clean-22c55e?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/bc557eefab881456b929608ccb8079f9d315a51eedcf23b9f9e3383b83f21959)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.8.0)-0%2F68%20clean-22c55e?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/149c22b9f0a5ad8bcdee24b46b3f238c579d2f704ceb24a76a56666615b95c71)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v1.7.2**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-172) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
+[**⬇ Download v1.8.0**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-180) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
 
 <br/>
 
@@ -90,7 +90,7 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 
 ---
 
-## 🆕 What's new in 1.8.0 (not released yet)
+## 🆕 What's new in 1.8.0
 
 - **Windows settings**, a new page with choices instead of on/off tweaks: Windows Update (policy, pause, notifications, drivers), power values of the active plan, privacy and security, notifications, sound, gaming and performance, and 21 Windows services. Every choice shows its Windows default and the recommendation, is read back after writing and can be undone exactly. A setting that a policy controls is locked and says which policy. Anything that weakens protection asks first.
 - **41 single switches** for visual effects, AI in Edge and Office, app permissions and accessibility shortcuts. The bundled tweaks stay.
@@ -98,12 +98,16 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 - **Instant Mode works without restarts.** Changes are passed to the running Windows, Explorer restarts by itself where needed, and tweaks that need a restart or sign-out are labelled and skipped (Normal Mode still changes them).
 - **Profiles** carry the Windows settings; importing asks again for each risky one.
 - **Fixed:** the WPBT tweak wrote a misspelled value, and the windowed-games tweak dropped the VRR and Auto HDR choices. Undo is refused when something else changed the same value later.
+- **Fan speeds**: graphics card fans from the driver, chassis fans through HWiNFO, LibreHardwareMonitor or the ASUS, HP and Dell interfaces. Never estimated.
+- **Tray**: optionally keeps running next to the clock, where only the automatic fan mode works.
+- **Fan modes apply at once**, and **Automatic** follows the load of processor and graphics card within a few seconds; it cools when a trustworthy CPU sensor is hot.
+- **More than 40 bugs fixed** in undo, sensors, security and repair tools; see the [changelog](CHANGELOG.md).
+
+**Download check (v1.8.0):** `winblast0.exe` (80,109,472 bytes) — SHA-256 `149C22B9F0A5AD8BCDEE24B46B3F238C579D2F704CEB24A76A56666615B95C71`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 0 / 68 engines flag it](https://www.virustotal.com/gui/file/149c22b9f0a5ad8bcdee24b46b3f238c579d2f704ceb24a76a56666615b95c71) (5 engines do not scan this file type; scanned 2026-12-01).
 
 ## 🆕 What's new in 1.7.2
 
-- **Cooling & fan modes** (Sensors → Temperatures): Silent, Cool, Balanced, Performance and Maximum, plus **Automatic**, which follows the load of processor and graphics card within a few seconds and cools when a trustworthy CPU sensor is hot. Without a signed kernel driver no app can set fan RPM directly, so the modes lower the heat the CPU and GPU make — turbo, max CPU state, Windows power mode, EPP, core parking, NVIDIA power limit, ASUS / Lenovo Legion fan modes — biggest effect first. Silent and Cool also switch off heat-adding tweaks. Everything is recorded and undoable.
-- **Fan speeds**: graphics card fans from the driver, chassis fans through HWiNFO, LibreHardwareMonitor or the ASUS, HP and Dell interfaces. Never estimated.
-- **Tray**: optionally keeps running next to the clock, where only the automatic fan mode works.
+- **Cooling & fan modes** (Sensors → Temperatures): Silent, Cool, Balanced, Performance and Maximum, plus **Automatic**, which switches by CPU temperature (when a trustworthy sensor exists) or load. Without a signed kernel driver no app can set fan RPM directly, so the modes lower the heat the CPU and GPU make — turbo, max CPU state, Windows power mode, EPP, core parking, NVIDIA power limit, ASUS / Lenovo Legion fan modes — biggest effect first. Silent and Cool also switch off heat-adding tweaks. Everything is recorded and undoable.
 - **Plain-language hover explanations** for every tweak and system action, in all 8 languages, with **heat / fan / speed dots** showing the estimated effect.
 - **Fixed: reverting "Unpark All Cores" did nothing.** Undo now restores the exact earlier values in the power plan they came from, "Restore Stock Parking" restores Windows' own defaults, and the Cool / Silent modes let idle cores rest.
 
@@ -168,7 +172,7 @@ WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update stag
 git clone https://github.com/Konstrukturmx/WinBlast-Optimizer.git
 cd WinBlast-Optimizer
 cargo build --release          # target\release\winblast0.exe
-cargo test --workspace --all-targets   # 348 tests, none of them change your system
+cargo test --workspace --all-targets   # 502 tests, none of them change your system
 ```
 
 - Tests run against `SandboxEnv`, an in-memory Windows model. Tests that change a real system are behind `--features vm-tests` and run only in a disposable VM.

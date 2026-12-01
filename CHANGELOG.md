@@ -4,7 +4,7 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
-## [v1.8.0] - not released yet
+## [v1.8.0] - 2026-12-01
 
 ### Added
 - New page "Windows settings" (Optimization): dropdowns and number fields for Windows Update and power values, separate plugged-in and battery values, search, filters, recommended and default values, what is written, undo per setting, and a confirmation for expert and security settings, in 8 languages. It starts with 12 Windows Update settings (update policy with pauses, restarts, notifications, drivers, Delivery Optimization, Store) and 47 power settings (sleep, buttons and lid, processor, core parking, USB, PCI Express, battery, Energy Saver), shown only where the PC has them; more follow.
@@ -49,6 +49,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The DNS page could stay empty; changes could be missing from the undo list; a failed batch left old states; update and "restart as administrator" could leave no window; programs that leave a child process behind could block WinBlast0.
 - `disable_wpbt_execution` wrote the misspelled value `DisableWpbExecution`, so it had no effect. It now writes `DisableWpbtExecution`, the name Windows (smss.exe) reads. PCs where it was applied show it as not applied until it is applied again.
 - `enable_windowed_game_optimizations` replaced the DirectX text setting `DirectXUserGlobalSettings` with a number, which dropped the user's VRR and Auto HDR choices. It now changes only `SwapEffectUpgradeEnable` inside that text; applying it again repairs a value broken by an older version.
+
+### Release
+- `winblast0.exe` (80,109,472 bytes) SHA-256 `149C22B9F0A5AD8BCDEE24B46B3F238C579D2F704CEB24A76A56666615B95C71`, Authenticode-signed (CN=Konstrukturmx, `070A70E0…404D`, DigiCert timestamp).
+- VirusTotal: [0 / 68](https://www.virustotal.com/gui/file/149c22b9f0a5ad8bcdee24b46b3f238c579d2f704ceb24a76a56666615b95c71) (5 engines: type unsupported).
+- 502 tests passed, 34 VM-only or real-system tests not run on the host; clippy clean. Windows 10 Hyper-V VM: all test programs passed except the desktop values of Instant Mode, which need someone signed in inside the VM window and were not run.
+- Not verified on real hardware: setting NVIDIA fans and power limit through the driver, the chassis fan sources, laptops, and Windows 11 in a VM.
+- Known: one of ten launches of the signed exe ended by itself within 45 s without a crash record; it did not happen again and its cause is unknown.
 
 ## [v1.7.2] - 2026-11-30
 
