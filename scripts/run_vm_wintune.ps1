@@ -57,6 +57,23 @@ try {
             "===== $name exit code $LASTEXITCODE"
         }
     } | Tee-Object -FilePath $log
+    # Pointer, menu and animation values belong to the desktop, which a remote session does not
+    # have: this test runs again as a task of the user who is signed in inside the VM window.
+    Write-Host 'Running the desktop test...'
+    Invoke-Command -Session $session {
+        '===== desktop'
+        $who = (Get-CimInstance Win32_ComputerSystem).UserName
+        if (-not $who) { 'Nobody is signed in inside the VM window: desktop test NOT run.'; return }
+        '@echo off', 'set WINBLAST_VM_AGGRESSIVE=1', 'cd /d C:\wbtune',
+            'vm_wintune.exe vm_instant --include-ignored --nocapture > desktop.log 2>&1',
+            'echo exit code %ERRORLEVEL%>> desktop.log', 'echo done> desktop.done' | Set-Content C:\wbtune\desktop.cmd -Encoding ascii
+        $a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c C:\wbtune\desktop.cmd'
+        $p = New-ScheduledTaskPrincipal -UserId $who -LogonType Interactive -RunLevel Highest
+        Register-ScheduledTask -TaskName WbDesktopTest -Action $a -Principal $p -Force | Out-Null
+        Start-ScheduledTask -TaskName WbDesktopTest
+        for ($i = 0; $i -lt 120 -and -not (Test-Path C:\wbtune\desktop.done); $i++) { Start-Sleep 2 }
+        if (Test-Path C:\wbtune\desktop.log) { Get-Content C:\wbtune\desktop.log } else { 'Desktop test did not start.' }
+    } | Tee-Object -FilePath $log -Append
 }
 finally {
     if ($session) { Remove-PSSession $session }

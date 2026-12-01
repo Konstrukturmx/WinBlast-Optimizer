@@ -542,6 +542,8 @@ fn vm_instant_tweaks_reach_the_running_system() {
     if !guard() {
         return;
     }
+    // Names the live step that failed and why.
+    let _ = tracing_subscriber::fmt().with_test_writer().try_init();
     let b = RealBackend;
     let mut problems = Vec::new();
     for t in winblast0::core::risk::load_embedded_rules() {

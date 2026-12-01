@@ -1442,7 +1442,7 @@ impl AppState {
                     waker_monitor();
                     let mut wait = interval_holder.load(Ordering::Relaxed).max(250);
                     if auto {
-                        wait = wait.min(1000);
+                        wait = wait.min(500);
                     }
                     if kicked.recv_timeout(std::time::Duration::from_millis(wait))
                         == Err(RecvTimeoutError::Disconnected)

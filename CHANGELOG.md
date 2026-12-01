@@ -23,7 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - Fan modes apply at once: values that are already right are not written again, the NVIDIA limit is set through the driver instead of a separate program, and a click during a change is applied right after it. Silent and Cool leave tweaks that would need a restart as they are and label them.
-- Automatic fan mode follows the busier of processor and graphics card: up within about a second, down after ten calm seconds, one step cooler at once when the CPU is hot.
+- Automatic fan mode follows the busier of processor and graphics card: up within a few seconds (3 s measured in a VM), down after ten calm seconds, one step cooler at once when the CPU is hot.
 - Temperatures, loads and fan speeds are read inside WinBlast0; no PowerShell or nvidia-smi process is started for them any more.
 - The goal planner's A* search finds the cheapest plan (checked against trying every combination), Raven no longer lets a tweak that lost a conflict remove others, and Dijkstra breaks only the cycle, not what depends on it.
 - Instant Mode makes changes take effect without a restart: it passes pointer, menu, animation, accessibility-key and timeout values to the running Windows, sets the running IPv4 values, stops services, and restarts Explorer once where that is needed (not while it copies files; open folder windows close). 73 tweaks that need a restart and 5 that need a sign-out carry a label, and Instant Mode skips them, also in batches, presets and Auto-Tune. Normal Mode still changes them. If a disabled service refuses to stop, the tweak says that it needs a restart.
@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A registry write that Windows refuses no longer leaves an undo entry behind.
 
 ### Fixed
+- Instant Mode: undoing the app-closing timeout set the running value to 20 s; Windows uses 5 s.
 - Security: the folder with the undo history is restricted to administrators, and files in it from other accounts are set aside; staged updates are held until they are copied; OneDrive's uninstaller runs only when Microsoft signed it; Chocolatey only when administrators own it.
 - "Revert to defaults" applied the other selected tweaks. Clearing the changelog deleted the originals of active changes; it now keeps them.
 - Undo: one row that cannot be restored no longer blocks the rest; removed tasks and services count as restored; rows of the same setting can only be undone newest first; HAGS, MPO, GPU MSI, hibernation, USB hubs and hidden power settings get their exact originals back; an unreadable hosts file is an error; an app removal is never shown as undone; settings of the signed-in user are not changed through another account.

@@ -659,7 +659,7 @@ pub fn decide(current: ThermalMode, input: AutoInput, ceiling: ThermalMode) -> T
     target
 }
 
-/// Decides when to switch. More load is followed within about a second, less load only after it
+/// Decides when to switch. More load is followed at the second reading, less load only after it
 /// stayed low for a while (so a short pause does not make the fans go up and down), and a hot CPU
 /// at once.
 #[derive(Debug, Clone, Default)]
@@ -675,7 +675,7 @@ pub struct AutoGovernor {
 
 impl AutoGovernor {
     /// Seconds a busier mode must be wanted.
-    pub const UP_S: f32 = 1.0;
+    pub const UP_S: f32 = 0.5;
     /// Seconds a calmer mode must be wanted.
     pub const DOWN_S: f32 = 10.0;
     /// Seconds between two switches because of heat.
@@ -1018,8 +1018,8 @@ mod tests {
         // Up again on the second busy reading, no matter how recent the last switch was.
         assert_eq!(g.evaluate(Silent, busy, Max, 0.0, 1.0), None);
         assert_eq!(g.evaluate(Silent, busy, Max, 0.0, 1.0), Some(Performance));
-        // Samples a quarter second apart still need a full second.
-        for _ in 0..4 {
+        // Samples a quarter second apart still need half a second.
+        for _ in 0..2 {
             assert_eq!(g.evaluate(Silent, busy, Max, 0.0, 0.25), None);
         }
         assert_eq!(g.evaluate(Silent, busy, Max, 0.0, 0.25), Some(Performance));

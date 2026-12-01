@@ -357,7 +357,7 @@ pub fn live_steps(tweak: &TweakDefinition, b: &dyn SystemBackend) -> Vec<LiveSte
             }
             (r"control panel\mouse", "MouseHoverTime") => LiveStep::MouseHoverTime(v(400)),
             (r"control panel\desktop", "MenuShowDelay") => LiveStep::MenuShowDelay(v(400)),
-            (r"control panel\desktop", "WaitToKillAppTimeout") => LiveStep::WaitToKillTimeout(v(20_000)),
+            (r"control panel\desktop", "WaitToKillAppTimeout") => LiveStep::WaitToKillTimeout(v(5_000)),
             (r"control panel\desktop", "HungAppTimeout") => LiveStep::HungAppTimeout(v(5_000)),
             (r"control panel\desktop\windowmetrics", "MinAnimate") => {
                 LiveStep::MinimizeAnimation(v(1) != 0)
