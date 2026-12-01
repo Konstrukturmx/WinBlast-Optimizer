@@ -67,6 +67,9 @@ fn key_dump(key: &str) -> String {
 }
 
 fn op_key(op: &SettingOp) -> Option<String> {
+    if let SettingOp::Service { service, .. } = op {
+        return Some(format!(r"HKLM\SYSTEM\CurrentControlSet\Services\{service}"));
+    }
     op.registry().map(|(h, p, _)| format!("{h}\\{p}"))
 }
 
@@ -75,7 +78,9 @@ fn touched(def: &SettingDefinition) -> BTreeMap<String, String> {
     let mut keys = BTreeMap::new();
     for op in def.options.iter().flat_map(|o| &o.ops) {
         let Some(mut k) = op_key(op) else { continue };
-        for _ in 0..3 {
+        // The list of all services is not ours to compare.
+        let depth = if matches!(op, SettingOp::Service { .. }) { 1 } else { 3 };
+        for _ in 0..depth {
             keys.insert(k.clone(), key_dump(&k));
             match k.rsplit_once('\\') {
                 Some((parent, _)) if parent.contains('\\') => k = parent.to_string(),
@@ -84,6 +89,13 @@ fn touched(def: &SettingDefinition) -> BTreeMap<String, String> {
         }
     }
     keys
+}
+
+/// Start type the service manager reports (2 automatic, 3 manual, 4 disabled); `None` = no service.
+fn sc_start(service: &str) -> Option<u32> {
+    let text = run("sc", &["qc", service]);
+    let line = text.lines().find(|l| l.contains("START_TYPE"))?;
+    line.split(':').nth(1)?.split_whitespace().next()?.parse().ok()
 }
 
 /// What reg.exe says about one value: `Some(text after the type)` or `None` when absent.
@@ -136,6 +148,18 @@ fn vm_every_choice_option_is_written_read_back_and_undone() {
             tested += 1;
             if let Err(e) = apply_setting(def, &SettingValue::Option(o.id.clone()), &l, &b) {
                 problems.push(format!("{}/{}: apply: {e}", def.id, o.id));
+                for s in def.services() {
+                    println!("{s} now: {:?} / {}", sc_start(s), key_dump(&format!(r"HKLM\SYSTEM\CurrentControlSet\Services\{s}")));
+                    for op in &o.ops {
+                        if let SettingOp::Service { service, start, .. } = op {
+                            if service == s {
+                                let mode = ["", "", "auto", "demand", "disabled"][*start as usize];
+                                println!("  sc config: {}", run("sc", &["config", s, "start=", mode]).trim());
+                                println!("  after: {:?} / {:?}", sc_start(s), b.get_service_start_type(s));
+                            }
+                        }
+                    }
+                }
                 continue;
             }
             let state = scan_setting(def, &b).state;
@@ -145,6 +169,9 @@ fn vm_every_choice_option_is_written_read_back_and_undone() {
             for op in def.effective_ops(o) {
                 let seen = reg_query(&op);
                 let ok = match (&op, &seen) {
+                    (SettingOp::Service { service, start, .. }, _) => {
+                        sc_start(service).is_none_or(|s| s == *start)
+                    }
                     (SettingOp::Dword { value, .. }, Some(v)) => {
                         v.eq_ignore_ascii_case(&format!("0x{value:x}"))
                     }

@@ -357,7 +357,8 @@ Partials:
 - [x] P-GP1: `src/tools/dns_config.rs`, `src/executor/dns_engine.rs`, panel on the network page. IPv4 and IPv6 servers, encryption (leave, off, Windows' address, own address), fallback. `DnsConfig` ledger row per adapter with servers and the encryption settings of the servers touched; read back; failed lookup is reported and Undo offered. The existing preset and reset buttons go through it too, so they can be undone now.
 - [x] Encryption uses `*-DnsClientDohServerAddress` (per server, Windows 11). The per-adapter choice of Windows Settings (`DohInterfaceSettings`) is undocumented, so it is not written; where it exists the page says it wins.
 - [x] GP-9: `protection` operation (drive C). State from the protected-volume list under `SPP\Clients`; without admin rights it is unknown and the row is hidden. Turning it off asks first; undo cannot bring restore points back, and says so.
-- [ ] **Not verified:** Parts A and B on a VM (the DNS test is written); encrypted DNS on Windows 11; undo of a server entry that had no template; effects in Windows
+- [x] VM (2026-12-01, Windows 10 21H2 Enterprise Eval): 200 options of all pages written, read back by reg.exe and sc.exe, undone byte-exact, including 20 services and System Protection. DNS servers (own, preset, automatic) judged by Get-DnsClientServerAddress, names still resolved, undone exactly. Found: Windows 10 itself puts TabletInputService back to manual, so GP-37 is offered on Windows 11 only.
+- [ ] **Not verified:** encrypted DNS on Windows 11; undo of a server entry that had no template; effects in Windows
 
 ## 11. Phase 8: individual switches for bundled tweaks (M)
 

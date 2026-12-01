@@ -1500,6 +1500,7 @@ group = "services"
 kind = "choice"
 recommended = "automatic"
 restart = "reboot"
+requires = { builds = [{ min = 22000 }] }
 impact = { heat = 0, fan = 0, speed = 0 }
 
 [[settings.options]]
