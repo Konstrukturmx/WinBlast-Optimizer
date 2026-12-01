@@ -932,6 +932,97 @@ fn consent_mirrors_follow_their_tweaks_only_where_windows_has_them() {
     }
 }
 
+// ── Notifications and sound ─────────────────────────────────────────────────
+
+#[test]
+fn every_planned_notification_and_sound_setting_is_in_the_catalog() {
+    use winblast0::core::wintune_catalog::Page;
+    let ids = |p: Page| -> Vec<&str> {
+        catalog().iter().filter(|d| d.page == p).map(|d| d.id.as_str()).collect()
+    };
+    // NT-1..NT-13; SN-1..SN-5 (SN-2 and SN-3 are one setting) and the four-way ducking choice.
+    assert_eq!(
+        ids(Page::Notify),
+        [
+            "notify_all", "notify_sound", "notify_lock_screen", "notify_lock_calls", "notify_bell",
+            "notify_duration", "notify_usb", "notify_capability", "notify_startup",
+            "notify_maintenance", "notify_clock", "notify_location", "notify_defender",
+        ]
+    );
+    assert_eq!(
+        ids(Page::Sound),
+        [
+            "sound_ducking", "sound_voice_activation", "sound_narrator_duck",
+            "sound_access_activation", "sound_access_warning",
+        ]
+    );
+}
+
+#[test]
+fn hiding_security_notifications_asks_first_and_taste_has_no_recommendation() {
+    use winblast0::core::wintune_catalog::{Page, SettingRisk};
+    let d = privacy("notify_defender");
+    assert_eq!(d.risk_of(&opt("none")), SettingRisk::Security);
+    assert_eq!(d.risk_of(&opt("critical")), SettingRisk::Normal);
+    let recommended: Vec<_> = catalog()
+        .iter()
+        .filter(|d| matches!(d.page, Page::Notify | Page::Sound))
+        .filter_map(|d| Some((d.id.as_str(), d.recommended.as_deref()?)))
+        .collect();
+    assert_eq!(
+        recommended,
+        [
+            ("notify_maintenance", "on"),
+            ("notify_location", "on"),
+            ("notify_defender", "all"),
+            ("sound_voice_activation", "off"),
+        ]
+    );
+}
+
+#[test]
+fn notification_policies_lock_their_settings_only_when_they_forbid() {
+    let key = r"SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\PushNotifications";
+    for (value, id) in [
+        ("NoToastApplicationNotification", "notify_all"),
+        ("NoToastApplicationNotificationOnLockScreen", "notify_lock_screen"),
+        ("NoToastApplicationNotificationOnLockScreen", "notify_lock_calls"),
+    ] {
+        let s = SandboxEnv::new();
+        s.reg_set_dword("HKCU", key, value, 0).unwrap();
+        assert_eq!(scan_setting(privacy(id), &s).blocked, None, "{id}");
+        s.reg_set_dword("HKCU", key, value, 1).unwrap();
+        assert!(scan_setting(privacy(id), &s).blocked.is_some(), "{id}");
+    }
+}
+
+#[test]
+fn ducking_choice_and_tweak_share_the_value() {
+    let id = "disable_startup_sound_and_audio_ducking";
+    let tweaks = winblast0::core::risk::load_embedded_rules();
+    let t = tweaks.iter().find(|t| t.id == id).unwrap();
+    let over = r"Software\Microsoft\Windows\CurrentVersion\EditionOverrides";
+    let (s, l) = (SandboxEnv::new(), ledger());
+    let state = |s: &SandboxEnv| scan_single_tweak_with(s, t, 26100, "Pro").current_state;
+    let d = privacy("sound_ducking");
+    assert_eq!(scan_setting(d, &s).state, SettingState::Option("less_80".into()));
+    apply_tweak_with(t, &l, &s).unwrap();
+    assert_eq!(scan_setting(d, &s).state, SettingState::Option("nothing".into()));
+    assert!(!s.reg_key_exists("HKLM", over), "the edition key is not created");
+    // Where Windows has it, the startup sound value there belongs to the tweak too.
+    s.reg_set_dword("HKLM", over, "UserSetting_DisableStartupSound", 0).unwrap();
+    assert_eq!(state(&s), TweakState::PartiallyOptimized);
+    apply_tweak_with(t, &l, &s).unwrap();
+    assert_eq!(state(&s), TweakState::AlreadyOptimized);
+    apply_setting(d, &opt("less_50"), &l, &s).unwrap();
+    assert_eq!(state(&s), TweakState::PartiallyOptimized);
+    assert!(undo_tweak_with(id, &l, &s).is_err(), "the newer choice is protected");
+    undo_setting(d, &l, &s).unwrap();
+    undo_tweak_with(id, &l, &s).unwrap();
+    assert_eq!(s.reg_get_dword("HKLM", over, "UserSetting_DisableStartupSound"), Some(0));
+    assert_eq!(scan_setting(d, &s).state, SettingState::Option("less_80".into()));
+}
+
 // ── Failures ────────────────────────────────────────────────────────────────
 
 #[test]

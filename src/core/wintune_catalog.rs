@@ -720,6 +720,8 @@ pub const EMBEDDED: &[&str] = &[
     include_str!("../../assets/wintune/update.toml"),
     include_str!("../../assets/wintune/power.toml"),
     include_str!("../../assets/wintune/privacy.toml"),
+    include_str!("../../assets/wintune/notify.toml"),
+    include_str!("../../assets/wintune/sound.toml"),
 ];
 
 /// The compiled-in settings catalog. An invalid catalog is empty (and fails the tests).

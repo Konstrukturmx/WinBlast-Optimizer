@@ -536,6 +536,15 @@ default_value = 0
 
 [[tweaks.actions]]
 type = "RegistryDword"
+hive = "HKLM"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\EditionOverrides"
+name = "UserSetting_DisableStartupSound"
+optimized_value = 1
+default_value = 0
+only_if_key_exists = true
+
+[[tweaks.actions]]
+type = "RegistryDword"
 hive = "HKCU"
 path = "Software\\Microsoft\\Multimedia\\Audio"
 name = "UserDuckingPreference"

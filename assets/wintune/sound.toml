@@ -1,0 +1,181 @@
+# Windows settings catalog (wintune): sound.
+# Each value name was found in the Windows component that reads it, see
+# docs/winhance-parity-plan.md.
+
+[[settings]]
+id = "sound_ducking"
+title = "Other sounds during calls"
+text = "What Windows does with the volume of other programs while you are in a call."
+page = "sound"
+group = "sound_system"
+kind = "choice"
+default = "less_80"
+member_of = "disable_startup_sound_and_audio_ducking"
+unattend_safe = true
+
+[[settings.options]]
+id = "mute"
+title = "Mute"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Multimedia\Audio'
+name = "UserDuckingPreference"
+value = 0
+
+[[settings.options]]
+id = "less_80"
+title = "80% quieter"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Multimedia\Audio'
+name = "UserDuckingPreference"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "less_50"
+title = "50% quieter"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Multimedia\Audio'
+name = "UserDuckingPreference"
+value = 2
+
+[[settings.options]]
+id = "nothing"
+title = "Do nothing"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Multimedia\Audio'
+name = "UserDuckingPreference"
+value = 3
+
+[[settings]]
+id = "sound_voice_activation"
+title = "Voice activation of apps"
+text = "Lets apps listen for their keyword with the microphone, even when they are not open."
+page = "sound"
+group = "sound_system"
+kind = "choice"
+recommended = "off"
+unattend_safe = true
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy', name = "LetAppsActivateWithVoice", value = 1 }, { key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy', name = "LetAppsActivateWithVoice", value = 2 }]
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps'
+name = "AgentActivationEnabled"
+value = 1
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps'
+name = "AgentActivationLastUsed"
+value = 1
+flags = { write_only = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps'
+name = "AgentActivationEnabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps'
+name = "AgentActivationLastUsed"
+value = 0
+flags = { write_only = true }
+
+[[settings]]
+id = "sound_narrator_duck"
+title = "Narrator lowers other sounds"
+text = "Other programs become quieter while Narrator speaks."
+page = "sound"
+group = "sound_access"
+kind = "choice"
+default = "on"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "DuckAudio"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "DuckAudio"
+value = 0
+
+[[settings]]
+id = "sound_access_activation"
+title = "Sound when an accessibility feature is turned on"
+text = "Plays a sound when a feature such as Sticky Keys is turned on or off by keyboard."
+page = "sound"
+group = "sound_access"
+kind = "choice"
+default = "on"
+restart = "signout"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "Sound on Activation"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "Sound on Activation"
+value = 0
+
+[[settings]]
+id = "sound_access_warning"
+title = "Warning when an accessibility feature is about to turn on"
+text = "Asks first when a keyboard shortcut would turn on a feature such as Sticky Keys."
+page = "sound"
+group = "sound_access"
+kind = "choice"
+default = "on"
+restart = "signout"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "Warning Sounds"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "Warning Sounds"
+value = 0

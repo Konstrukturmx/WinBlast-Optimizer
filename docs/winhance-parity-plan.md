@@ -272,6 +272,16 @@ NS = `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings`, PN
 
 Winhance gates NT-6 and NT-7 to build 26300+; MessageDuration is older, so test NT-6 on lower builds. Extend the ducking tweak with a 4-way setting (0 mute, 1 -80 %, 2 -50 %, 3 nothing).
 
+**As built (2026-12-01):**
+- [x] NT-1..NT-13 in `assets/wintune/notify.toml`, SN-1..SN-5 plus the ducking choice in `assets/wintune/sound.toml` (SN-2 and SN-3 are one setting). P-SN1 added to the tweak, only where the key exists.
+- [x] NT-11 differs from the plan: timedate.cpl, the only component naming DstNotification, contains `Control Panel\TimeDate`, not `Control Panel\Desktop` (Winhance's key).
+- [x] SN-2, SN-3 differ from the plan: no component contains `SpeechOneCore\Settings` (Winhance's key). agentactivationruntimewindows.dll and SettingsHandlers_SpeechPrivacy.dll contain `Speech_OneCore\Settings\VoiceActivation` and `UserPreferenceForAllApps`, so the values go to `HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps`. Absent is "not set"; LastUsed is written but does not decide the state.
+- [x] NT-13 uses only the documented HKLM policy, with three choices (all, critical only, none). Hiding all asks first. Windows' own toggle under `Windows Defender Security Center` is left to Windows.
+- [x] NT-6 and NT-7 have no build gate: the values are read by components of older builds too (MessageDuration is documented since Windows 8).
+- [x] Recommendations only where it is not taste: security and maintenance on, location requests on, Windows Security all, voice activation off.
+- [x] The scan on the dev PC matches the registry values read beforehand.
+- [ ] **Not verified:** writes on a VM; the effect in Windows; whether sign-out is really needed where the row says so.
+
 ## 10. Phase 7: Gaming & Performance (L)
 
 SP = `HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy`.

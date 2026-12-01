@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796118270.1912684,
-    "seen": 1796118765.870677,
-    "ast_hash": "f7243bd1e309f2dccac69e75ded6ed53",
+    "mtime": 1796124210.7015207,
+    "seen": 1796124327.1791813,
+    "ast_hash": "4e2a39d606031e400386537386c2c02c",
     "semantic_hash": ""
   },
   "DEVELOPMENT.md": {
@@ -822,9 +822,9 @@
     "semantic_hash": ""
   },
   "tests/ui_render_preview.rs": {
-    "mtime": 1796078138.2841349,
-    "seen": 1796079030.4106293,
-    "ast_hash": "581a055c2c66beb146461dad5a4e2872",
+    "mtime": 1796123639.5144377,
+    "seen": 1796124327.1791594,
+    "ast_hash": "99f5f211a82dd674d53cd307d7f5eff1",
     "semantic_hash": ""
   },
   "ui/fonts/LICENSE-Inter.txt": {
@@ -1248,15 +1248,15 @@
     "semantic_hash": ""
   },
   "docs/winhance-parity-plan.md": {
-    "mtime": 1796122668.2214494,
-    "seen": 1796122709.9180188,
-    "ast_hash": "7d886651a6e837dd6177ab509c283bb9",
+    "mtime": 1796124210.7000098,
+    "seen": 1796124327.1791968,
+    "ast_hash": "8ee50bb1235fa4b6b25225aeb7e69058",
     "semantic_hash": ""
   },
   "src/core/wintune_catalog.rs": {
-    "mtime": 1796116018.186263,
-    "seen": 1796117926.667079,
-    "ast_hash": "b6d7037e7eabc076d5112ef2d5b58fe4",
+    "mtime": 1796123436.6408496,
+    "seen": 1796124327.1789906,
+    "ast_hash": "9b64896de2ab71bebc627d3c28f160fa",
     "semantic_hash": ""
   },
   "src/executor/wintune_engine.rs": {
@@ -1272,15 +1272,15 @@
     "semantic_hash": ""
   },
   "tests/wintune_sandbox_e2e.rs": {
-    "mtime": 1796118270.205329,
-    "seen": 1796118765.8706572,
-    "ast_hash": "7d8e79d1bb791045275eabc0864bd6f2",
+    "mtime": 1796123436.6433625,
+    "seen": 1796124327.1791656,
+    "ast_hash": "4e0ab900e4b4cde36acbc085a041af03",
     "semantic_hash": ""
   },
   "assets/wintune/i18n.json": {
-    "mtime": 1796117016.48252,
-    "seen": 1796117926.6669898,
-    "ast_hash": "ce72580d0cae90fed514b3afd52c59c0",
+    "mtime": 1796123436.6403472,
+    "seen": 1796124327.1788902,
+    "ast_hash": "8f7bbdf833177758da3a7a6d1405d357",
     "semantic_hash": ""
   },
   "src/app_wintune.rs": {

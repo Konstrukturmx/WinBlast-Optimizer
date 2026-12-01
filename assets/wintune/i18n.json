@@ -20,7 +20,11 @@
   "scripts": ["Scripts", "Betikler", "Skripte", "Scripts", "Scripts", "Сценарии", "脚本", "スクリプト"],
   "suggestions": ["Ads and suggestions", "Reklamlar ve öneriler", "Werbung und Vorschläge", "Publicités et suggestions", "Anuncios y sugerencias", "Реклама и предложения", "广告与建议", "広告とおすすめ"],
   "apps_access": ["Apps and accessibility", "Uygulamalar ve erişilebilirlik", "Apps und Bedienungshilfen", "Applications et accessibilité", "Aplicaciones y accesibilidad", "Приложения и специальные возможности", "应用与辅助功能", "アプリとアクセシビリティ"],
-  "maintenance": ["Maintenance", "Bakım", "Wartung", "Maintenance", "Mantenimiento", "Обслуживание", "维护", "メンテナンス"]
+  "maintenance": ["Maintenance", "Bakım", "Wartung", "Maintenance", "Mantenimiento", "Обслуживание", "维护", "メンテナンス"],
+  "notif_show": ["What is shown", "Neler gösterilir", "Was angezeigt wird", "Ce qui est affiché", "Qué se muestra", "Что показывать", "显示内容", "表示するもの"],
+  "notif_source": ["Windows notifications", "Windows bildirimleri", "Windows-Benachrichtigungen", "Notifications de Windows", "Notificaciones de Windows", "Уведомления Windows", "Windows 通知", "Windows の通知"],
+  "sound_system": ["System sounds", "Sistem sesleri", "Systemklänge", "Sons du système", "Sonidos del sistema", "Системные звуки", "系统声音", "システムの音"],
+  "sound_access": ["Accessibility sounds", "Erişilebilirlik sesleri", "Klänge der Bedienungshilfen", "Sons d'accessibilité", "Sonidos de accesibilidad", "Звуки специальных возможностей", "辅助功能声音", "アクセシビリティの音"]
  },
  "options": {
   "on": ["On", "Açık", "Ein", "Activé", "Activado", "Вкл.", "开", "オン"],
@@ -431,6 +435,100 @@
    "option_warnings": {
     "off": ["Virus scans, disk trim and other upkeep may run less often or not at all.", "Virüs taramaları, disk kırpma (TRIM) ve diğer bakımlar daha seyrek çalışabilir veya hiç çalışmayabilir.", "Virenscans, SSD-Trim und andere Pflege laufen eventuell seltener oder gar nicht.", "Les analyses antivirus, le TRIM du disque et d'autres tâches peuvent être moins fréquents ou s'arrêter.", "Los análisis de virus, el TRIM del disco y otras tareas pueden hacerse menos o nunca.", "Проверки на вирусы, TRIM дисков и другое обслуживание могут выполняться реже или совсем не выполняться.", "病毒扫描、磁盘 TRIM 和其他维护可能会减少或完全不运行。", "ウイルス スキャン、ディスクの TRIM などの手入れの回数が減るか、行われなくなることがあります。"]
    }
+  },
+  "notify_all": {
+   "title": ["All notifications", "Tüm bildirimler", "Alle Benachrichtigungen", "Toutes les notifications", "Todas las notificaciones", "Все уведомления", "所有通知", "すべての通知"],
+   "text": ["Whether apps and Windows may show notifications at all.", "Uygulamaların ve Windows'un bildirim gösterip gösteremeyeceği.", "Ob Apps und Windows überhaupt Benachrichtigungen zeigen dürfen.", "Si les applications et Windows peuvent afficher des notifications.", "Si las aplicaciones y Windows pueden mostrar notificaciones.", "Могут ли приложения и Windows вообще показывать уведомления.", "应用和 Windows 是否可以显示通知。", "アプリと Windows が通知を表示できるかどうかです。"]
+  },
+  "notify_sound": {
+   "title": ["Notification sounds", "Bildirim sesleri", "Benachrichtigungstöne", "Sons des notifications", "Sonidos de notificación", "Звуки уведомлений", "通知声音", "通知音"],
+   "text": ["Plays a sound when a notification appears.", "Bildirim geldiğinde ses çalar.", "Spielt einen Ton, wenn eine Benachrichtigung erscheint.", "Joue un son quand une notification apparaît.", "Reproduce un sonido al aparecer una notificación.", "Звук при появлении уведомления.", "出现通知时播放声音。", "通知が表示されたときに音を鳴らします。"]
+  },
+  "notify_lock_screen": {
+   "title": ["Notifications on the lock screen", "Kilit ekranında bildirimler", "Benachrichtigungen auf dem Sperrbildschirm", "Notifications sur l'écran de verrouillage", "Notificaciones en la pantalla de bloqueo", "Уведомления на экране блокировки", "锁屏上的通知", "ロック画面の通知"],
+   "text": ["Others can read notifications on the lock screen without signing in.", "Başkaları, oturum açmadan kilit ekranındaki bildirimleri okuyabilir.", "Andere können Benachrichtigungen auf dem Sperrbildschirm ohne Anmeldung lesen.", "D'autres peuvent lire les notifications de l'écran de verrouillage sans se connecter.", "Otras personas pueden leer las notificaciones de la pantalla de bloqueo sin iniciar sesión.", "Посторонние могут читать уведомления на экране блокировки без входа.", "他人无需登录即可在锁屏上看到通知。", "ほかの人がサインインせずにロック画面の通知を読めます。"]
+  },
+  "notify_lock_calls": {
+   "title": ["Reminders and calls on the lock screen", "Kilit ekranında hatırlatıcılar ve aramalar", "Erinnerungen und Anrufe auf dem Sperrbildschirm", "Rappels et appels sur l'écran de verrouillage", "Recordatorios y llamadas en la pantalla de bloqueo", "Напоминания и звонки на экране блокировки", "锁屏上的提醒和来电", "ロック画面のリマインダーと着信"],
+   "text": ["Shows reminders and incoming internet calls while the PC is locked.", "Bilgisayar kilitliyken hatırlatıcıları ve internet aramalarını gösterir.", "Zeigt Erinnerungen und eingehende Internetanrufe, während der PC gesperrt ist.", "Affiche les rappels et les appels Internet quand le PC est verrouillé.", "Muestra recordatorios y llamadas por Internet con el PC bloqueado.", "Показывает напоминания и интернет-звонки, когда ПК заблокирован.", "电脑锁定时显示提醒和网络来电。", "PC のロック中に、リマインダーとインターネット通話の着信を表示します。"]
+  },
+  "notify_bell": {
+   "title": ["Bell icon in the taskbar", "Görev çubuğundaki zil simgesi", "Glockensymbol in der Taskleiste", "Icône de cloche dans la barre des tâches", "Icono de campana en la barra de tareas", "Значок колокольчика на панели задач", "任务栏中的铃铛图标", "タスク バーのベル アイコン"],
+   "text": ["The bell beside the clock that opens the notification center.", "Saatin yanındaki, bildirim merkezini açan zil.", "Die Glocke neben der Uhr, die das Benachrichtigungscenter öffnet.", "La cloche à côté de l'horloge, qui ouvre le centre de notifications.", "La campana junto al reloj que abre el centro de notificaciones.", "Колокольчик рядом с часами, открывающий центр уведомлений.", "时钟旁打开通知中心的铃铛。", "時計の横にある、通知センターを開くベルです。"]
+  },
+  "notify_duration": {
+   "title": ["How long notifications stay", "Bildirimlerin ekranda kalma süresi", "Wie lange Benachrichtigungen bleiben", "Durée d'affichage des notifications", "Cuánto duran las notificaciones", "Сколько видны уведомления", "通知显示时间", "通知の表示時間"],
+   "text": ["Time before a notification disappears by itself.", "Bir bildirimin kendiliğinden kaybolmasına kadar geçen süre.", "Zeit, bis eine Benachrichtigung von selbst verschwindet.", "Temps avant qu'une notification disparaisse seule.", "Tiempo hasta que una notificación desaparece sola.", "Время, через которое уведомление исчезает само.", "通知自动消失前的时间。", "通知が自動で消えるまでの時間です。"],
+   "options": {
+    "s5": ["5 seconds", "5 saniye", "5 Sekunden", "5 secondes", "5 segundos", "5 секунд", "5 秒", "5 秒"],
+    "s7": ["7 seconds", "7 saniye", "7 Sekunden", "7 secondes", "7 segundos", "7 секунд", "7 秒", "7 秒"],
+    "s15": ["15 seconds", "15 saniye", "15 Sekunden", "15 secondes", "15 segundos", "15 секунд", "15 秒", "15 秒"],
+    "s30": ["30 seconds", "30 saniye", "30 Sekunden", "30 secondes", "30 segundos", "30 секунд", "30 秒", "30 秒"],
+    "s60": ["1 minute", "1 dakika", "1 Minute", "1 minute", "1 minuto", "1 минута", "1 分钟", "1 分"],
+    "s300": ["5 minutes", "5 dakika", "5 Minuten", "5 minutes", "5 minutos", "5 минут", "5 分钟", "5 分"]
+   }
+  },
+  "notify_usb": {
+   "title": ["USB problems", "USB sorunları", "USB-Probleme", "Problèmes USB", "Problemas de USB", "Проблемы с USB", "USB 问题", "USB の問題"],
+   "text": ["Tells you when a USB device does not work properly.", "Bir USB aygıtı düzgün çalışmadığında haber verir.", "Meldet, wenn ein USB-Gerät nicht richtig funktioniert.", "Signale quand un appareil USB ne fonctionne pas bien.", "Avisa cuando un dispositivo USB no funciona bien.", "Сообщает, когда USB-устройство работает неправильно.", "USB 设备工作不正常时通知你。", "USB デバイスが正しく動かないときに知らせます。"]
+  },
+  "notify_capability": {
+   "title": ["App access requests", "Uygulama erişim istekleri", "Zugriffsanfragen von Apps", "Demandes d'accès des applications", "Solicitudes de acceso de aplicaciones", "Запросы доступа от приложений", "应用访问请求", "アプリのアクセス要求"],
+   "text": ["Tells you when an app wants to use something protected, such as the camera.", "Bir uygulama kamera gibi korunan bir şeyi kullanmak istediğinde haber verir.", "Meldet, wenn eine App etwas Geschütztes nutzen will, zum Beispiel die Kamera.", "Signale quand une application veut utiliser un élément protégé, comme la caméra.", "Avisa cuando una aplicación quiere usar algo protegido, como la cámara.", "Сообщает, когда приложение хочет использовать защищённое, например камеру.", "应用想使用受保护的内容（例如相机）时通知你。", "アプリがカメラなど保護されたものを使おうとしたときに知らせます。"]
+  },
+  "notify_startup": {
+   "title": ["New startup apps", "Yeni başlangıç uygulamaları", "Neue Autostart-Apps", "Nouvelles applications au démarrage", "Nuevas aplicaciones de inicio", "Новые программы автозапуска", "新的启动应用", "新しいスタートアップ アプリ"],
+   "text": ["Tells you when an app adds itself to startup.", "Bir uygulama kendini başlangıca eklediğinde haber verir.", "Meldet, wenn sich eine App in den Autostart einträgt.", "Signale quand une application s'ajoute au démarrage.", "Avisa cuando una aplicación se añade al inicio.", "Сообщает, когда приложение добавляет себя в автозапуск.", "应用将自己加入启动项时通知你。", "アプリが自分をスタートアップに追加したときに知らせます。"]
+  },
+  "notify_maintenance": {
+   "title": ["Security and maintenance", "Güvenlik ve bakım", "Sicherheit und Wartung", "Sécurité et maintenance", "Seguridad y mantenimiento", "Безопасность и обслуживание", "安全和维护", "セキュリティとメンテナンス"],
+   "text": ["Warns about problems such as a switched-off firewall or a failing disk.", "Kapalı güvenlik duvarı veya arızalanan disk gibi sorunlar için uyarır.", "Warnt vor Problemen wie einer ausgeschalteten Firewall oder einer defekten Festplatte.", "Avertit de problèmes comme un pare-feu désactivé ou un disque défaillant.", "Avisa de problemas como un cortafuegos desactivado o un disco que falla.", "Предупреждает о проблемах: выключенный брандмауэр, неисправный диск и т. п.", "对防火墙关闭、磁盘故障等问题发出警告。", "ファイアウォールの無効化やディスクの故障などの問題を警告します。"]
+  },
+  "notify_clock": {
+   "title": ["Clock changes", "Saat değişiklikleri", "Zeitumstellung", "Changement d'heure", "Cambio de hora", "Перевод часов", "时钟更改", "時刻の変更"],
+   "text": ["Tells you before the clock changes for daylight saving time.", "Yaz saati için saat değişmeden önce haber verir.", "Meldet, bevor die Uhr für Sommer- oder Winterzeit umgestellt wird.", "Prévient avant le passage à l'heure d'été ou d'hiver.", "Avisa antes del cambio al horario de verano o de invierno.", "Сообщает перед переводом часов на летнее или зимнее время.", "夏令时调整前通知你。", "夏時間などで時刻が変わる前に知らせます。"]
+  },
+  "notify_location": {
+   "title": ["Location requests", "Konum istekleri", "Standortanfragen", "Demandes de localisation", "Solicitudes de ubicación", "Запросы местоположения", "位置请求", "位置情報の要求"],
+   "text": ["Asks you when an app wants to know where you are. Without the question you may not notice such requests.", "Bir uygulama konumunuzu öğrenmek istediğinde sorar. Sormazsa bu istekleri fark etmeyebilirsiniz.", "Fragt, wenn eine App deinen Standort wissen will. Ohne die Frage bemerkst du solche Anfragen eventuell nicht.", "Demande ton accord quand une application veut ta position. Sinon, ces demandes peuvent t'échapper.", "Pregunta cuando una aplicación quiere tu ubicación. Sin la pregunta, quizá no notes esas solicitudes.", "Спрашивает, когда приложение хочет узнать ваше местоположение. Без вопроса такие запросы можно не заметить.", "应用想获取你的位置时询问你。如果不询问，你可能不会注意到这些请求。", "アプリが現在地を知ろうとしたときに確認します。確認がないと、要求に気づかないことがあります。"]
+  },
+  "notify_defender": {
+   "title": ["Windows Security", "Windows Güvenliği", "Windows-Sicherheit", "Sécurité Windows", "Seguridad de Windows", "Безопасность Windows", "Windows 安全中心", "Windows セキュリティ"],
+   "text": ["What Windows Security tells you about threats and protection.", "Windows Güvenliği'nin tehditler ve koruma hakkında neler bildireceği.", "Was Windows-Sicherheit dir über Bedrohungen und Schutz meldet.", "Ce que Sécurité Windows signale sur les menaces et la protection.", "Qué te comunica Seguridad de Windows sobre amenazas y protección.", "Что «Безопасность Windows» сообщает об угрозах и защите.", "Windows 安全中心就威胁和保护通知的内容。", "脅威と保護について Windows セキュリティが知らせる内容です。"],
+   "options": {
+    "all": ["Show all", "Tümünü göster", "Alle anzeigen", "Tout afficher", "Mostrar todo", "Показывать все", "全部显示", "すべて表示"],
+    "critical": ["Only critical ones", "Yalnızca kritik olanlar", "Nur kritische", "Critiques seulement", "Solo las críticas", "Только критические", "仅关键通知", "重要なもののみ"],
+    "none": ["Hide all", "Tümünü gizle", "Alle ausblenden", "Tout masquer", "Ocultar todo", "Скрыть все", "全部隐藏", "すべて隠す"]
+   },
+   "option_warnings": {
+    "none": ["Windows no longer tells you when it finds a virus or when protection is off.", "Windows virüs bulduğunda veya koruma kapalıyken artık haber vermez.", "Windows meldet nicht mehr, wenn es einen Virus findet oder der Schutz aus ist.", "Windows ne signale plus un virus trouvé ni une protection désactivée.", "Windows ya no avisa si encuentra un virus o si la protección está desactivada.", "Windows больше не сообщит о найденном вирусе или выключенной защите.", "发现病毒或保护关闭时，Windows 不再通知你。", "ウイルスが見つかったときや保護がオフのときに、Windows が知らせなくなります。"]
+   }
+  },
+  "sound_ducking": {
+   "title": ["Other sounds during calls", "Aramalarda diğer sesler", "Andere Töne bei Anrufen", "Autres sons pendant les appels", "Otros sonidos durante las llamadas", "Другие звуки во время звонков", "通话时的其他声音", "通話中のほかの音"],
+   "text": ["What Windows does with the volume of other programs while you are in a call.", "Siz aramadayken Windows'un diğer programların sesine ne yapacağı.", "Was Windows während eines Anrufs mit der Lautstärke anderer Programme macht.", "Ce que Windows fait du volume des autres programmes pendant un appel.", "Qué hace Windows con el volumen de otros programas durante una llamada.", "Что Windows делает с громкостью других программ во время звонка.", "通话时 Windows 如何处理其他程序的音量。", "通話中に、ほかのプログラムの音量を Windows がどうするかです。"],
+   "options": {
+    "mute": ["Mute", "Sessize al", "Stummschalten", "Couper", "Silenciar", "Отключить", "静音", "ミュート"],
+    "less_80": ["80% quieter", "%80 kıs", "80 % leiser", "80 % moins fort", "80 % más bajo", "Тише на 80 %", "降低 80%", "80% 下げる"],
+    "less_50": ["50% quieter", "%50 kıs", "50 % leiser", "50 % moins fort", "50 % más bajo", "Тише на 50 %", "降低 50%", "50% 下げる"],
+    "nothing": ["Do nothing", "Hiçbir şey yapma", "Nichts tun", "Ne rien faire", "No hacer nada", "Ничего не делать", "不执行任何操作", "何もしない"]
+   }
+  },
+  "sound_voice_activation": {
+   "title": ["Voice activation of apps", "Uygulamaların sesle etkinleştirilmesi", "Sprachaktivierung von Apps", "Activation vocale des applications", "Activación por voz de aplicaciones", "Голосовая активация приложений", "应用的语音激活", "アプリの音声起動"],
+   "text": ["Lets apps listen for their keyword with the microphone, even when they are not open.", "Uygulamaların, açık olmasalar bile mikrofonla anahtar sözcüklerini dinlemesine izin verir.", "Lässt Apps mit dem Mikrofon auf ihr Schlüsselwort hören, auch wenn sie nicht geöffnet sind.", "Permet aux applications d'écouter leur mot-clé au micro, même fermées.", "Permite que las aplicaciones escuchen su palabra clave por el micrófono aunque no estén abiertas.", "Позволяет приложениям слушать микрофон в ожидании ключевого слова, даже если они не открыты.", "允许应用通过麦克风监听唤醒词，即使应用未打开。", "アプリが開いていなくても、マイクでキーワードを待ち受けられるようにします。"]
+  },
+  "sound_narrator_duck": {
+   "title": ["Narrator lowers other sounds", "Ekran Okuyucusu diğer sesleri kısar", "Sprachausgabe senkt andere Töne", "Le Narrateur baisse les autres sons", "El Narrador baja otros sonidos", "Экранный диктор приглушает другие звуки", "讲述人降低其他声音", "ナレーターがほかの音を下げる"],
+   "text": ["Other programs become quieter while Narrator speaks.", "Ekran Okuyucusu konuşurken diğer programların sesi kısılır.", "Andere Programme werden leiser, während die Sprachausgabe spricht.", "Les autres programmes sont moins forts quand le Narrateur parle.", "Los demás programas suenan más bajo mientras habla el Narrador.", "Другие программы звучат тише, пока говорит экранный диктор.", "讲述人说话时，其他程序的音量会降低。", "ナレーターが話している間、ほかのプログラムの音を小さくします。"]
+  },
+  "sound_access_activation": {
+   "title": ["Sound when an accessibility feature is turned on", "Erişilebilirlik özelliği açılınca ses", "Ton beim Einschalten einer Bedienungshilfe", "Son à l'activation d'une option d'accessibilité", "Sonido al activar una función de accesibilidad", "Звук при включении специальной возможности", "打开辅助功能时播放声音", "アクセシビリティ機能をオンにしたときの音"],
+   "text": ["Plays a sound when a feature such as Sticky Keys is turned on or off by keyboard.", "Yapışkan Tuşlar gibi bir özellik klavyeyle açılıp kapatıldığında ses çalar.", "Spielt einen Ton, wenn etwa die Einrastfunktion per Tastatur ein- oder ausgeschaltet wird.", "Joue un son quand une option comme les touches rémanentes est activée ou désactivée au clavier.", "Reproduce un sonido al activar o desactivar con el teclado funciones como las teclas especiales.", "Звук при включении или выключении с клавиатуры, например залипания клавиш.", "用键盘打开或关闭粘滞键等功能时播放声音。", "固定キーなどをキーボードでオン、オフにしたときに音を鳴らします。"]
+  },
+  "sound_access_warning": {
+   "title": ["Warning when an accessibility feature is about to turn on", "Erişilebilirlik özelliği açılmadan önce uyarı", "Warnung vor dem Einschalten einer Bedienungshilfe", "Avertissement avant d'activer une option d'accessibilité", "Aviso antes de activar una función de accesibilidad", "Предупреждение перед включением специальной возможности", "打开辅助功能前发出警告", "アクセシビリティ機能をオンにする前の警告"],
+   "text": ["Asks first when a keyboard shortcut would turn on a feature such as Sticky Keys.", "Klavye kısayolu Yapışkan Tuşlar gibi bir özelliği açacağında önce sorar.", "Fragt erst, wenn eine Tastenkombination etwa die Einrastfunktion einschalten würde.", "Demande d'abord quand un raccourci activerait une option comme les touches rémanentes.", "Pregunta antes cuando un atajo activaría una función como las teclas especiales.", "Сначала спрашивает, если сочетание клавиш включит, например, залипание клавиш.", "键盘快捷键将打开粘滞键等功能时先询问。", "キーボード ショートカットで固定キーなどがオンになる前に確認します。"]
   }
  }
 }
