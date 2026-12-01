@@ -536,6 +536,18 @@ impl SystemMonitor {
         }
     }
 
+    /// Total CPU load since the previous sample; no parking, memory or history work.
+    pub fn sample_cpu(&mut self) -> f32 {
+        if self.cpu_sampler.sample().is_some() {
+            self.cpu_warmed = true;
+        }
+        if self.cpu_sampler.last_global.is_finite() {
+            self.cpu_sampler.last_global.clamp(0.0, 100.0)
+        } else {
+            0.0
+        }
+    }
+
     /// Sample current metrics and update rolling history buffers.
     pub fn sample(&mut self) -> SystemMetrics {
         let elapsed = self

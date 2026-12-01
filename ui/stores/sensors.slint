@@ -4,6 +4,7 @@ import { KvRow } from "common.slint";
 
 export struct CoreCard { title: string, parked: bool, usage: float, usage-text: string }
 export struct ThermalRow { name: string, threshold: string, temp: string, status: string, tone: string }
+export struct FanRow { name: string, value: string, source: string }
 export struct DriveCard { title: string, sub: string, health: int, health-text: string, status: string, writes: string, hours: string, temp: string, tone: string }
 
 export global ParkingStore {
@@ -66,8 +67,11 @@ export global ThermalStore {
     in-out property <string> gpu-temp;
     in-out property <string> gpu-detail;
     in-out property <string> gpu-tone;
-    in-out property <string> fan-text;
-    in-out property <string> fan-detail;
+    in-out property <string> gpu-fan-text;
+    in-out property <string> gpu-fan-detail;
+    in-out property <string> chassis-fan-text;
+    in-out property <string> chassis-fan-detail;
+    in-out property <[FanRow]> fans: [];
     in-out property <[ThermalRow]> components: [];
     in-out property <bool> scanning;
     callback refresh();

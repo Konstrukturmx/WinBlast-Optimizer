@@ -9,12 +9,13 @@ use crate::app::AppState;
 use crate::core::i18n::TextKey;
 use crate::core::view_i18n::ViewTextKey;
 use crate::hardware::tbw::HostWrites;
+use crate::hardware::fans::FanKind;
 use crate::hardware::thermal::ThermalHealth;
 
 use super::super::ctx::Ctx;
 use super::super::models::{new_model, sync_vec};
 use super::super::{
-    CoreCard, DiskStore, DriveCard, MainWindow, ModeCard, ModeStep, ParkingStore, ThermalModeStore, ThermalRow,
+    CoreCard, DiskStore, DriveCard, FanRow, MainWindow, ModeCard, ModeStep, ParkingStore, ThermalModeStore, ThermalRow,
     ThermalStore,
 };
 use crate::hardware::thermal_modes::{AutoInput, Lever, StepStatus, ThermalMode};
@@ -36,6 +37,7 @@ pub struct SensorsView {
     thermals: Rc<VecModel<ThermalRow>>,
     drives: Rc<VecModel<DriveCard>>,
     modes: Rc<VecModel<ModeCard>>,
+    fans: Rc<VecModel<FanRow>>,
     steps: Rc<VecModel<ModeStep>>,
 }
 
@@ -46,12 +48,14 @@ impl SensorsView {
         let (drives, c) = new_model();
         let (modes, m) = new_model();
         let (steps, n) = new_model();
+        let (fans, f) = new_model();
+        window.global::<ThermalStore>().set_fans(f);
         window.global::<ThermalModeStore>().set_modes(m);
         window.global::<ThermalModeStore>().set_steps(n);
         window.global::<ParkingStore>().set_cores(a);
         window.global::<ThermalStore>().set_components(b);
         window.global::<DiskStore>().set_drives(c);
-        Self { cores, thermals, drives, modes, steps }
+        Self { cores, thermals, drives, modes, fans, steps }
     }
 
     pub fn bind(&self, window: &MainWindow, ctx: &Ctx) {
@@ -211,6 +215,9 @@ impl SensorsView {
                         StepStatus::Restored => (s.tr_x("StepRestored", &[]), "success", String::new()),
                         StepStatus::AlreadyOriginal => (s.tr_x("StepOriginal", &[]), "muted", String::new()),
                         StepStatus::Unsupported(why) => (s.tr_x("StepUnsupported", &[]), "muted", why.clone()),
+                        StepStatus::NeedsRestart(label) => {
+                            (s.tr_x("StepSkipped", &[]), "muted", s.tr_x(label, &[]))
+                        }
                         StepStatus::Failed(why) => (s.tr_x("StepFailed", &[]), "danger", why.clone()),
                     };
                     let (name, tip, imp) = if let Some(id) = step.what.strip_prefix("tweak:") {
@@ -273,11 +280,38 @@ impl SensorsView {
         } else {
             SharedString::new()
         });
-        st.set_fan_text(if t.fan_speed_rpm > 0 { format!("{} RPM", t.fan_speed_rpm).into() } else { DASH.into() });
-        st.set_fan_detail(match t.components.iter().find_map(|c| c.fan_speed_pct) {
-            Some(pct) if pct.is_finite() => format!("GPU Fan PWM: {pct:.0}%").into(),
-            _ => SharedString::new(),
-        });
+        // One line per fan; a missing source is named, never replaced by a number.
+        let loaded = s.thermal_snapshot.is_some();
+        let gauge = |kind: FanKind, none: &str| {
+            let fans: Vec<_> = t.fans.iter().filter(|f| f.kind == kind).collect();
+            let text = fans.first().map_or(DASH.to_string(), |f| f.value_text());
+            let detail = match fans.first() {
+                Some(f) => format!("{} • {}", f.name, f.source),
+                None if loaded => s.tr_x(none, &[]),
+                None => String::new(),
+            };
+            (text, detail)
+        };
+        let (text, detail) = gauge(FanKind::Gpu, "FanNoGpu");
+        st.set_gpu_fan_text(text.into());
+        st.set_gpu_fan_detail(detail.into());
+        let (text, detail) = gauge(FanKind::Chassis, "FanNoChassis");
+        st.set_chassis_fan_text(text.into());
+        st.set_chassis_fan_detail(detail.into());
+        sync_vec(
+            &self.fans,
+            t.fans
+                .iter()
+                .map(|f| {
+                    let key = if f.kind == FanKind::Gpu { "FanGpu" } else { "FanChassis" };
+                    FanRow {
+                        name: format!("{}: {}", s.tr_x(key, &[]), f.name).into(),
+                        value: f.value_text().into(),
+                        source: f.source.as_str().into(),
+                    }
+                })
+                .collect(),
+        );
         sync_vec(
             &self.thermals,
             t.components

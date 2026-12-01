@@ -109,6 +109,7 @@ pub struct Shell {
     applied_theme: Cell<Option<(ThemeMode, ColorScheme, UiThemeStyle, bool)>>,
     zoom: Rc<Cell<f32>>,
     reduced_motion: Rc<Cell<bool>>,
+    tray: Rc<Cell<bool>>,
     /// Settings → Text: index into UI_FONTS, render mode and contrast.
     text: Rc<TextSettings>,
     ui_fonts: Rc<VecModel<ChoiceItem>>,
@@ -154,6 +155,7 @@ impl Shell {
             applied_theme: Cell::new(None),
             zoom: Rc::new(Cell::new(zoom)),
             reduced_motion: Rc::new(Cell::new(settings.reduced_motion)),
+            tray: Rc::new(Cell::new(settings.tray)),
             text,
             ui_fonts,
             palette,
@@ -311,6 +313,11 @@ impl Shell {
             rm.set(!rm.get());
             c.dirty.set(true); // next sync re-applies the theme and persists the setting
         });
+        let (c, tray) = (ctx.clone(), self.tray.clone());
+        store.on_toggle_tray(move || {
+            tray.set(!tray.get());
+            c.dirty.set(true);
+        });
         let c = ctx.clone();
         store.on_clear_changelog(move || {
             c.act(|s| s.clear_changelog());
@@ -370,6 +377,11 @@ impl Shell {
         self.toasts.push(ToastItem { id, text: s.status_message.as_str().into(), tone: tone.into() });
     }
 
+    /// Setting "Keep running in the tray".
+    pub fn tray_enabled(&self) -> bool {
+        self.tray.get()
+    }
+
     /// Current persisted-preference snapshot.
     pub fn settings_snapshot(&self, s: &AppState) -> UserSettings {
         UserSettings {
@@ -381,6 +393,7 @@ impl Shell {
             telemetry_interval_ms: s.telemetry_interval_ms(),
             sidebar_open: s.sidebar_open,
             reduced_motion: self.reduced_motion.get(),
+            tray: self.tray.get(),
             ui_font: text_render::UI_FONTS[self.text.font.get()].family.to_string(),
             text_rendering: self.text.mode.get().id().to_string(),
             text_contrast: self.text.contrast.get(),
@@ -396,6 +409,7 @@ impl Shell {
         let store = window.global::<AppStore>();
         let lang = s.language;
         i18n::apply_language(window, ctx, lang);
+        store.set_tray(self.tray.get());
         if self.text.chinese.get() != (lang == Language::Chinese) {
             self.text.chinese.set(lang == Language::Chinese);
             self.text.apply(window);

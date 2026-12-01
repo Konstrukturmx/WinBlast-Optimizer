@@ -163,7 +163,8 @@ impl Ord for AStarNode {
         // Min-heap: lower f-cost has higher priority
         other_f
             .cmp(&self_f)
-            .then_with(|| other.g_cost.cmp(&self.g_cost))
+            // Same estimate: the state closer to the goal first.
+            .then_with(|| self.g_cost.cmp(&other.g_cost))
     }
 }
 
@@ -171,6 +172,14 @@ impl PartialOrd for AStarNode {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
+}
+
+/// Most candidates one plan can choose from (size of the bitset); the best ones come first.
+const MAX_CANDIDATES: usize = 256;
+
+/// Price of a tweak: its risk and the friction of a restart.
+fn step_cost_of(t: &TweakCandidate) -> u32 {
+    1 + t.risk_weight * 3 + if t.requires_reboot { 5 } else { 0 }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -235,46 +244,53 @@ impl AStarPlanner {
             val_b.partial_cmp(&val_a).unwrap_or(Ordering::Equal)
         });
 
-        let max_perf_step = valid_candidates
-            .iter()
-            .map(|c| c.perf_gain)
-            .max()
-            .unwrap_or(1)
-            .max(1);
-        let max_priv_step = valid_candidates
-            .iter()
-            .map(|c| c.privacy_gain)
-            .max()
-            .unwrap_or(1)
-            .max(1);
+        valid_candidates.truncate(MAX_CANDIDATES);
 
-        // Admissible heuristic function: lower bound on remaining steps to meet both targets
-        let heuristic = |perf: u32, priv_score: u32| -> u32 {
-            let perf_deficit = goal.min_perf_gain.saturating_sub(perf);
-            let priv_deficit = goal.min_privacy_gain.saturating_sub(priv_score);
-            let perf_steps = perf_deficit.div_ceil(max_perf_step);
-            let priv_steps = priv_deficit.div_ceil(max_priv_step);
-            // Weighted admissible estimate
-            perf_steps.max(priv_steps) * 2
+        // For every position: what is still reachable from here on, and the lowest price of one
+        // point of gain. Both make the estimate exact enough to skip most of the search, and it
+        // never exceeds the real remaining cost (admissible), so the plan found is the cheapest.
+        let n = valid_candidates.len();
+        let mut left = vec![(0u32, 0u32); n + 1];
+        let mut price = vec![(f64::INFINITY, f64::INFINITY); n + 1];
+        for (i, t) in valid_candidates.iter().enumerate().rev() {
+            let cost = step_cost_of(t) as f64;
+            let p = |gain: u32, best: f64| if gain > 0 { best.min(cost / gain as f64) } else { best };
+            left[i] = (left[i + 1].0 + t.perf_gain, left[i + 1].1 + t.privacy_gain);
+            price[i] = (p(t.perf_gain, price[i + 1].0), p(t.privacy_gain, price[i + 1].1));
+        }
+
+        // `None` = the goal cannot be reached any more from here.
+        let heuristic = |perf: u32, priv_score: u32, idx: usize| -> Option<u32> {
+            let need = |goal: u32, have: u32, left: u32, price: f64| match goal.saturating_sub(have) {
+                0 => Some(0),
+                d if d > left => None,
+                // The tiny amount taken off keeps rounding from making the estimate too high.
+                d => Some((d as f64 * price - 1e-6).ceil().max(0.0) as u32),
+            };
+            Some(
+                need(goal.min_perf_gain, perf, left[idx].0, price[idx].0)?
+                    .max(need(goal.min_privacy_gain, priv_score, left[idx].1, price[idx].1)?),
+            )
         };
 
         let mut open_set = BinaryHeap::with_capacity(256);
-        let initial_h = heuristic(0, 0);
-
-        open_set.push(AStarNode {
-            g_cost: 0,
-            h_cost: initial_h,
-            candidate_idx: 0,
-            selected: BitSet256::new(),
-            current_perf: 0,
-            current_priv: 0,
-            current_risk: 0,
-            reboots: 0,
-        });
+        if let Some(h_cost) = heuristic(0, 0, 0) {
+            open_set.push(AStarNode {
+                g_cost: 0,
+                h_cost,
+                candidate_idx: 0,
+                selected: BitSet256::new(),
+                current_perf: 0,
+                current_priv: 0,
+                current_risk: 0,
+                reboots: 0,
+            });
+        }
 
         let mut best_plan: Option<AStarNode> = None;
         let mut visited_states = HashSet::with_capacity(1024);
-        let max_iterations = 2500; // Fast bounded A* exploration
+        // Far above what the whole catalog needs; a bound for odd inputs.
+        let max_iterations = 400_000;
         let mut iterations = 0;
 
         // 64-bit packed state signature: (candidate_idx << 32) | ((perf & 0xFFFF) << 16) | (priv & 0xFFFF)
@@ -300,9 +316,10 @@ impl AStarPlanner {
             }
 
             // Track state signature: (perf, priv, candidate_idx)
+            // More than the goal asks for is worth nothing, so such states count as the same.
             let state_sig = pack_state(
-                current.current_perf,
-                current.current_priv,
+                current.current_perf.min(goal.min_perf_gain),
+                current.current_priv.min(goal.min_privacy_gain),
                 current.candidate_idx,
             );
             if !visited_states.insert(state_sig) {
@@ -324,33 +341,24 @@ impl AStarPlanner {
             let next_reboots = current.reboots + (if candidate.requires_reboot { 1 } else { 0 });
 
             // Step cost: risk penalty + reboot friction
-            let step_cost =
-                1 + candidate.risk_weight * 3 + (if candidate.requires_reboot { 5 } else { 0 });
-            let next_g = current.g_cost + step_cost;
-            let next_h = heuristic(next_perf, next_priv);
-
-            open_set.push(AStarNode {
-                g_cost: next_g,
-                h_cost: next_h,
-                candidate_idx: current.candidate_idx + 1,
-                selected: incl_selected,
-                current_perf: next_perf,
-                current_priv: next_priv,
-                current_risk: next_risk,
-                reboots: next_reboots,
-            });
+            let next = current.candidate_idx + 1;
+            if let Some(h_cost) = heuristic(next_perf, next_priv, next) {
+                open_set.push(AStarNode {
+                    g_cost: current.g_cost + step_cost_of(candidate),
+                    h_cost,
+                    candidate_idx: next,
+                    selected: incl_selected,
+                    current_perf: next_perf,
+                    current_priv: next_priv,
+                    current_risk: next_risk,
+                    reboots: next_reboots,
+                });
+            }
 
             // Branch 2: EXCLUDE candidate tweak
-            open_set.push(AStarNode {
-                g_cost: current.g_cost,
-                h_cost: current.h_cost,
-                candidate_idx: current.candidate_idx + 1,
-                selected: current.selected,
-                current_perf: current.current_perf,
-                current_priv: current.current_priv,
-                current_risk: current.current_risk,
-                reboots: current.reboots,
-            });
+            if let Some(h_cost) = heuristic(current.current_perf, current.current_priv, next) {
+                open_set.push(AStarNode { h_cost, candidate_idx: next, ..current });
+            }
         }
 
         // Return best plan found, or greedy fallback if bounds were tight
@@ -488,5 +496,85 @@ mod tests {
             .selected_tweak_ids
             .contains(&"heavy_reboot_tweak".to_string()));
         assert_eq!(plan.reboots_needed, 0);
+    }
+
+    /// Cheapest cost by trying every combination.
+    fn brute(goal: &OptimizationGoal, c: &[TweakCandidate]) -> Option<u32> {
+        (0u32..1 << c.len())
+            .filter_map(|m| {
+                let pick = || c.iter().enumerate().filter(|(i, _)| m & (1 << i) != 0).map(|(_, t)| t);
+                let ok = pick().all(|t| t.risk_weight <= goal.max_risk_tolerance && (goal.allow_reboot || !t.requires_reboot))
+                    && pick().map(|t| t.perf_gain).sum::<u32>() >= goal.min_perf_gain
+                    && pick().map(|t| t.privacy_gain).sum::<u32>() >= goal.min_privacy_gain;
+                ok.then(|| pick().map(step_cost_of).sum())
+            })
+            .min()
+    }
+
+    #[test]
+    fn the_plan_is_the_cheapest_one() {
+        // Deterministic pseudo random catalogs (xorshift).
+        let mut x = 0x9E37_79B9u32;
+        let mut rnd = |n: u32| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x % n
+        };
+        let (mut reachable, mut not) = (0, 0);
+        for _ in 0..300 {
+            let c: Vec<TweakCandidate> = (0..4 + rnd(8))
+                .map(|i| TweakCandidate {
+                    id: format!("t{i}"),
+                    category: String::new(),
+                    perf_gain: rnd(11),
+                    privacy_gain: rnd(11),
+                    risk_weight: rnd(4),
+                    requires_reboot: rnd(4) == 0,
+                })
+                .collect();
+            let goal = OptimizationGoal {
+                min_perf_gain: rnd(40),
+                min_privacy_gain: rnd(40),
+                max_risk_tolerance: 1 + rnd(3),
+                allow_reboot: rnd(2) == 0,
+                ..OptimizationGoal::ultra_gaming()
+            };
+            let plan = AStarPlanner::new().plan(&goal, &c);
+            match brute(&goal, &c) {
+                Some(best) => {
+                    reachable += 1;
+                    assert!(plan.satisfied_goal, "{goal:?} {c:?}");
+                    let cost: u32 = c.iter().filter(|t| plan.selected_tweak_ids.contains(&t.id)).map(step_cost_of).sum();
+                    assert_eq!(cost, best, "{goal:?} {c:?}");
+                }
+                None => {
+                    not += 1;
+                    assert!(!plan.satisfied_goal);
+                }
+            }
+        }
+        assert!(reachable > 50 && not > 20, "{reachable} {not}");
+    }
+
+    #[test]
+    fn the_whole_catalog_is_planned_without_hitting_the_bound() {
+        let c: Vec<TweakCandidate> = crate::core::risk::load_embedded_rules()
+            .iter()
+            .map(|t| TweakCandidate {
+                id: t.id.clone(),
+                category: t.category.clone(),
+                perf_gain: t.valuation.performance_gain as u32,
+                privacy_gain: t.valuation.privacy_gain as u32,
+                risk_weight: t.valuation.stability_risk as u32,
+                requires_reboot: t.valuation.reversibility == crate::core::risk::Reversibility::RequiresReboot,
+            })
+            .collect();
+        for goal in [OptimizationGoal::ultra_gaming(), OptimizationGoal::stealth_privacy()] {
+            let t = std::time::Instant::now();
+            let plan = AStarPlanner::new().plan(&goal, &c);
+            println!("{}: {} tweaks in {:?}", goal.name, plan.selected_tweak_ids.len(), t.elapsed());
+            assert!(plan.satisfied_goal);
+        }
     }
 }

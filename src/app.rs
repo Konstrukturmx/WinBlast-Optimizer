@@ -449,11 +449,14 @@ pub struct ThermalOutcome {
     pub reverted: Vec<String>,
     /// Catalog tweaks switched back on by this run.
     pub reapplied: Vec<String>,
+    /// What bringing those tweaks into effect left over.
+    pub live: crate::core::live_effect::LiveOutcome,
 }
 
 /// Apply a thermal mode: power/driver/firmware levers (biggest CPU-heat effect first) and, for a
 /// manual cooling mode, switch off applied catalog tweaks that add heat (hottest first). Leaving a
-/// cooling mode switches those tweaks back on. Every change goes through the change ledger.
+/// cooling mode switches those tweaks back on. Every change goes through the change ledger and
+/// takes effect at once: tweaks that would need a restart are left as they are and labelled.
 pub fn run_thermal_mode(
     backend: &dyn SystemBackend,
     ledger_path: &std::path::Path,
@@ -479,6 +482,11 @@ pub fn run_thermal_mode(
     };
     let revert = |ids: &[String], out: &mut ThermalOutcome| {
         for id in ids {
+            if let Some(label) = crate::core::live_effect::label_key(id) {
+                let status = StepStatus::NeedsRestart(label);
+                out.steps.push(Step { what: format!("tweak:{id}"), status });
+                continue;
+            }
             let status = match crate::executor::engine::undo_tweak_under_cooling_mode(id, &ledger, backend) {
                 Ok(Some(_)) => {
                     out.reverted.push(id.clone());
@@ -529,6 +537,11 @@ pub fn run_thermal_mode(
         reapply(&mut out);
         let levers = tm::apply_levers(backend, &ledger, mode, true);
         out.steps.extend(levers);
+    }
+    let changed: Vec<&TweakDefinition> =
+        tweaks.iter().filter(|t| out.reverted.contains(&t.id) || out.reapplied.contains(&t.id)).collect();
+    if !changed.is_empty() {
+        out.live = crate::core::live_effect::refresh(&changed, backend);
     }
     out
 }
@@ -603,8 +616,8 @@ pub enum WorkerEvent {
         manual: bool,
         outcome: ThermalOutcome,
     },
-    /// CPU temperature sample for the automatic thermal mode (raw, untrusted).
-    ThermalAutoSample(Option<f32>),
+    /// Readings for the automatic thermal mode: CPU load, raw CPU temperature, graphics load.
+    ThermalAutoSample { cpu: f32, temp: Option<f32>, gpu: Option<f32> },
     /// A refresh worker died; clears the in-flight flag so parking buttons never stay locked.
     CoreParkingRefreshFailed(String),
     CoreParkingActionCompleted {
@@ -867,7 +880,15 @@ pub struct AppState {
     pub thermal_auto_input: Option<crate::hardware::thermal_modes::AutoInput>,
     pub thermal_last_switch: std::time::Instant,
     pub thermal_last_eval: std::time::Instant,
-    pub thermal_sample_inflight: bool,
+    /// Mode clicked while another change was running; applied as soon as that is done.
+    pub thermal_pending: Option<crate::hardware::thermal_modes::ThermalMode>,
+    /// The window is hidden in the tray or minimized: only what Automatic needs keeps running.
+    pub background: bool,
+    background_flag: Arc<std::sync::atomic::AtomicBool>,
+    thermal_auto_flag: Arc<std::sync::atomic::AtomicBool>,
+    /// Wakes the monitor thread before its next turn.
+    monitor_kick: crossbeam_channel::Sender<()>,
+    monitor_kicked: Option<crossbeam_channel::Receiver<()>>,
     /// Re-apply the persisted thermal mode's levers once after launch.
     pub thermal_reapply_pending: bool,
     /// Parking action clicked while a refresh was running; started when it finishes.
@@ -1039,6 +1060,7 @@ impl AppState {
     /// Initialize state using an explicit backend (`RealBackend` or `SandboxEnv`).
     pub fn new_with_backend(backend: Arc<dyn SystemBackend>) -> Self {
         let (tx_events, rx_events) = crossbeam_channel::unbounded();
+        let monitor_kick = crossbeam_channel::bounded(1);
 
         let rules_dir = std::path::Path::new("assets/rules");
         let tweaks = load_rules_with_fallback(Some(rules_dir));
@@ -1180,7 +1202,12 @@ impl AppState {
             thermal_auto_input: None,
             thermal_last_switch: std::time::Instant::now(),
             thermal_last_eval: std::time::Instant::now(),
-            thermal_sample_inflight: false,
+            thermal_pending: None,
+            background: false,
+            background_flag: Arc::default(),
+            thermal_auto_flag: Arc::default(),
+            monitor_kick: monitor_kick.0,
+            monitor_kicked: Some(monitor_kick.1),
             thermal_reapply_pending: false,
             pending_parking_action: None,
             power_scheme_inflight: false,
@@ -1353,31 +1380,71 @@ impl AppState {
         let backend = Arc::clone(&self.backend);
         let interval_holder = Arc::clone(&self.telemetry_interval_ms);
         let thermal_wanted = Arc::clone(&self.thermal_view_open);
+        let background = Arc::clone(&self.background_flag);
+        let auto_wanted = Arc::clone(&self.thermal_auto_flag);
+        let Some(kicked) = self.monitor_kicked.take() else { return };
         let tx_stopped = self.tx_events.clone();
         std::thread::spawn(move || {
             let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut monitor = backend.create_metrics_sampler(35);
+                use crossbeam_channel::RecvTimeoutError;
+                use std::sync::atomic::Ordering;
                 let mut thermal_counter = 0u32;
+                let thermal_running = Arc::new(std::sync::atomic::AtomicBool::new(false));
                 loop {
-                    let metrics = monitor.sample();
-                    if tx_monitor
-                        .send(WorkerEvent::MetricsSnapshot(metrics))
-                        .is_err()
+                    let hidden = background.load(Ordering::Relaxed);
+                    let auto = auto_wanted.load(Ordering::Relaxed);
+                    if hidden && !auto {
+                        // Nobody looks and nothing is automatic: no wake-ups at all.
+                        if kicked.recv().is_err() {
+                            break;
+                        }
+                        continue;
+                    }
+                    let cpu = if hidden {
+                        monitor.sample_cpu()
+                    } else {
+                        let metrics = monitor.sample();
+                        let cpu = metrics.cpu_usage;
+                        if tx_monitor.send(WorkerEvent::MetricsSnapshot(metrics)).is_err() {
+                            break;
+                        }
+                        cpu
+                    };
+                    if auto {
+                        let (temp, gpu) = backend.auto_mode_probe();
+                        if tx_monitor.send(WorkerEvent::ThermalAutoSample { cpu, temp, gpu }).is_err() {
+                            break;
+                        }
+                    }
+                    thermal_counter += 1;
+                    // D4: thermals (which also probe every disk) only while the page is open, and on
+                    // their own thread: a slow sensor must not hold up the load readings.
+                    if thermal_counter >= 2
+                        && thermal_wanted.load(Ordering::Relaxed)
+                        && !thermal_running.swap(true, Ordering::AcqRel)
+                    {
+                        thermal_counter = 0;
+                        let (backend, tx) = (Arc::clone(&backend), tx_monitor.clone());
+                        let running = Arc::clone(&thermal_running);
+                        std::thread::spawn(move || {
+                            let read = std::panic::AssertUnwindSafe(|| backend.read_thermal_snapshot());
+                            if let Ok(snapshot) = std::panic::catch_unwind(read) {
+                                let _ = tx.send(WorkerEvent::ThermalSnapshot(snapshot));
+                            }
+                            running.store(false, Ordering::Release);
+                        });
+                    }
+                    waker_monitor();
+                    let mut wait = interval_holder.load(Ordering::Relaxed).max(250);
+                    if auto {
+                        wait = wait.min(1000);
+                    }
+                    if kicked.recv_timeout(std::time::Duration::from_millis(wait))
+                        == Err(RecvTimeoutError::Disconnected)
                     {
                         break;
                     }
-                    thermal_counter += 1;
-                    // D4: thermals (which also probe every disk) only while the page is open.
-                    if thermal_counter >= 2 && thermal_wanted.load(std::sync::atomic::Ordering::Relaxed) {
-                        thermal_counter = 0;
-                        let snapshot = crate::hardware::thermal::SystemThermalSnapshot::read();
-                        let _ = tx_monitor.send(WorkerEvent::ThermalSnapshot(snapshot));
-                    }
-                    waker_monitor();
-                    let sleep_ms = interval_holder
-                        .load(std::sync::atomic::Ordering::Relaxed)
-                        .max(250);
-                    std::thread::sleep(std::time::Duration::from_millis(sleep_ms));
                 }
             }));
             if let Err(payload) = outcome {
@@ -1413,9 +1480,17 @@ impl AppState {
             self.set_status(notice);
         }
         self.thermal_view_open.store(
-            self.active_view == ActiveView::ThermalMonitor,
+            self.active_view == ActiveView::ThermalMonitor && !self.background,
             std::sync::atomic::Ordering::Relaxed,
         );
+        let auto_changed = self.thermal_auto_flag.swap(self.thermal_auto, std::sync::atomic::Ordering::Relaxed)
+            != self.thermal_auto;
+        let background_changed = self.background_flag.swap(self.background, std::sync::atomic::Ordering::Relaxed)
+            != self.background;
+        if auto_changed || background_changed {
+            let _ = self.monitor_kick.try_send(());
+        }
+        self.run_pending_thermal_mode();
         self.schedule_disk_smart_refresh();
         let processed = self.drain_worker_events_bounded(64);
         processed > 0 || self.is_in_progress() || !self.rx_events.is_empty()
@@ -1425,6 +1500,7 @@ impl AppState {
     /// only compares timestamps; the IOCTL probe runs on a worker thread (`scan_disk_health_async`).
     pub fn schedule_disk_smart_refresh(&mut self) {
         if self.active_view == ActiveView::DiskHealth
+            && !self.background
             && self.disk_report.is_some()
             && !self.is_disk_scanning
             && self.current_time_secs - self.disk_report_at_secs >= DISK_SMART_REFRESH_SECS
@@ -1746,7 +1822,7 @@ impl AppState {
                 }
             }
             WorkerEvent::MetricsSnapshot(metrics) => {
-                self.tick_thermal_auto(metrics.cpu_usage);
+                self.reapply_thermal_mode_once();
                 // O(1) in-place rolling sparkline update without memory reallocation
                 if self.cpu_sparkline.len() >= 35 {
                     self.cpu_sparkline.rotate_left(1);
@@ -1920,37 +1996,28 @@ impl AppState {
                 if tweaks_changed {
                     self.force_scan();
                 }
-                if !self.core_parking_inflight {
+                if !self.core_parking_inflight && !self.background {
                     self.refresh_core_parking();
                 }
-                let name = self.tr_x(&format!("ThermalMode{}", mode.key()), &[]);
-                self.set_status_spec(StatusMessageSpec::Raw(if failed {
-                    self.tr_x("ThermalModePartly", &[&name])
-                } else {
-                    self.tr_x("ThermalModeDone", &[&name])
-                }));
-            }
-            WorkerEvent::ThermalAutoSample(raw) => {
-                use crate::hardware::thermal_modes::{trusted_cpu_temp, AutoInput};
-                self.thermal_sample_inflight = false;
-                self.thermal_last_eval = std::time::Instant::now();
-                if self.thermal_auto {
-                    let load = self.thermal_governor.load_ema.unwrap_or(0.0);
-                    let input = match raw.and_then(trusted_cpu_temp) {
-                        Some(c) => AutoInput::Temperature { cpu_c: c, load_pct: load },
-                        None => AutoInput::Load { load_pct: load },
-                    };
-                    self.thermal_auto_input = Some(input);
-                    let since = self.thermal_last_switch.elapsed().as_secs();
-                    if let Some(m) =
-                        self.thermal_governor.evaluate(self.thermal_mode, input, self.thermal_auto_ceiling, since)
-                    {
-                        // Only a switch that actually starts resets the dwell timer.
-                        if self.start_thermal_mode(m, false) {
-                            self.thermal_last_switch = std::time::Instant::now();
-                        }
-                    }
+                // Automatic switches often; the page shows the mode, so no message for each one.
+                if manual || failed {
+                    let name = self.tr_x(&format!("ThermalMode{}", mode.key()), &[]);
+                    self.set_status_spec(StatusMessageSpec::Raw(if failed {
+                        self.tr_x("ThermalModePartly", &[&name])
+                    } else {
+                        self.tr_x("ThermalModeDone", &[&name])
+                    }));
                 }
+                if tweaks_changed {
+                    let ids: Vec<String> =
+                        outcome.reverted.into_iter().chain(outcome.reapplied).collect();
+                    self.on_live_refreshed(&ids, outcome.live, 0);
+                }
+                self.run_pending_thermal_mode();
+            }
+            WorkerEvent::ThermalAutoSample { cpu, temp, gpu } => {
+                self.reapply_thermal_mode_once();
+                self.on_thermal_auto_sample(cpu, temp, gpu);
             }
             WorkerEvent::CoreParkingRefreshFailed(err) => {
                 self.core_parking_inflight = false;
@@ -3367,21 +3434,32 @@ impl AppState {
 
     /// User picked a thermal mode: switches automatic mode off and applies it.
     pub fn select_thermal_mode(&mut self, mode: crate::hardware::thermal_modes::ThermalMode) {
+        self.thermal_auto = false;
         if self.start_thermal_mode(mode, true) {
-            self.thermal_auto = false;
+            self.thermal_pending = None;
         } else {
-            self.set_status_spec(StatusMessageSpec::Raw(self.tr_x("ThermalBusy", &[])));
+            // Runs as soon as the change in progress is done; a later click replaces it.
+            self.thermal_pending = Some(mode);
+            self.set_status_spec(StatusMessageSpec::Raw(self.tr_x("ThermalQueued", &[])));
         }
     }
 
-    /// Turn automatic thermal mode switching on or off.
+    fn run_pending_thermal_mode(&mut self) {
+        if let Some(mode) = self.thermal_pending {
+            if self.start_thermal_mode(mode, true) {
+                self.thermal_pending = None;
+            }
+        }
+    }
+
+    /// Turn automatic thermal mode switching on or off. The first reading applies at once.
     pub fn set_thermal_auto(&mut self, on: bool) {
         self.thermal_auto = on;
         self.thermal_governor = Default::default();
         self.thermal_auto_input = None;
+        self.thermal_last_eval = std::time::Instant::now();
         if on {
-            // First evaluation after the dwell time, from fresh samples.
-            self.thermal_last_eval = std::time::Instant::now();
+            self.thermal_pending = None;
         }
     }
 
@@ -3391,11 +3469,7 @@ impl AppState {
 
     /// Restore every setting a thermal mode changed, then switch reverted tweaks back on.
     pub fn restore_thermal_originals(&mut self) {
-        if self.start_thermal_mode(crate::hardware::thermal_modes::ThermalMode::Balanced, true) {
-            self.thermal_auto = false;
-        } else {
-            self.set_status_spec(StatusMessageSpec::Raw(self.tr_x("ThermalBusy", &[])));
-        }
+        self.select_thermal_mode(crate::hardware::thermal_modes::ThermalMode::Balanced);
     }
 
     /// Returns false (and changes nothing) while another change is running.
@@ -3456,37 +3530,47 @@ impl AppState {
         if let Ok(false) = open {
             self.thermal_mode = crate::hardware::thermal_modes::ThermalMode::Balanced;
             self.thermal_auto = false;
+            self.thermal_pending = None;
             self.thermal_reapply_pending = false;
         }
     }
 
-    /// Called on every metrics sample: feeds the governor and, every 10 s, samples CPU temperature.
-    fn tick_thermal_auto(&mut self, cpu_usage: f32) {
+    /// Once after launch: the levers of the mode that was active last time.
+    fn reapply_thermal_mode_once(&mut self) {
         if self.thermal_reapply_pending && !self.thermal_busy && !self.is_rolling_back && !self.is_applying {
             let mode = self.thermal_mode;
             if self.start_thermal_mode(mode, false) {
                 self.thermal_reapply_pending = false;
             }
         }
+    }
+
+    /// Automatic mode: one reading, and a switch when it asks for one.
+    fn on_thermal_auto_sample(&mut self, cpu: f32, temp: Option<f32>, gpu: Option<f32>) {
+        use crate::hardware::thermal_modes::{system_load, trusted_cpu_temp, AutoInput};
         if !self.thermal_auto {
             return;
         }
-        self.thermal_governor.push_load(cpu_usage);
-        if self.thermal_busy
-            || self.thermal_sample_inflight
-            || self.thermal_last_eval.elapsed() < std::time::Duration::from_secs(10)
-        {
+        let load_pct = self.thermal_governor.push_load(system_load(cpu, gpu));
+        let input = match temp.and_then(trusted_cpu_temp) {
+            Some(cpu_c) => AutoInput::Temperature { cpu_c, load_pct },
+            None => AutoInput::Load { load_pct },
+        };
+        self.thermal_auto_input = Some(input);
+        if self.thermal_busy || self.is_rolling_back || self.is_applying {
             return;
         }
-        self.thermal_sample_inflight = true;
-        spawn_guarded_worker(
-            self.tx_events.clone(),
-            self.waker.clone(),
-            |_| WorkerEvent::ThermalAutoSample(None),
-            move |tx| {
-                let _ = tx.send(WorkerEvent::ThermalAutoSample(crate::hardware::thermal::read_cpu_temp()));
-            },
-        );
+        let elapsed = self.thermal_last_eval.elapsed().as_secs_f32();
+        self.thermal_last_eval = std::time::Instant::now();
+        let since = self.thermal_last_switch.elapsed().as_secs_f32();
+        let wanted =
+            self.thermal_governor.evaluate(self.thermal_mode, input, self.thermal_auto_ceiling, since, elapsed);
+        if let Some(m) = wanted {
+            // Only a switch that actually starts counts as one.
+            if self.start_thermal_mode(m, false) {
+                self.thermal_last_switch = std::time::Instant::now();
+            }
+        }
     }
 
     /// Start the parking action queued while a refresh was in flight, if any.
@@ -4020,13 +4104,14 @@ impl AppState {
             })
             .collect();
 
-        let plan = planner.plan(&self.active_goal, &candidates);
+        let mut plan = planner.plan(&self.active_goal, &candidates);
+        let chosen: std::collections::HashSet<&str> = plan.selected_tweak_ids.iter().map(String::as_str).collect();
 
         let raven = crate::graph::raven::RavenEngine::default();
         let raven_candidates: Vec<crate::graph::raven::TweakCriteria> = self
             .tweaks
             .iter()
-            .filter(|t| plan.selected_tweak_ids.contains(&t.id))
+            .filter(|t| chosen.contains(t.id.as_str()))
             .map(|t| {
                 let stab_score = match t.valuation.stability_risk {
                     crate::core::risk::RiskLevel::Safe => 0.0,
@@ -4054,6 +4139,21 @@ impl AppState {
             .collect();
 
         let (sanitized_ids, resolutions) = raven.resolve_conflicts(&raven_candidates);
+        if !resolutions.is_empty() {
+            // The plan shown and staged is the one without the tweaks that lost a conflict.
+            plan.selected_tweak_ids.retain(|id| sanitized_ids.contains(id));
+            let kept = |f: fn(&crate::graph::astar::TweakCandidate) -> u32| -> u32 {
+                candidates.iter().filter(|c| plan.selected_tweak_ids.contains(&c.id)).map(f).sum()
+            };
+            let (perf, privacy) = (kept(|c| c.perf_gain), kept(|c| c.privacy_gain));
+            let (risk, reboots) = (kept(|c| c.risk_weight), kept(|c| c.requires_reboot as u32));
+            plan.achieved_perf_gain = perf;
+            plan.achieved_privacy_gain = privacy;
+            plan.total_risk_score = risk;
+            plan.reboots_needed = reboots as usize;
+            plan.satisfied_goal =
+                perf >= self.active_goal.min_perf_gain && privacy >= self.active_goal.min_privacy_gain;
+        }
         self.raven_resolutions = resolutions;
 
         let scheduler = crate::graph::dijkstra::DijkstraScheduler::new();
@@ -4087,10 +4187,7 @@ impl AppState {
                     .insert(id.clone(), StagedTransition::StageApply);
             }
             self.refresh_pending_actions();
-            self.set_status(format!(
-                "{} A* plan tweak'i başarıyla aşamalandırıldı.",
-                count
-            ));
+            self.set_status_spec(StatusMessageSpec::Raw(self.tr_x("PlanStaged", &[&count.to_string()])));
         }
     }
 

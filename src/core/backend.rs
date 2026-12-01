@@ -50,11 +50,19 @@ use crate::tools::startup::{
 /// Stateful sampler trait for 1-second Task Manager telemetry updates.
 pub trait MetricsSampler: Send {
     fn sample(&mut self) -> SystemMetrics;
+    /// Total CPU load only, for the time the window is not visible.
+    fn sample_cpu(&mut self) -> f32 {
+        self.sample().cpu_usage
+    }
 }
 
 impl MetricsSampler for SystemMonitor {
     fn sample(&mut self) -> SystemMetrics {
         SystemMonitor::sample(self)
+    }
+
+    fn sample_cpu(&mut self) -> f32 {
+        SystemMonitor::sample_cpu(self)
     }
 }
 
@@ -350,6 +358,17 @@ pub trait SystemBackend: Send + Sync + 'static {
         _mode: u32,
     ) -> Result<()> {
         Err(WinBlastError::Hardware("No supported vendor fan interface".into()))
+    }
+    /// Fan control of the graphics card: `None` = not offered, `Some(None)` = the card's own curve.
+    fn gpu_fan_control(&self) -> Option<Option<u32>> {
+        None
+    }
+    fn set_gpu_fan(&self, _pct: Option<u32>) -> Result<()> {
+        Err(WinBlastError::Hardware("No adjustable graphics card fan".into()))
+    }
+    /// CPU temperature (raw) and graphics card load (%) for the automatic thermal mode.
+    fn auto_mode_probe(&self) -> (Option<f32>, Option<f32>) {
+        (None, None)
     }
     /// Exact pre-change parking thresholds of the active plan (with its GUID); fails closed.
     fn capture_parking_snapshot(&self) -> Result<parking::ParkingSnapshot> {
@@ -1064,6 +1083,18 @@ impl SystemBackend for RealBackend {
         crate::hardware::thermal_modes::real_set_vendor_fan_mode(kind, mode)
     }
 
+    fn gpu_fan_control(&self) -> Option<Option<u32>> {
+        crate::hardware::nvml::fan_control()
+    }
+
+    fn set_gpu_fan(&self, pct: Option<u32>) -> Result<()> {
+        crate::hardware::nvml::set_fan(pct)
+    }
+
+    fn auto_mode_probe(&self) -> (Option<f32>, Option<f32>) {
+        (crate::hardware::thermal::read_cpu_temp(), crate::hardware::thermal::read_gpu_load())
+    }
+
     fn apply_parking_snapshot(&self, snap: &parking::ParkingSnapshot) -> Result<()> {
         parking::apply_parking_snapshot(snap)
     }
@@ -1396,6 +1427,11 @@ pub struct SandboxState {
     pub power_overlay: String,
     pub gpu_power: Option<crate::hardware::thermal_modes::GpuPowerLimits>,
     pub vendor_fan: Option<crate::hardware::thermal_modes::VendorFan>,
+    /// See [`SystemBackend::gpu_fan_control`].
+    pub gpu_fan: Option<Option<u32>>,
+    /// See [`SystemBackend::auto_mode_probe`].
+    pub auto_probe: (Option<f32>, Option<f32>),
+    pub thermal_snapshot: crate::hardware::thermal::SystemThermalSnapshot,
     pub power_schemes: Vec<PowerSchemeInfo>,
     pub power_settings: HashMap<(String, String, String), (u32, u32)>,
     pub total_ram_kb: u64,
@@ -1541,6 +1577,9 @@ impl Default for SandboxState {
                 current_w: 200.0,
             }),
             vendor_fan: None,
+            gpu_fan: None,
+            auto_probe: (None, None),
+            thermal_snapshot: Default::default(),
             power_schemes: vec![
                 PowerSchemeInfo {
                     guid: "381b4222-f694-41f0-9685-ff5bb260df2e".to_string(),
@@ -3507,6 +3546,25 @@ impl SystemBackend for SandboxEnv {
         Ok(())
     }
 
+    fn gpu_fan_control(&self) -> Option<Option<u32>> {
+        self.state_read().gpu_fan
+    }
+
+    fn set_gpu_fan(&self, pct: Option<u32>) -> Result<()> {
+        self.take_injected_error()?;
+        match self.state_write().gpu_fan.as_mut() {
+            Some(f) => {
+                *f = pct;
+                Ok(())
+            }
+            None => Err(WinBlastError::Hardware("No adjustable graphics card fan".into())),
+        }
+    }
+
+    fn auto_mode_probe(&self) -> (Option<f32>, Option<f32>) {
+        self.state_read().auto_probe
+    }
+
     fn vendor_fan_control(&self) -> Option<crate::hardware::thermal_modes::VendorFan> {
         self.state_read().vendor_fan
     }
@@ -3910,7 +3968,7 @@ impl SystemBackend for SandboxEnv {
     }
 
     fn read_thermal_snapshot(&self) -> crate::hardware::thermal::SystemThermalSnapshot {
-        crate::hardware::thermal::SystemThermalSnapshot::default()
+        self.state_read().thermal_snapshot.clone()
     }
 
     fn run_trim_all(&self) -> Result<String> {

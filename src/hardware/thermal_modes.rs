@@ -111,10 +111,12 @@ pub enum Lever {
     GpuPower,
     /// Vendor firmware fan mode (ASUS / Lenovo Legion).
     VendorFan,
+    /// NVIDIA graphics card fans: full speed in Max, the card's own curve otherwise.
+    GpuFan,
 }
 
 impl Lever {
-    pub const ALL: [Lever; 8] = [
+    pub const ALL: [Lever; 9] = [
         Lever::Boost,
         Lever::MaxState,
         Lever::PowerMode,
@@ -122,6 +124,7 @@ impl Lever {
         Lever::Parking,
         Lever::GpuPower,
         Lever::VendorFan,
+        Lever::GpuFan,
         Lever::CoolingPolicy,
     ];
 
@@ -135,6 +138,7 @@ impl Lever {
             Lever::CoolingPolicy => "CoolingPolicy",
             Lever::GpuPower => "GpuPower",
             Lever::VendorFan => "VendorFan",
+            Lever::GpuFan => "GpuFan",
         }
     }
 
@@ -149,6 +153,7 @@ impl Lever {
             Lever::CoolingPolicy => (0, -2, -1),
             Lever::GpuPower => (-1, -2, -1),
             Lever::VendorFan => (-1, -3, -1),
+            Lever::GpuFan => (0, -3, 0),
         }
     }
 
@@ -262,6 +267,8 @@ pub enum LeverValue {
     Overlay { guid: String },
     GpuWatts { watts: u32 },
     Vendor { kind: VendorKind, mode: u32 },
+    /// `None` = the card's own fan curve.
+    GpuFan { pct: Option<u32> },
 }
 
 impl LeverValue {
@@ -288,6 +295,7 @@ pub fn write_lever(backend: &dyn SystemBackend, v: &LeverValue) -> Result<()> {
         LeverValue::Overlay { guid } => backend.set_power_overlay(guid),
         LeverValue::GpuWatts { watts } => backend.set_gpu_power_limit(*watts),
         LeverValue::Vendor { kind, mode } => backend.set_vendor_fan_mode(*kind, *mode),
+        LeverValue::GpuFan { pct } => backend.set_gpu_fan(*pct),
     }
 }
 
@@ -306,6 +314,8 @@ pub enum StepStatus {
     Restored,
     AlreadyOriginal,
     Unsupported(String),
+    /// Left as it is: it would only work after a restart or sign-out (key of the label text).
+    NeedsRestart(&'static str),
     Failed(String),
 }
 
@@ -325,17 +335,28 @@ fn open_entries(ledger: &StateLedger) -> Vec<crate::backup::state_ledger::Ledger
         .collect()
 }
 
+/// Recorded original per open ledger action, read once per mode change.
+type Recorded = std::collections::HashMap<String, String>;
+
+fn recorded(ledger: &StateLedger) -> Recorded {
+    open_entries(ledger).into_iter().map(|e| (e.action_type, e.original_value)).collect()
+}
+
 /// Change one lever: the first time, record the original in the ledger; later changes reuse it.
 fn change_lever(
     backend: &dyn SystemBackend,
     ledger: &StateLedger,
+    recorded: &Recorded,
     action_type: &str,
     current: impl FnOnce() -> Result<LeverValue>,
     target: LeverValue,
 ) -> StepStatus {
-    let recorded = open_entries(ledger).iter().any(|e| e.action_type == action_type);
-    let result = if recorded {
-        // The original is already in the ledger; later switches only move the value.
+    let result = if recorded.contains_key(action_type) {
+        // The original is already in the ledger; later switches only move the value. A value
+        // that is already right is not written again, so switching is quick.
+        if current().is_ok_and(|c| c == target) {
+            return StepStatus::Applied;
+        }
         let _lock = crate::executor::engine::mutation_guard();
         write_lever(backend, &target).map_err(|e| e.to_string())
     } else {
@@ -370,6 +391,17 @@ pub fn apply_lever(
     lever: Lever,
     scheme: Option<&str>,
 ) -> StepStatus {
+    apply_lever_with(backend, ledger, &recorded(ledger), mode, lever, scheme)
+}
+
+fn apply_lever_with(
+    backend: &dyn SystemBackend,
+    ledger: &StateLedger,
+    recorded: &Recorded,
+    mode: ThermalMode,
+    lever: Lever,
+    scheme: Option<&str>,
+) -> StepStatus {
     if mode == ThermalMode::Balanced {
         return StepStatus::AlreadyOriginal;
     }
@@ -382,6 +414,7 @@ pub fn apply_lever(
             (_, Some(target)) => change_lever(
                 backend,
                 ledger,
+                recorded,
                 &simple,
                 || backend.get_power_overlay().map(|guid| LeverValue::Overlay { guid }),
                 LeverValue::Overlay { guid: target.to_string() },
@@ -393,6 +426,7 @@ pub fn apply_lever(
                 Some(w) => change_lever(
                     backend,
                     ledger,
+                    recorded,
                     &simple,
                     || Ok(LeverValue::GpuWatts { watts: l.current_w.round() as u32 }),
                     LeverValue::GpuWatts { watts: w },
@@ -406,6 +440,7 @@ pub fn apply_lever(
                 Some(m) => change_lever(
                     backend,
                     ledger,
+                    recorded,
                     &simple,
                     || Ok(LeverValue::Vendor { kind: vf.kind, mode: vf.mode }),
                     LeverValue::Vendor { kind: vf.kind, mode: m },
@@ -414,6 +449,31 @@ pub fn apply_lever(
             },
             None => StepStatus::Unsupported("no supported vendor fan interface".into()),
         },
+        Lever::GpuFan => {
+            // Off in every mode but Max: nothing is asked of the driver unless it was used.
+            if mode != ThermalMode::Max && !recorded.contains_key(&simple) {
+                return StepStatus::AlreadyOriginal;
+            }
+            let Some(now) = backend.gpu_fan_control() else {
+                return StepStatus::Unsupported("no adjustable graphics card fan".into());
+            };
+            let target = match mode {
+                ThermalMode::Max => LeverValue::GpuFan { pct: Some(100) },
+                // Back to what was set before Max.
+                _ => match recorded.get(&simple).and_then(|o| LeverValue::from_json(o)) {
+                    Some(original) => original,
+                    None => return StepStatus::AlreadyOriginal,
+                },
+            };
+            change_lever(
+                backend,
+                ledger,
+                recorded,
+                &simple,
+                || Ok(LeverValue::GpuFan { pct: now }),
+                target,
+            )
+        }
         _ => {
             let Some(scheme) = scheme else {
                 return StepStatus::Unsupported("no active power plan".into());
@@ -432,6 +492,7 @@ pub fn apply_lever(
                 let st = change_lever(
                     backend,
                     ledger,
+                    recorded,
                     &format!("{simple}{suffix}@{scheme}"),
                     read,
                     LeverValue::Power { scheme: scheme.into(), setting: (*setting).into(), ac: tac, dc: tdc },
@@ -462,11 +523,12 @@ pub fn apply_levers(
         return if close { restore_originals(backend, ledger) } else { write_originals(backend, ledger) };
     }
     let scheme = backend.get_active_power_scheme().ok();
+    let recorded = recorded(ledger);
     Lever::ALL
         .iter()
         .map(|&lever| Step {
             what: lever.key().into(),
-            status: apply_lever(backend, ledger, mode, lever, scheme.as_deref()),
+            status: apply_lever_with(backend, ledger, &recorded, mode, lever, scheme.as_deref()),
         })
         .collect()
 }
@@ -549,13 +611,20 @@ pub fn heat_tweaks_to_revert(
 
 // ── Automatic mode ──────────────────────────────────────────────────────────
 
-/// Input used by the automatic governor, shown to the user.
+/// Input used by the automatic governor, shown to the user. The load is that of the processor or
+/// the graphics card, whichever is busier.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AutoInput {
     /// A trustworthy CPU temperature (°C) plus smoothed load (%).
     Temperature { cpu_c: f32, load_pct: f32 },
-    /// No trustworthy CPU sensor: smoothed CPU load (%) only.
+    /// No trustworthy CPU sensor: smoothed load (%) only.
     Load { load_pct: f32 },
+}
+
+/// Busier of processor and graphics card (%).
+pub fn system_load(cpu: f32, gpu: Option<f32>) -> f32 {
+    let clean = |v: f32| if v.is_finite() { v.clamp(0.0, 100.0) } else { 0.0 };
+    clean(cpu).max(clean(gpu.unwrap_or(0.0)))
 }
 
 /// A CPU temperature is trusted only inside a physically plausible working range; an ACPI zone
@@ -590,53 +659,78 @@ pub fn decide(current: ThermalMode, input: AutoInput, ceiling: ThermalMode) -> T
     target
 }
 
-/// Hysteresis: switch only when the same target was wanted for \`confirmations\` evaluations in a
-/// row and at least \`min_dwell_s\` seconds passed since the last switch.
+/// Decides when to switch. More load is followed within about a second, less load only after it
+/// stayed low for a while (so a short pause does not make the fans go up and down), and a hot CPU
+/// at once.
 #[derive(Debug, Clone, Default)]
 pub struct AutoGovernor {
-    pending: Option<(ThermalMode, u32)>,
+    /// Wanted mode and for how many seconds it has been wanted.
+    pending: Option<(ThermalMode, f32)>,
+    /// The first reading after switching Automatic on applies at once.
+    started: bool,
+    /// The last switch was because of heat: go up again only as slowly as going down.
+    cooled: bool,
     pub load_ema: Option<f32>,
 }
 
 impl AutoGovernor {
-    pub const CONFIRMATIONS: u32 = 3;
-    pub const MIN_DWELL_S: u64 = 30;
+    /// Seconds a busier mode must be wanted.
+    pub const UP_S: f32 = 1.0;
+    /// Seconds a calmer mode must be wanted.
+    pub const DOWN_S: f32 = 10.0;
+    /// Seconds between two switches because of heat.
+    pub const HEAT_S: f32 = 5.0;
 
-    /// Feed one CPU load sample (%); returns the smoothed load.
+    /// Feed one load sample (%); returns the smoothed load. Rises faster than it falls.
     pub fn push_load(&mut self, pct: f32) -> f32 {
         let pct = if pct.is_finite() { pct.clamp(0.0, 100.0) } else { 0.0 };
         let v = match self.load_ema {
-            Some(prev) => prev * 0.8 + pct * 0.2,
+            Some(prev) => {
+                let k = if pct > prev { 0.7 } else { 0.3 };
+                prev + (pct - prev) * k
+            }
             None => pct,
         };
         self.load_ema = Some(v);
         v
     }
 
+    /// `elapsed_s` = seconds since the previous call, `since_switch_s` = since the last switch.
     pub fn evaluate(
         &mut self,
         current: ThermalMode,
         input: AutoInput,
         ceiling: ThermalMode,
-        secs_since_switch: u64,
+        since_switch_s: f32,
+        elapsed_s: f32,
     ) -> Option<ThermalMode> {
         let want = decide(current, input, ceiling);
+        let first = !std::mem::replace(&mut self.started, true);
         if want == current {
             self.pending = None;
             return None;
         }
-        let n = match self.pending {
-            Some((m, n)) if m == want => n + 1,
-            _ => 1,
+        let held = match self.pending {
+            Some((m, t)) if m == want => t + elapsed_s.max(0.0),
+            _ => 0.0,
         };
-        self.pending = Some((want, n));
-        let urgent = matches!(input, AutoInput::Temperature { cpu_c, .. } if cpu_c >= 90.0);
-        if (n >= Self::CONFIRMATIONS || urgent) && (secs_since_switch >= Self::MIN_DWELL_S || urgent) {
-            self.pending = None;
-            Some(want)
+        self.pending = Some((want, held));
+        let hot = matches!(input, AutoInput::Temperature { cpu_c, .. } if cpu_c >= 90.0) && want < current;
+        let go = if first {
+            true
+        } else if hot {
+            since_switch_s >= Self::HEAT_S
+        } else if want > current && !self.cooled {
+            held >= Self::UP_S
         } else {
-            None
+            held >= Self::DOWN_S
+        };
+        if !go {
+            return None;
         }
+        self.pending = None;
+        self.cooled = hot;
+        Some(want)
     }
 }
 
@@ -734,6 +828,9 @@ pub fn real_gpu_power_limits() -> Result<GpuPowerLimits> {
 }
 
 fn real_gpu_power_limits_uncached() -> Result<GpuPowerLimits> {
+    if crate::hardware::nvml::available() {
+        return crate::hardware::nvml::power_limits();
+    }
     let csv = nvidia_smi(&[
         "-i",
         "0",
@@ -745,6 +842,9 @@ fn real_gpu_power_limits_uncached() -> Result<GpuPowerLimits> {
 }
 
 pub fn real_set_gpu_power_limit(watts: u32) -> Result<()> {
+    if crate::hardware::nvml::available() {
+        return crate::hardware::nvml::set_power_limit(watts);
+    }
     nvidia_smi(&["-i", "0", "-pl", &watts.to_string()]).map(|_| ())
 }
 
@@ -897,21 +997,93 @@ mod tests {
     }
 
     #[test]
-    fn governor_hysteresis() {
+    fn governor_follows_load_up_within_seconds_and_down_slowly() {
+        use ThermalMode::*;
         let mut g = AutoGovernor::default();
-        let i = AutoInput::Load { load_pct: 90.0 };
-        assert_eq!(g.evaluate(ThermalMode::Cool, i, ThermalMode::Max, 999), None);
-        assert_eq!(g.evaluate(ThermalMode::Cool, i, ThermalMode::Max, 999), None);
-        assert_eq!(g.evaluate(ThermalMode::Cool, i, ThermalMode::Max, 999), Some(ThermalMode::Performance));
-        // Dwell time blocks a non-urgent switch.
-        for _ in 0..5 {
-            assert_eq!(g.evaluate(ThermalMode::Cool, i, ThermalMode::Max, 5), None);
+        let busy = AutoInput::Load { load_pct: 90.0 };
+        let idle = AutoInput::Load { load_pct: 2.0 };
+        // The first reading after switching on applies at once.
+        assert_eq!(g.evaluate(Cool, busy, Max, 0.0, 1.0), Some(Performance));
+        // Calm for less than DOWN_S: stays; a busy moment in between starts the wait again.
+        for _ in 0..9 {
+            assert_eq!(g.evaluate(Performance, idle, Max, 99.0, 1.0), None);
         }
-        // Urgent heat switches at once.
+        assert_eq!(g.evaluate(Performance, busy, Max, 99.0, 1.0), None);
+        let mut steps = 0;
+        while g.evaluate(Performance, idle, Max, 99.0, 1.0).is_none() {
+            steps += 1;
+            assert!(steps < 20);
+        }
+        assert_eq!(steps, 10, "10 s of calm after the first calm reading");
+        // Up again on the second busy reading, no matter how recent the last switch was.
+        assert_eq!(g.evaluate(Silent, busy, Max, 0.0, 1.0), None);
+        assert_eq!(g.evaluate(Silent, busy, Max, 0.0, 1.0), Some(Performance));
+        // Samples a quarter second apart still need a full second.
+        for _ in 0..4 {
+            assert_eq!(g.evaluate(Silent, busy, Max, 0.0, 0.25), None);
+        }
+        assert_eq!(g.evaluate(Silent, busy, Max, 0.0, 0.25), Some(Performance));
+    }
+
+    #[test]
+    fn governor_cools_at_once_and_comes_back_slowly() {
+        use ThermalMode::*;
+        let mut g = AutoGovernor::default();
+        let warm = AutoInput::Temperature { cpu_c: 70.0, load_pct: 95.0 };
         let hot = AutoInput::Temperature { cpu_c: 95.0, load_pct: 95.0 };
-        assert_eq!(g.evaluate(ThermalMode::Performance, hot, ThermalMode::Max, 0), Some(ThermalMode::Balanced));
-        assert!((g.push_load(100.0) - 100.0).abs() < f32::EPSILON);
-        assert!((g.push_load(0.0) - 80.0).abs() < 1e-3);
+        assert_eq!(g.evaluate(Performance, warm, Performance, 99.0, 1.0), None);
+        assert_eq!(g.evaluate(Performance, hot, Performance, 99.0, 1.0), Some(Balanced));
+        // Not another step before the first one could work.
+        assert_eq!(g.evaluate(Balanced, hot, Performance, 1.0, 1.0), None);
+        assert_eq!(g.evaluate(Balanced, hot, Performance, 5.0, 1.0), Some(Cool));
+        // Cooled down: no jump straight back up.
+        assert_eq!(g.evaluate(Cool, warm, Performance, 2.0, 1.0), None);
+        let mut waited = 1;
+        while g.evaluate(Cool, warm, Performance, 60.0, 1.0).is_none() {
+            waited += 1;
+            assert!(waited < 20);
+        }
+        assert!(waited >= 10, "{waited}");
+    }
+
+    #[test]
+    fn load_is_the_busier_of_cpu_and_gpu_and_rises_faster_than_it_falls() {
+        assert_eq!(system_load(10.0, Some(95.0)), 95.0);
+        assert_eq!(system_load(40.0, None), 40.0);
+        assert_eq!(system_load(f32::NAN, Some(f32::INFINITY)), 0.0);
+        let mut g = AutoGovernor::default();
+        assert_eq!(g.push_load(0.0), 0.0);
+        let up = g.push_load(100.0);
+        assert!((up - 70.0).abs() < 0.01);
+        let down = g.push_load(0.0);
+        assert!((down - 49.0).abs() < 0.01);
+        assert!(g.push_load(f32::NAN).is_finite());
+    }
+
+    #[test]
+    fn gpu_fan_runs_full_only_in_max_and_goes_back_exactly() {
+        for original in [None, Some(42)] {
+            let (sbx, ledger) = sbx_ledger();
+            sbx.state_write().gpu_fan = Some(original);
+            let fan = || sbx.gpu_fan_control().unwrap();
+            for m in [ThermalMode::Silent, ThermalMode::Cool, ThermalMode::Performance] {
+                assert_eq!(apply_lever(&sbx, &ledger, m, Lever::GpuFan, None), StepStatus::AlreadyOriginal);
+                assert_eq!(fan(), original);
+            }
+            assert_eq!(apply_lever(&sbx, &ledger, ThermalMode::Max, Lever::GpuFan, None), StepStatus::Applied);
+            assert_eq!(fan(), Some(100));
+            assert_eq!(apply_lever(&sbx, &ledger, ThermalMode::Cool, Lever::GpuFan, None), StepStatus::Applied);
+            assert_eq!(fan(), original);
+            apply_lever(&sbx, &ledger, ThermalMode::Max, Lever::GpuFan, None);
+            restore_originals(&sbx, &ledger);
+            assert_eq!(fan(), original);
+            assert!(ledger.get_history().unwrap().iter().all(|e| e.rolled_back));
+        }
+        // No adjustable fan: said so, nothing recorded.
+        let (sbx, ledger) = sbx_ledger();
+        let st = apply_lever(&sbx, &ledger, ThermalMode::Max, Lever::GpuFan, None);
+        assert!(matches!(st, StepStatus::Unsupported(_)));
+        assert!(ledger.get_history().unwrap().is_empty());
     }
 
     #[test]

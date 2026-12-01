@@ -2,6 +2,7 @@
 //!
 //! Re-exports backend abstraction, error handling, OS detection, elevation checks, and the risk/tweak model.
 
+pub mod background;
 pub mod backend;
 pub mod commands;
 pub mod elevation;

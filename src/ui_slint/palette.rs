@@ -105,7 +105,7 @@ pub fn search(lang: Language, query: &str) -> Vec<PaletteItem> {
     }
     if q.is_empty() {
         // Browsing: actions, then views in sidebar order.
-        scored.sort_by_key(|(_, order, it)| (it.kind != "action", *order));
+        scored.sort_unstable_by_key(|(_, order, it)| (it.kind != "action", *order));
     } else {
         scored.sort_by_key(|(r, order, _)| (*r, *order));
     }

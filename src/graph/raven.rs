@@ -175,6 +175,7 @@ impl RavenEngine {
 
                     let loser_ref = if loser == a.id { a_id } else { b_id };
                     eliminated.insert(loser_ref);
+                    let a_lost = loser_ref == a_id;
                     resolutions.push(ConflictResolution {
                         tweak_a: a.id.clone(),
                         tweak_b: b.id.clone(),
@@ -182,6 +183,10 @@ impl RavenEngine {
                         margin,
                         rationale,
                     });
+                    // A tweak that is out cannot knock out others.
+                    if a_lost {
+                        break;
+                    }
                 }
             }
         }
@@ -264,5 +269,26 @@ mod tests {
 
         assert_eq!(survivors, vec!["fps_boost".to_string()]);
         assert_eq!(resolutions[0].recommended_winner, "fps_boost");
+    }
+
+    #[test]
+    fn a_tweak_that_lost_does_not_remove_others() {
+        let t = |id: &str, perf: f32, conflicts: &[&str]| TweakCriteria {
+            id: id.into(),
+            title: id.into(),
+            performance_gain: perf,
+            privacy_gain: 0.0,
+            stability_risk: 0.0,
+            reversibility_score: 5.0,
+            conflicts_with: conflicts.iter().map(|c| c.to_string()).collect(),
+        };
+        // "mid" loses to "best"; "low" conflicts only with "mid" and must survive.
+        let (ids, res) = RavenEngine::default().resolve_conflicts(&[
+            t("mid", 5.0, &["best", "low"]),
+            t("best", 9.0, &[]),
+            t("low", 1.0, &[]),
+        ]);
+        assert_eq!(ids, vec!["best", "low"]);
+        assert_eq!(res.len(), 1);
     }
 }

@@ -33,7 +33,7 @@ pub fn gpu_tweaks(s: &AppState) -> Vec<&TweakDefinition> {
         .iter()
         .filter(|t| (t.category == "GPU Tuning" || t.gpu_vendor.is_some()) && !s.hidden_tweaks.contains(&t.id))
         .collect();
-    v.sort_by_key(|t| PREFERRED_GPU_ORDER.iter().position(|&id| id == t.id).unwrap_or(999));
+    v.sort_by_cached_key(|t| PREFERRED_GPU_ORDER.iter().position(|&id| id == t.id).unwrap_or(999));
     v
 }
 

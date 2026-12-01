@@ -1,0 +1,45 @@
+// ui/shell/tray.slint
+// Notification area icon (setting "Keep running in the tray"). Texts and state come from Rust.
+
+export struct TrayMode { index: int, name: string, active: bool }
+
+export component AppTray inherits SystemTrayIcon {
+    in property <string> open-text;
+    in property <string> exit-text;
+    in property <string> modes-text;
+    in property <string> auto-text;
+    in property <bool> auto;
+    in property <[TrayMode]> modes: [];
+    callback open();
+    callback quit();
+    callback select-mode(int);
+    callback toggle-auto();
+
+    icon: @image-url("../../winblast.png");
+    tooltip: "WinBlast0";
+    visible: false;
+    clicked => { root.open(); }
+
+    Menu {
+        MenuItem { title: root.open-text; activated => { root.open(); } }
+        MenuSeparator {}
+        Menu {
+            title: root.modes-text;
+            MenuItem {
+                title: root.auto-text;
+                checkable: true;
+                checked: root.auto;
+                activated => { root.toggle-auto(); }
+            }
+            MenuSeparator {}
+            for m in root.modes : MenuItem {
+                title: m.name;
+                checkable: true;
+                checked: m.active;
+                activated => { root.select-mode(m.index); }
+            }
+        }
+        MenuSeparator {}
+        MenuItem { title: root.exit-text; activated => { root.quit(); } }
+    }
+}

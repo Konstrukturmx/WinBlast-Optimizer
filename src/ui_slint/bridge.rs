@@ -1,7 +1,7 @@
 //! SlintBridge: owns the window, the shared AppState handle, the shell binder and every view
 //! binder, and drives the 100 ms UI tick (drain worker events -> sync stores -> persist prefs).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use slint::ComponentHandle;
@@ -12,7 +12,7 @@ use crate::core::settings::UserSettings;
 use super::ctx::Ctx;
 use super::shell::Shell;
 use super::views::Views;
-use super::{i18n, MainWindow};
+use super::{i18n, AppTray, MainWindow, TrayMode};
 
 /// Apply persisted preferences to a fresh AppState (before the first frame).
 pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
@@ -41,7 +41,21 @@ pub struct SlintBridge {
     views: Views,
     saved: RefCell<UserSettings>,
     persist: bool,
+    tray: RefCell<Option<AppTray>>,
+    /// What the tray shows now: language, mode, Automatic, visible.
+    tray_shows: Cell<Option<TrayKey>>,
+    timer: slint::Timer,
+    /// Nobody can see the window: minimized or hidden in the tray.
+    background: Cell<bool>,
+    efficient: Cell<bool>,
 }
+
+type TrayKey = (crate::core::i18n::Language, crate::hardware::thermal_modes::ThermalMode, bool, bool);
+
+/// UI tick while the window is visible.
+const TICK: std::time::Duration = std::time::Duration::from_millis(100);
+/// UI tick in the background: often enough to notice that the window is opened again.
+const TICK_BACKGROUND: std::time::Duration = std::time::Duration::from_millis(500);
 
 impl SlintBridge {
     /// Production constructor: preference changes are saved to disk.
@@ -58,7 +72,19 @@ impl SlintBridge {
         let ctx = Ctx::new(&window, state);
         let shell = Shell::new(&window, &settings);
         let views = Views::new(&window);
-        let bridge = Rc::new(Self { window, ctx, shell, views, saved: RefCell::new(settings), persist });
+        let bridge = Rc::new(Self {
+            window,
+            ctx,
+            shell,
+            views,
+            saved: RefCell::new(settings),
+            persist,
+            tray: RefCell::new(None),
+            tray_shows: Cell::new(None),
+            timer: slint::Timer::default(),
+            background: Cell::new(false),
+            efficient: Cell::new(false),
+        });
         i18n::install(&bridge.window, &bridge.ctx);
         bridge.shell.bind(&bridge.window, &bridge.ctx);
         bridge.views.bind(&bridge.window, &bridge.ctx);
@@ -82,20 +108,144 @@ impl SlintBridge {
         self.shell.sync(&self.window, &self.ctx, &s);
         self.views.sync(&self.window, &self.ctx, &s);
         self.ctx.dirty.set(false);
+        self.sync_tray();
         let snapshot = self.shell.settings_snapshot(&s);
         drop(s);
         self.persist_if_changed(snapshot);
     }
 
-    /// One UI tick: drain background worker events, then sync if anything changed.
+    /// One UI tick: drain background worker events, then sync if anything changed. In the
+    /// background nothing is drawn and no store is touched, only worker events are handled.
     pub fn tick(&self) {
+        let mut busy = false;
         let changed = match self.ctx.state.try_borrow_mut() {
-            Ok(mut s) => s.poll_headless(),
+            Ok(mut s) => {
+                s.background = self.background.get();
+                let changed = s.poll_headless();
+                busy = s.busy_mask() != 0;
+                changed
+            }
             Err(_) => false,
         };
-        if changed || self.ctx.dirty.get() {
-            self.sync();
+        if !self.background.get() {
+            if changed || self.ctx.dirty.get() {
+                self.sync();
+            }
+        } else if changed || self.ctx.dirty.get() {
+            // The next sync in the foreground shows what happened meanwhile.
+            self.ctx.dirty.set(true);
+            self.sync_tray();
+            if let Ok(s) = self.ctx.state.try_borrow() {
+                let snapshot = self.shell.settings_snapshot(&s);
+                drop(s);
+                self.persist_if_changed(snapshot);
+            }
         }
+        // Work the user started runs at full speed, also when the window is minimized.
+        let efficient = self.background.get() && !busy;
+        if self.persist && self.efficient.replace(efficient) != efficient {
+            #[cfg(windows)]
+            crate::core::background::set_efficiency(efficient);
+        }
+    }
+
+    /// Window state changes: to the tray, back, minimized.
+    fn watch_window(&self) {
+        let w = self.window.window();
+        if crate::core::background::take_show_request() {
+            self.show_window();
+        }
+        if self.shell.tray_enabled() && w.is_visible() && w.is_minimized() {
+            let _ = self.window.hide();
+        }
+        self.set_background(!w.is_visible() || w.is_minimized());
+    }
+
+    /// Switch between the full and the resting mode.
+    pub fn set_background(&self, background: bool) {
+        if self.background.replace(background) == background {
+            return;
+        }
+        if self.timer.running() {
+            self.timer.set_interval(if background { TICK_BACKGROUND } else { TICK });
+        }
+        self.ctx.dirty.set(true);
+        self.tick();
+    }
+
+    pub fn is_background(&self) -> bool {
+        self.background.get()
+    }
+
+    fn show_window(&self) {
+        let w = self.window.window();
+        if !w.is_visible() {
+            let _ = self.window.show();
+        }
+        if w.is_minimized() {
+            w.set_minimized(false);
+        }
+        #[cfg(windows)]
+        crate::core::background::focus_window();
+    }
+
+    /// Show, hide and label the tray icon (it exists only in the real program, see `run`).
+    fn sync_tray(&self) {
+        let on = self.shell.tray_enabled();
+        let mut slot = self.tray.borrow_mut();
+        let Some(tray) = slot.as_mut() else { return };
+        let Ok(s) = self.ctx.state.try_borrow() else { return };
+        let key = (s.language, s.thermal_mode, s.thermal_auto, on);
+        if self.tray_shows.replace(Some(key)) == Some(key) {
+            return;
+        }
+        use crate::hardware::thermal_modes::ThermalMode;
+        tray.set_open_text(s.tr_x("TrayOpen", &[]).into());
+        tray.set_exit_text(s.tr_x("TrayExit", &[]).into());
+        tray.set_modes_text(s.tr_x("ThermalModesTitle", &[]).into());
+        tray.set_auto_text(s.tr_x("ThermalAutoLabel", &[]).into());
+        tray.set_auto(s.thermal_auto);
+        let modes: Vec<TrayMode> = ThermalMode::ALL
+            .iter()
+            .map(|m| TrayMode {
+                index: m.index() as i32,
+                name: s.tr_x(&format!("ThermalMode{}", m.key()), &[]).into(),
+                active: *m == s.thermal_mode,
+            })
+            .collect();
+        tray.set_modes(slint::ModelRc::new(slint::VecModel::from(modes)));
+        let _ = if on { tray.show() } else { tray.hide() };
+    }
+
+    fn start_tray(self: &Rc<Self>) {
+        let tray = match AppTray::new() {
+            Ok(t) => t,
+            Err(e) => {
+                tracing::warn!("no tray icon: {e}");
+                return;
+            }
+        };
+        let weak = Rc::downgrade(self);
+        tray.on_open(move || {
+            if let Some(b) = weak.upgrade() {
+                b.show_window();
+            }
+        });
+        tray.on_quit(|| {
+            let _ = slint::quit_event_loop();
+        });
+        let c = self.ctx.clone();
+        tray.on_select_mode(move |i| {
+            if let Some(m) = crate::hardware::thermal_modes::ThermalMode::from_index(i) {
+                c.act(move |s| s.select_thermal_mode(m));
+            }
+        });
+        let c = self.ctx.clone();
+        tray.on_toggle_auto(move || {
+            c.act(|s| s.set_thermal_auto(!s.thermal_auto));
+        });
+        *self.tray.borrow_mut() = Some(tray);
+        self.sync_tray();
     }
 
     fn persist_if_changed(&self, snapshot: UserSettings) {
@@ -107,22 +257,36 @@ impl SlintBridge {
         }
     }
 
-    /// Start the repeating UI tick on the Slint event loop. Keep the returned Timer alive.
-    pub fn start_ticking(self: &Rc<Self>) -> slint::Timer {
-        let timer = slint::Timer::default();
+    /// Start the repeating UI tick on the Slint event loop. It ends with the bridge.
+    pub fn start_ticking(self: &Rc<Self>) {
         let weak = Rc::downgrade(self);
-        timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(100), move || {
+        self.timer.start(slint::TimerMode::Repeated, TICK, move || {
             if let Some(b) = weak.upgrade() {
+                b.watch_window();
                 b.tick();
             }
         });
-        timer
     }
 
     pub fn run(self: &Rc<Self>) -> Result<(), slint::PlatformError> {
-        let _timer = self.start_ticking();
+        self.start_ticking();
+        self.start_tray();
+        let weak = Rc::downgrade(self);
+        self.window.window().on_close_requested(move || {
+            // Hiding the window does not end the loop; without the tray it has to end here.
+            if !weak.upgrade().is_some_and(|b| b.shell.tray_enabled() && b.tray.borrow().is_some()) {
+                let _ = slint::quit_event_loop();
+            }
+            slint::CloseRequestResponse::HideWindow
+        });
+        // The next tick (at most half a second later) shows the window.
+        #[cfg(windows)]
+        crate::core::background::listen_for_second_start();
         let _tour = std::env::var_os("WINBLAST_SCREENSHOT_DIR").map(|dir| self.start_screenshot_tour(dir.into()));
-        self.window.run()
+        self.window.show()?;
+        let result = slint::run_event_loop_until_quit();
+        let _ = self.window.hide();
+        result
     }
 
     /// Documentation helper: with `WINBLAST_SCREENSHOT_DIR` set, open each view named in

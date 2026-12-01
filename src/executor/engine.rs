@@ -1177,9 +1177,12 @@ pub fn apply_tweaks_by_id_with(
 
     // 1. Check for mutual conflicts via Raven engine
     let raven = crate::graph::raven::RavenEngine::default();
+    let wanted: std::collections::HashSet<&str> = tweak_ids.iter().map(String::as_str).collect();
+    let by_id: std::collections::HashMap<&str, &TweakDefinition> =
+        all_tweaks.iter().map(|t| (t.id.as_str(), t)).collect();
     let candidates: Vec<crate::graph::raven::TweakCriteria> = all_tweaks
         .iter()
-        .filter(|t| tweak_ids.contains(&t.id))
+        .filter(|t| wanted.contains(t.id.as_str()))
         .map(|t| {
             let stab_score = match t.valuation.stability_risk {
                 crate::core::risk::RiskLevel::Safe => 0.0,
@@ -1232,7 +1235,7 @@ pub fn apply_tweaks_by_id_with(
     let mut applied_set = std::collections::HashSet::new();
 
     for step in &execution_order.steps {
-        if let Some(tweak) = all_tweaks.iter().find(|t| t.id == step.tweak_id) {
+        if let Some(tweak) = by_id.get(step.tweak_id.as_str()) {
             total += apply_tweak_with(tweak, ledger, backend)?;
             applied_set.insert(step.tweak_id.clone());
         }
@@ -1241,7 +1244,7 @@ pub fn apply_tweaks_by_id_with(
     // Apply any unmapped IDs remaining
     for id in &active_ids {
         if !applied_set.contains(id) {
-            if let Some(tweak) = all_tweaks.iter().find(|t| t.id == *id) {
+            if let Some(tweak) = by_id.get(id.as_str()) {
                 total += apply_tweak_with(tweak, ledger, backend)?;
                 applied_set.insert(id.clone());
             }

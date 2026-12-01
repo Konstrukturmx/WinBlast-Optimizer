@@ -67,7 +67,9 @@ fn main() {
     let _single_instance = match acquire_single_instance() {
         Some(handle) => handle,
         None => {
-            show_already_running();
+            if !winblast0::core::background::show_first_instance() {
+                show_already_running();
+            }
             return;
         }
     };
@@ -108,7 +110,7 @@ fn show_already_running() {
     unsafe {
         MessageBoxW(
             None,
-            w!("WinBlast0 is already running. Switch to the open window (check the taskbar)."),
+            w!("WinBlast0 is already running. Switch to the open window (check the taskbar and the icons next to the clock)."),
             w!("WinBlast0"),
             MB_OK | MB_ICONINFORMATION,
         );

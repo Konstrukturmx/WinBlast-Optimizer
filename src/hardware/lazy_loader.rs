@@ -162,7 +162,7 @@ impl LazyLoader {
                     let _ = tx.send(payload);
                 }
                 Err(panic_payload) => {
-                    let detail = extract_panic_message(&panic_payload);
+                    let detail = extract_panic_message(&*panic_payload);
                     eprintln!(
                         "[WinBlast0][LazyLoader] Background probe '{}' panicked: {}",
                         label, detail

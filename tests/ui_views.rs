@@ -797,9 +797,11 @@ fn thermal_view_never_invents_temperatures() {
     assert!(!st.get_sensors_available());
     assert_eq!(st.get_cpu_temp().as_str(), "—");
     assert_eq!(st.get_gpu_temp().as_str(), "—");
-    assert_eq!(st.get_fan_text().as_str(), "—");
+    assert_eq!(st.get_gpu_fan_text().as_str(), "—");
+    assert_eq!(st.get_chassis_fan_text().as_str(), "—");
+    assert_eq!(st.get_fans().row_count(), 0);
     for bogus in ["Auto PWM Active", "Smart Fan Curve Active"] {
-        assert!(!st.get_fan_text().contains(bogus) && !st.get_fan_detail().contains(bogus));
+        assert!(!st.get_gpu_fan_detail().contains(bogus) && !st.get_chassis_fan_detail().contains(bogus));
     }
 }
 

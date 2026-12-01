@@ -471,7 +471,7 @@ pub fn list_startup_entries() -> Result<Vec<StartupEntry>> {
 
     scan_uwp_startup_tasks(&mut entries);
 
-    entries.sort_by_key(|a| a.name.to_lowercase());
+    entries.sort_by_cached_key(|a| a.name.to_lowercase());
     Ok(entries)
 }
 
@@ -883,7 +883,7 @@ pub fn list_live_services() -> Result<Vec<LiveServiceInfo>> {
     }
 
     drop(scm_guard);
-    list.sort_by_key(|a| a.service_name.to_ascii_lowercase());
+    list.sort_by_cached_key(|a| a.service_name.to_ascii_lowercase());
     Ok(list)
 }
 
@@ -918,7 +918,7 @@ pub fn list_live_tasks_from_cache(cache: &TaskCache) -> Vec<LiveScheduledTaskInf
             }
         })
         .collect();
-    out.sort_by_key(|a| a.task_path.to_ascii_lowercase());
+    out.sort_by_cached_key(|a| a.task_path.to_ascii_lowercase());
     out
 }
 

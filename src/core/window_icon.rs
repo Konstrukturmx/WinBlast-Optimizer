@@ -11,18 +11,15 @@
 
 static EMBEDDED_ICON_BYTES: &[u8] = include_bytes!("../../assets/winblast.ico");
 
+/// The visible top-level window of this process.
 #[cfg(windows)]
-pub fn attach_window_icon() {
-    use windows::core::{BOOL, PCWSTR};
-    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+pub fn main_window() -> Option<windows::Win32::Foundation::HWND> {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM};
     use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowLongW, GetWindowThreadProcessId, IsWindowVisible, LoadImageW,
-        SendMessageW, GWL_EXSTYLE, HICON, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_DEFAULTCOLOR,
-        LR_LOADFROMFILE, WM_SETICON, WS_EX_TOOLWINDOW,
+        EnumWindows, GetWindowLongW, GetWindowThreadProcessId, IsWindowVisible, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
     };
-
     unsafe {
         unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
             let mut pid = 0u32;
@@ -40,8 +37,22 @@ pub fn attach_window_icon() {
 
         let mut target_hwnd = HWND::default();
         let _ = EnumWindows(Some(enum_proc), LPARAM(&mut target_hwnd as *mut _ as isize));
+        (!target_hwnd.is_invalid()).then_some(target_hwnd)
+    }
+}
 
-        if !target_hwnd.is_invalid() {
+#[cfg(windows)]
+pub fn attach_window_icon() {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        LoadImageW, SendMessageW, HICON, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_DEFAULTCOLOR, LR_LOADFROMFILE,
+        WM_SETICON,
+    };
+
+    unsafe {
+        if let Some(target_hwnd) = main_window() {
             // Ensure window is cleanly maximized to full desktop work area (retaining standard frame & taskbar)
             let _ = windows::Win32::UI::WindowsAndMessaging::ShowWindow(
                 target_hwnd,

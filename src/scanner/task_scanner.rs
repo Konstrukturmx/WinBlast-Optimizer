@@ -224,14 +224,10 @@ impl TaskCache {
 
         // 2. Explicit Win11 24H2 suffix match (e.g. "<norm> Exp") — deterministic, avoids prefix collision
         let space_variant = format!("{} ", norm);
-        let mut variant_hits: Vec<(&String, &bool)> = self
-            .tasks
-            .iter()
-            .filter(|(name, _)| name.starts_with(&space_variant))
-            .collect();
-        variant_hits.sort_by(|a, b| a.0.cmp(b.0));
+        // Only the first in order is used, so a single pass replaces sorting all of them.
+        let first_variant = self.tasks.iter().filter(|(name, _)| name.starts_with(&space_variant)).min_by_key(|(n, _)| *n);
 
-        if let Some((name, &enabled)) = variant_hits.first() {
+        if let Some((name, &enabled)) = first_variant {
             let is_opt = enabled == expected_enabled;
             let desc = if enabled {
                 "Active (Running/Ready)"
@@ -453,8 +449,7 @@ fn query_task_via_com(canonical_path: &str) -> Option<Result<Option<(String, boo
                         }
                     }
                 }
-                candidates.sort_by(|a, b| a.0.cmp(&b.0));
-                if let Some(first) = candidates.into_iter().next() {
+                if let Some(first) = candidates.into_iter().min_by(|a, b| a.0.cmp(&b.0)) {
                     return Some(Ok(Some(first)));
                 }
             }

@@ -138,6 +138,9 @@ export global AppStore {
     callback palette-search(string);
     callback dismiss-toast(int);
     callback toggle-reduced-motion();
+    // Setting "Keep running in the tray".
+    in-out property <bool> tray;
+    callback toggle-tray();
     callback set-ui-font(int);
     callback set-text-mode(string);
     callback set-text-contrast(int);

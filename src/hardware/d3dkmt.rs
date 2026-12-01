@@ -1,0 +1,141 @@
+//! Graphics card temperature and fan speed from the Windows graphics kernel (the source Task
+//! Manager uses). Works with every vendor; a value the driver leaves at 0 counts as not reported.
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct AdapterInfo {
+    handle: u32,
+    luid_low: u32,
+    luid_high: i32,
+    sources: u32,
+    precise: i32,
+}
+
+#[repr(C)]
+struct EnumAdapters2 {
+    count: u32,
+    adapters: *mut AdapterInfo,
+}
+
+#[repr(C)]
+struct QueryAdapterInfo {
+    handle: u32,
+    kind: u32,
+    data: *mut std::ffi::c_void,
+    size: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct AdapterPerfData {
+    physical_index: u32,
+    memory_frequency: u64,
+    max_memory_frequency: u64,
+    max_memory_frequency_oc: u64,
+    memory_bandwidth: u64,
+    pcie_bandwidth: u64,
+    fan_rpm: u32,
+    power: u32,
+    temperature: u32,
+    power_state_override: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct AdapterRegistryInfo {
+    adapter: [u16; 260],
+    bios: [u16; 260],
+    dac: [u16; 260],
+    chip: [u16; 260],
+}
+
+const KMTQAITYPE_ADAPTERREGISTRYINFO: u32 = 8;
+const KMTQAITYPE_ADAPTERTYPE: u32 = 15;
+const KMTQAITYPE_ADAPTERPERFDATA: u32 = 62;
+
+#[link(name = "gdi32")]
+extern "system" {
+    fn D3DKMTEnumAdapters2(args: *mut EnumAdapters2) -> i32;
+    fn D3DKMTQueryAdapterInfo(args: *const QueryAdapterInfo) -> i32;
+    fn D3DKMTCloseAdapter(handle: *const u32) -> i32;
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Adapter {
+    pub name: String,
+    pub temp_c: Option<f32>,
+    /// `None` = the driver reports no speed (which can also mean the fans stand still).
+    pub fan_rpm: Option<u32>,
+}
+
+fn query<T: Copy>(handle: u32, kind: u32, mut value: T) -> Option<T> {
+    let q = QueryAdapterInfo {
+        handle,
+        kind,
+        data: std::ptr::addr_of_mut!(value).cast(),
+        size: std::mem::size_of::<T>() as u32,
+    };
+    (unsafe { D3DKMTQueryAdapterInfo(&q) } >= 0).then_some(value)
+}
+
+/// Hardware graphics adapters with what their driver reports.
+pub fn adapters() -> Vec<Adapter> {
+    let mut list = EnumAdapters2 { count: 0, adapters: std::ptr::null_mut() };
+    if unsafe { D3DKMTEnumAdapters2(&mut list) } < 0 || list.count == 0 {
+        return Vec::new();
+    }
+    let mut infos = vec![AdapterInfo::default(); list.count.min(64) as usize + 4];
+    list.count = infos.len() as u32;
+    list.adapters = infos.as_mut_ptr();
+    if unsafe { D3DKMTEnumAdapters2(&mut list) } < 0 {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for a in infos.iter().take(list.count as usize) {
+        let kind = query(a.handle, KMTQAITYPE_ADAPTERTYPE, 0u32).unwrap_or(0);
+        // Bit 0 = renders, bit 2 = software device.
+        if kind & 1 != 0 && kind & 4 == 0 {
+            let name = query(
+                a.handle,
+                KMTQAITYPE_ADAPTERREGISTRYINFO,
+                AdapterRegistryInfo { adapter: [0; 260], bios: [0; 260], dac: [0; 260], chip: [0; 260] },
+            )
+            .map(|r| {
+                let n = r.adapter.iter().position(|&c| c == 0).unwrap_or(260);
+                String::from_utf16_lossy(&r.adapter[..n])
+            })
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| "GPU".into());
+            let perf = query(a.handle, KMTQAITYPE_ADAPTERPERFDATA, AdapterPerfData::default()).unwrap_or_default();
+            out.push(Adapter {
+                name,
+                temp_c: (perf.temperature > 0 && perf.temperature < 1300).then_some(perf.temperature as f32 / 10.0),
+                fan_rpm: (perf.fan_rpm > 0 && perf.fan_rpm < 20_000).then_some(perf.fan_rpm),
+            });
+        }
+        unsafe { D3DKMTCloseAdapter(&a.handle) };
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layout_matches_the_windows_sdk() {
+        assert_eq!(std::mem::size_of::<AdapterInfo>(), 20);
+        assert_eq!(std::mem::offset_of!(AdapterPerfData, fan_rpm), 48);
+        assert_eq!(std::mem::size_of::<AdapterPerfData>(), 64);
+    }
+
+    #[test]
+    fn reading_never_invents_values() {
+        for a in adapters() {
+            println!("{a:?}");
+            assert!(!a.name.is_empty());
+            assert!(a.temp_c.is_none_or(|t| t > 0.0 && t < 130.0));
+            assert!(a.fan_rpm.is_none_or(|r| r > 0));
+        }
+    }
+}

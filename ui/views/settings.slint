@@ -200,6 +200,27 @@ export component SettingsView inherits Rectangle {
             }
 
             WbPanel {
+                HorizontalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(10px);
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: Scale.px(2px);
+                        SectionTitle { text: Tr.s("TraySetting"); }
+                        Note { text: Tr.s("TraySettingDesc"); }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        WbToggle {
+                            on: AppStore.tray;
+                            accessible-name: Tr.s("TraySetting");
+                            clicked => { AppStore.toggle-tray(); }
+                        }
+                    }
+                }
+            }
+
+            WbPanel {
                 VerticalLayout {
                     padding: Scale.px(12px);
                     spacing: Scale.px(8px);

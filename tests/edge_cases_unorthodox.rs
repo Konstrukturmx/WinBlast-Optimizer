@@ -124,7 +124,7 @@ fn test_unorthodox_hardware_sensor_anomalies() {
     assert_eq!(ThermalHealth::Cool.label(), "❄️ Cool");
     assert_eq!(ThermalHealth::Optimal.label(), "🟢 Optimal");
     assert_eq!(ThermalHealth::Warm.label(), "🟡 Warm");
-    assert_eq!(ThermalHealth::Hot.label(), "🔥 Hot (Throttling)");
+    assert_eq!(ThermalHealth::Hot.label(), "🔥 Hot");
 
     // 2. Live snapshot probe must handle any host hardware gracefully
     let snap = SystemThermalSnapshot::read();

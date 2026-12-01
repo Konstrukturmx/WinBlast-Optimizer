@@ -1,17 +1,13 @@
 //! CPU & GPU Thermal Telemetry, Throttling Sensor Detection & Fan Speed Monitoring.
 //!
-//! Queries temperature sensors and hardware limits via native ACPI thermal zones and GPU vendor APIs.
-//! Honestly reports sensor availability without displaying fabricated values.
+//! Every value is read in-process (performance counters, NVIDIA driver library, graphics kernel,
+//! WMI), so a reading costs milliseconds and starts no other program. Honestly reports sensor
+//! availability without displaying fabricated values.
 
-use crate::core::process::SilentCommand;
+use crate::hardware::fans::{self, FanReading};
+use crate::hardware::{d3dkmt, nvml, pdh};
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicU8, Ordering};
-use winreg::enums::*;
-use winreg::RegKey;
-
-// Telemetry backend probing states: 0 = untested, 1 = available, 2 = not available
-static NVIDIA_SMI_STATUS: AtomicU8 = AtomicU8::new(0);
-static WMI_ACPI_STATUS: AtomicU8 = AtomicU8::new(0);
+use std::sync::Mutex;
 
 /// Thermal status of a major system component.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,7 +25,7 @@ pub enum ThermalHealth {
     Cool,    // < 60°C
     Optimal, // 60-75°C
     Warm,    // 75-85°C
-    Hot,     // > 85°C (throttling danger)
+    Hot,     // > 85°C
 }
 
 impl ThermalHealth {
@@ -38,7 +34,7 @@ impl ThermalHealth {
             ThermalHealth::Cool => "❄️ Cool",
             ThermalHealth::Optimal => "🟢 Optimal",
             ThermalHealth::Warm => "🟡 Warm",
-            ThermalHealth::Hot => "🔥 Hot (Throttling)",
+            ThermalHealth::Hot => "🔥 Hot",
         }
     }
 }
@@ -53,150 +49,102 @@ pub struct SystemThermalSnapshot {
     pub gpu_core_temp_c: f32,
     pub gpu_hotspot_temp_c: f32,
     pub gpu_throttling_active: bool,
-    pub fan_speed_rpm: u32,
     pub ambient_estimate_c: f32,
     pub status_message: String,
     pub components: Vec<ComponentThermal>,
+    /// Graphics card and chassis fans; empty = this PC offers no reading.
+    #[serde(default)]
+    pub fans: Vec<FanReading>,
+}
+
+fn health(t: f32, hot: f32, warm: f32, optimal: f32) -> ThermalHealth {
+    if t > hot {
+        ThermalHealth::Hot
+    } else if t > warm {
+        ThermalHealth::Warm
+    } else if t > optimal {
+        ThermalHealth::Optimal
+    } else {
+        ThermalHealth::Cool
+    }
 }
 
 impl SystemThermalSnapshot {
-    /// Read real thermal telemetry across CPU, GPU and motherboard sensors
-    /// using dual user-mode / kernel-mode ACPI, GPU hardware queries, and performance counters.
+    /// Read temperatures and fan speeds of CPU, graphics cards, disks and chassis.
     pub fn read() -> Self {
         let mut snapshot = Self {
-            sensors_available: false,
-            cpu_package_temp_c: 0.0,
-            cpu_max_core_temp_c: 0.0,
-            cpu_throttling_active: false,
-            gpu_core_temp_c: 0.0,
-            gpu_hotspot_temp_c: 0.0,
-            gpu_throttling_active: false,
-            fan_speed_rpm: 0,
-            ambient_estimate_c: 0.0,
             status_message: "Sensors require OEM driver or kernel-level access. WinBlast0 displays authentic telemetry only.".to_string(),
-            components: Vec::new(),
+            ..Default::default()
         };
 
-        // 1. Primary: Registry ACPI ThermalZone
-        let mut found_cpu = false;
-        let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-        if let Ok(tz_key) = hklm.open_subkey("HARDWARE\\DESCRIPTION\\System\\ThermalZone") {
-            if let Ok(temp_val) = tz_key.get_value::<u32, _>("CurrentTemperature") {
-                // ACPI temperatures are reported in tenths of Kelvin (e.g. 3082 = 308.2 K = 35.05 °C)
-                if temp_val > 2732 && temp_val < 3800 {
-                    let c = (temp_val as f32 - 2732.0) / 10.0;
-                    snapshot.cpu_package_temp_c = c;
-                    // The ACPI zone has one reading; a per-core maximum is not measured here.
-                    snapshot.sensors_available = true;
-                    found_cpu = true;
-                }
-            }
-        }
-
-        // 2. Secondary: WMI MSAcpi_ThermalZoneTemperature or Performance Counter fallback
-        if !found_cpu {
-            if let Some((temp_c, throttling)) = probe_acpi_wmi_and_perf() {
-                snapshot.cpu_package_temp_c = temp_c;
-                snapshot.cpu_throttling_active = throttling;
-                snapshot.sensors_available = true;
-                found_cpu = true;
-            }
-        }
-
-        if found_cpu {
-            // Throttling is reported only from the "Throttle Reasons" counter, never assumed
-            // from a temperature threshold.
-            let cpu_health = if snapshot.cpu_package_temp_c > 85.0 {
-                ThermalHealth::Hot
-            } else if snapshot.cpu_package_temp_c > 75.0 {
-                ThermalHealth::Warm
-            } else if snapshot.cpu_package_temp_c > 60.0 {
-                ThermalHealth::Optimal
-            } else {
-                ThermalHealth::Cool
-            };
-
+        // 1. ACPI thermal zones. One reading per zone; a per-core maximum is not measured here.
+        let cpu = cpu_zone();
+        if let Some((temp, throttling)) = cpu {
+            snapshot.cpu_package_temp_c = temp;
+            // Throttling comes from the "Throttle Reasons" counter only, never from a temperature.
+            snapshot.cpu_throttling_active = throttling;
+            snapshot.sensors_available = true;
             snapshot.components.push(ComponentThermal {
                 name: "CPU Package (ACPI)".to_string(),
-                current_temp_c: snapshot.cpu_package_temp_c,
+                current_temp_c: temp,
                 max_temp_c: 100.0,
-                throttling: snapshot.cpu_throttling_active,
+                throttling,
                 fan_speed_pct: None,
-                status: cpu_health,
+                status: health(temp, 85.0, 75.0, 60.0),
             });
         }
 
-        // 3. GPU Sensors (NVIDIA SMI, D3DKMT, or DXGI adapter metrics)
-        if let Some((gpu_temp, hotspot_temp, fan_pct)) = probe_gpu_thermals() {
-            snapshot.gpu_core_temp_c = gpu_temp;
-            snapshot.gpu_hotspot_temp_c = hotspot_temp;
+        // 2. Graphics cards: NVIDIA driver library, otherwise the graphics kernel (every vendor).
+        let nvidia = nvml::gpus();
+        let adapters = d3dkmt::adapters();
+        let gpus: Vec<(String, f32, bool, Option<f32>)> = if nvidia.iter().any(|g| g.temp_c.is_some()) {
+            nvidia
+                .iter()
+                .filter_map(|g| {
+                    let pct = g.fans.iter().filter_map(|f| f.pct).max().map(|p| p as f32);
+                    Some((g.name.clone(), g.temp_c?, g.thermal_throttling.unwrap_or(false), pct))
+                })
+                .collect()
+        } else {
+            adapters.iter().filter_map(|a| Some((a.name.clone(), a.temp_c?, false, None))).collect()
+        };
+        for (i, (name, temp, throttling, fan_pct)) in gpus.into_iter().enumerate() {
             snapshot.sensors_available = true;
-
-            let gpu_health = if gpu_temp > 83.0 {
-                ThermalHealth::Hot
-            } else if gpu_temp > 72.0 {
-                ThermalHealth::Warm
-            } else if gpu_temp > 55.0 {
-                ThermalHealth::Optimal
-            } else {
-                ThermalHealth::Cool
-            };
-
-            // The GPU reports fan duty in percent only; an RPM figure would be invented, so
-            // fan_speed_rpm stays 0 ("—") and the percentage is shown as reported.
-
+            if i == 0 {
+                snapshot.gpu_core_temp_c = temp;
+                snapshot.gpu_throttling_active = throttling;
+            }
             snapshot.components.push(ComponentThermal {
-                name: "GPU Core Telemetry".to_string(),
-                current_temp_c: gpu_temp,
+                name,
+                current_temp_c: temp,
                 max_temp_c: 90.0,
-                throttling: snapshot.gpu_throttling_active,
+                throttling,
                 fan_speed_pct: fan_pct,
-                status: gpu_health,
+                status: health(temp, 83.0, 72.0, 55.0),
             });
-
-            if hotspot_temp > 0.0 { snapshot.components.push(ComponentThermal {
-                name: "GPU Hotspot / Junction".to_string(),
-                current_temp_c: hotspot_temp,
-                max_temp_c: 105.0,
-                throttling: false,
-                fan_speed_pct: fan_pct,
-                status: if hotspot_temp > 90.0 {
-                    ThermalHealth::Hot
-                } else if hotspot_temp > 75.0 {
-                    ThermalHealth::Warm
-                } else {
-                    ThermalHealth::Cool
-                },
-            }); }
         }
+
+        // 3. Fans
+        snapshot.fans = fans::gpu_fans(&nvidia, &adapters);
+        snapshot.fans.extend(fans::chassis_fans());
 
         // 4. Physical Storage SMART thermal sensors (probe cached for 60 s: it opens every disk)
         for drive in cached_disk_report().drives {
             if drive.temperature_c > 0.0 {
-                let status = if drive.temperature_c > 65.0 {
-                    ThermalHealth::Hot
-                } else if drive.temperature_c > 50.0 {
-                    ThermalHealth::Warm
-                } else if drive.temperature_c > 40.0 {
-                    ThermalHealth::Optimal
-                } else {
-                    ThermalHealth::Cool
-                };
                 snapshot.components.push(ComponentThermal {
                     name: format!("Disk {}: {} (SMART)", drive.index, drive.model),
                     current_temp_c: drive.temperature_c,
                     max_temp_c: 75.0,
                     throttling: false,
                     fan_speed_pct: None,
-                    status,
+                    status: health(drive.temperature_c, 65.0, 50.0, 40.0),
                 });
             }
         }
 
-        // 5. Update status message & ambient estimate
         if snapshot.sensors_available {
             let mut parts = Vec::new();
-            if found_cpu {
+            if cpu.is_some() {
                 parts.push("CPU ACPI");
             }
             if snapshot.gpu_core_temp_c > 0.0 {
@@ -210,87 +158,35 @@ impl SystemThermalSnapshot {
     }
 }
 
+/// Counter that is opened once and kept; `Some(None)` = this PC does not have it.
+type Kept<T> = Mutex<Option<Option<T>>>;
+
+fn kept<T, R>(slot: &Kept<T>, open: fn() -> Option<T>, read: impl FnOnce(&mut T) -> Option<R>) -> Option<R> {
+    let mut guard = slot.lock().unwrap_or_else(|p| p.into_inner());
+    read(guard.get_or_insert_with(open).as_mut()?)
+}
+
+/// Hottest ACPI zone and whether Windows reports throttling.
+fn cpu_zone() -> Option<(f32, bool)> {
+    static ZONES: Kept<pdh::ThermalZones> = Mutex::new(None);
+    kept(&ZONES, pdh::ThermalZones::new, |z| z.sample())
+}
+
 /// Lightweight CPU temperature read for the automatic thermal mode (no GPU / disk probes).
 /// Returns the raw reading; callers decide whether it is trustworthy
 /// ([`crate::hardware::thermal_modes::trusted_cpu_temp`]).
 pub fn read_cpu_temp() -> Option<f32> {
-    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    if let Ok(tz_key) = hklm.open_subkey("HARDWARE\\DESCRIPTION\\System\\ThermalZone") {
-        if let Ok(v) = tz_key.get_value::<u32, _>("CurrentTemperature") {
-            if v > 2732 && v < 3800 {
-                return Some((v as f32 - 2732.0) / 10.0);
-            }
-        }
-    }
-    probe_acpi_wmi_and_perf().map(|(c, _)| c)
+    cpu_zone().map(|(c, _)| c)
 }
 
-/// Query WMI MSAcpi_ThermalZoneTemperature or Windows Performance Counter for ACPI temperatures.
-fn probe_acpi_wmi_and_perf() -> Option<(f32, bool)> {
-    let wmi_state = WMI_ACPI_STATUS.load(Ordering::Relaxed);
-    if wmi_state == 2 {
-        return None;
-    }
-
-    // Try WMI MSAcpi_ThermalZoneTemperature first (tenths of Kelvin, e.g. 3082 = 35.0°C)
-    let wmi_script = r#"$t=Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue; if($t){$k=$t.CurrentTemperature; if($k -is [array]){$k=$k[0]}; if($k -gt 2732 -and $k -lt 3800){Write-Output "$k"}}"#;
-    if let Ok(o) = SilentCommand::new("powershell.exe")
-        .timeout(std::time::Duration::from_secs(20))
-        .args(["-NoProfile", "-NonInteractive", "-Command", wmi_script])
-        .output()
-    {
-        if o.status.success() {
-            let text = String::from_utf8_lossy(&o.stdout);
-            if let Ok(val) = text.trim().parse::<f32>() {
-                if val > 2732.0 && val < 3800.0 {
-                    if wmi_state == 0 {
-                        WMI_ACPI_STATUS.store(1, Ordering::Relaxed);
-                    }
-                    let c = (val - 2732.0) / 10.0;
-                    return Some((c, c > 85.0));
-                }
-            }
-        }
-    }
-
-    // Try Windows Performance Counter: \Thermal Zone Information(*)\High Precision Temperature
-    // CIM class and property names are the same in every Windows language; the old
-    // Get-Counter '\\Thermal Zone Information(*)\\*' path is translated on non-English Windows (C6).
-    let perf_script = r#"$z = Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue | Select-Object -First 1; if ($z) { if ($z.HighPrecisionTemperature -gt 2732 -and $z.HighPrecisionTemperature -lt 3800) { Write-Output "$($z.HighPrecisionTemperature)|$($z.ThrottleReasons)" } elseif ($z.Temperature -gt 273 -and $z.Temperature -lt 380) { Write-Output "$($z.Temperature * 10)|$($z.ThrottleReasons)" } }"#;
-    if let Ok(o) = SilentCommand::new("powershell.exe")
-        .timeout(std::time::Duration::from_secs(20))
-        .args(["-NoProfile", "-NonInteractive", "-Command", perf_script])
-        .output()
-    {
-        if o.status.success() {
-            let text = String::from_utf8_lossy(&o.stdout);
-            let line = text.trim();
-            if let Some((hp_str, tr_str)) = line.split_once('|') {
-                if let Ok(hp) = hp_str.trim().parse::<f32>() {
-                    if hp > 2732.0 && hp < 3800.0 {
-                        if wmi_state == 0 {
-                            WMI_ACPI_STATUS.store(1, Ordering::Relaxed);
-                        }
-                        let c = (hp - 2732.0) / 10.0;
-                        // "Throttle Reasons" is a bit mask; any set bit (including bit 0) means throttling.
-                        let throttle = tr_str.trim().parse::<f64>().map(|r| r as u64 != 0).unwrap_or(false);
-                        return Some((c, throttle));
-                    }
-                }
-            }
-        }
-    }
-
-    if wmi_state == 0 {
-        WMI_ACPI_STATUS.store(2, Ordering::Relaxed);
-    }
-    None
+/// Load of the busiest graphics engine (%); the first reading has no earlier one to compare with.
+pub fn read_gpu_load() -> Option<f32> {
+    static LOAD: Kept<pdh::GpuLoad> = Mutex::new(None);
+    kept(&LOAD, pdh::GpuLoad::new, |l| l.sample())
 }
 
-/// Query GPU core temperature, hotspot, and fan speed percentage.
 /// The disk report used for drive temperatures, re-probed at most once a minute (D4).
 fn cached_disk_report() -> crate::hardware::disks::DiskSubsystemReport {
-    use std::sync::Mutex;
     static CACHE: Mutex<Option<(std::time::Instant, crate::hardware::disks::DiskSubsystemReport)>> = Mutex::new(None);
     let mut guard = CACHE.lock().unwrap_or_else(|p| p.into_inner());
     if let Some((at, report)) = guard.as_ref() {
@@ -301,59 +197,6 @@ fn cached_disk_report() -> crate::hardware::disks::DiskSubsystemReport {
     let report = crate::hardware::disks::DiskSubsystemReport::probe();
     *guard = Some((std::time::Instant::now(), report.clone()));
     report
-}
-
-fn probe_gpu_thermals() -> Option<(f32, f32, Option<f32>)> {
-    // 1. Try nvidia-smi with cached presence detection (avoids failing child process spawns on AMD/Intel)
-    let status = NVIDIA_SMI_STATUS.load(Ordering::Relaxed);
-    if status != 2 {
-        if let Ok(o) = SilentCommand::new("nvidia-smi")
-            .timeout(std::time::Duration::from_secs(20))
-            .args([
-                "--query-gpu=temperature.gpu,fan.speed",
-                "--format=csv,noheader,nounits",
-            ])
-            .output()
-        {
-            if o.status.success() {
-                NVIDIA_SMI_STATUS.store(1, Ordering::Relaxed);
-                let text = String::from_utf8_lossy(&o.stdout);
-                let line = text.trim();
-                if let Some((temp_str, fan_str)) = line.split_once(',') {
-                    if let Ok(temp) = temp_str.trim().parse::<f32>() {
-                        let fan = fan_str.trim().parse::<f32>().ok();
-                        // nvidia-smi does not report the hotspot sensor here: 0.0 = not measured.
-                        return Some((temp, 0.0, fan));
-                    }
-                }
-            } else {
-                NVIDIA_SMI_STATUS.store(2, Ordering::Relaxed);
-            }
-        } else {
-            NVIDIA_SMI_STATUS.store(2, Ordering::Relaxed);
-        }
-    }
-
-    // 2. Fallback: Registry / DirectX Adapter check for AMD or Intel GPUs
-    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    if let Ok(class_key) = hklm.open_subkey(
-        "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}",
-    ) {
-        for sub in class_key.enum_keys().filter_map(|r| r.ok()) {
-            if sub.len() == 4 && sub.chars().all(|c| c.is_ascii_digit()) {
-                if let Ok(dev_key) = class_key.open_subkey(&sub) {
-                    if let Ok(temp_val) = dev_key.get_value::<u32, _>("CurrentTemperature") {
-                        if temp_val > 0 && temp_val < 120 {
-                            let temp = temp_val as f32;
-                            return Some((temp, 0.0, None));
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    None
 }
 
 #[cfg(test)]
@@ -374,6 +217,6 @@ mod tests {
         assert_eq!(ThermalHealth::Cool.label(), "❄️ Cool");
         assert_eq!(ThermalHealth::Optimal.label(), "🟢 Optimal");
         assert_eq!(ThermalHealth::Warm.label(), "🟡 Warm");
-        assert_eq!(ThermalHealth::Hot.label(), "🔥 Hot (Throttling)");
+        assert_eq!(ThermalHealth::Hot.label(), "🔥 Hot");
     }
 }

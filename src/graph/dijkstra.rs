@@ -5,7 +5,7 @@
 //! operations to minimize service restarts and system reboot prompts.
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 /// A single scheduled execution step in the plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,7 +47,8 @@ impl Ord for NodeCost {
         other
             .cost
             .cmp(&self.cost)
-            .then_with(|| self.node_idx.cmp(&other.node_idx))
+            // Same cost: catalog order.
+            .then_with(|| other.node_idx.cmp(&self.node_idx))
     }
 }
 
@@ -121,76 +122,58 @@ impl DijkstraScheduler {
             }
         }
 
-        // 2. Detect cycles using Kahn's algorithm
-        let mut resolved_cycles = Vec::new();
-        let mut zero_in_degree: VecDeque<usize> = VecDeque::with_capacity(n);
-        let mut temp_in_degrees = in_degrees.clone();
-
-        for (i, &deg) in temp_in_degrees.iter().enumerate().take(n) {
-            if deg == 0 {
-                zero_in_degree.push_back(i);
-            }
-        }
-
-        let mut visited_count = 0;
-        while let Some(u) = zero_in_degree.pop_front() {
-            visited_count += 1;
-            for &v in &adj_list[u] {
-                temp_in_degrees[v] -= 1;
-                if temp_in_degrees[v] == 0 {
-                    zero_in_degree.push_back(v);
-                }
-            }
-        }
-
-        // If cycle exists, break cyclic edges with lowest impact
-        if visited_count < n {
-            for u in 0..n {
-                if temp_in_degrees[u] > 0 {
-                    // Node is in a cycle; break prerequisite constraint to allow forward progress
-                    for &v in &prereqs_map[u] {
-                        resolved_cycles.push((idx_to_id[v].to_string(), idx_to_id[u].to_string()));
-                    }
-                    in_degrees[u] = 0;
-                }
-            }
-        }
-
-        // 3. Dijkstra-Weighted Priority Scheduling
+        // 2. Dijkstra-Weighted Priority Scheduling
         // Cost weights:
         // - Base registry action: 1
         // - Service manipulation: 3
         // - Reboot requirement: 10
         // Lower cost tweaks with 0 unmet prerequisites are chosen first.
-        let mut dist = vec![u32::MAX; n];
+        let cost_of = |i: usize| 1 + if service_flags[i] { 3 } else { 0 } + if reboot_flags[i] { 10 } else { 0 };
         let mut heap = BinaryHeap::with_capacity(n);
         let mut executed = vec![false; n];
         let mut scheduled_steps = Vec::with_capacity(n);
+        let mut resolved_cycles = Vec::new();
         let mut current_cost = 0u32;
         let mut total_reboots = 0;
 
-        // Initialize root nodes (in_degree == 0)
-        for i in 0..n {
-            if in_degrees[i] == 0 {
-                let cost = 1
-                    + (if service_flags[i] { 3 } else { 0 })
-                    + (if reboot_flags[i] { 10 } else { 0 });
-                dist[i] = cost;
-                heap.push(NodeCost { cost, node_idx: i });
+        for (i, &deg) in in_degrees.iter().enumerate() {
+            if deg == 0 {
+                heap.push(NodeCost { cost: cost_of(i), node_idx: i });
             }
         }
 
-        while let Some(NodeCost { cost, node_idx }) = heap.pop() {
-            if executed[node_idx] {
+        while scheduled_steps.len() < n {
+            let Some(NodeCost { cost, node_idx }) = heap.pop() else {
+                // Everything left waits for something: there is a cycle. Follow unmet
+                // prerequisites until a node repeats, then start the cheapest node of that cycle.
+                // Nodes that only depend on the cycle keep their order.
+                let Some(mut at) = (0..n).find(|&i| !executed[i]) else { break };
+                let mut path = Vec::new();
+                let mut place = vec![usize::MAX; n];
+                while place[at] == usize::MAX {
+                    place[at] = path.len();
+                    path.push(at);
+                    match prereqs_map[at].iter().find(|&&p| !executed[p]) {
+                        Some(&p) => at = p,
+                        None => break,
+                    }
+                }
+                let cycle = &path[place[at]..];
+                let start = cycle.iter().copied().min_by_key(|&i| (cost_of(i), i)).unwrap_or(at);
+                for &p in prereqs_map[start].iter().filter(|&&p| !executed[p]) {
+                    resolved_cycles.push((idx_to_id[p].to_string(), idx_to_id[start].to_string()));
+                }
+                in_degrees[start] = 0;
+                heap.push(NodeCost { cost: cost_of(start), node_idx: start });
+                continue;
+            };
+            if std::mem::replace(&mut executed[node_idx], true) {
                 continue;
             }
-
-            executed[node_idx] = true;
             current_cost += cost;
             if reboot_flags[node_idx] {
                 total_reboots += 1;
             }
-
             scheduled_steps.push(ExecutionStep {
                 tweak_id: idx_to_id[node_idx].to_string(),
                 sequence_index: scheduled_steps.len(),
@@ -201,41 +184,12 @@ impl DijkstraScheduler {
 
             // Unlock dependents
             for &v in &adj_list[node_idx] {
-                if !executed[v] {
-                    if in_degrees[v] > 0 {
-                        in_degrees[v] -= 1;
-                    }
+                if !executed[v] && in_degrees[v] > 0 {
+                    in_degrees[v] -= 1;
                     if in_degrees[v] == 0 {
-                        let step_cost = 1
-                            + (if service_flags[v] { 3 } else { 0 })
-                            + (if reboot_flags[v] { 10 } else { 0 });
-                        dist[v] = step_cost;
-                        heap.push(NodeCost {
-                            cost: step_cost,
-                            node_idx: v,
-                        });
+                        heap.push(NodeCost { cost: cost_of(v), node_idx: v });
                     }
                 }
-            }
-        }
-
-        // 4. Catch any remaining disconnected nodes
-        for i in 0..n {
-            if !executed[i] {
-                let cost = 1
-                    + (if service_flags[i] { 3 } else { 0 })
-                    + (if reboot_flags[i] { 10 } else { 0 });
-                current_cost += cost;
-                if reboot_flags[i] {
-                    total_reboots += 1;
-                }
-                scheduled_steps.push(ExecutionStep {
-                    tweak_id: idx_to_id[i].to_string(),
-                    sequence_index: scheduled_steps.len(),
-                    cumulative_cost: current_cost,
-                    requires_reboot: reboot_flags[i],
-                    touches_services: service_flags[i],
-                });
             }
         }
 
@@ -336,5 +290,38 @@ mod tests {
 
         assert_eq!(plan.steps.len(), 2);
         assert!(!plan.resolved_cycles.is_empty());
+    }
+
+    #[test]
+    fn only_the_cycle_is_broken_and_the_rest_keeps_its_order() {
+        // a <-> b is a cycle; c needs a, d needs c. The old code let c and d run before a.
+        let p = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let t = [
+            ("d", p(&["c"]), false, false),
+            ("c", p(&["a"]), false, false),
+            ("a", p(&["b"]), false, true),
+            ("b", p(&["a"]), true, true),
+        ];
+        let ids = p(&["a", "b", "c", "d"]);
+        let plan = DijkstraScheduler::new()
+            .schedule_execution(t.iter().map(|(id, p, r, s)| (*id, p.as_slice(), *r, *s)), &ids);
+        let order: Vec<_> = plan.steps.iter().map(|s| s.tweak_id.as_str()).collect();
+        let at = |id: &str| order.iter().position(|o| *o == id).unwrap();
+        assert_eq!(order.len(), 4);
+        assert!(at("a") < at("c") && at("c") < at("d"), "{order:?}");
+        // The cheaper one of the cycle starts, so only its prerequisite is ignored.
+        assert_eq!(plan.resolved_cycles, vec![("b".to_string(), "a".to_string())]);
+    }
+
+    #[test]
+    fn equal_cost_keeps_catalog_order_and_odd_input_is_survived() {
+        let none: Vec<String> = Vec::new();
+        let own = vec!["x".to_string(), "x".to_string()];
+        let t = [("a", &none), ("b", &none), ("x", &own), ("c", &none)];
+        let ids: Vec<String> = ["c", "x", "b", "a", "missing"].iter().map(|s| s.to_string()).collect();
+        let plan = DijkstraScheduler::new()
+            .schedule_execution(t.iter().map(|(id, p)| (*id, p.as_slice(), false, false)), &ids);
+        let order: Vec<_> = plan.steps.iter().map(|s| s.tweak_id.as_str()).collect();
+        assert_eq!(order, vec!["a", "b", "c", "x"]);
     }
 }

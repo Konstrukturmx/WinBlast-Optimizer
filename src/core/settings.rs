@@ -27,6 +27,8 @@ pub struct UserSettings {
     pub telemetry_interval_ms: u64,
     pub sidebar_open: bool,
     pub reduced_motion: bool,
+    /// Closing or minimizing the window hides it in the notification area.
+    pub tray: bool,
     /// UI font family (see `core::text_render::UI_FONTS`).
     pub ui_font: String,
     /// Text render mode id: sharp, crisp, smooth or classic.
@@ -54,6 +56,7 @@ impl Default for UserSettings {
             telemetry_interval_ms: 1000,
             sidebar_open: true,
             reduced_motion: false,
+            tray: false,
             ui_font: crate::core::text_render::DEFAULT_UI_FONT.to_string(),
             text_rendering: crate::core::text_render::DEFAULT_TEXT_RENDERING.to_string(),
             text_contrast: crate::core::text_render::DEFAULT_TEXT_CONTRAST,

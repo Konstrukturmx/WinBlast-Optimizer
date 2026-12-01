@@ -92,11 +92,26 @@ export component ThermalMonitorView inherits Rectangle {
                             variant: m.active ? "primary" : "secondary";
                             text: m.name;
                             tooltip: m.tip;
-                            enabled: !ThermalModeStore.busy;
                             loading: ThermalModeStore.busy && m.active;
                             clicked => { ThermalModeStore.select(m.index); }
                         }
                     }
+                    // Live fan speeds next to the modes that change them.
+                    FlexboxLayout {
+                        spacing: Scale.px(8px);
+                        for f in ThermalStore.fans : Rectangle {
+                            border-radius: Scale.px(Theme.btn-radius);
+                            background: Theme.bg-primary;
+                            HorizontalLayout {
+                                padding: Scale.px(8px);
+                                spacing: Scale.px(8px);
+                                Text { text: "💨"; vertical-alignment: center; }
+                                Text { text: f.name; font-size: Scale.font-xs; color: Theme.text-secondary; vertical-alignment: center; }
+                                Text { text: f.value; font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                    if ThermalStore.fans.length == 0 : Text { text: Tr.s("FanNone"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                     FlexboxLayout {
                         spacing: Scale.px(8px);
                         cross-axis-alignment: center;
@@ -128,7 +143,6 @@ export component ThermalMonitorView inherits Rectangle {
                             variant: "secondary";
                             text: Tr.s("ThermalRestoreBtn");
                             tooltip: Tr.s("ThermalRestoreTip");
-                            enabled: !ThermalModeStore.busy;
                             clicked => { ThermalModeStore.restore(); }
                         }
                     }
@@ -160,7 +174,8 @@ export component ThermalMonitorView inherits Rectangle {
                 alignment: stretch;
                 Gauge { icon: "❄️"; label: Tr.s("ThermalCpuPackage"); value: ThermalStore.cpu-temp; detail: ThermalStore.cpu-detail; tone: ThermalStore.cpu-tone; }
                 Gauge { icon: "🎮"; label: Tr.s("ThermalGpuCore"); value: ThermalStore.gpu-temp; detail: ThermalStore.gpu-detail; tone: ThermalStore.gpu-tone; }
-                Gauge { icon: "💨"; label: Tr.s("ThermalFanRpm"); value: ThermalStore.fan-text; detail: ThermalStore.fan-detail; tone: "muted"; }
+                Gauge { icon: "💨"; label: Tr.s("FanGpu"); value: ThermalStore.gpu-fan-text; detail: ThermalStore.gpu-fan-detail; tone: "muted"; }
+                Gauge { icon: "🌀"; label: Tr.s("FanChassis"); value: ThermalStore.chassis-fan-text; detail: ThermalStore.chassis-fan-detail; tone: "muted"; }
             }
 
             WbPanel {

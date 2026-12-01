@@ -23,7 +23,7 @@ import { GpuStore, GpuAdapterRow, GpuTweakRow } from "stores/gpu.slint";
 import { HardwareStore } from "stores/hardware.slint";
 import { KvRow, TitledRow, ChipItem, MeterCell } from "stores/common.slint";
 import { Impact, ImpactVal } from "components/impact.slint";
-import { ParkingStore, ThermalStore, ThermalModeStore, ModeCard, ModeStep, DiskStore, CoreCard, ThermalRow, DriveCard } from "stores/sensors.slint";
+import { ParkingStore, ThermalStore, ThermalModeStore, ModeCard, ModeStep, DiskStore, CoreCard, ThermalRow, FanRow, DriveCard } from "stores/sensors.slint";
 import { DriverStore, DriverRow, DisplayDriverRow } from "stores/drivers.slint";
 import { LatencyStore, LatencyMetric, PingRow } from "stores/latency.slint";
 import { PlannerStore, PlanMetric, PlanStep } from "stores/planner.slint";
@@ -68,10 +68,11 @@ import { SupportAboutView } from "views/support_about.slint";
 import { SettingsView } from "views/settings.slint";
 import { WindowsSetupView } from "views/windows_setup.slint";
 import { WinTuneView } from "views/wintune.slint";
+import { AppTray, TrayMode } from "shell/tray.slint";
 import { Nav, NavTab } from "stores/nav.slint";
 import { WbPageTabs } from "components/page_tabs.slint";
 
-export { WinTuneStore, WinTuneRow, WinTuneTab, Scale, Theme, Motion, Tr, Typo, Fx, AppStore, ChangelogEntry, DiffRowData, ChoiceItem, PaletteItem, ToastItem, MatrixStore, MatrixRow, MatrixCategory, DashboardStore, CategoryStat, CleanAppsStore, CleanTargetRow, AppxRow, FeatureRow, WingetRow, StartupStore, StartupRow, BackupStore, RestorePointRow, LedgerRow, PrivacyStore, GpuStore, GpuAdapterRow, GpuTweakRow, HardwareStore, KvRow, TitledRow, ChipItem, MeterCell, ParkingStore, ThermalStore, ThermalModeStore, ModeCard, ModeStep, Impact, ImpactVal, DiskStore, CoreCard, ThermalRow, DriveCard, DriverStore, DriverRow, DisplayDriverRow, LatencyStore, LatencyMetric, PingRow, PlannerStore, PlanMetric, PlanStep, AutomationStore, MaintenanceRow, FaultStore, RepairStore, PerfStore, RepairRow, GamingStore, PrereqStore, NetworkStore, ProfileRow, CheckRow, PrereqRow, DnsRow, AboutStore }
+export { AppTray, TrayMode, WinTuneStore, WinTuneRow, WinTuneTab, Scale, Theme, Motion, Tr, Typo, Fx, AppStore, ChangelogEntry, DiffRowData, ChoiceItem, PaletteItem, ToastItem, MatrixStore, MatrixRow, MatrixCategory, DashboardStore, CategoryStat, CleanAppsStore, CleanTargetRow, AppxRow, FeatureRow, WingetRow, StartupStore, StartupRow, BackupStore, RestorePointRow, LedgerRow, PrivacyStore, GpuStore, GpuAdapterRow, GpuTweakRow, HardwareStore, KvRow, TitledRow, ChipItem, MeterCell, ParkingStore, ThermalStore, ThermalModeStore, ModeCard, ModeStep, Impact, ImpactVal, DiskStore, CoreCard, ThermalRow, FanRow, DriveCard, DriverStore, DriverRow, DisplayDriverRow, LatencyStore, LatencyMetric, PingRow, PlannerStore, PlanMetric, PlanStep, AutomationStore, MaintenanceRow, FaultStore, RepairStore, PerfStore, RepairRow, GamingStore, PrereqStore, NetworkStore, ProfileRow, CheckRow, PrereqRow, DnsRow, AboutStore }
 
 export component MainWindow inherits Window {
     // Tabs of the merged page that owns the current view (checklist E).

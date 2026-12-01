@@ -80,8 +80,8 @@ pub fn build_rows(s: &AppState) -> (Vec<MatrixRow>, usize) {
     let mut rows = Vec::with_capacity(filtered + grouped.len());
     for (cat, mut items) in grouped {
         match s.matrix_sort_mode {
-            MatrixSortMode::NameAsc => items.sort_by_key(|a| a.title.to_lowercase()),
-            MatrixSortMode::NameDesc => items.sort_by_key(|a| std::cmp::Reverse(a.title.to_lowercase())),
+            MatrixSortMode::NameAsc => items.sort_by_cached_key(|a| a.title.to_lowercase()),
+            MatrixSortMode::NameDesc => items.sort_by_cached_key(|a| std::cmp::Reverse(a.title.to_lowercase())),
             MatrixSortMode::Risk => items.sort_by_key(|a| risk_index(a.risk.stability_risk)),
             MatrixSortMode::Status => items.sort_by_key(|a| a.current_state.clone() as u8),
             MatrixSortMode::Default | MatrixSortMode::Category => {}
