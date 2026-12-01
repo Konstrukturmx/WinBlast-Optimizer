@@ -333,8 +333,8 @@ Broadcast `WM_SETTINGCHANGE` / `SystemParametersInfo` where Windows needs it so 
 | GP-38 | TapiSrv | Depends on RasMan users |
 | GP-39, GP-40 | SensrSvc, SensorDataService | Auto brightness, rotation |
 
-- [ ] Read dependents from the service manager and list running ones that will stop
-- [ ] Keep `CRITICAL_CORE_SERVICES` in force
+- [x] Dependents: enabled services that declare the dependency are named on the row. Nothing is stopped at once (only the start type changes), so the row says it needs a restart
+- [x] Keep `CRITICAL_CORE_SERVICES` in force (catalog validation rejects them)
 
 Partials:
 | ID | Work |
@@ -343,6 +343,20 @@ Partials:
 | P-GP2 | Smart Card: add ScDeviceEnum and SCPolicySvc to the tweak, with an explicit warning about card sign-in |
 | P-GP3 | Recall tasks: discover the tasks really present under `\Microsoft\Windows\WindowsAI\` (both name sets) instead of fixed names. Needs a Copilot+ PC or VM image that has them; until then label unverified |
 | P-GP4 | VBS / HVCI: add Locked 0 and, for HVCI, WasEnabledBy 0. Detect UEFI lock and say it cannot be turned off from Windows. Security confirm |
+
+**Part A as built (2026-12-01):** `assets/wintune/gaming.toml`, 36 settings (15 general, 21 services). The scan on the dev PC matches the values read beforehand.
+- Left out: GP-10, because Microsoft documents "GPU Priority" as not yet used; GP-12, because no system component names CompositionPolicy; GP-7, because the VM is Windows 10 and cannot show an effect (question 3).
+- GP-11 has no HDR display check; the text says it needs HDR. GP-19 has no build gate.
+- GP-14: SPI flags and defaults taken from `HKLM\...\Explorer\VisualEffects`. "Custom" is computed, not written. AlwaysHibernateThumbnails (GP-15) is offered by Windows' own dialog, but no component reading it was found.
+- GP-1..4 are locked while a policy turns Storage Sense off. GP-2..4 and services have few recommendations on purpose.
+- GP-33..35 are locked in a remote session. Services are never in the Setup file.
+- P-GP2 and P-GP3 done (both Recall task name sets; still unverified without a Copilot+ PC). P-GP4: Locked and WasEnabledBy are **not** written: they do not release a UEFI lock, and their only known "default" (1) could lock the feature on a reset. The tweak now says a UEFI lock cannot be undone from Windows.
+- Values are broadcast with WM_SETTINGCHANGE; mouse, font and animation flags are marked "needs sign-out" instead of calling SystemParametersInfo.
+
+**Part B, open:** P-GP1 (custom DNS, IPv6, DNS over HTTPS, undo) and GP-9 (System Protection).
+- [ ] P-GP1: use the documented `Add/Set-DnsClientDohServerAddress` (per server) and `Set-DnsClientServerAddress`; `DnsConfig` ledger kind; today's DNS buttons have no undo
+- [ ] GP-9
+- [ ] **Not verified:** writes on a VM; effects in Windows
 
 ## 11. Phase 8: individual switches for bundled tweaks (M)
 

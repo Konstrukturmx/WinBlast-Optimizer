@@ -268,11 +268,15 @@ impl WinTuneView {
             let names: Vec<&str> = owners.iter().map(|o| texts::owner_title(o, lang)).collect();
             row.owners = trf(lang, "WtAlsoBy", &[&names.join(", ")]).into();
         }
+        if let Some(names) = s.wintune.data.dependents.get(&def.id) {
+            row.needed_by = trf(lang, "WtNeededBy", &[&names.join(", ")]).into();
+        }
         let Some(live) = live else { return row };
         row.blocked = match &live.scan.blocked {
             Some(Blocked::ManagedByPolicy(p)) => trf(lang, "WtErrPolicy", &[p]).into(),
             Some(Blocked::OtherUser) => t("WtErrOtherUser"),
             Some(Blocked::CoolingMode) => t("WtErrCooling"),
+            Some(Blocked::RemoteSession) => t("WtErrRemote"),
             None => SharedString::new(),
         };
         match &live.scan.state {

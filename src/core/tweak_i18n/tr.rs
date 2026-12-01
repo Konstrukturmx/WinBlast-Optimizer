@@ -537,12 +537,18 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
         "disable_vbs_deviceguard" => Some(LocalizedTweakText {
             title: "Sanallaştırma Tabanlı Güvenliği (VBS) Devre Dışı Bırak [Güvenlik Ödünlü İsteğe Bağlı]",
             description: "EnableVirtualizationBasedSecurity ve RequirePlatformSecurityFeatures ayarlarını devre dışı bırakır. Sanallaştırma yükü bulunan işlemcilerde oyun kare hızını %5-15 artırabilir, ancak çekirdek sanallaştırma güvenlik sınırlarından ödün verir.",
-            broken_features: &["VBS güvenlik yalıtımını kapatır; hile önleme / Windows Güvenliği uyarısı çıkabilir"],
+            broken_features: &[
+                "VBS güvenlik yalıtımını kapatır; hile önleme / Windows Güvenliği uyarısı çıkabilir",
+                "Üretici yazılımında kilitliyse (UEFI kilidi) açık kalır ve Windows kapatamaz",
+            ],
         }),
         "disable_hvci_memory_integrity" => Some(LocalizedTweakText {
             title: "Çekirdek Yalıtım / Bellek Bütünlüğünü (HVCI) Devre Dışı Bırak [Güvenlik Ödünlü İsteğe Bağlı]",
             description: "Hiper Yönetici Zorlamalı Kod Bütünlüğünü (HVCI) kapatır. HVCI'nin kare sürelerini düşürdüğü sistemlerde rekabetçi oyunlardaki DPC/kesme gecikmesini azaltır, ancak çekirdek sürücüsü kod imzalama zorlamasından ödün verir.",
-            broken_features: &["Windows Güvenliği Çekirdek Yalıtım / Bellek Bütünlüğü Kapalı uyarısı gösterir"],
+            broken_features: &[
+                "Windows Güvenliği Çekirdek Yalıtım / Bellek Bütünlüğü Kapalı uyarısı gösterir",
+                "Üretici yazılımında kilitliyse (UEFI kilidi) açık kalır ve Windows kapatamaz",
+            ],
         }),
         "disable_prefetch_and_sysmain" => Some(LocalizedTweakText {
             title: "Hızlı NVMe SSD'ler İçin Çekirdek Prefetcher ve SysMain (Superfetch) Özelliğini Kapat [İsteğe Bağlı]",

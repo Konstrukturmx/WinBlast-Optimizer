@@ -29,6 +29,8 @@ pub enum SettingError {
     OwnedByCooling,
     #[error("Windows protects this; it can only be changed in Windows itself")]
     ReadOnly,
+    #[error("not changed over Remote Desktop, because it could end this session")]
+    RemoteSession,
     #[error("must not be below '{other}' ({limit})")]
     BelowOther { other: String, limit: u32 },
     #[error("must not be above '{other}' ({limit})")]

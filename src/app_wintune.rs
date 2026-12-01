@@ -41,6 +41,8 @@ pub struct WinTuneData {
     pub changed: HashSet<String>,
     /// Other things that changed the same values and are still active.
     pub owners: HashMap<String, Vec<String>>,
+    /// Services that need the ones a setting changes.
+    pub dependents: HashMap<String, Vec<String>>,
     /// Factory defaults of power settings in the active plan.
     pub defaults: HashMap<String, (u32, u32)>,
     pub plan: String,
@@ -150,9 +152,27 @@ fn read_data(backend: &dyn SystemBackend, ledger_path: &std::path::Path) -> WinT
         .find(|p| p.is_active)
         .map(|p| p.friendly_name)
         .unwrap_or_default();
+    let services: Vec<&str> = wt::catalog().iter().flat_map(|d| d.services()).collect();
+    let needed = backend.service_dependents(&services);
+    let dependents = wt::catalog()
+        .iter()
+        .filter_map(|d| {
+            let own = d.services();
+            let mut names: Vec<String> = own
+                .iter()
+                .filter_map(|s| needed.get(&s.to_lowercase()))
+                .flatten()
+                .filter(|n| !own.iter().any(|o| o.eq_ignore_ascii_case(n)))
+                .cloned()
+                .collect();
+            names.sort();
+            names.dedup();
+            (!names.is_empty()).then(|| (d.id.clone(), names))
+        })
+        .collect();
     // Unknown hardware shows both columns rather than hiding one.
     let has_battery = backend.power_capabilities().is_none_or(|c| c.battery);
-    WinTuneData { live, changed, owners, defaults, plan, has_battery }
+    WinTuneData { live, changed, owners, dependents, defaults, plan, has_battery }
 }
 
 fn changed_ids(ledger: &StateLedger) -> HashSet<String> {
@@ -302,6 +322,9 @@ impl AppState {
         self.spawn_wintune(move |b, l, lang| {
             let result = engine::apply_setting(def, &value, l, b)
                 .map_err(|e| texts::error_text(&e, lang));
+            if result.is_ok() && def.touches_hkcu() {
+                b.broadcast_shell_settings_changed();
+            }
             Some(WinTuneOutcome::Set { id, result })
         });
     }
@@ -363,6 +386,9 @@ impl AppState {
         self.spawn_wintune(move |b, l, lang| {
             let result =
                 engine::undo_setting(def, l, b).map_err(|e| texts::error_text(&e, lang));
+            if result.is_ok() && def.touches_hkcu() {
+                b.broadcast_shell_settings_changed();
+            }
             Some(WinTuneOutcome::Undone { id, result })
         });
     }
@@ -404,6 +430,9 @@ impl AppState {
         self.wintune.busy = Some(String::new());
         self.spawn_wintune(move |b, l, lang| {
             let r = engine::apply_imported(wt::catalog(), &values, l, b);
+            if !r.applied.is_empty() {
+                b.broadcast_shell_settings_changed();
+            }
             let failed =
                 r.failed.into_iter().map(|(id, e)| (id, texts::error_text(&e, lang))).collect();
             Some(WinTuneOutcome::Bulk { applied: r.applied, failed })

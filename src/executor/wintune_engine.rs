@@ -146,6 +146,7 @@ fn blocked_error(b: &Blocked) -> SettingError {
         Blocked::ManagedByPolicy(p) => SettingError::ManagedByPolicy(p.clone()),
         Blocked::OtherUser => SettingError::OtherUser,
         Blocked::CoolingMode => SettingError::OwnedByCooling,
+        Blocked::RemoteSession => SettingError::RemoteSession,
     }
 }
 

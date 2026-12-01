@@ -94,6 +94,28 @@ pub fn get_service_start_type(service_name: &str) -> Option<u32> {
     key.get_value::<u32, _>("Start").ok()
 }
 
+/// Installed, not disabled services that declare a dependency on each of `services`
+/// (lower-case name -> service names). One pass over the service list.
+pub fn dependents(services: &[&str]) -> std::collections::HashMap<String, Vec<String>> {
+    let wanted: Vec<String> = services.iter().map(|s| s.trim().to_lowercase()).collect();
+    let mut out: std::collections::HashMap<String, Vec<String>> = Default::default();
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let Ok(root) = open_subkey_read_64(&hklm, "SYSTEM\\CurrentControlSet\\Services") else {
+        return out;
+    };
+    for name in root.enum_keys().flatten() {
+        let Ok(key) = open_subkey_read_64(&root, &name) else { continue };
+        let Ok(needs) = key.get_value::<Vec<String>, _>("DependOnService") else { continue };
+        if key.get_value::<u32, _>("Start").unwrap_or(4) >= 4 {
+            continue;
+        }
+        for n in needs.iter().map(|n| n.trim().to_lowercase()).filter(|n| wanted.contains(n)) {
+            out.entry(n).or_default().push(name.clone());
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

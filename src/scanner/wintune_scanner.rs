@@ -59,6 +59,8 @@ pub enum Blocked {
     ManagedByPolicy(String),
     /// WinBlast runs as another user, so per-user settings would go to the wrong account.
     OtherUser,
+    /// Changing it over Remote Desktop could cut the user off.
+    RemoteSession,
     /// The active cooling mode sets this value (found by the engine from the undo history).
     CoolingMode,
 }
@@ -338,6 +340,9 @@ fn read_power(def: &SettingDefinition, backend: &dyn SystemBackend) -> SettingSt
 fn blocked(def: &SettingDefinition, backend: &dyn SystemBackend) -> Option<Blocked> {
     if def.touches_hkcu() && backend.hkcu_is_session_user() == Some(false) {
         return Some(Blocked::OtherUser);
+    }
+    if def.local_only && backend.is_remote_session() {
+        return Some(Blocked::RemoteSession);
     }
     let by_policy = def.policies.iter().find_map(|p| {
         let (hive, path) = split_key(&p.key)?;

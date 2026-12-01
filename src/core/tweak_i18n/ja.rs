@@ -687,6 +687,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             description: "EnableVirtualizationBasedSecurity と RequirePlatformSecurityFeatures を無効化します。仮想化オーバーヘッドがある CPU でゲームのフレームレートを 5〜15% 向上させる一方、カーネル仮想化セキュリティ境界を解除します。",
             broken_features: &[
                 "VBS セキュリティ分離が無効になり、アンチチートや Windows セキュリティの警告が表示される場合があります",
+                "ファームウェアでロックされている場合 (UEFI ロック) は有効のままで、Windows からは無効にできません",
             ],
         }),
         "disable_hvci_memory_integrity" => Some(LocalizedTweakText {
@@ -694,6 +695,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             description: "ハイパーバイザー保護されたコード整合性 (HVCI) を無効にします。HVCI がフレームタイムに悪影響を与える環境で競技ゲームの DPC・割り込み遅延を削減する一方、カーネルドライバコード署名の強制検証をオフにします。",
             broken_features: &[
                 "Windows セキュリティの「コア分離 / メモリ整合性」にオフ警告が表示されます",
+                "ファームウェアでロックされている場合 (UEFI ロック) は有効のままで、Windows からは無効にできません",
             ],
         }),
         "disable_prefetch_and_sysmain" => Some(LocalizedTweakText {

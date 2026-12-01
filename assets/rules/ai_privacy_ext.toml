@@ -1232,6 +1232,16 @@ type = "ScheduledTask"
 task_path = "\\Microsoft\\Windows\\WindowsAI\\Recall\\InitialConfiguration"
 enable = false
 
+[[tweaks.actions]]
+type = "ScheduledTask"
+task_path = "\\Microsoft\\Windows\\WindowsAI\\RecallConfiguration"
+enable = false
+
+[[tweaks.actions]]
+type = "ScheduledTask"
+task_path = "\\Microsoft\\Windows\\WindowsAI\\RecallPipeline"
+enable = false
+
 # -----------------------------------------------------------------------------
 
 [[tweaks]]

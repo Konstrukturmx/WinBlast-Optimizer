@@ -537,12 +537,18 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
         "disable_vbs_deviceguard" => Some(LocalizedTweakText {
             title: "Désactiver la sécurité basée sur la virtualisation (VBS) [Compromis sécurité Opt-In]",
             description: "Désactive EnableVirtualizationBasedSecurity et RequirePlatformSecurityFeatures. Peut augmenter les FPS de 5 à 15 % sur les CPU ayant une surcharge de virtualisation, au détriment des limites de sécurité par virtualisation du noyau.",
-            broken_features: &["Désactive l'isolation de sécurité VBS ; un avertissement anti-triche / Sécurité Windows peut apparaître"],
+            broken_features: &[
+                "Désactive l'isolation de sécurité VBS ; un avertissement anti-triche / Sécurité Windows peut apparaître",
+                "S'il est verrouillé dans le firmware (verrou UEFI), il reste actif et Windows ne peut pas le désactiver",
+            ],
         }),
         "disable_hvci_memory_integrity" => Some(LocalizedTweakText {
             title: "Désactiver l'isolation du noyau / intégrité de la mémoire (HVCI) [Compromis sécurité Opt-In]",
             description: "Désactive l'intégrité du code protégée par hyperviseur (HVCI). Réduit la latence DPC/interruptions en jeu compétitif là où HVCI pénalise les temps d'image, au prix de l'application stricte de signature de pilotes noyau.",
-            broken_features: &["Sécurité Windows affiche un avertissement d'isolation du noyau / intégrité de la mémoire désactivée"],
+            broken_features: &[
+                "Sécurité Windows affiche un avertissement d'isolation du noyau / intégrité de la mémoire désactivée",
+                "S'il est verrouillé dans le firmware (verrou UEFI), il reste actif et Windows ne peut pas le désactiver",
+            ],
         }),
         "disable_prefetch_and_sysmain" => Some(LocalizedTweakText {
             title: "Désactiver le Prefetcher noyau et SysMain (Superfetch) pour SSD NVMe rapides [Opt-In]",

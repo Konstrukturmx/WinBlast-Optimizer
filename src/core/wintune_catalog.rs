@@ -380,6 +380,9 @@ pub struct SettingDefinition {
     /// it. Needs `open`.
     #[serde(default)]
     pub read_only: bool,
+    /// Not changed over Remote Desktop: it could cut the user off.
+    #[serde(default)]
+    pub local_only: bool,
     /// Windows page where the user can change it (one of `process::WINDOWS_PAGES`).
     #[serde(default)]
     pub open: Option<String>,
@@ -455,6 +458,19 @@ impl SettingDefinition {
             || self.group == "graphics"
             || self.options.iter().flat_map(|o| &o.ops).any(|op| matches!(op, SettingOp::Service { .. }));
         heavy && self.recommended_value().is_some()
+    }
+
+    /// Services this setting changes.
+    pub fn services(&self) -> Vec<&str> {
+        let mut out = Vec::new();
+        for op in self.options.iter().flat_map(|o| &o.ops) {
+            if let SettingOp::Service { service, .. } = op {
+                if !out.contains(&service.as_str()) {
+                    out.push(service.as_str());
+                }
+            }
+        }
+        out
     }
 
     /// True when any option touches the per-user hive.
@@ -722,6 +738,7 @@ pub const EMBEDDED: &[&str] = &[
     include_str!("../../assets/wintune/privacy.toml"),
     include_str!("../../assets/wintune/notify.toml"),
     include_str!("../../assets/wintune/sound.toml"),
+    include_str!("../../assets/wintune/gaming.toml"),
 ];
 
 /// The compiled-in settings catalog. An invalid catalog is empty (and fails the tests).

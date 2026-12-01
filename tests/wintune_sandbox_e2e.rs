@@ -119,6 +119,20 @@ fn all_kinds() -> SettingDefinition {
         + &option("c", &[&dword("Num", 3, ""), &text("c"), &entry(2), &bit(0), &svc(2), &task(true), &dword("Gone", 8, "")])))
 }
 
+/// A PC with every service of the catalog and one monitor.
+fn full_sandbox() -> SandboxEnv {
+    let s = SandboxEnv::new();
+    {
+        let mut st = s.state_write();
+        for name in catalog().iter().flat_map(|d| d.services()) {
+            st.services.insert(name.to_lowercase(), 3);
+        }
+        st.monitor_stores = vec!["SAM79ABHNAL1_00".into()];
+        st.connected_monitors = vec!["SAM79AB".into()];
+    }
+    s
+}
+
 fn kinds_sandbox() -> SandboxEnv {
     let s = SandboxEnv::new();
     s.state_write().tasks.insert(r"\test\task".to_string(), true);
@@ -223,7 +237,7 @@ fn invalid_catalogs_are_rejected() {
 #[test]
 fn every_embedded_option_round_trips() {
     for def in catalog().iter().filter(|d| !d.read_only) {
-        let s = SandboxEnv::new();
+        let s = full_sandbox();
         if let Some(p) = &def.power {
             s.write_power_setting_index(None, &p.subgroup, &p.setting, Some(600), Some(300), false)
                 .unwrap();
@@ -1021,6 +1035,128 @@ fn ducking_choice_and_tweak_share_the_value() {
     undo_tweak_with(id, &l, &s).unwrap();
     assert_eq!(s.reg_get_dword("HKLM", over, "UserSetting_DisableStartupSound"), Some(0));
     assert_eq!(scan_setting(d, &s).state, SettingState::Option("less_80".into()));
+}
+
+// ── Gaming and performance ──────────────────────────────────────────────────
+
+#[test]
+fn every_planned_gaming_setting_is_in_the_catalog() {
+    use winblast0::core::wintune_catalog::Page;
+    let ids: Vec<&str> =
+        catalog().iter().filter(|d| d.page == Page::Gaming).map(|d| d.id.as_str()).collect();
+    // GP-1..GP-19 without GP-7, GP-9, GP-10 and GP-12 (see the plan), then GP-20..GP-40.
+    assert_eq!(
+        ids,
+        [
+            "storage_temp", "storage_schedule", "storage_recycle", "storage_downloads",
+            "storage_archive", "search_whole_fs", "alt_tab_tabs", "scrollbars", "auto_hdr",
+            "auto_color", "visual_preset", "thumb_cache", "thumbnails", "drag_contents",
+            "font_smoothing", "svc_spooler", "svc_cdp", "svc_pca", "svc_insider", "svc_phone",
+            "svc_openxr", "svc_hotspot", "svc_sms", "svc_family", "svc_nfc", "svc_spot",
+            "svc_rasman", "svc_rasauto", "svc_rdp", "svc_rdp_config", "svc_rdp_ports",
+            "svc_biometric", "svc_text_input", "svc_telephony", "svc_sensor_monitor",
+            "svc_sensor_data",
+        ]
+    );
+}
+
+#[test]
+fn deleting_files_and_disabling_services_always_asks_first() {
+    use winblast0::core::wintune_catalog::SettingRisk as R;
+    let d = privacy("storage_downloads");
+    for o in &d.options {
+        let want = if o.id == "never" { R::Normal } else { R::Security };
+        assert_eq!(d.risk_of(&opt(&o.id)), want, "{}", o.id);
+    }
+    for d in catalog().iter().filter(|d| d.group == "services") {
+        assert_ne!(d.risk_of(&opt("disabled")), R::Normal, "{}", d.id);
+        assert_eq!(d.risk_of(&opt("manual")), R::Normal, "{}", d.id);
+        assert!(!d.unattend_safe, "{}", d.id);
+    }
+    assert_eq!(privacy("svc_family").risk_of(&opt("disabled")), R::Security);
+}
+
+#[test]
+fn remote_desktop_services_are_locked_in_a_remote_session() {
+    let s = full_sandbox();
+    s.state_write().remote_session = true;
+    for id in ["svc_rdp", "svc_rdp_config", "svc_rdp_ports"] {
+        assert_eq!(scan_setting(privacy(id), &s).blocked, Some(Blocked::RemoteSession), "{id}");
+        assert!(apply_setting(privacy(id), &opt("disabled"), &ledger(), &s).is_err());
+    }
+    assert_eq!(scan_setting(privacy("svc_spooler"), &s).blocked, None);
+    s.state_write().remote_session = false;
+    assert!(apply_setting(privacy("svc_rdp"), &opt("disabled"), &ledger(), &s).is_ok());
+}
+
+#[test]
+fn services_that_are_not_installed_are_hidden_and_one_of_two_names_is_enough() {
+    let s = full_sandbox();
+    let d = privacy("svc_text_input");
+    s.state_write().services.remove("tabletinputservice");
+    let l = ledger();
+    apply_setting(d, &opt("automatic"), &l, &s).unwrap();
+    assert_eq!(s.get_service_start_type("TextInputManagementService"), Some(2));
+    assert_eq!(s.get_service_start_type("TabletInputService"), None);
+    undo_setting(d, &l, &s).unwrap();
+    assert_eq!(s.get_service_start_type("TextInputManagementService"), Some(3));
+    s.state_write().services.remove("textinputmanagementservice");
+    assert_eq!(scan_setting(d, &s).state, SettingState::NotApplicable(NotApplicable::Missing));
+}
+
+#[test]
+fn undo_keeps_a_delayed_automatic_start() {
+    let s = full_sandbox();
+    let key = r"SYSTEM\CurrentControlSet\Services\CDPSvc";
+    s.state_write().services.insert("cdpsvc".into(), 2);
+    s.reg_set_dword("HKLM", key, "DelayedAutostart", 1).unwrap();
+    let (d, l) = (privacy("svc_cdp"), ledger());
+    apply_setting(d, &opt("disabled"), &l, &s).unwrap();
+    undo_setting(d, &l, &s).unwrap();
+    assert_eq!(s.get_service_start_type("CDPSvc"), Some(2));
+    assert_eq!(s.reg_get_dword("HKLM", key, "DelayedAutostart"), Some(1));
+}
+
+#[test]
+fn the_visual_effects_preset_is_one_undo_and_shares_bits_with_the_tweak() {
+    let d = privacy("visual_preset");
+    let s = SandboxEnv::new();
+    assert_eq!(scan_setting(d, &s).state, SettingState::Option("windows".into()));
+    let before = snapshot(&s);
+    let l = ledger();
+    for o in ["performance", "appearance", "windows"] {
+        apply_setting(d, &opt(o), &l, &s).unwrap();
+        assert_eq!(scan_setting(d, &s).state, SettingState::Option(o.into()));
+    }
+    undo_setting(d, &l, &s).unwrap();
+    assert_eq!(snapshot(&s), before);
+    // Changing one effect elsewhere makes it Custom, and that change is protected.
+    apply_setting(d, &opt("appearance"), &l, &s).unwrap();
+    apply_setting(privacy("font_smoothing"), &opt("off"), &l, &s).unwrap();
+    assert_eq!(scan_setting(d, &s).state, SettingState::Custom);
+    assert!(undo_setting(d, &l, &s).is_err());
+    undo_setting(privacy("font_smoothing"), &l, &s).unwrap();
+    undo_setting(d, &l, &s).unwrap();
+    assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn smart_card_tweak_covers_the_helper_services_where_they_exist() {
+    let id = "disable_smart_card_service";
+    let tweaks = winblast0::core::risk::load_embedded_rules();
+    let t = tweaks.iter().find(|t| t.id == id).unwrap();
+    let key = |n: &str| format!(r"SYSTEM\CurrentControlSet\Services\{n}");
+    let (s, l) = (SandboxEnv::new(), ledger());
+    apply_tweak_with(t, &l, &s).unwrap();
+    assert!(!s.reg_key_exists("HKLM", &key("SCPolicySvc")));
+    for n in ["ScDeviceEnum", "SCPolicySvc"] {
+        s.reg_set_dword("HKLM", &key(n), "Start", 3).unwrap();
+    }
+    assert_eq!(apply_tweak_with(t, &l, &s).unwrap(), 2);
+    undo_tweak_with(id, &l, &s).unwrap();
+    for n in ["ScDeviceEnum", "SCPolicySvc"] {
+        assert_eq!(s.reg_get_dword("HKLM", &key(n), "Start"), Some(3), "{n}");
+    }
 }
 
 // ── Failures ────────────────────────────────────────────────────────────────

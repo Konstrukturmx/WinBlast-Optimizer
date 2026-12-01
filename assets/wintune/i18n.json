@@ -24,11 +24,19 @@
   "notif_show": ["What is shown", "Neler gösterilir", "Was angezeigt wird", "Ce qui est affiché", "Qué se muestra", "Что показывать", "显示内容", "表示するもの"],
   "notif_source": ["Windows notifications", "Windows bildirimleri", "Windows-Benachrichtigungen", "Notifications de Windows", "Notificaciones de Windows", "Уведомления Windows", "Windows 通知", "Windows の通知"],
   "sound_system": ["System sounds", "Sistem sesleri", "Systemklänge", "Sons du système", "Sonidos del sistema", "Системные звуки", "系统声音", "システムの音"],
-  "sound_access": ["Accessibility sounds", "Erişilebilirlik sesleri", "Klänge der Bedienungshilfen", "Sons d'accessibilité", "Sonidos de accesibilidad", "Звуки специальных возможностей", "辅助功能声音", "アクセシビリティの音"]
+  "sound_access": ["Accessibility sounds", "Erişilebilirlik sesleri", "Klänge der Bedienungshilfen", "Sons d'accessibilité", "Sonidos de accesibilidad", "Звуки специальных возможностей", "辅助功能声音", "アクセシビリティの音"],
+  "storage": ["Storage Sense", "Depolama Algılayıcısı", "Speicheroptimierung", "Assistant Stockage", "Sensor de almacenamiento", "Контроль памяти", "存储感知", "ストレージ センサー"],
+  "shell": ["Desktop and search", "Masaüstü ve arama", "Desktop und Suche", "Bureau et recherche", "Escritorio y búsqueda", "Рабочий стол и поиск", "桌面与搜索", "デスクトップと検索"],
+  "picture": ["Picture quality", "Görüntü kalitesi", "Bildqualität", "Qualité d'image", "Calidad de imagen", "Качество изображения", "画质", "画質"],
+  "visual": ["Visual effects", "Görsel efektler", "Visuelle Effekte", "Effets visuels", "Efectos visuales", "Визуальные эффекты", "视觉效果", "視覚効果"],
+  "services": ["Windows services", "Windows hizmetleri", "Windows-Dienste", "Services Windows", "Servicios de Windows", "Службы Windows", "Windows 服务", "Windows サービス"]
  },
  "options": {
   "on": ["On", "Açık", "Ein", "Activé", "Activado", "Вкл.", "开", "オン"],
-  "off": ["Off", "Kapalı", "Aus", "Désactivé", "Desactivado", "Выкл.", "关", "オフ"]
+  "off": ["Off", "Kapalı", "Aus", "Désactivé", "Desactivado", "Выкл.", "关", "オフ"],
+  "disabled": ["Disabled", "Devre dışı", "Deaktiviert", "Désactivé", "Deshabilitado", "Отключена", "已禁用", "無効"],
+  "manual": ["Manual (when needed)", "El ile (gerektiğinde)", "Manuell (bei Bedarf)", "Manuel (si nécessaire)", "Manual (cuando haga falta)", "Вручную (при необходимости)", "手动（需要时）", "手動（必要時）"],
+  "automatic": ["Automatic", "Otomatik", "Automatisch", "Automatique", "Automático", "Автоматически", "自动", "自動"]
  },
  "settings": {
   "wu_metered_download": {
@@ -529,6 +537,250 @@
   "sound_access_warning": {
    "title": ["Warning when an accessibility feature is about to turn on", "Erişilebilirlik özelliği açılmadan önce uyarı", "Warnung vor dem Einschalten einer Bedienungshilfe", "Avertissement avant d'activer une option d'accessibilité", "Aviso antes de activar una función de accesibilidad", "Предупреждение перед включением специальной возможности", "打开辅助功能前发出警告", "アクセシビリティ機能をオンにする前の警告"],
    "text": ["Asks first when a keyboard shortcut would turn on a feature such as Sticky Keys.", "Klavye kısayolu Yapışkan Tuşlar gibi bir özelliği açacağında önce sorar.", "Fragt erst, wenn eine Tastenkombination etwa die Einrastfunktion einschalten würde.", "Demande d'abord quand un raccourci activerait une option comme les touches rémanentes.", "Pregunta antes cuando un atajo activaría una función como las teclas especiales.", "Сначала спрашивает, если сочетание клавиш включит, например, залипание клавиш.", "键盘快捷键将打开粘滞键等功能时先询问。", "キーボード ショートカットで固定キーなどがオンになる前に確認します。"]
+  },
+  "storage_temp": {
+   "title": ["Clean up temporary files", "Geçici dosyaları temizle", "Temporäre Dateien aufräumen", "Nettoyer les fichiers temporaires", "Limpiar archivos temporales", "Удалять временные файлы", "清理临时文件", "一時ファイルを掃除する"],
+   "text": ["Storage Sense deletes files that apps no longer use. Works only while Storage Sense is on.", "Depolama Algılayıcısı, uygulamaların artık kullanmadığı dosyaları siler. Yalnızca Depolama Algılayıcısı açıkken çalışır.", "Die Speicheroptimierung löscht Dateien, die Apps nicht mehr brauchen. Wirkt nur, wenn die Speicheroptimierung an ist.", "L'Assistant Stockage supprime les fichiers que les applications n'utilisent plus. Agit seulement si l'Assistant Stockage est activé.", "El Sensor de almacenamiento borra archivos que las aplicaciones ya no usan. Solo funciona con el Sensor de almacenamiento activado.", "«Контроль памяти» удаляет файлы, которые приложениям больше не нужны. Работает, только если «Контроль памяти» включён.", "存储感知会删除应用不再使用的文件。 仅在存储感知打开时有效。", "アプリが使わなくなったファイルをストレージ センサーが削除します。ストレージ センサーがオンのときだけ働きます。"]
+  },
+  "storage_schedule": {
+   "title": ["When Storage Sense runs", "Depolama Algılayıcısı ne zaman çalışır", "Wann die Speicheroptimierung läuft", "Quand l'Assistant Stockage s'exécute", "Cuándo se ejecuta el Sensor de almacenamiento", "Когда работает «Контроль памяти»", "存储感知何时运行", "ストレージ センサーの実行時期"],
+   "text": ["How often Windows frees up space by itself. Works only while Storage Sense is on.", "Windows'un ne sıklıkla kendiliğinden yer açacağı. Yalnızca Depolama Algılayıcısı açıkken çalışır.", "Wie oft Windows von selbst Platz schafft. Wirkt nur, wenn die Speicheroptimierung an ist.", "À quelle fréquence Windows libère de l'espace. Agit seulement si l'Assistant Stockage est activé.", "Con qué frecuencia Windows libera espacio. Solo funciona con el Sensor de almacenamiento activado.", "Как часто Windows сама освобождает место. Работает, только если «Контроль памяти» включён.", "Windows 自动释放空间的频率。 仅在存储感知打开时有效。", "Windows が自動で空き容量を増やす頻度です。ストレージ センサーがオンのときだけ働きます。"],
+   "options": {
+    "low_space": ["When space is low", "Yer azaldığında", "Bei wenig Speicherplatz", "Quand l'espace manque", "Cuando falte espacio", "Когда мало места", "空间不足时", "空き容量が少ないとき"],
+    "daily": ["Every day", "Her gün", "Jeden Tag", "Chaque jour", "Cada día", "Каждый день", "每天", "毎日"],
+    "weekly": ["Every week", "Her hafta", "Jede Woche", "Chaque semaine", "Cada semana", "Каждую неделю", "每周", "毎週"],
+    "monthly": ["Every month", "Her ay", "Jeden Monat", "Chaque mois", "Cada mes", "Каждый месяц", "每月", "毎月"]
+   }
+  },
+  "storage_recycle": {
+   "title": ["Empty the Recycle Bin", "Geri Dönüşüm Kutusu'nu boşalt", "Papierkorb leeren", "Vider la Corbeille", "Vaciar la Papelera", "Очищать корзину", "清空回收站", "ごみ箱を空にする"],
+   "text": ["Deletes files that have been in the Recycle Bin for this long. Works only while Storage Sense is on.", "Geri Dönüşüm Kutusu'nda bu kadar süredir duran dosyaları siler. Yalnızca Depolama Algılayıcısı açıkken çalışır.", "Löscht Dateien, die so lange im Papierkorb liegen. Wirkt nur, wenn die Speicheroptimierung an ist.", "Supprime les fichiers restés aussi longtemps dans la Corbeille. Agit seulement si l'Assistant Stockage est activé.", "Borra los archivos que llevan ese tiempo en la Papelera. Solo funciona con el Sensor de almacenamiento activado.", "Удаляет файлы, которые столько времени лежат в корзине. Работает, только если «Контроль памяти» включён.", "删除在回收站中存放了这么久的文件。 仅在存储感知打开时有效。", "この期間ごみ箱にあるファイルを削除します。ストレージ センサーがオンのときだけ働きます。"],
+   "options": {
+    "never": ["Never", "Hiçbir zaman", "Nie", "Jamais", "Nunca", "Никогда", "从不", "しない"],
+    "d1": ["1 day", "1 gün", "1 Tag", "1 jour", "1 día", "1 день", "1 天", "1 日"],
+    "d14": ["14 days", "14 gün", "14 Tage", "14 jours", "14 días", "14 дней", "14 天", "14 日"],
+    "d30": ["30 days", "30 gün", "30 Tage", "30 jours", "30 días", "30 дней", "30 天", "30 日"],
+    "d60": ["60 days", "60 gün", "60 Tage", "60 jours", "60 días", "60 дней", "60 天", "60 日"]
+   }
+  },
+  "storage_downloads": {
+   "title": ["Clean up Downloads", "İndirilenler'i temizle", "Downloads aufräumen", "Nettoyer Téléchargements", "Limpiar Descargas", "Очищать «Загрузки»", "清理“下载”文件夹", "「ダウンロード」を掃除する"],
+   "text": ["Deletes files in Downloads that have not been opened for this long. Works only while Storage Sense is on.", "İndirilenler'de bu kadar süredir açılmayan dosyaları siler. Yalnızca Depolama Algılayıcısı açıkken çalışır.", "Löscht Dateien in Downloads, die so lange nicht geöffnet wurden. Wirkt nur, wenn die Speicheroptimierung an ist.", "Supprime les fichiers de Téléchargements non ouverts depuis ce temps. Agit seulement si l'Assistant Stockage est activé.", "Borra los archivos de Descargas no abiertos en ese tiempo. Solo funciona con el Sensor de almacenamiento activado.", "Удаляет из «Загрузок» файлы, которые столько времени не открывались. Работает, только если «Контроль памяти» включён.", "删除“下载”中这么久未打开的文件。 仅在存储感知打开时有效。", "この期間開かれていない「ダウンロード」内のファイルを削除します。ストレージ センサーがオンのときだけ働きます。"],
+   "options": {
+    "never": ["Never", "Hiçbir zaman", "Nie", "Jamais", "Nunca", "Никогда", "从不", "しない"],
+    "d1": ["1 day", "1 gün", "1 Tag", "1 jour", "1 día", "1 день", "1 天", "1 日"],
+    "d14": ["14 days", "14 gün", "14 Tage", "14 jours", "14 días", "14 дней", "14 天", "14 日"],
+    "d30": ["30 days", "30 gün", "30 Tage", "30 jours", "30 días", "30 дней", "30 天", "30 日"],
+    "d60": ["60 days", "60 gün", "60 Tage", "60 jours", "60 días", "60 дней", "60 天", "60 日"]
+   },
+   "option_warnings": {
+    "d1": ["Windows deletes your own files in Downloads that you have not opened for this long. They cannot be brought back by undo.", "Windows, İndirilenler klasöründe bu kadar süredir açmadığınız kendi dosyalarınızı siler. Geri al bunları geri getiremez.", "Windows löscht deine eigenen Dateien in Downloads, die du so lange nicht geöffnet hast. Rückgängig bringt sie nicht zurück.", "Windows supprime tes propres fichiers de Téléchargements non ouverts depuis ce temps. Annuler ne les récupère pas.", "Windows borra tus propios archivos de Descargas que no hayas abierto en ese tiempo. Deshacer no los recupera.", "Windows удалит ваши файлы из «Загрузок», которые вы столько времени не открывали. Отмена их не вернёт.", "Windows 会删除“下载”中你这么久没打开过的文件。撤销无法找回。", "この期間開いていない「ダウンロード」内の自分のファイルを Windows が削除します。元に戻しても復元されません。"],
+    "d14": ["Windows deletes your own files in Downloads that you have not opened for this long. They cannot be brought back by undo.", "Windows, İndirilenler klasöründe bu kadar süredir açmadığınız kendi dosyalarınızı siler. Geri al bunları geri getiremez.", "Windows löscht deine eigenen Dateien in Downloads, die du so lange nicht geöffnet hast. Rückgängig bringt sie nicht zurück.", "Windows supprime tes propres fichiers de Téléchargements non ouverts depuis ce temps. Annuler ne les récupère pas.", "Windows borra tus propios archivos de Descargas que no hayas abierto en ese tiempo. Deshacer no los recupera.", "Windows удалит ваши файлы из «Загрузок», которые вы столько времени не открывали. Отмена их не вернёт.", "Windows 会删除“下载”中你这么久没打开过的文件。撤销无法找回。", "この期間開いていない「ダウンロード」内の自分のファイルを Windows が削除します。元に戻しても復元されません。"],
+    "d30": ["Windows deletes your own files in Downloads that you have not opened for this long. They cannot be brought back by undo.", "Windows, İndirilenler klasöründe bu kadar süredir açmadığınız kendi dosyalarınızı siler. Geri al bunları geri getiremez.", "Windows löscht deine eigenen Dateien in Downloads, die du so lange nicht geöffnet hast. Rückgängig bringt sie nicht zurück.", "Windows supprime tes propres fichiers de Téléchargements non ouverts depuis ce temps. Annuler ne les récupère pas.", "Windows borra tus propios archivos de Descargas que no hayas abierto en ese tiempo. Deshacer no los recupera.", "Windows удалит ваши файлы из «Загрузок», которые вы столько времени не открывали. Отмена их не вернёт.", "Windows 会删除“下载”中你这么久没打开过的文件。撤销无法找回。", "この期間開いていない「ダウンロード」内の自分のファイルを Windows が削除します。元に戻しても復元されません。"],
+    "d60": ["Windows deletes your own files in Downloads that you have not opened for this long. They cannot be brought back by undo.", "Windows, İndirilenler klasöründe bu kadar süredir açmadığınız kendi dosyalarınızı siler. Geri al bunları geri getiremez.", "Windows löscht deine eigenen Dateien in Downloads, die du so lange nicht geöffnet hast. Rückgängig bringt sie nicht zurück.", "Windows supprime tes propres fichiers de Téléchargements non ouverts depuis ce temps. Annuler ne les récupère pas.", "Windows borra tus propios archivos de Descargas que no hayas abierto en ese tiempo. Deshacer no los recupera.", "Windows удалит ваши файлы из «Загрузок», которые вы столько времени не открывали. Отмена их не вернёт.", "Windows 会删除“下载”中你这么久没打开过的文件。撤销无法找回。", "この期間開いていない「ダウンロード」内の自分のファイルを Windows が削除します。元に戻しても復元されません。"]
+   }
+  },
+  "storage_archive": {
+   "title": ["Archive unused apps", "Kullanılmayan uygulamaları arşivle", "Ungenutzte Apps archivieren", "Archiver les applications inutilisées", "Archivar aplicaciones sin usar", "Архивировать неиспользуемые приложения", "存档不使用的应用", "使っていないアプリをアーカイブする"],
+   "text": ["Windows removes the files of Store apps you rarely use and downloads them again when you open them.", "Windows, az kullandığınız Store uygulamalarının dosyalarını kaldırır ve açtığınızda yeniden indirir.", "Windows entfernt Dateien selten genutzter Store-Apps und lädt sie beim Öffnen wieder herunter.", "Windows retire les fichiers des applications du Store peu utilisées et les retélécharge à l'ouverture.", "Windows quita los archivos de aplicaciones de la Store poco usadas y los descarga de nuevo al abrirlas.", "Windows удаляет файлы редко используемых приложений Store и снова скачивает их при открытии.", "Windows 会移除你很少使用的商店应用的文件，打开时再重新下载。", "あまり使わない Store アプリのファイルを Windows が削除し、開いたときに再びダウンロードします。"]
+  },
+  "search_whole_fs": {
+   "title": ["Search everywhere in File Explorer", "Dosya Gezgini'nde her yerde ara", "Im Explorer überall suchen", "Rechercher partout dans l'Explorateur", "Buscar en todo en el Explorador", "Искать везде в Проводнике", "在文件资源管理器中搜索所有位置", "エクスプローラーですべてを検索する"],
+   "text": ["File Explorer does not use the search index and looks through every file, which is slower.", "Dosya Gezgini dizini kullanmaz ve her dosyaya bakar; bu daha yavaştır.", "Der Explorer nutzt den Suchindex nicht und durchsucht jede Datei. Das ist langsamer.", "L'Explorateur n'utilise pas l'index et parcourt chaque fichier, ce qui est plus lent.", "El Explorador no usa el índice y recorre cada archivo, lo que es más lento.", "Проводник не использует индекс и просматривает каждый файл, это медленнее.", "文件资源管理器不使用索引，而是查找每个文件，速度较慢。", "索引を使わずすべてのファイルを調べるため、遅くなります。"]
+  },
+  "alt_tab_tabs": {
+   "title": ["App tabs in Alt+Tab", "Alt+Tab'da uygulama sekmeleri", "App-Tabs in Alt+Tab", "Onglets d'applications dans Alt+Tab", "Pestañas en Alt+Tab", "Вкладки в Alt+Tab", "Alt+Tab 中的应用标签页", "Alt+Tab のアプリのタブ"],
+   "text": ["How many recent browser tabs appear as windows in Alt+Tab.", "Alt+Tab'da kaç yeni tarayıcı sekmesinin pencere gibi görüneceği.", "Wie viele letzte Browser-Tabs in Alt+Tab wie Fenster erscheinen.", "Combien d'onglets récents du navigateur apparaissent comme fenêtres dans Alt+Tab.", "Cuántas pestañas recientes del navegador aparecen como ventanas en Alt+Tab.", "Сколько недавних вкладок браузера показывать как окна в Alt+Tab.", "Alt+Tab 中以窗口形式显示多少个最近的浏览器标签页。", "最近のブラウザー タブをいくつ Alt+Tab に表示するかです。"],
+   "options": {
+    "max": ["As many as possible", "Olabildiğince çok", "So viele wie möglich", "Le plus possible", "Tantas como sea posible", "Как можно больше", "尽可能多", "できるだけ多く"],
+    "five": ["5 tabs", "5 sekme", "5 Tabs", "5 onglets", "5 pestañas", "5 вкладок", "5 个标签页", "5 個"],
+    "three": ["3 tabs", "3 sekme", "3 Tabs", "3 onglets", "3 pestañas", "3 вкладки", "3 个标签页", "3 個"],
+    "none": ["None", "Hiçbiri", "Keine", "Aucun", "Ninguna", "Нет", "无", "なし"]
+   }
+  },
+  "scrollbars": {
+   "title": ["Always show scroll bars", "Kaydırma çubuklarını hep göster", "Bildlaufleisten immer zeigen", "Toujours afficher les barres de défilement", "Mostrar siempre las barras de desplazamiento", "Всегда показывать полосы прокрутки", "始终显示滚动条", "スクロール バーを常に表示する"],
+   "text": ["In Windows apps, scroll bars stay visible instead of hiding.", "Windows uygulamalarında kaydırma çubukları gizlenmez, görünür kalır.", "In Windows-Apps bleiben die Bildlaufleisten sichtbar, statt sich auszublenden.", "Dans les applications Windows, les barres de défilement restent visibles.", "En las aplicaciones de Windows, las barras siguen visibles en vez de ocultarse.", "В приложениях Windows полосы прокрутки остаются видимыми.", "在 Windows 应用中，滚动条保持可见而不会隐藏。", "Windows アプリでスクロール バーが隠れず、表示されたままになります。"]
+  },
+  "auto_hdr": {
+   "title": ["Auto HDR", "Otomatik HDR", "Auto-HDR", "HDR automatique", "HDR automático", "Автоматический HDR", "自动 HDR", "自動 HDR"],
+   "text": ["Gives older games HDR colors. Works only with a display that has HDR turned on.", "Eski oyunlara HDR renkleri verir. Yalnızca HDR'si açık bir ekranla çalışır.", "Gibt älteren Spielen HDR-Farben. Wirkt nur mit einem Bildschirm, auf dem HDR an ist.", "Donne des couleurs HDR aux anciens jeux. Nécessite un écran avec HDR activé.", "Da colores HDR a juegos antiguos. Solo con una pantalla con HDR activado.", "Даёт старым играм цвета HDR. Работает, только если на экране включён HDR.", "为旧游戏提供 HDR 色彩。仅在显示器已开启 HDR 时有效。", "古いゲームを HDR の色で表示します。HDR をオンにした画面でのみ働きます。"]
+  },
+  "auto_color": {
+   "title": ["Automatic color management", "Otomatik renk yönetimi", "Automatische Farbverwaltung", "Gestion automatique des couleurs", "Administración automática del color", "Автоматическое управление цветом", "自动颜色管理", "自動色管理"],
+   "text": ["Windows corrects colors for every connected display. Needs a supported display and graphics card.", "Windows, bağlı her ekranın renklerini düzeltir. Desteklenen ekran ve ekran kartı gerekir.", "Windows korrigiert die Farben jedes angeschlossenen Bildschirms. Braucht passenden Bildschirm und Grafikkarte.", "Windows corrige les couleurs de chaque écran connecté. Nécessite un écran et une carte graphique compatibles.", "Windows corrige los colores de cada pantalla conectada. Requiere pantalla y tarjeta gráfica compatibles.", "Windows корректирует цвета каждого подключённого экрана. Нужны подходящие экран и видеокарта.", "Windows 校正每个已连接显示器的颜色。需要支持的显示器和显卡。", "接続されたすべての画面の色を Windows が補正します。対応する画面とグラフィックス カードが必要です。"]
+  },
+  "visual_preset": {
+   "title": ["All visual effects", "Tüm görsel efektler", "Alle visuellen Effekte", "Tous les effets visuels", "Todos los efectos visuales", "Все визуальные эффекты", "所有视觉效果", "すべての視覚効果"],
+   "text": ["Sets animations, shadows, thumbnails and smooth fonts together. Best performance also makes text look jagged.", "Animasyonları, gölgeleri, küçük resimleri ve yumuşak yazı tiplerini birlikte ayarlar. En iyi başarım yazıları da pürüzlü gösterir.", "Stellt Animationen, Schatten, Miniaturen und glatte Schrift zusammen ein. Optimale Leistung macht auch die Schrift kantig.", "Règle ensemble animations, ombres, miniatures et lissage du texte. Les meilleures performances rendent aussi le texte crénelé.", "Ajusta juntos animaciones, sombras, miniaturas y suavizado del texto. El mejor rendimiento también deja el texto dentado.", "Настраивает вместе анимации, тени, эскизы и сглаживание шрифтов. При наилучшем быстродействии текст становится угловатым.", "一起设置动画、阴影、缩略图和字体平滑。最佳性能也会让文字出现锯齿。", "アニメーション、影、縮小表示、文字のなめらかさをまとめて設定します。パフォーマンス優先では文字がギザギザになります。"],
+   "options": {
+    "windows": ["Windows standard", "Windows standardı", "Windows-Standard", "Standard de Windows", "Estándar de Windows", "Стандарт Windows", "Windows 标准", "Windows 標準"],
+    "appearance": ["Best appearance", "En iyi görünüm", "Optimale Darstellung", "Meilleure apparence", "Mejor apariencia", "Наилучший вид", "最佳外观", "デザイン優先"],
+    "performance": ["Best performance", "En iyi başarım", "Optimale Leistung", "Meilleures performances", "Mejor rendimiento", "Наилучшее быстродействие", "最佳性能", "パフォーマンス優先"]
+   }
+  },
+  "thumb_cache": {
+   "title": ["Save taskbar previews", "Görev çubuğu önizlemelerini sakla", "Taskleistenvorschau speichern", "Enregistrer les aperçus de la barre des tâches", "Guardar vistas previas de la barra de tareas", "Сохранять эскизы панели задач", "保存任务栏预览", "タスク バーの縮小版を保存する"],
+   "text": ["Keeps the preview pictures of windows so they appear at once.", "Pencerelerin önizleme resimlerini saklar, böylece hemen görünürler.", "Behält die Vorschaubilder der Fenster, damit sie sofort erscheinen.", "Garde les aperçus des fenêtres pour les afficher aussitôt.", "Guarda las vistas previas de las ventanas para mostrarlas al momento.", "Хранит эскизы окон, чтобы они появлялись сразу.", "保留窗口预览图片，以便立即显示。", "ウィンドウのプレビュー画像を残し、すぐに表示できるようにします。"]
+  },
+  "thumbnails": {
+   "title": ["Thumbnails instead of icons", "Simge yerine küçük resimler", "Miniaturansichten statt Symbole", "Miniatures au lieu d'icônes", "Miniaturas en lugar de iconos", "Эскизы вместо значков", "显示缩略图而不是图标", "アイコンの代わりに縮小版を表示する"],
+   "text": ["File Explorer shows pictures and videos as small previews.", "Dosya Gezgini resim ve videoları küçük önizlemeler olarak gösterir.", "Der Explorer zeigt Bilder und Videos als kleine Vorschau.", "L'Explorateur montre images et vidéos en petit aperçu.", "El Explorador muestra imágenes y vídeos como vistas pequeñas.", "Проводник показывает картинки и видео в виде маленьких эскизов.", "文件资源管理器以小预览显示图片和视频。", "エクスプローラーで画像と動画を小さなプレビューで表示します。"]
+  },
+  "drag_contents": {
+   "title": ["Window contents while dragging", "Sürüklerken pencere içeriği", "Fensterinhalt beim Ziehen", "Contenu des fenêtres pendant le déplacement", "Contenido al arrastrar ventanas", "Содержимое окна при перетаскивании", "拖动时显示窗口内容", "ドラッグ中にウィンドウの内容を表示"],
+   "text": ["Shows the whole window while you move it, not just an outline.", "Pencereyi taşırken yalnızca çerçeveyi değil tümünü gösterir.", "Zeigt beim Verschieben das ganze Fenster statt nur eines Rahmens.", "Montre toute la fenêtre quand tu la déplaces, pas seulement un cadre.", "Muestra toda la ventana al moverla, no solo un marco.", "При перемещении видно всё окно, а не только рамку.", "移动窗口时显示整个窗口，而不仅是边框。", "移動中に枠だけでなくウィンドウ全体を表示します。"]
+  },
+  "font_smoothing": {
+   "title": ["Smooth screen fonts", "Yazı tiplerini yumuşat", "Schriften glätten", "Lisser les polices", "Suavizar fuentes", "Сглаживать шрифты", "平滑屏幕字体", "文字をなめらかにする"],
+   "text": ["Smooths the edges of letters. Without it text looks jagged.", "Harf kenarlarını yumuşatır. Olmadan yazılar pürüzlü görünür.", "Glättet die Ränder der Buchstaben. Ohne das wirkt Text kantig.", "Lisse le bord des lettres. Sans cela, le texte paraît crénelé.", "Suaviza los bordes de las letras. Sin esto, el texto se ve dentado.", "Сглаживает края букв. Без этого текст угловатый.", "让字母边缘平滑。关闭后文字会有锯齿。", "文字の縁をなめらかにします。オフにするとギザギザに見えます。"]
+  },
+  "svc_spooler": {
+   "title": ["Printing (Print Spooler)", "Yazdırma (Yazdırma Biriktiricisi)", "Drucken (Druckwarteschlange)", "Impression (spouleur)", "Impresión (cola de impresión)", "Печать (диспетчер печати)", "打印（后台打印程序）", "印刷 (印刷スプーラー)"],
+   "text": ["Sends documents to printers, also to PDF printers.", "Belgeleri yazıcılara, PDF yazıcılarına da gönderir.", "Schickt Dokumente an Drucker, auch an PDF-Drucker.", "Envoie les documents aux imprimantes, aussi PDF.", "Envía documentos a impresoras, también PDF.", "Отправляет документы на принтеры, в том числе PDF.", "将文档发送到打印机，包括 PDF 打印机。", "文書をプリンター (PDF を含む) に送ります。"],
+   "option_warnings": {
+    "disabled": ["You can no longer print, not even to PDF.", "Artık yazdıramazsınız, PDF'ye bile.", "Du kannst nicht mehr drucken, auch nicht als PDF.", "Tu ne peux plus imprimer, même en PDF.", "Ya no podrás imprimir, ni siquiera en PDF.", "Печатать будет нельзя, даже в PDF.", "将无法打印，包括打印为 PDF。", "印刷できなくなります。PDF への印刷も含みます。"]
+   }
+  },
+  "svc_cdp": {
+   "title": ["Connected devices (CDPSvc)", "Bağlı cihazlar (CDPSvc)", "Verbundene Geräte (CDPSvc)", "Appareils connectés (CDPSvc)", "Dispositivos conectados (CDPSvc)", "Подключённые устройства (CDPSvc)", "已连接设备 (CDPSvc)", "接続デバイス (CDPSvc)"],
+   "text": ["Connects this PC with phones and other PCs.", "Bu bilgisayarı telefon ve diğer bilgisayarlarla bağlar.", "Verbindet diesen PC mit Handys und anderen PCs.", "Relie ce PC aux téléphones et autres PC.", "Conecta este PC con móviles y otros PC.", "Связывает этот ПК с телефонами и другими ПК.", "将此电脑与手机和其他电脑连接。", "この PC をスマートフォンやほかの PC とつなぎます。"],
+   "option_warnings": {
+    "disabled": ["Phone Link and Nearby Sharing stop working.", "Telefon Bağlantısı ve Yakındakilerle Paylaşma çalışmaz.", "Smartphone-Link und Umgebungsfreigabe funktionieren nicht mehr.", "Mobile connecté et le Partage de proximité ne fonctionnent plus.", "Enlace Móvil y Uso compartido en proximidad dejan de funcionar.", "«Связь с телефоном» и обмен с устройствами поблизости перестанут работать.", "手机连接和就近共享将停止工作。", "スマートフォン連携と近距離共有が使えなくなります。"]
+   }
+  },
+  "svc_pca": {
+   "title": ["Program Compatibility Assistant", "Program Uyumluluk Yardımcısı", "Programmkompatibilitäts-Assistent", "Assistant Compatibilité des programmes", "Asistente de compatibilidad", "Помощник по совместимости", "程序兼容性助手", "プログラム互換性アシスタント"],
+   "text": ["Watches older programs and suggests compatibility settings.", "Eski programları izler ve uyumluluk ayarları önerir.", "Beobachtet ältere Programme und schlägt Kompatibilitätseinstellungen vor.", "Surveille les anciens programmes et propose des réglages de compatibilité.", "Vigila programas antiguos y sugiere ajustes de compatibilidad.", "Следит за старыми программами и предлагает настройки совместимости.", "监视旧程序并建议兼容性设置。", "古いプログラムを見守り、互換設定を提案します。"],
+   "option_warnings": {
+    "disabled": ["Windows gives no compatibility hints for old programs.", "Windows eski programlar için uyumluluk önerisi vermez.", "Windows gibt keine Kompatibilitätshinweise für alte Programme.", "Windows ne donne plus de conseils de compatibilité.", "Windows no da consejos de compatibilidad.", "Windows не даст советов по совместимости.", "Windows 不再提供兼容性提示。", "互換性の提案が出なくなります。"]
+   }
+  },
+  "svc_insider": {
+   "title": ["Windows Insider", "Windows Insider", "Windows-Insider", "Windows Insider", "Windows Insider", "Программа предварительной оценки", "Windows 预览体验计划", "Windows Insider"],
+   "text": ["Delivers preview builds of Windows.", "Windows'un önizleme sürümlerini getirir.", "Liefert Vorabversionen von Windows.", "Fournit les préversions de Windows.", "Entrega versiones preliminares de Windows.", "Доставляет предварительные сборки Windows.", "提供 Windows 预览版。", "Windows のプレビュー版を届けます。"],
+   "option_warnings": {
+    "disabled": ["This PC gets no Insider builds.", "Bu bilgisayar Insider sürümü almaz.", "Dieser PC bekommt keine Insider-Builds.", "Ce PC ne reçoit plus de builds Insider.", "Este PC no recibirá versiones Insider.", "Этот ПК не получит сборок Insider.", "此电脑将收不到预览版。", "この PC は Insider ビルドを受け取れません。"]
+   }
+  },
+  "svc_phone": {
+   "title": ["Phone service", "Telefon hizmeti", "Telefondienst", "Service téléphonique", "Servicio telefónico", "Телефонная служба", "电话服务", "電話サービス"],
+   "text": ["Manages the phone state for calling apps.", "Arama uygulamaları için telefon durumunu yönetir.", "Verwaltet den Telefonstatus für Anruf-Apps.", "Gère l'état du téléphone pour les applications d'appel.", "Gestiona el estado del teléfono para apps de llamadas.", "Управляет состоянием телефона для программ звонков.", "为通话应用管理电话状态。", "通話アプリのために電話の状態を管理します。"],
+   "option_warnings": {
+    "disabled": ["Phone features of calling apps may not work.", "Arama uygulamalarının telefon özellikleri çalışmayabilir.", "Telefonfunktionen von Anruf-Apps gehen eventuell nicht.", "Les fonctions d'appel des applications peuvent ne plus marcher.", "Las funciones de llamada pueden no funcionar.", "Функции звонков в приложениях могут не работать.", "通话应用的电话功能可能无法使用。", "通話アプリの電話機能が使えないことがあります。"]
+   }
+  },
+  "svc_openxr": {
+   "title": ["VR headsets (Mixed Reality OpenXR)", "VR başlıkları (Mixed Reality OpenXR)", "VR-Headsets (Mixed Reality OpenXR)", "Casques VR (Mixed Reality OpenXR)", "Cascos de RV (Mixed Reality OpenXR)", "Шлемы VR (Mixed Reality OpenXR)", "VR 头显 (Mixed Reality OpenXR)", "VR ヘッドセット (Mixed Reality OpenXR)"],
+   "text": ["Used by VR headsets.", "VR başlıkları tarafından kullanılır.", "Wird von VR-Headsets genutzt.", "Utilisé par les casques VR.", "Lo usan los cascos de RV.", "Используется шлемами VR.", "供 VR 头显使用。", "VR ヘッドセットが使います。"],
+   "option_warnings": {
+    "disabled": ["VR headsets may not work.", "VR başlıkları çalışmayabilir.", "VR-Headsets funktionieren eventuell nicht.", "Les casques VR peuvent ne plus marcher.", "Los cascos de RV pueden no funcionar.", "Шлемы VR могут не работать.", "VR 头显可能无法使用。", "VR ヘッドセットが使えないことがあります。"]
+   }
+  },
+  "svc_hotspot": {
+   "title": ["Mobile hotspot", "Mobil erişim noktası", "Mobiler Hotspot", "Point d'accès mobile", "Zona con cobertura móvil", "Мобильный хот-спот", "移动热点", "モバイル ホットスポット"],
+   "text": ["Shares this PC's internet connection with other devices.", "Bu bilgisayarın internetini diğer cihazlarla paylaşır.", "Teilt die Internetverbindung dieses PCs mit anderen Geräten.", "Partage la connexion Internet de ce PC.", "Comparte la conexión a Internet de este PC.", "Раздаёт интернет этого ПК другим устройствам.", "与其他设备共享此电脑的网络连接。", "この PC のインターネット接続をほかの機器と共有します。"],
+   "option_warnings": {
+    "disabled": ["Mobile hotspot no longer works.", "Mobil erişim noktası çalışmaz.", "Der mobile Hotspot funktioniert nicht mehr.", "Le point d'accès mobile ne fonctionne plus.", "La zona móvil deja de funcionar.", "Мобильный хот-спот перестанет работать.", "移动热点将无法使用。", "モバイル ホットスポットが使えなくなります。"]
+   }
+  },
+  "svc_sms": {
+   "title": ["SMS router", "SMS yönlendirici", "SMS-Router", "Routeur SMS", "Enrutador de SMS", "Маршрутизатор SMS", "短信路由器", "SMS ルーター"],
+   "text": ["Passes on text messages on PCs with a mobile connection.", "Mobil bağlantılı bilgisayarlarda kısa mesajları iletir.", "Leitet SMS auf PCs mit Mobilfunk weiter.", "Transmet les SMS sur les PC avec connexion mobile.", "Reenvía SMS en PC con conexión móvil.", "Передаёт SMS на ПК с мобильной связью.", "在有移动网络的电脑上转发短信。", "モバイル接続のある PC で SMS を中継します。"],
+   "option_warnings": {
+    "disabled": ["Text messages no longer arrive on this PC.", "Kısa mesajlar bu bilgisayara ulaşmaz.", "SMS kommen auf diesem PC nicht mehr an.", "Les SMS n'arrivent plus sur ce PC.", "Los SMS ya no llegan a este PC.", "SMS больше не придут на этот ПК.", "此电脑将收不到短信。", "この PC に SMS が届かなくなります。"]
+   }
+  },
+  "svc_family": {
+   "title": ["Parental controls", "Ebeveyn denetimleri", "Jugendschutz", "Contrôle parental", "Control parental", "Родительский контроль", "家长控制", "保護者による制限"],
+   "text": ["Enforces the family rules of child accounts.", "Çocuk hesaplarının aile kurallarını uygular.", "Setzt die Familienregeln von Kinderkonten durch.", "Applique les règles familiales des comptes enfants.", "Aplica las reglas familiares de cuentas infantiles.", "Следит за семейными правилами детских учётных записей.", "对儿童账户执行家庭规则。", "子どものアカウントに家族のルールを適用します。"],
+   "option_warnings": {
+    "disabled": ["Family limits for child accounts no longer apply on this PC.", "Çocuk hesaplarının aile sınırları bu bilgisayarda geçerli olmaz.", "Familienregeln für Kinderkonten gelten auf diesem PC nicht mehr.", "Les limites familiales ne s'appliquent plus sur ce PC.", "Los límites familiares dejan de aplicarse en este PC.", "Семейные ограничения перестанут действовать на этом ПК.", "儿童账户的家庭限制在此电脑上不再生效。", "子どものアカウントの制限がこの PC で効かなくなります。"]
+   }
+  },
+  "svc_nfc": {
+   "title": ["Payments and NFC", "Ödemeler ve NFC", "Zahlungen und NFC", "Paiements et NFC", "Pagos y NFC", "Платежи и NFC", "付款和 NFC", "支払いと NFC"],
+   "text": ["Used for contactless payments with this PC.", "Bu bilgisayarla temassız ödemede kullanılır.", "Für kontaktloses Bezahlen mit diesem PC.", "Sert aux paiements sans contact avec ce PC.", "Sirve para pagos sin contacto con este PC.", "Нужна для бесконтактных платежей с этого ПК.", "用于通过此电脑进行非接触式付款。", "この PC での非接触決済に使います。"],
+   "option_warnings": {
+    "disabled": ["Contactless payments and NFC no longer work.", "Temassız ödeme ve NFC çalışmaz.", "Kontaktloses Bezahlen und NFC gehen nicht mehr.", "Les paiements sans contact et le NFC ne fonctionnent plus.", "Los pagos sin contacto y NFC dejan de funcionar.", "Бесконтактные платежи и NFC перестанут работать.", "非接触式付款和 NFC 将无法使用。", "非接触決済と NFC が使えなくなります。"]
+   }
+  },
+  "svc_spot": {
+   "title": ["Disk spot check (Spot Verifier)", "Disk nokta denetimi (Spot Verifier)", "Dateisystemprüfung (Spotverifizierung)", "Vérification de disque (Spot Verifier)", "Comprobación de disco (Spot Verifier)", "Проверка диска (Spot Verifier)", "磁盘抽查（Spot Verifier）", "ディスクの部分検査 (Spot Verifier)"],
+   "text": ["Checks suspected damage in the file system.", "Dosya sistemindeki olası hasarı denetler.", "Prüft vermutete Schäden im Dateisystem.", "Vérifie les dommages supposés du système de fichiers.", "Comprueba posibles daños del sistema de archivos.", "Проверяет возможные повреждения файловой системы.", "检查文件系统中可能的损坏。", "ファイル システムの損傷の疑いを調べます。"],
+   "option_warnings": {
+    "disabled": ["Damage in the file system may be noticed later.", "Dosya sistemi hasarı daha geç fark edilebilir.", "Schäden im Dateisystem fallen eventuell später auf.", "Les dommages peuvent être remarqués plus tard.", "Los daños pueden notarse más tarde.", "Повреждения могут обнаружиться позже.", "文件系统损坏可能较晚被发现。", "損傷に気づくのが遅れることがあります。"]
+   }
+  },
+  "svc_rasman": {
+   "title": ["VPN connections (RasMan)", "VPN bağlantıları (RasMan)", "VPN-Verbindungen (RasMan)", "Connexions VPN (RasMan)", "Conexiones VPN (RasMan)", "Подключения VPN (RasMan)", "VPN 连接 (RasMan)", "VPN 接続 (RasMan)"],
+   "text": ["Manages Windows VPN and dial-up connections.", "Windows VPN ve çevirmeli bağlantılarını yönetir.", "Verwaltet VPN- und Einwählverbindungen von Windows.", "Gère les connexions VPN et d'accès à distance.", "Gestiona las conexiones VPN y de marcado.", "Управляет подключениями VPN и удалённого доступа.", "管理 Windows 的 VPN 和拨号连接。", "Windows の VPN とダイヤルアップ接続を管理します。"],
+   "option_warnings": {
+    "disabled": ["VPN and dial-up connections no longer work.", "VPN ve çevirmeli bağlantılar çalışmaz.", "VPN- und Einwählverbindungen gehen nicht mehr.", "Les connexions VPN et d'accès à distance ne fonctionnent plus.", "Las conexiones VPN y de marcado dejan de funcionar.", "Подключения VPN и удалённого доступа перестанут работать.", "VPN 和拨号连接将无法使用。", "VPN とダイヤルアップ接続が使えなくなります。"]
+   }
+  },
+  "svc_rasauto": {
+   "title": ["Automatic dialing (RasAuto)", "Otomatik arama (RasAuto)", "Automatische Einwahl (RasAuto)", "Connexion automatique (RasAuto)", "Conexión automática (RasAuto)", "Автоподключение (RasAuto)", "自动拨号 (RasAuto)", "自動接続 (RasAuto)"],
+   "text": ["Connects by itself when a program needs a remote network.", "Bir program uzak ağ gerektirdiğinde kendiliğinden bağlanır.", "Verbindet sich selbst, wenn ein Programm ein entferntes Netz braucht.", "Se connecte seul quand un programme a besoin d'un réseau distant.", "Se conecta solo cuando un programa necesita una red remota.", "Подключается сама, когда программе нужна удалённая сеть.", "程序需要远程网络时自动连接。", "プログラムが遠隔ネットワークを必要とするときに自動で接続します。"],
+   "option_warnings": {
+    "disabled": ["VPN and dial-up connections no longer start by themselves.", "VPN ve çevirmeli bağlantılar kendiliğinden başlamaz.", "VPN- und Einwählverbindungen starten nicht mehr von selbst.", "Les connexions VPN ne démarrent plus seules.", "Las conexiones VPN ya no se inician solas.", "Подключения VPN больше не запустятся сами.", "VPN 和拨号连接不再自动启动。", "VPN などの接続が自動で始まらなくなります。"]
+   }
+  },
+  "svc_rdp": {
+   "title": ["Remote Desktop", "Uzak Masaüstü", "Remotedesktop", "Bureau à distance", "Escritorio remoto", "Удалённый рабочий стол", "远程桌面", "リモート デスクトップ"],
+   "text": ["Lets others connect to this PC over the network.", "Başkalarının bu bilgisayara ağ üzerinden bağlanmasını sağlar.", "Lässt andere sich über das Netz mit diesem PC verbinden.", "Permet de se connecter à ce PC par le réseau.", "Permite conectarse a este PC por la red.", "Позволяет подключаться к этому ПК по сети.", "允许他人通过网络连接此电脑。", "ネットワークからこの PC に接続できるようにします。"],
+   "option_warnings": {
+    "disabled": ["Nobody can connect to this PC with Remote Desktop.", "Bu bilgisayara Uzak Masaüstü ile bağlanılamaz.", "Niemand kann sich per Remotedesktop mit diesem PC verbinden.", "Personne ne peut se connecter à ce PC par Bureau à distance.", "Nadie podrá conectarse a este PC por Escritorio remoto.", "К этому ПК нельзя будет подключиться через удалённый рабочий стол.", "无法再通过远程桌面连接此电脑。", "リモート デスクトップでこの PC に接続できなくなります。"]
+   }
+  },
+  "svc_rdp_config": {
+   "title": ["Remote Desktop configuration", "Uzak Masaüstü yapılandırması", "Remotedesktop-Konfiguration", "Configuration du Bureau à distance", "Configuración de Escritorio remoto", "Настройка удалённого рабочего стола", "远程桌面配置", "リモート デスクトップの構成"],
+   "text": ["Sets up Remote Desktop sessions and certificates.", "Uzak Masaüstü oturumlarını ve sertifikalarını ayarlar.", "Richtet Remotedesktop-Sitzungen und Zertifikate ein.", "Configure les sessions et certificats du Bureau à distance.", "Configura las sesiones y certificados.", "Настраивает сеансы и сертификаты удалённого рабочего стола.", "设置远程桌面会话和证书。", "リモート デスクトップのセッションと証明書を設定します。"],
+   "option_warnings": {
+    "disabled": ["Nobody can connect to this PC with Remote Desktop.", "Bu bilgisayara Uzak Masaüstü ile bağlanılamaz.", "Niemand kann sich per Remotedesktop mit diesem PC verbinden.", "Personne ne peut se connecter à ce PC par Bureau à distance.", "Nadie podrá conectarse a este PC por Escritorio remoto.", "К этому ПК нельзя будет подключиться через удалённый рабочий стол.", "无法再通过远程桌面连接此电脑。", "リモート デスクトップでこの PC に接続できなくなります。"]
+   }
+  },
+  "svc_rdp_ports": {
+   "title": ["Remote Desktop devices", "Uzak Masaüstü aygıtları", "Remotedesktop-Geräte", "Périphériques du Bureau à distance", "Dispositivos de Escritorio remoto", "Устройства удалённого рабочего стола", "远程桌面设备", "リモート デスクトップのデバイス"],
+   "text": ["Passes printers and drives to Remote Desktop sessions.", "Yazıcı ve sürücüleri Uzak Masaüstü oturumlarına aktarır.", "Reicht Drucker und Laufwerke an Remotedesktop-Sitzungen weiter.", "Transmet imprimantes et lecteurs aux sessions.", "Pasa impresoras y unidades a las sesiones.", "Передаёт принтеры и диски в сеансы.", "将打印机和驱动器传递到远程桌面会话。", "プリンターとドライブをセッションに渡します。"],
+   "option_warnings": {
+    "disabled": ["Printers and drives are not available in Remote Desktop sessions.", "Uzak Masaüstü oturumlarında yazıcı ve sürücüler olmaz.", "Drucker und Laufwerke fehlen in Remotedesktop-Sitzungen.", "Imprimantes et lecteurs manquent dans les sessions.", "Sin impresoras ni unidades en las sesiones.", "В сеансах не будет принтеров и дисков.", "远程桌面会话中将没有打印机和驱动器。", "セッションでプリンターとドライブが使えません。"]
+   }
+  },
+  "svc_biometric": {
+   "title": ["Fingerprint and face sign-in", "Parmak izi ve yüzle oturum açma", "Anmelden mit Fingerabdruck und Gesicht", "Connexion par empreinte et visage", "Inicio de sesión con huella y cara", "Вход по отпечатку и лицу", "指纹和面部登录", "指紋と顔でのサインイン"],
+   "text": ["Used by Windows Hello.", "Windows Hello tarafından kullanılır.", "Wird von Windows Hello genutzt.", "Utilisé par Windows Hello.", "Lo usa Windows Hello.", "Используется Windows Hello.", "供 Windows Hello 使用。", "Windows Hello が使います。"],
+   "option_warnings": {
+    "disabled": ["You can no longer sign in with fingerprint or face. Make sure you know your password or PIN.", "Parmak izi veya yüzle oturum açamazsınız. Parolanızı veya PIN'inizi bildiğinizden emin olun.", "Anmelden mit Fingerabdruck oder Gesicht geht nicht mehr. Du brauchst dein Kennwort oder deine PIN.", "Plus de connexion par empreinte ou visage. Vérifie que tu connais ton mot de passe ou code PIN.", "Ya no podrás iniciar sesión con huella o cara. Asegúrate de saber tu contraseña o PIN.", "Войти по отпечатку или лицу будет нельзя. Убедитесь, что знаете пароль или PIN-код.", "将无法使用指纹或面部登录。请确保你知道密码或 PIN。", "指紋や顔でサインインできなくなります。パスワードか PIN を確認しておいてください。"]
+   }
+  },
+  "svc_text_input": {
+   "title": ["Text input and touch keyboard", "Metin girişi ve dokunmatik klavye", "Texteingabe und Bildschirmtastatur", "Saisie de texte et clavier tactile", "Entrada de texto y teclado táctil", "Ввод текста и сенсорная клавиатура", "文本输入和触摸键盘", "文字入力とタッチ キーボード"],
+   "text": ["Needed for typing in Start and Settings, the emoji panel and the touch keyboard.", "Başlat ve Ayarlar'da yazmak, emoji paneli ve dokunmatik klavye için gerekir.", "Nötig zum Tippen in Start und Einstellungen, für Emojis und Bildschirmtastatur.", "Nécessaire pour taper dans Démarrer et Paramètres, les émojis et le clavier tactile.", "Hace falta para escribir en Inicio y Configuración, emojis y teclado táctil.", "Нужна для ввода в «Пуске» и параметрах, эмодзи и сенсорной клавиатуры.", "在开始菜单和设置中输入、表情符号面板和触摸键盘都需要它。", "スタートや設定での入力、絵文字パネル、タッチ キーボードに必要です。"],
+   "option_warnings": {
+    "disabled": ["Typing in Start, Search and Settings may stop working.", "Başlat, Arama ve Ayarlar'da yazmak çalışmayabilir.", "Tippen in Start, Suche und Einstellungen geht eventuell nicht mehr.", "Taper dans Démarrer, Recherche et Paramètres peut ne plus marcher.", "Puede que no se pueda escribir en Inicio, Búsqueda y Configuración.", "Ввод в «Пуске», поиске и параметрах может перестать работать.", "在开始菜单、搜索和设置中可能无法输入。", "スタート、検索、設定で入力できなくなることがあります。"]
+   }
+  },
+  "svc_telephony": {
+   "title": ["Telephony (TapiSrv)", "Telefon (TapiSrv)", "Telefonie (TapiSrv)", "Téléphonie (TapiSrv)", "Telefonía (TapiSrv)", "Телефония (TapiSrv)", "电话 (TapiSrv)", "テレフォニー (TapiSrv)"],
+   "text": ["Used by modems, fax and some VPN connections.", "Modem, faks ve bazı VPN bağlantıları kullanır.", "Für Modems, Fax und manche VPN-Verbindungen.", "Utilisé par modems, fax et certains VPN.", "Lo usan módems, fax y algunas VPN.", "Нужна модемам, факсу и некоторым VPN.", "供调制解调器、传真和部分 VPN 使用。", "モデム、FAX、一部の VPN が使います。"],
+   "option_warnings": {
+    "disabled": ["Modems, fax and some VPN connections no longer work.", "Modem, faks ve bazı VPN'ler çalışmaz.", "Modems, Fax und manche VPN gehen nicht mehr.", "Modems, fax et certains VPN ne fonctionnent plus.", "Módems, fax y algunas VPN dejan de funcionar.", "Модемы, факс и некоторые VPN перестанут работать.", "调制解调器、传真和部分 VPN 将无法使用。", "モデム、FAX、一部の VPN が使えなくなります。"]
+   }
+  },
+  "svc_sensor_monitor": {
+   "title": ["Sensor monitoring", "Algılayıcı izleme", "Sensorüberwachung", "Surveillance des capteurs", "Supervisión de sensores", "Наблюдение за датчиками", "传感器监视", "センサー監視"],
+   "text": ["Watches light and motion sensors.", "Işık ve hareket algılayıcılarını izler.", "Beobachtet Licht- und Bewegungssensoren.", "Surveille les capteurs de lumière et de mouvement.", "Vigila sensores de luz y movimiento.", "Следит за датчиками света и движения.", "监视光线和运动传感器。", "明るさや動きのセンサーを監視します。"],
+   "option_warnings": {
+    "disabled": ["Automatic brightness and screen rotation no longer work.", "Otomatik parlaklık ve ekran döndürme çalışmaz.", "Automatische Helligkeit und Bildschirmdrehung gehen nicht mehr.", "Luminosité et rotation automatiques ne fonctionnent plus.", "El brillo y la rotación automáticos dejan de funcionar.", "Автояркость и поворот экрана перестанут работать.", "自动亮度和屏幕旋转将无法使用。", "自動の明るさ調整と画面の回転が使えなくなります。"]
+   }
+  },
+  "svc_sensor_data": {
+   "title": ["Sensor data", "Algılayıcı verileri", "Sensordaten", "Données des capteurs", "Datos de sensores", "Данные датчиков", "传感器数据", "センサー データ"],
+   "text": ["Passes data of sensors to apps.", "Algılayıcı verilerini uygulamalara iletir.", "Gibt Sensordaten an Apps weiter.", "Transmet les données des capteurs aux applications.", "Pasa datos de sensores a las aplicaciones.", "Передаёт данные датчиков приложениям.", "将传感器数据传递给应用。", "センサーのデータをアプリに渡します。"],
+   "option_warnings": {
+    "disabled": ["Automatic brightness and screen rotation no longer work.", "Otomatik parlaklık ve ekran döndürme çalışmaz.", "Automatische Helligkeit und Bildschirmdrehung gehen nicht mehr.", "Luminosité et rotation automatiques ne fonctionnent plus.", "El brillo y la rotación automáticos dejan de funcionar.", "Автояркость и поворот экрана перестанут работать.", "自动亮度和屏幕旋转将无法使用。", "自動の明るさ調整と画面の回転が使えなくなります。"]
+   }
   }
  }
 }

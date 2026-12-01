@@ -687,6 +687,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             description: "Отключает EnableVirtualizationBasedSecurity и RequirePlatformSecurityFeatures. Может повысить частоту кадров в играх на 5–15% на процессорах с накладными расходами виртуализации ценой отключения границ безопасности ядра через гипервизор.",
             broken_features: &[
                 "Отключает изоляцию безопасности VBS; может появиться предупреждение античита или Безопасности Windows",
+                "Если функция заблокирована в прошивке (блокировка UEFI), она остаётся включённой и Windows не может её выключить",
             ],
         }),
         "disable_hvci_memory_integrity" => Some(LocalizedTweakText {
@@ -694,6 +695,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             description: "Отключает целостность кода под управлением гипервизора (HVCI). Снижает задержку DPC и прерываний в соревновательных играх на системах, где HVCI ухудшает время кадра, ценой отключения проверки подписи драйверов гипервизором.",
             broken_features: &[
                 "В разделе «Безопасность Windows → Изоляция ядра» отобразится предупреждение о выключенной целостности памяти",
+                "Если функция заблокирована в прошивке (блокировка UEFI), она остаётся включённой и Windows не может её выключить",
             ],
         }),
         "disable_prefetch_and_sysmain" => Some(LocalizedTweakText {

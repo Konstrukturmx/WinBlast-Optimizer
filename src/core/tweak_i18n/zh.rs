@@ -687,6 +687,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             description: "禁用 EnableVirtualizationBasedSecurity 与 RequirePlatformSecurityFeatures。在受虚拟化开销影响的 CPU 上可提升 5–15% 游戏帧率，代价是削弱内核虚拟化安全边界。",
             broken_features: &[
                 "禁用 VBS 安全隔离；部分反作弊系统或 Windows 安全中心可能会提示警告",
+                "如果已在固件中锁定（UEFI 锁），它会保持开启，Windows 无法关闭",
             ],
         }),
         "disable_hvci_memory_integrity" => Some(LocalizedTweakText {
@@ -694,6 +695,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             description: "禁用虚拟机监控程序保护的代码完整性 (HVCI)。在 HVCI 影响帧时间的竞技游戏中可降低 DPC 与中断延迟，代价是关闭内核驱动代码签名强制检查。",
             broken_features: &[
                 "Windows 安全中心的内核隔离 / 内存完整性将显示“已关闭”警告",
+                "如果已在固件中锁定（UEFI 锁），它会保持开启，Windows 无法关闭",
             ],
         }),
         "disable_prefetch_and_sysmain" => Some(LocalizedTweakText {

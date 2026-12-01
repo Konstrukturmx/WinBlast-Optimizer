@@ -537,12 +537,18 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
         "disable_vbs_deviceguard" => Some(LocalizedTweakText {
             title: "Desactivar Seguridad basada en virtualización (VBS) [Compromiso de seguridad Opt-In]",
             description: "Desactiva EnableVirtualizationBasedSecurity y RequirePlatformSecurityFeatures. Puede aumentar los FPS entre un 5 y un 15 % en CPUs con sobrecarga de virtualización, a costa de reducir los límites de seguridad de virtualización del núcleo.",
-            broken_features: &["Desactiva el aislamiento de seguridad VBS; puede aparecer advertencia de antitrampas / Seguridad de Windows"],
+            broken_features: &[
+                "Desactiva el aislamiento de seguridad VBS; puede aparecer advertencia de antitrampas / Seguridad de Windows",
+                "Si está bloqueado en el firmware (bloqueo UEFI), sigue activo y Windows no puede desactivarlo",
+            ],
         }),
         "disable_hvci_memory_integrity" => Some(LocalizedTweakText {
             title: "Desactivar Aislamiento del núcleo / Integridad de memoria (HVCI) [Compromiso de seguridad Opt-In]",
             description: "Desactiva la Integridad de código protegida por hipervisor (HVCI). Reduce la latencia de DPC/interrupciones en juegos competitivos donde HVCI afecta al tiempo de fotograma, a costa de la exigencia de firma de controladores del núcleo.",
-            broken_features: &["Seguridad de Windows muestra la advertencia de Aislamiento del núcleo / Integridad de memoria desactivada"],
+            broken_features: &[
+                "Seguridad de Windows muestra la advertencia de Aislamiento del núcleo / Integridad de memoria desactivada",
+                "Si está bloqueado en el firmware (bloqueo UEFI), sigue activo y Windows no puede desactivarlo",
+            ],
         }),
         "disable_prefetch_and_sysmain" => Some(LocalizedTweakText {
             title: "Desactivar Prefetcher del núcleo y SysMain (Superfetch) para SSD NVMe rápidos [Opt-In]",

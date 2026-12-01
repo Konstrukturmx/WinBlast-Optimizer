@@ -226,6 +226,14 @@ pub trait SystemBackend: Send + Sync + 'static {
     fn hkcu_is_session_user(&self) -> Option<bool> {
         None
     }
+    /// The desktop is used over Remote Desktop.
+    fn is_remote_session(&self) -> bool {
+        false
+    }
+    /// Enabled services that need each of these services (lower-case name -> dependents).
+    fn service_dependents(&self, _services: &[&str]) -> HashMap<String, Vec<String>> {
+        HashMap::new()
+    }
     fn query_hibernation_status(&self) -> HibernationStatus;
     fn set_hibernation_enabled(&self, enable: bool) -> Result<HibernationStatus>;
     fn set_usb_root_hub_power_saving(&self, disable_power_saving: bool) -> Result<usize>;
@@ -830,6 +838,16 @@ impl SystemBackend for RealBackend {
         crate::core::elevation::is_session_user()
     }
 
+    fn is_remote_session(&self) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_REMOTESESSION};
+        // SAFETY: GetSystemMetrics has no preconditions.
+        unsafe { GetSystemMetrics(SM_REMOTESESSION) != 0 }
+    }
+
+    fn service_dependents(&self, services: &[&str]) -> HashMap<String, Vec<String>> {
+        crate::scanner::service_scanner::dependents(services)
+    }
+
     fn write_power_setting_index(
         &self,
         scheme_guid: Option<&str>,
@@ -1269,6 +1287,9 @@ impl Drop for SandboxTempDir {
 pub struct SandboxState {
     /// Whether the simulated process runs as the signed-in user.
     pub session_user: Option<bool>,
+    pub remote_session: bool,
+    /// Lower-case service name -> services that need it.
+    pub service_dependents: HashMap<String, Vec<String>>,
     pub power_caps: Option<power::PowerCapabilities>,
     /// Setting GUID -> factory default.
     pub power_defaults: HashMap<String, (u32, u32)>,
@@ -1394,6 +1415,8 @@ impl Default for SandboxState {
             active_power_scheme: "381b4222-f694-41f0-9685-ff5bb260df2e".to_string(),
             power_overlay: crate::hardware::thermal_modes::OVERLAY_BALANCED.to_string(),
             session_user: Some(true),
+            remote_session: false,
+            service_dependents: HashMap::new(),
             power_caps: Some(power::PowerCapabilities {
                 battery: true,
                 lid: true,
@@ -2909,6 +2932,21 @@ impl SystemBackend for SandboxEnv {
 
     fn hkcu_is_session_user(&self) -> Option<bool> {
         self.state_read().session_user
+    }
+
+    fn is_remote_session(&self) -> bool {
+        self.state_read().remote_session
+    }
+
+    fn service_dependents(&self, services: &[&str]) -> HashMap<String, Vec<String>> {
+        let st = self.state_read();
+        services
+            .iter()
+            .filter_map(|s| {
+                let k = s.to_lowercase();
+                Some((k.clone(), st.service_dependents.get(&k)?.clone()))
+            })
+            .collect()
     }
 
     fn write_power_setting_index(

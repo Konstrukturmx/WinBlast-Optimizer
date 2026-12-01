@@ -537,12 +537,18 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
         "disable_vbs_deviceguard" => Some(LocalizedTweakText {
             title: "Virtualisierungsbasierte Sicherheit (VBS) deaktivieren [Sicherheitskompromiss Opt-In]",
             description: "Deaktiviert EnableVirtualizationBasedSecurity und RequirePlatformSecurityFeatures. Kann die Bildrate in Spielen auf CPUs mit Virtualisierungsoverhead um 5–15 % steigern, schwächt jedoch Kernel-Virtualisierungsschutzgrenzen.",
-            broken_features: &["Deaktiviert VBS-Sicherheitsisolation; Anti-Cheat- / Windows-Sicherheitswarnung kann erscheinen"],
+            broken_features: &[
+                "Deaktiviert VBS-Sicherheitsisolation; Anti-Cheat- / Windows-Sicherheitswarnung kann erscheinen",
+                "Ist es in der Firmware gesperrt (UEFI-Sperre), bleibt es an und Windows kann es nicht ausschalten",
+            ],
         }),
         "disable_hvci_memory_integrity" => Some(LocalizedTweakText {
             title: "Kernisolierung / Speicher-Integrität (HVCI) deaktivieren [Sicherheitskompromiss Opt-In]",
             description: "Deaktiviert die Hypervisor-gestützte Code-Integrität (HVCI). Senkt DPC-/Interrupt-Latenzen in kompetitiven Spielen auf Systemen, wo HVCI Frame-Times verschlechtert, verzichtet aber auf die Erzwingung der Kernel-Treibercodesignatur.",
-            broken_features: &["Windows-Sicherheit zeigt Warnung 'Kernisolierung / Speicher-Integrität Aus' an"],
+            broken_features: &[
+                "Windows-Sicherheit zeigt Warnung 'Kernisolierung / Speicher-Integrität Aus' an",
+                "Ist es in der Firmware gesperrt (UEFI-Sperre), bleibt es an und Windows kann es nicht ausschalten",
+            ],
         }),
         "disable_prefetch_and_sysmain" => Some(LocalizedTweakText {
             title: "Kernel-Prefetcher & SysMain (Superfetch) für schnelle NVMe-SSDs deaktivieren [Opt-In]",

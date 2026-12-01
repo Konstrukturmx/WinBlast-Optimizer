@@ -230,7 +230,7 @@ fn render_wintune_page() {
     for (lang, width) in [(0, 1280), (2, 1280), (6, 1280), (7, 1280), (0, 800), (2, 560)] {
         window.set_size(PhysicalSize::new(width, H));
         app.invoke_set_language(lang);
-        for tab in 0..5 {
+        for tab in 0..6 {
             st.invoke_set_tab(tab);
             bridge.sync();
             settle_and_save(&window, &dir, &format!("w{width}-l{lang}-tab{tab}"), 500);

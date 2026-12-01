@@ -11,9 +11,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Profiles carry the Windows settings you changed. Importing asks before applying them, asks again for each risky one, and names the unknown ones.
 - Windows settings, Privacy & Security: 15 settings (User Account Control, app source, locking, PowerShell scripts, ads and suggestions, Store and Share suggestions, Get Started, Settings home page, Notepad AI, Narrator, automatic maintenance). Anything that weakens protection asks first. Smart App Control is shown with a button to Windows Security, because Windows protects it.
 - Windows settings, Notifications (13) and Sound (5), among them how long notifications stay, what Windows Security reports, and four choices for other sounds during calls.
+- Windows settings, Gaming & Performance (36): Storage Sense, Alt+Tab tabs, search, scroll bars, Auto HDR, automatic color management, visual effects, and the start type of 21 Windows services. Disabling a service or deleting Downloads asks first; services name what depends on them, and Remote Desktop services are locked in a remote session.
 - Engine behind it: own catalog that Easy Mode and Select All never touch, exact undo, every write read back, policies and "running as another user" detected, values carried in presets and profiles.
 
 ### Changed
+- The Smart Card tweak also covers its two helper services, and the Recall task tweak both known sets of task names. If you applied one before, it can show as partially applied.
+- The VBS and memory integrity tweaks say that a lock in the firmware cannot be undone from Windows.
 - The startup sound tweak also sets the copy of the value newer Windows versions use, where it exists (it can show as partially applied until applied again).
 - Advertising ID, inking and typing, and AllowTelemetry tweaks also set Windows' newer copies of the choice where they exist. If you applied one of them before, it can show as partially applied; apply it again to complete it.
 - The Paint AI tweak no longer promises Generative Erase and background removal: Paint 11.2609 contains no reference to those two values.

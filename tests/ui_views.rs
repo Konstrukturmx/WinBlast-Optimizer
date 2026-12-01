@@ -1473,6 +1473,28 @@ fn wintune_protected_setting_is_shown_with_a_way_to_windows() {
 }
 
 #[test]
+fn wintune_service_rows_name_what_depends_on_them() {
+    let h = wintune_ready();
+    {
+        let mut st = h.sbx.state_write();
+        st.services.insert("rasman".into(), 3);
+        st.service_dependents.insert("rasman".into(), vec!["RemoteAccess".into()]);
+    }
+    let st = h.window.global::<WinTuneStore>();
+    st.invoke_set_tab(5);
+    st.invoke_refresh();
+    h.wait("settings read again", |s| !s.wintune.scanning);
+    h.bridge.sync();
+    let row = wt_row(&h, "svc_rasman");
+    assert!(row.needed_by.contains("RemoteAccess"), "{}", row.needed_by);
+    // Disabling asks, with the consequence.
+    st.invoke_choose("svc_rasman".into(), false, 0);
+    h.bridge.sync();
+    assert!(st.get_confirm_visible() && st.get_confirm_warning().contains("VPN"));
+    st.invoke_confirm(false);
+}
+
+#[test]
 fn wintune_other_user_does_not_lock_machine_wide_settings() {
     let h = wintune_ready();
     let st = h.window.global::<WinTuneStore>();

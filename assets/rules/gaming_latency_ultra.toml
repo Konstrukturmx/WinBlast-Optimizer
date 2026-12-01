@@ -282,6 +282,24 @@ name = "Start"
 optimized_value = 4
 default_value = 3
 
+[[tweaks.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SYSTEM\\CurrentControlSet\\Services\\ScDeviceEnum"
+name = "Start"
+optimized_value = 4
+default_value = 3
+only_if_key_exists = true
+
+[[tweaks.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SYSTEM\\CurrentControlSet\\Services\\SCPolicySvc"
+name = "Start"
+optimized_value = 4
+default_value = 3
+only_if_key_exists = true
+
 # -----------------------------------------------------------------------------
 
 [[tweaks]]
