@@ -542,6 +542,14 @@ fn vm_instant_tweaks_reach_the_running_system() {
     if !guard() {
         return;
     }
+    // A remote session has no desktop, so Windows refuses pointer, menu and animation values there
+    // (0x800705B3). run_vm_wintune.ps1 runs this test again on the desktop.
+    let desktop = {
+        use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
+        let mut session = 0u32;
+        unsafe { ProcessIdToSessionId(std::process::id(), &mut session) }.is_ok() && session != 0
+    };
+    println!("desktop: {desktop}");
     // Names the live step that failed and why.
     let _ = tracing_subscriber::fmt().with_test_writer().try_init();
     let b = RealBackend;
@@ -556,7 +564,7 @@ fn vm_instant_tweaks_reach_the_running_system() {
             Err(e) => println!("{}: not applied here: {e}", t.id),
             Ok(_) => {
                 let o = refresh(&[&t], &b);
-                if !o.pending.is_empty() {
+                if !o.pending.is_empty() && desktop {
                     problems.push(format!("{}: {o:?}", t.id));
                 }
                 let now = running_values();

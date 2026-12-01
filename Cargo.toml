@@ -44,6 +44,7 @@ windows = { version = "0.62", features = [
     "Win32_System_Memory",
     "Win32_System_SystemInformation",
     "Win32_System_Com",
+    "Win32_System_RemoteDesktop",
     "Win32_System_Rpc",
     "Win32_System_Environment",
     "Win32_System_Variant",
@@ -113,6 +114,18 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# The generated UI makes this crate 50 MB of Rust: one codegen unit takes 585 s on one thread,
+# 16 take 236 s for an 8 MB larger exe. Thin LTO still inlines across the units.
+[profile.release.package.winblast0]
+codegen-units = 16
+
+# Line numbers in panics are all the tests need; full debug info makes builds and links slow.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
 
 [workspace]
 members = [".", "crates/winblast-text"]
