@@ -271,6 +271,32 @@ name = "AllowAutomaticAppArchiving"
 value = 0
 
 [[settings]]
+id = "system_protection"
+title = "System Protection (drive C)"
+text = "Lets Windows and WinBlast make restore points, so a broken change can be taken back."
+page = "gaming"
+group = "storage"
+kind = "choice"
+default = "on"
+recommended = "on"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "protection"
+on = true
+
+[[settings.options]]
+id = "off"
+title = "Off"
+risk = "security"
+warning = "All restore points of drive C are deleted. Undo turns the protection on again, but the restore points are gone."
+[[settings.options.ops]]
+type = "protection"
+on = false
+
+[[settings]]
 id = "search_whole_fs"
 title = "Search everywhere in File Explorer"
 text = "File Explorer does not use the search index and looks through every file, which is slower."

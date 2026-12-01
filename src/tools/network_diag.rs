@@ -19,12 +19,10 @@ pub struct DnsProbeResult {
     pub status: String,
 }
 
-/// DNS configuration actions offered by the Network view (all mutating).
+/// Network actions that change no setting. DNS servers are changed by `executor::dns_engine`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NetAction {
     FlushDns,
-    ResetDnsDhcp,
-    ApplyDns { primary: String, secondary: String },
 }
 
 /// Whether the Nagle / delayed-ACK overrides (TcpAckFrequency == 1, TCPNoDelay == 1) are set on
@@ -253,48 +251,5 @@ impl NetworkDiagnostics {
             Err("Failed to flush DNS cache.".to_string())
         }
     }
-
-    /// Apply DNS servers to the adapter that carries the default route (lowest route + interface
-    /// metric), via `Set-DnsClientServerAddress -InterfaceIndex`. The result is the real one (C4 / F-8).
-    pub fn apply_dns_servers(primary: &str, secondary: &str) -> Result<String, String> {
-        let p_ip: std::net::IpAddr = primary
-            .trim()
-            .parse()
-            .map_err(|e| format!("Invalid primary DNS IP address '{}': {}", primary.trim(), e))?;
-        let s_ip: std::net::IpAddr = secondary
-            .trim()
-            .parse()
-            .map_err(|e| format!("Invalid secondary DNS IP address '{}': {}", secondary.trim(), e))?;
-        let script = format!("{}\nSet-DnsClientServerAddress -InterfaceIndex $idx -ServerAddresses ('{p_ip}', '{s_ip}') -ErrorAction Stop\nWrite-Output \"OK|$alias\"", DEFAULT_ROUTE_ADAPTER);
-        run_dns_script(&script).map(|alias| format!("DNS servers {p_ip} and {s_ip} set on \"{alias}\"."))
-    }
-
-    /// Reset DNS on the default-route adapter to automatic (DHCP).
-    pub fn reset_dns_dhcp() -> Result<String, String> {
-        let script = format!("{}\nSet-DnsClientServerAddress -InterfaceIndex $idx -ResetServerAddresses -ErrorAction Stop\nWrite-Output \"OK|$alias\"", DEFAULT_ROUTE_ADAPTER);
-        run_dns_script(&script).map(|alias| format!("DNS on \"{alias}\" reset to automatic (DHCP)."))
-    }
 }
 
-/// PowerShell that finds the adapter with the best default route and sets `$idx` / `$alias`.
-const DEFAULT_ROUTE_ADAPTER: &str = r#"$ErrorActionPreference = 'Stop'
-$routes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue) + @(Get-NetRoute -DestinationPrefix '::/0' -ErrorAction SilentlyContinue) | Where-Object { $_ }
-if (-not $routes) { Write-Output 'ERR|no adapter has a default route'; exit 2 }
-$best = $routes | Sort-Object { $_.RouteMetric + (Get-NetIPInterface -InterfaceIndex $_.ifIndex -AddressFamily $_.AddressFamily).InterfaceMetric } | Select-Object -First 1
-$idx = $best.ifIndex
-$alias = (Get-NetAdapter -InterfaceIndex $idx).Name"#;
-
-fn run_dns_script(script: &str) -> Result<String, String> {
-    let wrapped = format!("try {{\n{script}\n}} catch {{ Write-Output (\"ERR|\" + $_.Exception.Message); exit 1 }}");
-    let out = SilentCommand::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &wrapped])
-        .output()
-        .map_err(|e| format!("PowerShell could not be started: {e}"))?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    let line = text.lines().map(str::trim).rfind(|l| l.starts_with("OK|") || l.starts_with("ERR|")).unwrap_or("");
-    match line.split_once('|') {
-        Some(("OK", alias)) if out.status.success() => Ok(alias.to_string()),
-        Some((_, msg)) => Err(format!("DNS change failed: {msg}")),
-        None => Err(format!("DNS change failed (exit {:?})", out.status.code())),
-    }
-}

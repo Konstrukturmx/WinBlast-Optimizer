@@ -92,6 +92,7 @@ pub(crate) fn op_present(op: &SettingOp, backend: &dyn SystemBackend) -> bool {
     match op {
         SettingOp::Service { service, .. } => backend.get_service_start_type(service).is_some(),
         SettingOp::Task { task, .. } => backend.get_task_enabled(task).is_some(),
+        SettingOp::Protection { .. } => backend.system_protection().is_some(),
         _ if op.flags().only_if_key_exists => op
             .registry()
             .is_some_and(|(hive, path, _)| super::key_present(backend, hive, path, None)),
@@ -159,7 +160,10 @@ fn value_matches(op: &SettingOp, raw: Option<&RegRawSnapshot>) -> bool {
         SettingOp::Time { days, .. } => {
             raw_time(raw).is_some_and(|t| (t > chrono::Utc::now()) == (*days > 0))
         }
-        SettingOp::Absent { .. } | SettingOp::Service { .. } | SettingOp::Task { .. } => false,
+        SettingOp::Absent { .. }
+        | SettingOp::Service { .. }
+        | SettingOp::Protection { .. }
+        | SettingOp::Task { .. } => false,
     }
 }
 
@@ -177,6 +181,11 @@ fn match_op(op: &SettingOp, backend: &dyn SystemBackend) -> OpMatch {
         SettingOp::Service { service, start, .. } => match backend.get_service_start_type(service) {
             None => OpMatch::Missing,
             Some(s) if s == *start => OpMatch::Yes,
+            Some(_) => OpMatch::No,
+        },
+        SettingOp::Protection { on, .. } => match backend.system_protection() {
+            None => OpMatch::Missing,
+            Some(now) if now == *on => OpMatch::Yes,
             Some(_) => OpMatch::No,
         },
         SettingOp::Task { task, enabled, .. } => match backend.get_task_enabled(task) {

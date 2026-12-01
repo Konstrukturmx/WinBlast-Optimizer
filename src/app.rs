@@ -4,6 +4,8 @@
 //! workers via injected [`SystemBackend`], tracks live mutations in SQLite WAL
 //! [`StateLedger`], and maintains reactive state for the Slint views.
 
+#[path = "app_dns.rs"]
+pub mod dns;
 #[path = "app_wintune.rs"]
 pub mod wintune;
 
@@ -686,6 +688,8 @@ pub enum WorkerEvent {
     NetworkProbed(crate::tools::network_diag::NetworkDiagnostics),
     /// DNS action finished (real result, not an assumed success).
     NetworkActionDone(std::result::Result<String, String>),
+    /// DNS settings read or changed.
+    Dns(Box<dns::DnsReport>),
     /// Running-game detection finished.
     GameTelemetryProbed(crate::tools::gaming_stats::LiveGameTelemetry),
     /// One repair routine finished (log line + whether the run is complete).
@@ -958,6 +962,7 @@ pub struct AppState {
     pub network_diag: Option<crate::tools::network_diag::NetworkDiagnostics>,
     pub network_probe_inflight: bool,
     pub network_action_inflight: bool,
+    pub dns: dns::DnsPage,
     pub game_probe_inflight: bool,
     pub game_profiles: Vec<crate::tools::game_profiles::GameProfile>,
     pub game_overlay: crate::tools::game_overlay::GameOverlaySettings,
@@ -1255,6 +1260,7 @@ impl AppState {
             network_diag: None,
             network_probe_inflight: false,
             network_action_inflight: false,
+            dns: dns::DnsPage::default(),
             game_probe_inflight: false,
             game_profiles: crate::tools::game_profiles::GameProfile::catalog(),
             game_profile_inflight: None,
@@ -2399,6 +2405,7 @@ impl AppState {
                     Err(e) => self.set_status(format!("Network action failed: {e}")),
                 }
             }
+            WorkerEvent::Dns(report) => self.on_dns_event(*report),
             WorkerEvent::GameTelemetryProbed(t) => {
                 self.game_probe_inflight = false;
                 self.game_telemetry = t;
@@ -2786,6 +2793,7 @@ impl AppState {
             }
             ActiveView::NetworkDiag if self.network_diag.is_none() => {
                 self.network_diag = Some(crate::tools::network_diag::NetworkDiagnostics::default());
+                self.load_dns_async();
             }
             ActiveView::GamePrerequisites => {
                 if self.game_prereqs.is_empty() && !self.is_prereqs_scanning {
@@ -2908,7 +2916,7 @@ impl AppState {
         );
     }
 
-    /// Flush / reset / apply DNS on a worker and report the real outcome
+    /// Flush the DNS cache on a worker and report the real outcome
     /// (v1.6.1 ignored the result and always claimed success).
     pub fn network_action_async(&mut self, action: crate::tools::network_diag::NetAction) {
         if self.network_action_inflight || self.is_rolling_back {

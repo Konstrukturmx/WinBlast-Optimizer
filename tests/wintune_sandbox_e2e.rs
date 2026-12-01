@@ -1044,12 +1044,12 @@ fn every_planned_gaming_setting_is_in_the_catalog() {
     use winblast0::core::wintune_catalog::Page;
     let ids: Vec<&str> =
         catalog().iter().filter(|d| d.page == Page::Gaming).map(|d| d.id.as_str()).collect();
-    // GP-1..GP-19 without GP-7, GP-9, GP-10 and GP-12 (see the plan), then GP-20..GP-40.
+    // GP-1..GP-19 without GP-7, GP-10 and GP-12 (see the plan), then GP-20..GP-40.
     assert_eq!(
         ids,
         [
             "storage_temp", "storage_schedule", "storage_recycle", "storage_downloads",
-            "storage_archive", "search_whole_fs", "alt_tab_tabs", "scrollbars", "auto_hdr",
+            "storage_archive", "system_protection", "search_whole_fs", "alt_tab_tabs", "scrollbars", "auto_hdr",
             "auto_color", "visual_preset", "thumb_cache", "thumbnails", "drag_contents",
             "font_smoothing", "svc_spooler", "svc_cdp", "svc_pca", "svc_insider", "svc_phone",
             "svc_openxr", "svc_hotspot", "svc_sms", "svc_family", "svc_nfc", "svc_spot",
@@ -1138,6 +1138,23 @@ fn the_visual_effects_preset_is_one_undo_and_shares_bits_with_the_tweak() {
     undo_setting(privacy("font_smoothing"), &l, &s).unwrap();
     undo_setting(d, &l, &s).unwrap();
     assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn system_protection_is_switched_read_back_and_undone() {
+    use winblast0::core::wintune_catalog::SettingRisk;
+    let d = privacy("system_protection");
+    assert_eq!(d.risk_of(&opt("off")), SettingRisk::Security);
+    let (s, l) = (SandboxEnv::new(), ledger());
+    apply_setting(d, &opt("off"), &l, &s).unwrap();
+    assert_eq!(s.system_protection(), Some(false));
+    assert_eq!(scan_setting(d, &s).state, SettingState::Option("off".into()));
+    undo_setting(d, &l, &s).unwrap();
+    assert_eq!(s.system_protection(), Some(true));
+    assert_eq!(open_rows(&l), 0);
+    // Unknown is not shown as off.
+    s.state_write().system_protection = None;
+    assert_eq!(scan_setting(d, &s).state, SettingState::NotApplicable(NotApplicable::Missing));
 }
 
 #[test]

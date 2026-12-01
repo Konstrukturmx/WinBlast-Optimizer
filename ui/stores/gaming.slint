@@ -58,4 +58,25 @@ export global NetworkStore {
     callback reset-dns();
     callback flush-dns();
     callback apply-dns(string, string, string);  // primary, secondary, provider name
+    // Own DNS servers.
+    in-out property <string> dns-now;
+    in-out property <bool> dns-ready;
+    in-out property <string> dns4a;
+    in-out property <string> dns4b;
+    in-out property <string> dns6a;
+    in-out property <string> dns6b;
+    in-out property <bool> doh-supported;
+    in-out property <[string]> doh-modes: [];
+    in-out property <int> doh-mode;             // 0 leave, 1 off, 2 Windows' address, 3 own address
+    in-out property <string> doh-template;
+    in-out property <bool> doh-fallback;
+    in-out property <bool> dns-undoable;
+    in-out property <string> dns-message;
+    in-out property <bool> dns-message-bad;
+    in-out property <string> dns-note;
+    callback dns-edited(int, string);           // 0..3 servers, 4 template
+    callback dns-mode(int);
+    callback dns-fallback(bool);
+    callback dns-apply();
+    callback dns-undo();
 }

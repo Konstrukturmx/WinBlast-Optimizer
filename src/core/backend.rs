@@ -226,6 +226,31 @@ pub trait SystemBackend: Send + Sync + 'static {
     fn hkcu_is_session_user(&self) -> Option<bool> {
         None
     }
+    /// DNS of an adapter (`None` = the one with the default route).
+    fn read_dns_state(&self, _guid: Option<&str>) -> Result<crate::tools::dns_config::DnsState> {
+        Err(WinBlastError::TweakFailed("DNS settings are not available".into()))
+    }
+    fn write_dns_servers(&self, _guid: &str, _v4: &[String], _v6: &[String]) -> Result<()> {
+        Err(WinBlastError::TweakFailed("DNS settings are not available".into()))
+    }
+    fn write_doh_server(
+        &self,
+        _ip: &str,
+        _doh: Option<&crate::tools::dns_config::DohServer>,
+    ) -> Result<()> {
+        Err(WinBlastError::TweakFailed("DNS settings are not available".into()))
+    }
+    /// Names can be resolved.
+    fn test_dns_lookup(&self) -> bool {
+        false
+    }
+    /// System Protection of drive C; `None` = unknown.
+    fn system_protection(&self) -> Option<bool> {
+        None
+    }
+    fn set_system_protection(&self, _on: bool) -> Result<()> {
+        Err(WinBlastError::TweakFailed("System Protection is not available".into()))
+    }
     /// The desktop is used over Remote Desktop.
     fn is_remote_session(&self) -> bool {
         false
@@ -492,8 +517,6 @@ pub trait SystemBackend: Send + Sync + 'static {
         use crate::tools::network_diag::{NetAction, NetworkDiagnostics};
         match action {
             NetAction::FlushDns => NetworkDiagnostics::flush_dns(),
-            NetAction::ResetDnsDhcp => NetworkDiagnostics::reset_dns_dhcp(),
-            NetAction::ApplyDns { primary, secondary } => NetworkDiagnostics::apply_dns_servers(primary, secondary),
         }
     }
 
@@ -836,6 +859,34 @@ impl SystemBackend for RealBackend {
 
     fn hkcu_is_session_user(&self) -> Option<bool> {
         crate::core::elevation::is_session_user()
+    }
+
+    fn read_dns_state(&self, guid: Option<&str>) -> Result<crate::tools::dns_config::DnsState> {
+        crate::tools::dns_config::read(guid)
+    }
+
+    fn write_dns_servers(&self, guid: &str, v4: &[String], v6: &[String]) -> Result<()> {
+        crate::tools::dns_config::write_servers(guid, v4, v6)
+    }
+
+    fn write_doh_server(
+        &self,
+        ip: &str,
+        doh: Option<&crate::tools::dns_config::DohServer>,
+    ) -> Result<()> {
+        crate::tools::dns_config::write_doh(ip, doh)
+    }
+
+    fn test_dns_lookup(&self) -> bool {
+        crate::tools::dns_config::lookup_works()
+    }
+
+    fn system_protection(&self) -> Option<bool> {
+        crate::backup::restore_point::protection_enabled()
+    }
+
+    fn set_system_protection(&self, on: bool) -> Result<()> {
+        crate::backup::restore_point::set_protection(on)
     }
 
     fn is_remote_session(&self) -> bool {
@@ -1288,6 +1339,10 @@ pub struct SandboxState {
     /// Whether the simulated process runs as the signed-in user.
     pub session_user: Option<bool>,
     pub remote_session: bool,
+    pub dns: Option<crate::tools::dns_config::DnsState>,
+    pub dns_ignores_writes: bool,
+    pub dns_lookup_fails: bool,
+    pub system_protection: Option<bool>,
     /// Lower-case service name -> services that need it.
     pub service_dependents: HashMap<String, Vec<String>>,
     pub power_caps: Option<power::PowerCapabilities>,
@@ -1416,6 +1471,22 @@ impl Default for SandboxState {
             power_overlay: crate::hardware::thermal_modes::OVERLAY_BALANCED.to_string(),
             session_user: Some(true),
             remote_session: false,
+            dns: Some(crate::tools::dns_config::DnsState {
+                guid: "{00000000-0000-0000-0000-000000000001}".into(),
+                alias: "Ethernet".into(),
+                doh_supported: true,
+                doh: [("1.1.1.1", "https://cloudflare-dns.com/dns-query"), ("1.0.0.1", "https://cloudflare-dns.com/dns-query")]
+                    .into_iter()
+                    .map(|(ip, t)| {
+                        let d = crate::tools::dns_config::DohServer { template: t.into(), fallback: false, auto: false };
+                        (ip.to_string(), d)
+                    })
+                    .collect(),
+                ..Default::default()
+            }),
+            dns_ignores_writes: false,
+            dns_lookup_fails: false,
+            system_protection: Some(true),
             service_dependents: HashMap::new(),
             power_caps: Some(power::PowerCapabilities {
                 battery: true,
@@ -2932,6 +3003,59 @@ impl SystemBackend for SandboxEnv {
 
     fn hkcu_is_session_user(&self) -> Option<bool> {
         self.state_read().session_user
+    }
+
+    fn read_dns_state(&self, guid: Option<&str>) -> Result<crate::tools::dns_config::DnsState> {
+        let st = self.state_read();
+        match (&st.dns, guid) {
+            (Some(d), None) => Ok(d.clone()),
+            (Some(d), Some(g)) if d.guid == g => Ok(d.clone()),
+            _ => Err(WinBlastError::TweakFailed("the network adapter is not there".into())),
+        }
+    }
+
+    fn write_dns_servers(&self, guid: &str, v4: &[String], v6: &[String]) -> Result<()> {
+        self.take_injected_error()?;
+        let mut st = self.state_write();
+        let ignored = st.dns_ignores_writes;
+        match &mut st.dns {
+            Some(d) if d.guid == guid => {
+                if !ignored {
+                    (d.v4, d.v6) = (v4.to_vec(), v6.to_vec());
+                }
+                Ok(())
+            }
+            _ => Err(WinBlastError::TweakFailed("the network adapter is not there".into())),
+        }
+    }
+
+    fn write_doh_server(
+        &self,
+        ip: &str,
+        doh: Option<&crate::tools::dns_config::DohServer>,
+    ) -> Result<()> {
+        self.take_injected_error()?;
+        if let Some(d) = &mut self.state_write().dns {
+            match doh {
+                Some(s) => d.doh.insert(ip.to_string(), s.clone()),
+                None => d.doh.remove(ip),
+            };
+        }
+        Ok(())
+    }
+
+    fn test_dns_lookup(&self) -> bool {
+        !self.state_read().dns_lookup_fails
+    }
+
+    fn system_protection(&self) -> Option<bool> {
+        self.state_read().system_protection
+    }
+
+    fn set_system_protection(&self, on: bool) -> Result<()> {
+        self.take_injected_error()?;
+        self.state_write().system_protection = Some(on);
+        Ok(())
     }
 
     fn is_remote_session(&self) -> bool {

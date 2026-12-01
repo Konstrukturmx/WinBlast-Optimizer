@@ -90,6 +90,9 @@ fn writes_text(s: &AppState, def: &SettingDefinition) -> String {
                     format!("  {key}\\{name} [{byte}] & 0x{mask:02X} = 0x{bits:02X}")
                 }
                 SettingOp::Service { service, start, .. } => format!("  {service}: Start = {start}"),
+                SettingOp::Protection { on, .. } => {
+                    format!("  {} -Drive C:\\", if *on { "Enable-ComputerRestore" } else { "Disable-ComputerRestore" })
+                }
                 SettingOp::Task { task, enabled, .. } => {
                     let key = if *enabled { "StateEnabled" } else { "StateDisabled" };
                     format!("  {task}: {}", super::super::i18n::lookup(lang, key))

@@ -182,6 +182,7 @@ impl LedgerTarget {
         let mut t = match op {
             SettingOp::Service { service, .. } => return Some(Self::whole(format!("svc|{}", service.trim()))),
             SettingOp::Task { task, .. } => return Some(Self::whole(format!("task|{}", task.trim()))),
+            SettingOp::Protection { .. } => return Some(Self::whole("SystemProtection|C:".into())),
             _ => {
                 let (h, p, n) = op.registry()?;
                 let name = crate::core::risk::normalize_reg_value_name(n);
@@ -277,6 +278,7 @@ impl LedgerTarget {
             "PowerCfgSetting" => Some(Self::whole(format!("power|{target}"))),
             "ServiceState" => Some(Self::whole(format!("svc|{}", target.trim()))),
             "ScheduledTask" => Some(Self::whole(format!("task|{}", target.trim()))),
+            "DnsConfig" | "SystemProtection" => Some(Self::whole(format!("{kind}|{}", target.trim()))),
             _ => None,
         }
     }
@@ -2222,6 +2224,12 @@ pub(crate) fn rollback_entry_unchecked(
                 )));
             }
         },
+        "DnsConfig" => {
+            crate::executor::dns_engine::restore(target, &entry.original_value, backend)?;
+        }
+        "SystemProtection" => {
+            backend.set_system_protection(entry.original_value == "on")?;
+        }
         "ThermalLever" => {
             crate::hardware::thermal_modes::restore_from_ledger(backend, &entry.original_value)?;
         }

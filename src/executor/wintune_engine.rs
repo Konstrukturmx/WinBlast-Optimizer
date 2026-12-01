@@ -98,6 +98,8 @@ fn action_of(op: &SettingOp) -> Option<TweakAction> {
             target_start_type: *start,
             default_start_type: *start,
         },
+        // Not a tweak action; see `apply_protection`.
+        SettingOp::Protection { .. } => return None,
         SettingOp::Task { task, enabled, .. } => {
             TweakAction::ScheduledTask { task_path: task.clone(), enable: *enabled }
         }
@@ -268,6 +270,35 @@ fn also_kept(
     })
 }
 
+/// Turn System Protection on or off, with the undo row written first.
+fn apply_protection(
+    def: &SettingDefinition,
+    on: bool,
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> Result<usize> {
+    let name = |on: bool| if on { "on" } else { "off" };
+    let before = backend.system_protection().ok_or(SettingError::NotAvailable)?;
+    if before == on {
+        return Ok(0);
+    }
+    let since = ledger.last_id()?;
+    let id = ledger.begin_change(&def.ledger_id(), "SystemProtection:C:", name(before), name(on))?;
+    let done = backend.set_system_protection(on);
+    ledger.commit_change(id)?;
+    let kept = done.and_then(|()| match backend.system_protection() {
+        Some(now) if now == on => Ok(1),
+        _ => Err(SettingError::NotKept.into()),
+    });
+    if kept.is_err() {
+        let failed = rollback_entries_since(&def.ledger_id(), since, ledger, backend);
+        if failed > 0 {
+            return Err(SettingError::NotKeptNotUndone(failed).into());
+        }
+    }
+    kept
+}
+
 /// Set a setting. Returns how many values changed (0 = it already was that way).
 pub fn apply_setting(
     def: &SettingDefinition,
@@ -298,6 +329,12 @@ pub fn apply_setting(
             return Err(SettingError::Unreadable(e.clone()).into());
         }
         _ => {}
+    }
+
+    if let SettingValue::Option(id) = value {
+        if let Some(SettingOp::Protection { on, .. }) = def.option(id).and_then(|o| o.ops.first()) {
+            return apply_protection(def, *on, ledger, backend);
+        }
     }
 
     let actions: Vec<TweakAction> = match (value, &scan.state) {

@@ -57,6 +57,38 @@ pub fn create_restore_point(description: &str) -> crate::core::error::Result<()>
     Ok(())
 }
 
+/// Whether System Protection is on for drive C: Windows lists protected volumes as
+/// `\\\\?\\Volume{..}\\:(C%3A)`. `None` when the list cannot be read.
+pub fn protection_enabled() -> Option<bool> {
+    use winreg::enums::HKEY_LOCAL_MACHINE;
+    let hklm = winreg::RegKey::predef(HKEY_LOCAL_MACHINE);
+    let path = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SPP\\Clients";
+    let key = match crate::scanner::registry_scanner::open_subkey_read_64(&hklm, path) {
+        Ok(k) => k,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(false),
+        Err(_) => return None,
+    };
+    match key.get_value::<Vec<String>, _>("{09F7EDC5-294E-4180-AF6A-FB0E6A0E9513}") {
+        Ok(list) => Some(list.iter().any(|v| v.to_ascii_uppercase().contains("(C%3A)"))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(false),
+        Err(_) => None,
+    }
+}
+
+/// Turn System Protection of drive C on or off. Turning it off deletes its restore points.
+pub fn set_protection(on: bool) -> crate::core::error::Result<()> {
+    let cmd = if on { "Enable-ComputerRestore" } else { "Disable-ComputerRestore" };
+    let out = crate::core::process::SilentCommand::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &format!("{cmd} -Drive 'C:\\' -ErrorAction Stop")])
+        .output()
+        .map_err(|e| crate::core::error::WinBlastError::Backup(format!("Failed to run PowerShell: {e}")))?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let text = crate::scanner::task_scanner::decode_oem_bytes(&out.stderr);
+    Err(crate::core::error::WinBlastError::Backup(format!("{cmd} failed: {}", text.trim())))
+}
+
 /// List all available system restore points on the machine.
 pub fn list_restore_points() -> crate::core::error::Result<Vec<RestorePoint>> {
     // ISO 8601 with the UTC offset: the age check compares in UTC (it used to read local time

@@ -1118,6 +1118,7 @@ fn network_probe_and_dns_actions_report_real_outcome() {
     let h = Harness::scanned();
     h.goto(ActiveView::NetworkDiag);
     let n = h.window.global::<NetworkStore>();
+    h.wait("dns read", |s| !s.network_action_inflight);
     assert!(n.get_probes().row_count() > 0);
     // Nothing measured yet: no invented adapter or ping values.
     assert_eq!(n.get_adapter().as_str(), "—");
@@ -1132,7 +1133,7 @@ fn network_probe_and_dns_actions_report_real_outcome() {
     h.wait("flush", |s| !s.network_action_inflight);
     assert!(h.state.borrow().status_message.contains("FlushDns"), "{}", h.state.borrow().status_message);
 
-    // Malformed addresses never reach netsh.
+    // Malformed addresses are never passed on.
     n.invoke_apply_dns("1.1.1.1; calc".into(), "".into(), "x".into());
     h.bridge.sync();
     assert!(!h.state.borrow().network_action_inflight);
@@ -1143,11 +1144,52 @@ fn network_probe_and_dns_actions_report_real_outcome() {
     n.invoke_apply_dns(" 1.1.1.1 ".into(), "1.0.0.1".into(), "Cloudflare".into());
     assert!(h.state.borrow().network_action_inflight);
     h.wait("apply dns", |s| !s.network_action_inflight);
-    assert!(h.state.borrow().status_message.contains("ApplyDns"), "{}", h.state.borrow().status_message);
+    let now = || h.sbx.state_read().dns.clone().unwrap();
+    assert_eq!(now().v4, ["1.1.1.1", "1.0.0.1"]);
+    assert!(n.get_dns_undoable());
 
     n.invoke_reset_dns();
     h.wait("reset dns", |s| !s.network_action_inflight);
-    assert!(h.state.borrow().status_message.contains("ResetDnsDhcp"), "{}", h.state.borrow().status_message);
+    assert!(now().v4.is_empty());
+    n.invoke_dns_undo();
+    h.wait("undo dns", |s| !s.network_action_inflight);
+    assert!(!n.get_dns_undoable());
+}
+
+#[test]
+fn own_dns_servers_apply_explain_mistakes_and_undo() {
+    let h = Harness::scanned();
+    h.goto(ActiveView::NetworkDiag);
+    h.wait("dns read", |s| !s.network_action_inflight);
+    let n = h.window.global::<NetworkStore>();
+    assert!(n.get_dns_ready() && n.get_doh_supported());
+    assert!(n.get_dns_now().contains("automatic"), "{}", n.get_dns_now());
+    let apply = || {
+        n.invoke_dns_apply();
+        h.wait("dns", |s| !s.network_action_inflight);
+    };
+    n.invoke_dns_edited(0, "1.1.1".into());
+    apply();
+    assert!(n.get_dns_message_bad() && n.get_dns_message().contains("1.1.1"));
+    assert!(!n.get_dns_undoable());
+    n.invoke_dns_edited(0, "1.1.1.1".into());
+    n.invoke_dns_edited(2, "2606:4700:4700::1111".into());
+    n.invoke_dns_mode(2);
+    apply();
+    assert!(n.get_dns_message().contains("2606:4700:4700::1111"), "no known address: {}", n.get_dns_message());
+    n.invoke_dns_mode(3);
+    n.invoke_dns_edited(4, "https://cloudflare-dns.com/dns-query".into());
+    h.sbx.state_write().dns_lookup_fails = true;
+    apply();
+    assert!(n.get_dns_message_bad() && n.get_dns_undoable(), "a failed lookup offers undo");
+    let now = || h.sbx.state_read().dns.clone().unwrap();
+    assert!(now().doh["2606:4700:4700::1111"].auto);
+    n.invoke_dns_undo();
+    h.wait("undo", |s| !s.network_action_inflight);
+    assert!(now().v4.is_empty() && now().v6.is_empty());
+    assert!(!now().doh.contains_key("2606:4700:4700::1111") && !now().doh["1.1.1.1"].auto);
+    assert!(!n.get_dns_undoable());
+    assert_eq!(n.get_dns4a().as_str(), "", "the form follows what Windows uses");
 }
 
 // ───────────────────────────── Support & About ─────────────────────────────

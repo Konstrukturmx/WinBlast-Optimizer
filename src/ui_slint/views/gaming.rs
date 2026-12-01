@@ -11,6 +11,8 @@ use crate::core::view_i18n::ViewTextKey;
 use crate::hardware::sys_inventory::DriveMediaKind;
 use crate::tools::game_overlay::{GameSuitabilityReport, OverlaySetting};
 use crate::tools::game_prereqs::PrereqInstallState;
+use crate::core::extra_i18n::trf;
+use crate::executor::dns_engine::DnsRequest;
 use crate::tools::network_diag::NetAction;
 
 use super::super::ctx::Ctx;
@@ -73,6 +75,7 @@ pub struct GamingView {
     checks: Rc<VecModel<CheckRow>>,
     prereqs: Rc<VecModel<PrereqRow>>,
     dns: Rc<VecModel<DnsRow>>,
+    doh_modes: Rc<VecModel<SharedString>>,
 }
 
 impl GamingView {
@@ -86,7 +89,9 @@ impl GamingView {
         window.global::<PrereqStore>().set_items(d);
         let (dns, e) = new_model();
         window.global::<NetworkStore>().set_probes(e);
-        Self { profiles, checks, prereqs, dns }
+        let (doh_modes, f) = new_model();
+        window.global::<NetworkStore>().set_doh_modes(f);
+        Self { profiles, checks, prereqs, dns, doh_modes }
     }
 
     pub fn bind(&self, window: &MainWindow, ctx: &Ctx) {
@@ -148,7 +153,7 @@ impl GamingView {
         });
         let c = ctx.clone();
         n.on_reset_dns(move || {
-            c.act(|s| s.network_action_async(NetAction::ResetDnsDhcp));
+            c.act(|s| s.apply_dns(DnsRequest::Automatic));
         });
         let c = ctx.clone();
         n.on_flush_dns(move || {
@@ -158,9 +163,38 @@ impl GamingView {
         n.on_apply_dns(move |primary, secondary, _name| {
             let (primary, secondary) = (primary.trim().to_string(), secondary.trim().to_string());
             if primary.parse::<std::net::IpAddr>().is_err() || (!secondary.is_empty() && secondary.parse::<std::net::IpAddr>().is_err()) {
-                return; // only well-formed addresses ever reach netsh
+                return; // only well-formed addresses are passed on
             }
-            c.act(|s| s.network_action_async(NetAction::ApplyDns { primary, secondary }));
+            let servers = [primary, secondary].into_iter().filter(|s| !s.is_empty()).collect();
+            c.act(|s| s.apply_dns(DnsRequest::Ipv4(servers)));
+        });
+        let c = ctx.clone();
+        n.on_dns_edited(move |field, text| {
+            c.act(|s| {
+                let f = &mut s.dns.form;
+                let text = text.to_string();
+                match field {
+                    0 | 1 => f.v4[field as usize] = text,
+                    2 | 3 => f.v6[field as usize - 2] = text,
+                    _ => f.template = text,
+                }
+            });
+        });
+        let c = ctx.clone();
+        n.on_dns_mode(move |m| {
+            c.act(|s| s.dns.form.mode = m);
+        });
+        let c = ctx.clone();
+        n.on_dns_fallback(move |on| {
+            c.act(|s| s.dns.form.fallback = on);
+        });
+        let c = ctx.clone();
+        n.on_dns_apply(move || {
+            c.act(|s| s.apply_dns_form());
+        });
+        let c = ctx.clone();
+        n.on_dns_undo(move || {
+            c.act(|s| s.undo_dns());
         });
     }
 
@@ -261,6 +295,47 @@ impl GamingView {
         let n = window.global::<NetworkStore>();
         n.set_probing(s.network_probe_inflight);
         n.set_busy(s.network_action_inflight);
+        let lang = s.language;
+        let d = &s.dns;
+        n.set_dns_now(match (&d.now, &d.read_error) {
+            (Some(now), _) => {
+                let auto = trf(lang, "DnsAutomatic", &[]);
+                let list = |v: &[String]| if v.is_empty() { auto.clone() } else { v.join(", ") };
+                let both = format!("IPv4 {} · IPv6 {}", list(&now.v4), list(&now.v6));
+                trf(lang, "DnsNow", &[&now.alias, &both]).into()
+            }
+            (None, Some(e)) => e.as_str().into(),
+            (None, None) => "".into(),
+        });
+        n.set_dns_ready(d.now.is_some());
+        n.set_doh_supported(d.now.as_ref().is_some_and(|x| x.doh_supported));
+        let f = &d.form;
+        n.set_dns4a(f.v4[0].as_str().into());
+        n.set_dns4b(f.v4[1].as_str().into());
+        n.set_dns6a(f.v6[0].as_str().into());
+        n.set_dns6b(f.v6[1].as_str().into());
+        n.set_doh_mode(f.mode);
+        n.set_doh_template(f.template.as_str().into());
+        n.set_doh_fallback(f.fallback);
+        n.set_dns_undoable(d.undoable);
+        let modes: Vec<SharedString> =
+            ["DnsKeep", "DnsOff", "DnsAuto", "DnsManual"].iter().map(|k| trf(lang, k, &[]).into()).collect();
+        sync_vec(&self.doh_modes, modes);
+        let (msg, bad) = d.message.clone().unwrap_or_default();
+        n.set_dns_message(msg.into());
+        n.set_dns_message_bad(bad);
+        let own: Vec<&str> = d
+            .now
+            .iter()
+            .flat_map(|x| &x.own_choice)
+            .filter(|ip| f.mode != 0 && f.v4.iter().chain(&f.v6).any(|t| t.trim() == ip.as_str()))
+            .map(String::as_str)
+            .collect();
+        n.set_dns_note(if own.is_empty() {
+            "".into()
+        } else {
+            trf(lang, "DnsOwnChoice", &[&own.join(", ")]).into()
+        });
         let net = s.network_diag.clone().unwrap_or_default();
         n.set_loaded(!net.adapter_name.is_empty());
         n.set_adapter(if net.adapter_name.is_empty() { "—".into() } else { net.adapter_name.as_str().into() });

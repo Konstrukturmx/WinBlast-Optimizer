@@ -353,10 +353,11 @@ Partials:
 - P-GP2 and P-GP3 done (both Recall task name sets; still unverified without a Copilot+ PC). P-GP4: Locked and WasEnabledBy are **not** written: they do not release a UEFI lock, and their only known "default" (1) could lock the feature on a reset. The tweak now says a UEFI lock cannot be undone from Windows.
 - Values are broadcast with WM_SETTINGCHANGE; mouse, font and animation flags are marked "needs sign-out" instead of calling SystemParametersInfo.
 
-**Part B, open:** P-GP1 (custom DNS, IPv6, DNS over HTTPS, undo) and GP-9 (System Protection).
-- [ ] P-GP1: use the documented `Add/Set-DnsClientDohServerAddress` (per server) and `Set-DnsClientServerAddress`; `DnsConfig` ledger kind; today's DNS buttons have no undo
-- [ ] GP-9
-- [ ] **Not verified:** writes on a VM; effects in Windows
+**Part B as built (2026-12-01):**
+- [x] P-GP1: `src/tools/dns_config.rs`, `src/executor/dns_engine.rs`, panel on the network page. IPv4 and IPv6 servers, encryption (leave, off, Windows' address, own address), fallback. `DnsConfig` ledger row per adapter with servers and the encryption settings of the servers touched; read back; failed lookup is reported and Undo offered. The existing preset and reset buttons go through it too, so they can be undone now.
+- [x] Encryption uses `*-DnsClientDohServerAddress` (per server, Windows 11). The per-adapter choice of Windows Settings (`DohInterfaceSettings`) is undocumented, so it is not written; where it exists the page says it wins.
+- [x] GP-9: `protection` operation (drive C). State from the protected-volume list under `SPP\Clients`; without admin rights it is unknown and the row is hidden. Turning it off asks first; undo cannot bring restore points back, and says so.
+- [ ] **Not verified:** Parts A and B on a VM (the DNS test is written); encrypted DNS on Windows 11; undo of a server entry that had no template; effects in Windows
 
 ## 11. Phase 8: individual switches for bundled tweaks (M)
 

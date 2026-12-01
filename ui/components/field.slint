@@ -1,0 +1,63 @@
+// ui/components/field.slint
+// One-line text field with a label above it.
+import { Scale, Theme } from "../theme.slint";
+
+export component WbField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback edited(string);
+
+    spacing: Scale.px(3px);
+    alignment: start;
+    Text {
+        text: root.label;
+        font-size: Scale.font-2xs;
+        color: Theme.text-muted;
+        wrap: word-wrap;
+    }
+    Rectangle {
+        min-width: Scale.px(120px);
+        height: Scale.px(30px);
+        border-radius: Scale.px(Theme.btn-radius);
+        background: Theme.bg-input;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.border-focus : Theme.border-default;
+        opacity: root.enabled ? 1.0 : 0.45;
+        clip: true;
+        accessible-role: text-input;
+        accessible-label: root.label;
+        accessible-value: input.text;
+        accessible-enabled: root.enabled;
+        forward-focus: input;
+        Text {
+            x: Scale.px(8px);
+            width: parent.width - Scale.px(16px);
+            height: 100%;
+            visible: input.text == "";
+            text: root.placeholder;
+            font-size: Scale.font-sm;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        input := TextInput {
+            x: Scale.px(8px);
+            width: parent.width - Scale.px(16px);
+            height: 100%;
+            accessible-role: none;
+            text: root.text;
+            enabled: root.enabled;
+            single-line: true;
+            color: Theme.text-primary;
+            selection-background-color: Theme.accent-subtle;
+            selection-foreground-color: Theme.text-primary;
+            font-size: Scale.font-sm;
+            vertical-alignment: center;
+            edited => { root.edited(self.text); }
+        }
+    }
+    // Typing breaks the binding; follow the source again when it changes.
+    changed text => { if input.text != root.text { input.text = root.text; } }
+}

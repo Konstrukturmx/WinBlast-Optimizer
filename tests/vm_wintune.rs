@@ -151,6 +151,10 @@ fn vm_every_choice_option_is_written_read_back_and_undone() {
                     (SettingOp::Text { value, .. }, Some(v)) => v == value,
                     (SettingOp::Time { .. }, Some(v)) => v.len() == 20 && v.ends_with('Z'),
                     (SettingOp::Absent { .. }, None) => true,
+                    (SettingOp::Protection { on, .. }, None) => {
+                        let list = run("reg", &["query", r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SPP\Clients"]);
+                        list.contains("(C%3A)") == *on
+                    }
                     (SettingOp::Item { present, .. }, None) => !present,
                     (SettingOp::Item { item, present, .. }, Some(v)) => {
                         v.split([':', ';']).any(|i| i.eq_ignore_ascii_case(item)) == *present
@@ -391,6 +395,64 @@ fn vm_update_pause_and_deferral_reach_windows() {
     }
     if paused == Some(1) {
         problems.push("after undo Windows is still paused".into());
+    }
+    drop(l);
+    let _ = std::fs::remove_file(path);
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// DNS servers and System Protection, judged by Windows' own commands, and undone exactly.
+#[test]
+#[cfg_attr(not(feature = "vm-tests"), ignore = "mutates Windows; run only inside the test VM")]
+fn vm_dns_servers_change_and_come_back() {
+    use winblast0::executor::dns_engine::{apply, undo, DnsRequest};
+    use winblast0::tools::dns_config::{DnsWanted, DohMode};
+    if !guard() {
+        return;
+    }
+    let b = RealBackend;
+    let start = match b.read_dns_state(None) {
+        Ok(s) => s,
+        Err(e) => {
+            println!("skipped: {e}");
+            return;
+        }
+    };
+    println!("start: {start:?}; lookup {}", b.test_dns_lookup());
+    let seen = || {
+        run(
+            "powershell",
+            &["-NoProfile", "-Command", "(Get-DnsClientServerAddress | % { $_.ServerAddresses }) -join ','"],
+        )
+    };
+    let before = seen();
+    let (path, l) = temp_ledger("dns");
+    let mut problems = Vec::new();
+    let doh = start.doh_supported.then(|| DohMode::Template("https://dns.google/dns-query".into()));
+    let own = DnsRequest::Custom(DnsWanted {
+        v4: vec!["8.8.8.8".into(), "8.8.4.4".into()],
+        v6: vec!["2001:4860:4860::8888".into()],
+        doh,
+        fallback: true,
+    });
+    for (name, r, want) in [
+        ("own servers", own, "8.8.8.8,8.8.4.4"),
+        ("preset", DnsRequest::Ipv4(vec!["1.1.1.1".into()]), "1.1.1.1"),
+        ("automatic", DnsRequest::Automatic, ""),
+    ] {
+        match apply(&r, &l, &b) {
+            Ok(o) => println!("{name}: {o:?}; Windows: {}", seen().trim()),
+            Err(e) => problems.push(format!("{name}: {e:?}")),
+        }
+        if !seen().contains(want) {
+            problems.push(format!("{name}: Windows says {}", seen()));
+        }
+    }
+    if let Err(e) = undo(&l, &b) {
+        problems.push(format!("undo: {e}"));
+    }
+    if b.read_dns_state(None).ok().as_ref() != Some(&start) || seen() != before {
+        problems.push(format!("not restored: {:?}", b.read_dns_state(None)));
     }
     drop(l);
     let _ = std::fs::remove_file(path);

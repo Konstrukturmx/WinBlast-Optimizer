@@ -182,6 +182,12 @@ pub enum SettingOp {
         #[serde(default)]
         flags: OpFlags,
     },
+    /// System Protection of drive C (no registry value; Windows' own command).
+    Protection {
+        on: bool,
+        #[serde(default)]
+        flags: OpFlags,
+    },
     /// Scheduled task. Ignored if it does not exist.
     Task {
         task: String,
@@ -202,6 +208,7 @@ impl SettingOp {
             | SettingOp::Item { flags, .. }
             | SettingOp::Bit { flags, .. }
             | SettingOp::Service { flags, .. }
+            | SettingOp::Protection { flags, .. }
             | SettingOp::Task { flags, .. } => *flags,
         }
     }
@@ -219,7 +226,7 @@ impl SettingOp {
                 let (hive, path) = split_key(key)?;
                 Some((hive, path, name.as_str()))
             }
-            SettingOp::Service { .. } | SettingOp::Task { .. } => None,
+            SettingOp::Service { .. } | SettingOp::Task { .. } | SettingOp::Protection { .. } => None,
         }
     }
 
@@ -227,6 +234,7 @@ impl SettingOp {
     fn target(&self) -> String {
         match self {
             SettingOp::Service { service, .. } => format!("svc|{}", service.trim().to_lowercase()),
+            SettingOp::Protection { .. } => "protection|c".into(),
             SettingOp::Task { task, .. } => format!("task|{}", task.trim().to_lowercase()),
             SettingOp::Dword { key, name, .. }
             | SettingOp::Text { key, name, .. }
@@ -271,6 +279,7 @@ impl SettingOp {
             SettingOp::Item { present, .. } => (Some(format!("i:{present}")), !present),
             SettingOp::Bit { mask, bits, .. } => (Some(format!("b:{}", bits & mask)), absent),
             SettingOp::Service { start, .. } => (Some(format!("v:{start}")), false),
+            SettingOp::Protection { on, .. } => (Some(format!("p:{on}")), false),
             SettingOp::Task { enabled, .. } => (Some(format!("t:{enabled}")), false),
         }
     }
@@ -605,6 +614,7 @@ impl SettingDefinition {
                         p.push(format!("service '{service}' is protected"));
                     }
                 }
+                SettingOp::Protection { .. } => {}
                 SettingOp::Task { task, .. } => {
                     if !task.starts_with('\\') {
                         p.push(format!("task path '{task}' must start with a backslash"));

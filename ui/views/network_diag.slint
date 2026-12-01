@@ -7,6 +7,9 @@ import { NetworkStore, DnsRow } from "../stores/gaming.slint";
 import { WbButton } from "../components/button.slint";
 import { WbChip } from "../components/chip.slint";
 import { WbPill, WbPanel } from "../components/toggle.slint";
+import { WbField } from "../components/field.slint";
+import { WbSelect } from "../components/select.slint";
+import { WbSwitch } from "../components/switch.slint";
 
 component StateCard inherits WbPanel {
     in property <string> label;
@@ -69,6 +72,56 @@ export component NetworkDiagView inherits Rectangle {
                 }
                 StateCard { label: Tr.s("NetDiagTcpAckLabel"); ok: NetworkStore.ack-optimized; known: NetworkStore.loaded; }
                 StateCard { label: Tr.s("NetDiagTcpNoDelayLabel"); ok: NetworkStore.nodelay-optimized; known: NetworkStore.loaded; }
+            }
+            WbPanel {
+                VerticalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(8px);
+                    Text { text: Tr.s("DnsTitle"); font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
+                    Text { text: Tr.s("DnsText"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                    if NetworkStore.dns-now != "" : Text { text: NetworkStore.dns-now; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+                    FlexboxLayout {
+                        spacing: Scale.px(10px);
+                        alignment: stretch;
+                        WbField { min-width: Scale.px(200px); horizontal-stretch: 1; label: Tr.s("DnsPrimary4"); placeholder: Tr.s("DnsAutomatic"); text: NetworkStore.dns4a; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(0, t); } }
+                        WbField { min-width: Scale.px(200px); horizontal-stretch: 1; label: Tr.s("DnsSecondary4"); text: NetworkStore.dns4b; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(1, t); } }
+                    }
+                    FlexboxLayout {
+                        spacing: Scale.px(10px);
+                        alignment: stretch;
+                        WbField { min-width: Scale.px(200px); horizontal-stretch: 1; label: Tr.s("DnsPrimary6"); placeholder: Tr.s("DnsAutomatic"); text: NetworkStore.dns6a; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(2, t); } }
+                        WbField { min-width: Scale.px(200px); horizontal-stretch: 1; label: Tr.s("DnsSecondary6"); text: NetworkStore.dns6b; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(3, t); } }
+                    }
+                    if NetworkStore.dns-ready && !NetworkStore.doh-supported : Text { text: Tr.s("DnsNotSupported"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                    if NetworkStore.doh-supported : VerticalLayout {
+                        spacing: Scale.px(6px);
+                        Text { text: Tr.s("DnsEncryption"); font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
+                        HorizontalLayout {
+                            alignment: start;
+                            WbSelect {
+                                width: Scale.px(320px);
+                                options: NetworkStore.doh-modes;
+                                index: NetworkStore.doh-mode;
+                                enabled: !NetworkStore.busy;
+                                accessible-name: Tr.s("DnsEncryption");
+                                selected(i) => { NetworkStore.dns-mode(i); }
+                            }
+                        }
+                        if NetworkStore.doh-mode == 3 : WbField { label: Tr.s("DnsTemplate"); text: NetworkStore.doh-template; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(4, t); } }
+                        if NetworkStore.doh-mode >= 2 : HorizontalLayout {
+                            spacing: Scale.px(8px);
+                            WbSwitch { checked: NetworkStore.doh-fallback; accessible-name: Tr.s("DnsFallback"); toggled(on) => { NetworkStore.dns-fallback(on); } }
+                            Text { horizontal-stretch: 1; text: Tr.s("DnsFallback"); font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; vertical-alignment: center; }
+                        }
+                    }
+                    if NetworkStore.dns-note != "" : Text { text: NetworkStore.dns-note; font-size: Scale.font-xs; color: Theme.warning; wrap: word-wrap; }
+                    FlexboxLayout {
+                        spacing: Scale.px(8px);
+                        WbButton { variant: "primary"; text: Tr.s("DnsApply"); enabled: NetworkStore.dns-ready && !NetworkStore.busy; loading: NetworkStore.busy; clicked => { NetworkStore.dns-apply(); } }
+                        if NetworkStore.dns-undoable : WbButton { variant: "secondary"; text: Tr.s("DnsUndo"); enabled: !NetworkStore.busy; clicked => { NetworkStore.dns-undo(); } }
+                    }
+                    if NetworkStore.dns-message != "" : Text { text: NetworkStore.dns-message; font-size: Scale.font-xs; color: NetworkStore.dns-message-bad ? Theme.danger : Theme.success; wrap: word-wrap; accessible-role: text; }
+                }
             }
             HorizontalLayout {
                 spacing: Scale.px(8px);

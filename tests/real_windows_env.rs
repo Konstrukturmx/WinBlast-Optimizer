@@ -976,3 +976,18 @@ fn wintune_real_readers_are_consistent() {
         assert!(!matches!(s.state, SettingState::Unreadable(_)), "{s:?}");
     }
 }
+
+/// Reads the DNS settings of the online adapter and System Protection. Read-only.
+#[test]
+#[ignore = "reads this PC's DNS settings"]
+fn dns_and_system_protection_are_readable() {
+    use winblast0::core::backend::{RealBackend, SystemBackend};
+    let b = RealBackend;
+    let s = b.read_dns_state(None).unwrap();
+    println!("{s:#?}");
+    assert!(!s.alias.is_empty());
+    assert_eq!(b.read_dns_state(Some(&s.guid)).unwrap(), s);
+    println!("lookup works: {}", b.test_dns_lookup());
+    println!("system protection: {:?}", b.system_protection());
+    println!("dependents: {:?}", b.service_dependents(&["RasMan", "TermService", "TapiSrv", "Spooler"]));
+}
