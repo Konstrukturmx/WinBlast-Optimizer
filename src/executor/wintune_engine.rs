@@ -16,7 +16,7 @@ use crate::executor::engine::{
     ABSENT_SENTINEL,
 };
 use crate::scanner::wintune_scanner::{
-    absent_is_enough, op_present, scan_setting, Blocked, SettingState,
+    absent_is_enough, flag_text, op_present, scan_setting, Blocked, SettingState,
 };
 
 fn action_of(op: &SettingOp) -> Option<TweakAction> {
@@ -100,10 +100,21 @@ fn action_of(op: &SettingOp) -> Option<TweakAction> {
         },
         // Not a tweak action; see `apply_protection`.
         SettingOp::Protection { .. } => return None,
+        // Needs the live value; see `action_for`.
+        SettingOp::Flag { .. } => return None,
         SettingOp::Task { task, enabled, .. } => {
             TweakAction::ScheduledTask { task_path: task.clone(), enable: *enabled }
         }
     })
+}
+
+fn action_for(op: &SettingOp, backend: &dyn SystemBackend) -> Option<TweakAction> {
+    if let SettingOp::Flag { .. } = op {
+        let (hive, path, name) = op.registry()?;
+        let text = flag_text(op, backend)?;
+        return Some(text_action(hive.into(), path.into(), name.into(), text, false));
+    }
+    action_of(op)
 }
 
 fn text_action(
@@ -345,7 +356,7 @@ pub fn apply_setting(
             def.effective_ops(option)
                 .iter()
                 .filter(|op| op_present(op, backend) && !absent_is_enough(op, backend))
-                .filter_map(action_of)
+                .filter_map(|op| action_for(op, backend))
                 .collect()
         }
         (SettingValue::Power { ac, dc }, SettingState::Power { ac: live_ac, dc: live_dc }) => {

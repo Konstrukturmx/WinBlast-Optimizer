@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796129872.813352,
-    "seen": 1796129880.8692827,
-    "ast_hash": "e4e1d4b278a5020b210048e670d867a9",
+    "mtime": 1796133006.2093174,
+    "seen": 1796133229.6727312,
+    "ast_hash": "8205408833b6ac7ddd0559eaac250fb4",
     "semantic_hash": ""
   },
   "DEVELOPMENT.md": {
@@ -1224,9 +1224,9 @@
     "semantic_hash": ""
   },
   "src/core/extra_i18n.rs": {
-    "mtime": 1796128271.95277,
-    "seen": 1796129880.869072,
-    "ast_hash": "2a091a9d17f58991270fd519f6070c40",
+    "mtime": 1796132294.6480894,
+    "seen": 1796133229.67249,
+    "ast_hash": "2ca60eb195ce15ddfa892bdcdda4ccd9",
     "semantic_hash": ""
   },
   "src/core/tweak_explain.rs": {
@@ -1248,39 +1248,39 @@
     "semantic_hash": ""
   },
   "docs/winhance-parity-plan.md": {
-    "mtime": 1796131213.1121562,
-    "seen": 1796131271.0079708,
-    "ast_hash": "51ec6710534caf8dd92a281203ec4464",
+    "mtime": 1796133006.207313,
+    "seen": 1796133229.6727474,
+    "ast_hash": "87c771537538260373c110121b187058",
     "semantic_hash": ""
   },
   "src/core/wintune_catalog.rs": {
-    "mtime": 1796128271.9402273,
-    "seen": 1796129880.8691072,
-    "ast_hash": "d1a33163758e04eaf19f5c2447ad75e5",
+    "mtime": 1796132294.645079,
+    "seen": 1796133229.672529,
+    "ast_hash": "377e13237284f852361fcd617cf0e737",
     "semantic_hash": ""
   },
   "src/executor/wintune_engine.rs": {
-    "mtime": 1796128271.9442317,
-    "seen": 1796129880.8691213,
-    "ast_hash": "f707708026e3235c3350c95c700e9f90",
+    "mtime": 1796132294.645079,
+    "seen": 1796133229.6725445,
+    "ast_hash": "d506a55d770d182ba84b53a9a4e36e89",
     "semantic_hash": ""
   },
   "src/scanner/wintune_scanner.rs": {
-    "mtime": 1796128271.9437332,
-    "seen": 1796129880.8691688,
-    "ast_hash": "a5fea69201c51568959f7e4d7483594c",
+    "mtime": 1796132294.645079,
+    "seen": 1796133229.6725957,
+    "ast_hash": "5f6df50599e2b304e733f4d95346ff7d",
     "semantic_hash": ""
   },
   "tests/wintune_sandbox_e2e.rs": {
-    "mtime": 1796128467.963498,
-    "seen": 1796129880.8692684,
-    "ast_hash": "424018282135e87f73a7890d8b67cf92",
+    "mtime": 1796132294.6505904,
+    "seen": 1796133229.672715,
+    "ast_hash": "cf8c4aab3ebee4f2209e6680b77922fd",
     "semantic_hash": ""
   },
   "assets/wintune/i18n.json": {
-    "mtime": 1796128271.9502647,
-    "seen": 1796129880.8690088,
-    "ast_hash": "6d571b06a582952aee35efd9d3a36acf",
+    "mtime": 1796132294.6435716,
+    "seen": 1796133229.6724296,
+    "ast_hash": "377413e9c9fc9d4557da164a8a741041",
     "semantic_hash": ""
   },
   "src/app_wintune.rs": {
@@ -1296,9 +1296,9 @@
     "semantic_hash": ""
   },
   "src/ui_slint/views/wintune.rs": {
-    "mtime": 1796128271.9442317,
-    "seen": 1796129880.8692327,
-    "ast_hash": "138c80589efb00b8d11b77b9ba4eb77e",
+    "mtime": 1796132294.6460812,
+    "seen": 1796133229.672667,
+    "ast_hash": "68d74a62f10b895a8d58704487e16e19",
     "semantic_hash": ""
   },
   "scripts/add_cjk_glyphs.py": {
@@ -1314,9 +1314,9 @@
     "semantic_hash": ""
   },
   "tests/vm_wintune.rs": {
-    "mtime": 1796130631.5975134,
-    "seen": 1796131271.0079393,
-    "ast_hash": "95dd9ef7c73b60ce81dd94d85dd8ef79",
+    "mtime": 1796132294.6490898,
+    "seen": 1796133229.6727135,
+    "ast_hash": "d4ebb1ccf3d74d03c759384f10bf0f43",
     "semantic_hash": ""
   },
   "src/app_dns.rs": {

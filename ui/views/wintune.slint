@@ -117,6 +117,7 @@ component SettingCard inherits Rectangle {
             }
         }
         if root.data.owners != "" : Text { text: root.data.owners; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+        if root.data.part-of != "" : Text { text: root.data.part-of; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
         if root.data.needed-by != "" : Text { text: root.data.needed-by; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
         if root.data.blocked != "" : Text { text: root.data.blocked; font-size: Scale.font-xs; color: Theme.warning; wrap: word-wrap; }
         if root.data.error != "" : Text { text: root.data.error; font-size: Scale.font-xs; color: Theme.danger; wrap: word-wrap; accessible-role: text; }

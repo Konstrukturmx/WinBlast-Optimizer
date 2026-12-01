@@ -1056,6 +1056,16 @@ pub static EXTRA: &[Entry] = &[
         "Windows 设置中对 {0} 有单独的加密选择，以该选择为准。",
         "Windows の設定には {0} 用の暗号化設定があり、そちらが優先されます。",
     ]),
+    ("WtPartOf", [
+        "Also part of the tweak: {0}",
+        "Şu ayarın da parçası: {0}",
+        "Auch Teil der Optimierung: {0}",
+        "Fait aussi partie du réglage : {0}",
+        "También forma parte del ajuste: {0}",
+        "Также входит в настройку: {0}",
+        "也属于优化项：{0}",
+        "次の調整にも含まれます: {0}",
+    ]),
     ("WtErrReadOnly", [
         "Windows protects this. It can only be changed in Windows itself.",
         "Windows bunu korur. Yalnızca Windows içinden değiştirilebilir.",

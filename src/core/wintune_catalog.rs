@@ -182,6 +182,17 @@ pub enum SettingOp {
         #[serde(default)]
         flags: OpFlags,
     },
+    /// Bits of a number Windows keeps as text (`Flags`). Other bits stay; `default` stands for a
+    /// missing value.
+    Flag {
+        key: String,
+        name: String,
+        mask: u32,
+        set: bool,
+        default: u32,
+        #[serde(default)]
+        flags: OpFlags,
+    },
     /// System Protection of drive C (no registry value; Windows' own command).
     Protection {
         on: bool,
@@ -209,6 +220,7 @@ impl SettingOp {
             | SettingOp::Bit { flags, .. }
             | SettingOp::Service { flags, .. }
             | SettingOp::Protection { flags, .. }
+            | SettingOp::Flag { flags, .. }
             | SettingOp::Task { flags, .. } => *flags,
         }
     }
@@ -222,6 +234,7 @@ impl SettingOp {
             | SettingOp::Absent { key, name, .. }
             | SettingOp::Entry { key, name, .. }
             | SettingOp::Item { key, name, .. }
+            | SettingOp::Flag { key, name, .. }
             | SettingOp::Bit { key, name, .. } => {
                 let (hive, path) = split_key(key)?;
                 Some((hive, path, name.as_str()))
@@ -234,6 +247,7 @@ impl SettingOp {
     fn target(&self) -> String {
         match self {
             SettingOp::Service { service, .. } => format!("svc|{}", service.trim().to_lowercase()),
+            SettingOp::Flag { key, name, mask, .. } => format!("{}&{mask}", value_target(key, name)),
             SettingOp::Protection { .. } => "protection|c".into(),
             SettingOp::Task { task, .. } => format!("task|{}", task.trim().to_lowercase()),
             SettingOp::Dword { key, name, .. }
@@ -280,6 +294,9 @@ impl SettingOp {
             SettingOp::Bit { mask, bits, .. } => (Some(format!("b:{}", bits & mask)), absent),
             SettingOp::Service { start, .. } => (Some(format!("v:{start}")), false),
             SettingOp::Protection { on, .. } => (Some(format!("p:{on}")), false),
+            SettingOp::Flag { mask, set, default, .. } => {
+                (Some(format!("g:{set}")), (default & mask != 0) == *set)
+            }
             SettingOp::Task { enabled, .. } => (Some(format!("t:{enabled}")), false),
         }
     }
@@ -749,6 +766,7 @@ pub const EMBEDDED: &[&str] = &[
     include_str!("../../assets/wintune/notify.toml"),
     include_str!("../../assets/wintune/sound.toml"),
     include_str!("../../assets/wintune/gaming.toml"),
+    include_str!("../../assets/wintune/members.toml"),
 ];
 
 /// The compiled-in settings catalog. An invalid catalog is empty (and fails the tests).

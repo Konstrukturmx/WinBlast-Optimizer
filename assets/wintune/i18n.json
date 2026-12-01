@@ -29,7 +29,12 @@
   "shell": ["Desktop and search", "Masaüstü ve arama", "Desktop und Suche", "Bureau et recherche", "Escritorio y búsqueda", "Рабочий стол и поиск", "桌面与搜索", "デスクトップと検索"],
   "picture": ["Picture quality", "Görüntü kalitesi", "Bildqualität", "Qualité d'image", "Calidad de imagen", "Качество изображения", "画质", "画質"],
   "visual": ["Visual effects", "Görsel efektler", "Visuelle Effekte", "Effets visuels", "Efectos visuales", "Визуальные эффекты", "视觉效果", "視覚効果"],
-  "services": ["Windows services", "Windows hizmetleri", "Windows-Dienste", "Services Windows", "Servicios de Windows", "Службы Windows", "Windows 服务", "Windows サービス"]
+  "services": ["Windows services", "Windows hizmetleri", "Windows-Dienste", "Services Windows", "Servicios de Windows", "Службы Windows", "Windows 服务", "Windows サービス"],
+  "edge_ai": ["AI in Microsoft Edge", "Microsoft Edge'de yapay zekâ", "KI in Microsoft Edge", "IA dans Microsoft Edge", "IA en Microsoft Edge", "ИИ в Microsoft Edge", "Microsoft Edge 中的 AI", "Microsoft Edge の AI"],
+  "office_ai": ["AI in Microsoft Office", "Microsoft Office'te yapay zekâ", "KI in Microsoft Office", "IA dans Microsoft Office", "IA en Microsoft Office", "ИИ в Microsoft Office", "Microsoft Office 中的 AI", "Microsoft Office の AI"],
+  "permissions": ["App permissions for the whole PC", "Tüm bilgisayar için uygulama izinleri", "App-Berechtigungen für den ganzen PC", "Autorisations des applications pour tout le PC", "Permisos de aplicaciones para todo el PC", "Разрешения приложений для всего ПК", "整台电脑的应用权限", "PC 全体のアプリのアクセス許可"],
+  "visual_single": ["Single visual effects", "Tek tek görsel efektler", "Einzelne visuelle Effekte", "Effets visuels séparés", "Efectos visuales por separado", "Отдельные визуальные эффекты", "单项视觉效果", "個別の視覚効果"],
+  "hotkeys": ["Accessibility keyboard shortcuts", "Erişilebilirlik klavye kısayolları", "Tastenkürzel der Bedienungshilfen", "Raccourcis d'accessibilité", "Atajos de accesibilidad", "Сочетания клавиш специальных возможностей", "辅助功能快捷键", "アクセシビリティのショートカット"]
  },
  "options": {
   "on": ["On", "Açık", "Ein", "Activé", "Activado", "Вкл.", "开", "オン"],
@@ -788,6 +793,201 @@
    "option_warnings": {
     "disabled": ["Automatic brightness and screen rotation no longer work.", "Otomatik parlaklık ve ekran döndürme çalışmaz.", "Automatische Helligkeit und Bildschirmdrehung gehen nicht mehr.", "Luminosité et rotation automatiques ne fonctionnent plus.", "El brillo y la rotación automáticos dejan de funcionar.", "Автояркость и поворот экрана перестанут работать.", "自动亮度和屏幕旋转将无法使用。", "自動の明るさ調整と画面の回転が使えなくなります。"]
    }
+  },
+  "edge_copilot_cdp": {
+   "title": ["Copilot reads pages (work account, protected)", "Copilot sayfaları okur (iş hesabı, korumalı)", "Copilot liest Seiten (Arbeitskonto, geschützt)", "Copilot lit les pages (compte pro, protégé)", "Copilot lee páginas (cuenta de trabajo, protegido)", "Copilot читает страницы (рабочая учётная запись, с защитой)", "Copilot 读取网页（工作账户，受保护）", "Copilot がページを読む (職場アカウント、保護付き)"],
+   "text": ["Copilot with commercial data protection may use the open page.", "Ticari veri korumalı Copilot açık sayfayı kullanabilir.", "Copilot mit kommerziellem Datenschutz darf die offene Seite nutzen.", "Copilot avec protection des données pro peut utiliser la page ouverte.", "Copilot con protección comercial de datos puede usar la página abierta.", "Copilot с коммерческой защитой данных может использовать открытую страницу.", "带商业数据保护的 Copilot 可使用当前网页。", "商用データ保護付きの Copilot が開いているページを利用できます。"]
+  },
+  "edge_copilot_page": {
+   "title": ["Copilot reads pages", "Copilot sayfaları okur", "Copilot liest Seiten", "Copilot lit les pages", "Copilot lee páginas", "Copilot читает страницы", "Copilot 读取网页", "Copilot がページを読む"],
+   "text": ["Copilot may use the content of the open page to answer.", "Copilot yanıt için açık sayfanın içeriğini kullanabilir.", "Copilot darf den Inhalt der offenen Seite für Antworten nutzen.", "Copilot peut utiliser le contenu de la page ouverte pour répondre.", "Copilot puede usar el contenido de la página abierta para responder.", "Copilot может использовать содержимое открытой страницы для ответа.", "Copilot 可使用当前网页内容来回答。", "Copilot が開いているページの内容を回答に使えます。"]
+  },
+  "edge_copilot_entra": {
+   "title": ["Copilot reads pages (Entra account)", "Copilot sayfaları okur (Entra hesabı)", "Copilot liest Seiten (Entra-Konto)", "Copilot lit les pages (compte Entra)", "Copilot lee páginas (cuenta de Entra)", "Copilot читает страницы (учётная запись Entra)", "Copilot 读取网页（Entra 账户）", "Copilot がページを読む (Entra アカウント)"],
+   "text": ["The same for people signed in with a work or school account.", "İş veya okul hesabıyla oturum açanlar için aynısı.", "Dasselbe für Anmeldungen mit Arbeits- oder Schulkonto.", "Pareil pour un compte professionnel ou scolaire.", "Lo mismo con una cuenta profesional o educativa.", "То же для рабочей или учебной учётной записи.", "对使用工作或学校账户登录的人同样适用。", "職場または学校アカウントの場合の同じ設定です。"]
+  },
+  "edge_sidebar": {
+   "title": ["Edge sidebar", "Edge kenar çubuğu", "Edge-Seitenleiste", "Barre latérale d'Edge", "Barra lateral de Edge", "Боковая панель Edge", "Edge 侧边栏", "Edge のサイドバー"],
+   "text": ["The sidebar with Copilot and other tools.", "Copilot ve diğer araçların bulunduğu kenar çubuğu.", "Die Seitenleiste mit Copilot und anderen Werkzeugen.", "La barre latérale avec Copilot et d'autres outils.", "La barra lateral con Copilot y otras herramientas.", "Боковая панель с Copilot и другими инструментами.", "包含 Copilot 和其他工具的侧边栏。", "Copilot などのツールがあるサイドバーです。"]
+  },
+  "edge_chat_icon": {
+   "title": ["Copilot icon in Edge", "Edge'de Copilot simgesi", "Copilot-Symbol in Edge", "Icône Copilot dans Edge", "Icono de Copilot en Edge", "Значок Copilot в Edge", "Edge 中的 Copilot 图标", "Edge の Copilot アイコン"],
+   "text": ["The Copilot Chat icon in the toolbar.", "Araç çubuğundaki Copilot Chat simgesi.", "Das Copilot-Chat-Symbol in der Symbolleiste.", "L'icône Copilot Chat de la barre d'outils.", "El icono de Copilot Chat en la barra.", "Значок Copilot Chat на панели инструментов.", "工具栏中的 Copilot Chat 图标。", "ツール バーの Copilot Chat アイコンです。"]
+  },
+  "edge_history_ai": {
+   "title": ["AI search in history", "Geçmişte yapay zekâ araması", "KI-Suche im Verlauf", "Recherche IA dans l'historique", "Búsqueda con IA en el historial", "ИИ-поиск в истории", "历史记录 AI 搜索", "履歴の AI 検索"],
+   "text": ["Finds visited pages by meaning, not only by words.", "Ziyaret edilen sayfaları yalnızca sözcükle değil anlamla bulur.", "Findet besuchte Seiten nach Bedeutung, nicht nur nach Wörtern.", "Trouve les pages visitées par leur sens, pas seulement par les mots.", "Encuentra páginas visitadas por su significado.", "Находит посещённые страницы по смыслу, а не только по словам.", "按含义而不仅是字词查找访问过的网页。", "言葉だけでなく意味で、訪問したページを探します。"]
+  },
+  "edge_compose": {
+   "title": ["AI writing help on pages", "Sayfalarda yapay zekâ yazma yardımı", "KI-Schreibhilfe auf Seiten", "Aide à l'écriture IA sur les pages", "Ayuda de escritura con IA", "ИИ-помощь при письме на страницах", "网页上的 AI 写作帮助", "ページでの AI 文章作成"],
+   "text": ["Offers to write or rewrite text in input fields.", "Giriş alanlarında metin yazmayı veya yeniden yazmayı önerir.", "Bietet an, Text in Eingabefeldern zu schreiben oder umzuschreiben.", "Propose d'écrire ou de réécrire du texte dans les champs.", "Ofrece escribir o reescribir texto en los campos.", "Предлагает написать или переписать текст в полях ввода.", "在输入框中提供撰写或改写文字。", "入力欄で文章の作成や書き直しを提案します。"]
+  },
+  "edge_local_model": {
+   "title": ["Download of a local AI model", "Yerel yapay zekâ modelinin indirilmesi", "Download eines lokalen KI-Modells", "Téléchargement d'un modèle d'IA local", "Descarga de un modelo de IA local", "Загрузка локальной ИИ-модели", "下载本地 AI 模型", "ローカル AI モデルのダウンロード"],
+   "text": ["Edge may download a large AI model to this PC.", "Edge bu bilgisayara büyük bir yapay zekâ modeli indirebilir.", "Edge darf ein großes KI-Modell auf diesen PC laden.", "Edge peut télécharger un gros modèle d'IA sur ce PC.", "Edge puede descargar un modelo de IA grande.", "Edge может загрузить на ПК большую ИИ-модель.", "Edge 可能会将大型 AI 模型下载到此电脑。", "Edge が大きな AI モデルをこの PC にダウンロードできます。"]
+  },
+  "edge_builtin_api": {
+   "title": ["AI functions for websites", "Web siteleri için yapay zekâ işlevleri", "KI-Funktionen für Webseiten", "Fonctions d'IA pour les sites", "Funciones de IA para sitios web", "ИИ-функции для сайтов", "供网站使用的 AI 功能", "Web サイト用の AI 機能"],
+   "text": ["Websites may use the AI built into Edge.", "Web siteleri Edge'deki yapay zekâyı kullanabilir.", "Webseiten dürfen die in Edge eingebaute KI nutzen.", "Les sites peuvent utiliser l'IA intégrée à Edge.", "Los sitios pueden usar la IA integrada en Edge.", "Сайты могут использовать встроенный в Edge ИИ.", "网站可使用 Edge 内置的 AI。", "Web サイトが Edge 内蔵の AI を使えます。"]
+  },
+  "edge_themes": {
+   "title": ["AI themes", "Yapay zekâ temaları", "KI-Designs", "Thèmes par IA", "Temas con IA", "ИИ-темы", "AI 主题", "AI テーマ"],
+   "text": ["Creating Edge themes with AI.", "Edge temalarını yapay zekâ ile oluşturma.", "Edge-Designs mit KI erstellen.", "Créer des thèmes Edge avec l'IA.", "Crear temas de Edge con IA.", "Создание тем Edge с помощью ИИ.", "用 AI 创建 Edge 主题。", "AI で Edge のテーマを作る機能です。"]
+  },
+  "edge_devtools": {
+   "title": ["AI in developer tools", "Geliştirici araçlarında yapay zekâ", "KI in Entwicklertools", "IA dans les outils de développement", "IA en herramientas de desarrollo", "ИИ в инструментах разработчика", "开发者工具中的 AI", "開発者ツールの AI"],
+   "text": ["AI help in the developer tools of Edge.", "Edge geliştirici araçlarında yapay zekâ yardımı.", "KI-Hilfe in den Entwicklertools von Edge.", "Aide IA dans les outils de développement d'Edge.", "Ayuda de IA en las herramientas de Edge.", "ИИ-помощь в инструментах разработчика Edge.", "Edge 开发者工具中的 AI 帮助。", "Edge の開発者ツールでの AI 支援です。"],
+   "options": {
+    "no_training": ["On, but do not train AI with it", "Açık, ama yapay zekâ eğitiminde kullanma", "Ein, aber nicht zum KI-Training", "Activé, sans entraîner l'IA", "Activado, sin entrenar la IA", "Вкл., но не для обучения ИИ", "开，但不用于训练 AI", "オン、ただし AI の学習には使わない"]
+   }
+  },
+  "edge_share_history": {
+   "title": ["Share history with Copilot Search", "Geçmişi Copilot Arama ile paylaş", "Verlauf mit Copilot-Suche teilen", "Partager l'historique avec Copilot Search", "Compartir historial con Copilot Search", "Передавать историю в Copilot Search", "与 Copilot 搜索共享历史记录", "履歴を Copilot 検索と共有する"],
+   "text": ["Copilot Search may use your browsing history.", "Copilot Arama gezinme geçmişinizi kullanabilir.", "Die Copilot-Suche darf deinen Browserverlauf nutzen.", "Copilot Search peut utiliser ton historique.", "Copilot Search puede usar tu historial.", "Copilot Search может использовать вашу историю просмотров.", "Copilot 搜索可使用你的浏览历史记录。", "Copilot 検索が閲覧履歴を利用できます。"]
+  },
+  "office_training": {
+   "title": ["AI training with optional services", "İsteğe bağlı hizmetlerle yapay zekâ eğitimi", "KI-Training mit optionalen Diensten", "Entraînement IA via services facultatifs", "Entrenamiento de IA con servicios opcionales", "Обучение ИИ через необязательные службы", "通过可选服务训练 AI", "任意のサービスによる AI の学習"],
+   "text": ["Office may use optional connected services for AI training.", "Office, yapay zekâ eğitimi için isteğe bağlı bağlı hizmetleri kullanabilir.", "Office darf optionale verbundene Dienste für KI-Training nutzen.", "Office peut utiliser des services connectés facultatifs pour entraîner l'IA.", "Office puede usar servicios conectados opcionales para entrenar IA.", "Office может использовать необязательные подключённые службы для обучения ИИ.", "Office 可使用可选联网服务进行 AI 训练。", "Office が AI の学習に任意の接続サービスを使えます。"]
+  },
+  "office_connected": {
+   "title": ["Connected experiences that analyze content", "İçeriği çözümleyen bağlı deneyimler", "Verbundene Erfahrungen, die Inhalte analysieren", "Expériences connectées analysant le contenu", "Experiencias conectadas que analizan contenido", "Подключённые функции, анализирующие содержимое", "分析内容的联网体验", "内容を分析する接続エクスペリエンス"],
+   "text": ["Online functions such as translation, dictation and design ideas. Off also disables those that use no AI.", "Çeviri, dikte ve tasarım önerileri gibi çevrimiçi işlevler. Kapatmak yapay zekâ kullanmayanları da kapatır.", "Onlinefunktionen wie Übersetzung, Diktat und Designideen. Aus schaltet auch solche ohne KI ab.", "Fonctions en ligne : traduction, dictée, idées de design. Désactivé, celles sans IA s'arrêtent aussi.", "Funciones en línea como traducción, dictado e ideas de diseño. Al desactivar, también las que no usan IA.", "Онлайн-функции: перевод, диктовка, идеи оформления. Отключаются и те, что не используют ИИ.", "翻译、听写、设计灵感等在线功能。关闭后不使用 AI 的功能也会停用。", "翻訳、音声入力、デザイン アイデアなどのオンライン機能です。オフにすると AI を使わないものも無効になります。"]
+  },
+  "office_safety": {
+   "title": ["AI content check", "Yapay zekâ içerik denetimi", "KI-Inhaltsprüfung", "Contrôle de contenu par IA", "Revisión de contenido con IA", "Проверка содержимого ИИ", "AI 内容检查", "AI コンテンツの確認"],
+   "text": ["Office sends content to a service that checks it for AI functions.", "Office, yapay zekâ işlevleri için içeriği denetleyen bir hizmete gönderir.", "Office sendet Inhalte an einen Dienst, der sie für KI-Funktionen prüft.", "Office envoie du contenu à un service qui le vérifie pour l'IA.", "Office envía contenido a un servicio que lo revisa para la IA.", "Office отправляет содержимое службе, которая проверяет его для функций ИИ.", "Office 将内容发送到为 AI 功能检查内容的服务。", "Office が AI 機能のために内容を確認するサービスへ送信します。"]
+  },
+  "office_word": {
+   "title": ["Copilot in Word", "Word'de Copilot", "Copilot in Word", "Copilot dans Word", "Copilot en Word", "Copilot в Word", "Word 中的 Copilot", "Word の Copilot"],
+   "text": ["The Copilot functions of Word.", "Word uygulamasının Copilot işlevleri.", "Die Copilot-Funktionen von Word.", "Les fonctions Copilot de Word.", "Las funciones de Copilot de Word.", "Функции Copilot в Word.", "Word 的 Copilot 功能。", "Word の Copilot 機能です。"]
+  },
+  "office_excel": {
+   "title": ["Copilot in Excel", "Excel'de Copilot", "Copilot in Excel", "Copilot dans Excel", "Copilot en Excel", "Copilot в Excel", "Excel 中的 Copilot", "Excel の Copilot"],
+   "text": ["The Copilot functions of Excel.", "Excel uygulamasının Copilot işlevleri.", "Die Copilot-Funktionen von Excel.", "Les fonctions Copilot de Excel.", "Las funciones de Copilot de Excel.", "Функции Copilot в Excel.", "Excel 的 Copilot 功能。", "Excel の Copilot 機能です。"]
+  },
+  "office_onenote": {
+   "title": ["Copilot in OneNote", "OneNote'de Copilot", "Copilot in OneNote", "Copilot dans OneNote", "Copilot en OneNote", "Copilot в OneNote", "OneNote 中的 Copilot", "OneNote の Copilot"],
+   "text": ["The Copilot functions of OneNote.", "OneNote uygulamasının Copilot işlevleri.", "Die Copilot-Funktionen von OneNote.", "Les fonctions Copilot de OneNote.", "Las funciones de Copilot de OneNote.", "Функции Copilot в OneNote.", "OneNote 的 Copilot 功能。", "OneNote の Copilot 機能です。"]
+  },
+  "perm_camera": {
+   "title": ["Camera", "Kamera", "Kamera", "Caméra", "Cámara", "Камера", "相机", "カメラ"],
+   "text": ["Whether apps of any user may use the camera.", "Herhangi bir kullanıcının uygulamalarının kamerayı kullanıp kullanamayacağı.", "Ob Apps irgendeines Benutzers die Kamera nutzen dürfen.", "Si les applications de tous les utilisateurs peuvent utiliser la caméra.", "Si las aplicaciones de cualquier usuario pueden usar la cámara.", "Могут ли приложения любого пользователя использовать камеру.", "任何用户的应用是否可以使用相机。", "どのユーザーのアプリもカメラを使えるかどうかです。"],
+   "options": {
+    "allow": ["Allowed", "İzinli", "Erlaubt", "Autorisé", "Permitido", "Разрешено", "允许", "許可"],
+    "deny": ["Blocked", "Engelli", "Blockiert", "Bloqué", "Bloqueado", "Запрещено", "阻止", "ブロック"]
+   },
+   "option_warnings": {
+    "deny": ["Video calls and camera apps stop working for everyone on this PC.", "Görüntülü aramalar ve kamera uygulamaları bu bilgisayarda herkes için çalışmaz.", "Videoanrufe und Kamera-Apps gehen für alle an diesem PC nicht mehr.", "Les appels vidéo et la caméra ne fonctionnent plus pour tous sur ce PC.", "Las videollamadas y la cámara dejan de funcionar para todos en este PC.", "Видеозвонки и камера перестанут работать у всех на этом ПК.", "此电脑上所有人的视频通话和相机应用将无法使用。", "この PC の全員のビデオ通話とカメラ アプリが使えなくなります。"]
+   }
+  },
+  "perm_microphone": {
+   "title": ["Microphone", "Mikrofon", "Mikrofon", "Microphone", "Micrófono", "Микрофон", "麦克风", "マイク"],
+   "text": ["Whether apps of any user may use the microphone.", "Herhangi bir kullanıcının uygulamalarının mikrofonu kullanıp kullanamayacağı.", "Ob Apps irgendeines Benutzers das Mikrofon nutzen dürfen.", "Si les applications de tous les utilisateurs peuvent utiliser le microphone.", "Si las aplicaciones de cualquier usuario pueden usar el micrófono.", "Могут ли приложения любого пользователя использовать микрофон.", "任何用户的应用是否可以使用麦克风。", "どのユーザーのアプリもマイクを使えるかどうかです。"],
+   "options": {
+    "allow": ["Allowed", "İzinli", "Erlaubt", "Autorisé", "Permitido", "Разрешено", "允许", "許可"],
+    "deny": ["Blocked", "Engelli", "Blockiert", "Bloqué", "Bloqueado", "Запрещено", "阻止", "ブロック"]
+   },
+   "option_warnings": {
+    "deny": ["Voice chat and calls stop working for everyone on this PC.", "Sesli sohbet ve aramalar bu bilgisayarda herkes için çalışmaz.", "Sprachchat und Anrufe gehen für alle an diesem PC nicht mehr.", "Le chat vocal et les appels ne fonctionnent plus pour tous sur ce PC.", "El chat de voz y las llamadas dejan de funcionar para todos en este PC.", "Голосовой чат и звонки перестанут работать у всех на этом ПК.", "此电脑上所有人的语音聊天和通话将无法使用。", "この PC の全員の音声チャットと通話が使えなくなります。"]
+   }
+  },
+  "perm_account": {
+   "title": ["Account information", "Hesap bilgileri", "Kontoinformationen", "Informations de compte", "Información de cuenta", "Сведения об учётной записи", "账户信息", "アカウント情報"],
+   "text": ["Whether apps may read your name and picture.", "Uygulamaların adınızı ve resminizi okuyup okuyamayacağı.", "Ob Apps deinen Namen und dein Bild lesen dürfen.", "Si les applications peuvent lire ton nom et ta photo.", "Si las aplicaciones pueden leer tu nombre e imagen.", "Могут ли приложения читать ваше имя и фото.", "应用是否可以读取你的姓名和图片。", "アプリが名前と画像を読めるかどうかです。"],
+   "options": {
+    "allow": ["Allowed", "İzinli", "Erlaubt", "Autorisé", "Permitido", "Разрешено", "允许", "許可"],
+    "deny": ["Blocked", "Engelli", "Blockiert", "Bloqué", "Bloqueado", "Запрещено", "阻止", "ブロック"]
+   },
+   "option_warnings": {
+    "deny": ["Some apps may no longer sign you in by themselves.", "Bazı uygulamalar sizi kendiliğinden oturum açtıramayabilir.", "Manche Apps melden dich eventuell nicht mehr von selbst an.", "Certaines applications ne te connectent plus seules.", "Algunas aplicaciones quizá no inicien sesión solas.", "Некоторые приложения могут перестать входить автоматически.", "某些应用可能无法自动登录。", "一部のアプリが自動でサインインできなくなることがあります。"]
+   }
+  },
+  "perm_diagnostics": {
+   "title": ["App diagnostics", "Uygulama tanılama", "App-Diagnose", "Diagnostic d'application", "Diagnóstico de aplicaciones", "Диагностика приложений", "应用诊断", "アプリの診断"],
+   "text": ["Whether apps may read information about other running apps.", "Uygulamaların çalışan diğer uygulamalar hakkında bilgi okuyup okuyamayacağı.", "Ob Apps Informationen über andere laufende Apps lesen dürfen.", "Si les applications peuvent lire des infos sur les autres.", "Si las aplicaciones pueden leer datos de otras en ejecución.", "Могут ли приложения читать сведения о других запущенных.", "应用是否可以读取其他正在运行的应用的信息。", "アプリがほかの実行中のアプリの情報を読めるかどうかです。"],
+   "options": {
+    "allow": ["Allowed", "İzinli", "Erlaubt", "Autorisé", "Permitido", "Разрешено", "允许", "許可"],
+    "deny": ["Blocked", "Engelli", "Blockiert", "Bloqué", "Bloqueado", "Запрещено", "阻止", "ブロック"]
+   },
+   "option_warnings": {
+    "deny": ["Apps that watch other apps may show less.", "Diğer uygulamaları izleyen uygulamalar daha az gösterebilir.", "Apps, die andere beobachten, zeigen eventuell weniger.", "Les applications de surveillance peuvent montrer moins.", "Las aplicaciones que vigilan otras pueden mostrar menos.", "Приложения-мониторы могут показывать меньше.", "监视其他应用的应用可能显示较少内容。", "ほかのアプリを監視するアプリの表示が減ることがあります。"]
+   }
+  },
+  "fx_controls": {
+   "title": ["Animate controls in windows", "Pencerelerdeki denetimleri canlandır", "Steuerelemente animieren", "Animer les contrôles", "Animar controles", "Анимация элементов управления", "窗口内控件动画", "ウィンドウ内のアニメーション"],
+   "text": ["Buttons and lists inside windows move smoothly.", "Pencerelerdeki düğme ve listeler yumuşak hareket eder.", "Schaltflächen und Listen bewegen sich weich.", "Boutons et listes bougent en douceur.", "Botones y listas se mueven con suavidad.", "Кнопки и списки двигаются плавно.", "窗口内的按钮和列表平滑移动。", "ボタンや一覧がなめらかに動きます。"]
+  },
+  "fx_minmax": {
+   "title": ["Animate minimizing and maximizing", "Küçültme ve büyütmeyi canlandır", "Minimieren und Maximieren animieren", "Animer réduction et agrandissement", "Animar minimizar y maximizar", "Анимация сворачивания и разворачивания", "最小化和最大化动画", "最小化と最大化のアニメーション"],
+   "text": ["Windows shrink and grow smoothly.", "Pencereler yumuşakça küçülür ve büyür.", "Fenster werden weich kleiner und größer.", "Les fenêtres changent de taille en douceur.", "Las ventanas cambian de tamaño con suavidad.", "Окна плавно сворачиваются и разворачиваются.", "窗口平滑缩小和放大。", "ウィンドウがなめらかに縮小、拡大します。"]
+  },
+  "fx_taskbar": {
+   "title": ["Taskbar animations", "Görev çubuğu animasyonları", "Taskleisten-Animationen", "Animations de la barre des tâches", "Animaciones de la barra de tareas", "Анимация панели задач", "任务栏动画", "タスク バーのアニメーション"],
+   "text": ["Buttons in the taskbar move and fade.", "Görev çubuğundaki düğmeler hareket eder.", "Schaltflächen in der Taskleiste bewegen sich.", "Les boutons de la barre bougent.", "Los botones de la barra se mueven.", "Кнопки на панели задач движутся.", "任务栏按钮有动画。", "タスク バーのボタンが動きます。"]
+  },
+  "fx_peek": {
+   "title": ["Peek at the desktop", "Masaüstüne göz at", "Desktopvorschau (Peek)", "Aperçu du bureau (Peek)", "Vistazo al escritorio", "Просмотр рабочего стола (Peek)", "桌面预览 (Peek)", "デスクトップのプレビュー (Peek)"],
+   "text": ["Shows the desktop when pointing at the corner of the taskbar.", "Görev çubuğunun köşesine gelince masaüstünü gösterir.", "Zeigt den Desktop, wenn du auf die Ecke der Taskleiste zeigst.", "Montre le bureau en pointant le coin de la barre.", "Muestra el escritorio al señalar la esquina de la barra.", "Показывает рабочий стол при наведении на угол панели.", "指向任务栏角落时显示桌面。", "タスク バーの端を指すとデスクトップを表示します。"]
+  },
+  "fx_menus": {
+   "title": ["Animate menus", "Menüleri canlandır", "Menüs animieren", "Animer les menus", "Animar menús", "Анимация меню", "菜单动画", "メニューのアニメーション"],
+   "text": ["Menus fade or slide open.", "Menüler kararak veya kayarak açılır.", "Menüs blenden oder gleiten auf.", "Les menus s'ouvrent en fondu ou en glissant.", "Los menús se abren con efecto.", "Меню плавно появляются.", "菜单以淡入或滑动方式打开。", "メニューがフェードまたはスライドで開きます。"]
+  },
+  "fx_tooltips": {
+   "title": ["Animate tips", "İpuçlarını canlandır", "Tipps animieren", "Animer les infobulles", "Animar sugerencias", "Анимация подсказок", "提示动画", "ヒントのアニメーション"],
+   "text": ["Small help texts fade or slide in.", "Küçük yardım metinleri kararak gelir.", "Kleine Hilfetexte blenden ein.", "Les petites aides apparaissent en fondu.", "Los textos de ayuda aparecen con efecto.", "Подсказки плавно появляются.", "小提示以淡入或滑动方式出现。", "小さな説明がフェードで表示されます。"]
+  },
+  "fx_menu_fade": {
+   "title": ["Fade out clicked menu items", "Tıklanan menü öğelerini soldur", "Angeklickte Menüeinträge ausblenden", "Estomper les éléments cliqués", "Atenuar elementos pulsados", "Затухание выбранных пунктов меню", "点击后菜单项淡出", "クリックしたメニュー項目のフェード"],
+   "text": ["A clicked menu item fades away.", "Tıklanan menü öğesi solarak kaybolur.", "Ein angeklickter Eintrag blendet aus.", "Un élément cliqué s'estompe.", "El elemento pulsado se atenúa.", "Выбранный пункт плавно исчезает.", "被点击的菜单项逐渐消失。", "クリックした項目が薄れて消えます。"]
+  },
+  "fx_pointer_shadow": {
+   "title": ["Shadow under the mouse pointer", "Fare işaretçisi gölgesi", "Schatten unter dem Mauszeiger", "Ombre sous le pointeur", "Sombra bajo el puntero", "Тень под указателем мыши", "鼠标指针阴影", "マウス ポインターの影"],
+   "text": ["Shows a small shadow below the pointer.", "İşaretçinin altında küçük bir gölge gösterir.", "Zeigt einen kleinen Schatten unter dem Zeiger.", "Montre une petite ombre sous le pointeur.", "Muestra una pequeña sombra bajo el puntero.", "Показывает небольшую тень под указателем.", "在指针下显示小阴影。", "ポインターの下に小さな影を表示します。"]
+  },
+  "fx_window_shadow": {
+   "title": ["Shadows under windows", "Pencere gölgeleri", "Schatten unter Fenstern", "Ombres sous les fenêtres", "Sombras bajo las ventanas", "Тени под окнами", "窗口阴影", "ウィンドウの影"],
+   "text": ["Shows shadows around windows and menus.", "Pencere ve menülerin çevresinde gölge gösterir.", "Zeigt Schatten um Fenster und Menüs.", "Montre des ombres autour des fenêtres.", "Muestra sombras alrededor de las ventanas.", "Показывает тени вокруг окон и меню.", "在窗口和菜单周围显示阴影。", "ウィンドウとメニューの周りに影を表示します。"]
+  },
+  "fx_selection": {
+   "title": ["Translucent selection", "Yarı saydam seçim", "Durchsichtige Auswahl", "Sélection translucide", "Selección translúcida", "Полупрозрачное выделение", "半透明选择框", "半透明の選択範囲"],
+   "text": ["The frame drawn around icons is see-through.", "Simgelerin çevresine çizilen çerçeve saydamdır.", "Der Rahmen um Symbole ist durchsichtig.", "Le cadre de sélection est translucide.", "El marco de selección es translúcido.", "Рамка выделения полупрозрачна.", "框选图标时选择框为半透明。", "アイコンを囲む枠が半透明になります。"]
+  },
+  "fx_combobox": {
+   "title": ["Slide open lists", "Listeleri kaydırarak aç", "Listen aufgleiten lassen", "Ouvrir les listes en glissant", "Abrir listas con desplazamiento", "Плавное раскрытие списков", "列表滑动打开", "一覧をスライドで開く"],
+   "text": ["Drop-down lists slide open.", "Açılır listeler kayarak açılır.", "Auswahllisten gleiten auf.", "Les listes déroulantes glissent.", "Las listas se abren deslizándose.", "Раскрывающиеся списки выезжают.", "下拉列表滑动展开。", "ドロップダウンがスライドで開きます。"]
+  },
+  "fx_listbox": {
+   "title": ["Smooth scrolling of lists", "Listelerde yumuşak kaydırma", "Listen weich scrollen", "Défilement fluide des listes", "Desplazamiento suave de listas", "Плавная прокрутка списков", "列表平滑滚动", "一覧のなめらかなスクロール"],
+   "text": ["List boxes scroll smoothly.", "Liste kutuları yumuşak kayar.", "Listenfelder scrollen weich.", "Les listes défilent en douceur.", "Las listas se desplazan con suavidad.", "Списки прокручиваются плавно.", "列表框平滑滚动。", "リストがなめらかにスクロールします。"]
+  },
+  "fx_icon_shadow": {
+   "title": ["Shadows behind icon names", "Simge adlarının gölgesi", "Schatten hinter Symbolnamen", "Ombres derrière les noms d'icônes", "Sombras tras los nombres de iconos", "Тени за подписями значков", "图标名称阴影", "アイコン名の影"],
+   "text": ["Makes icon names on the desktop easier to read.", "Masaüstündeki simge adlarını daha okunur yapar.", "Macht Symbolnamen auf dem Desktop besser lesbar.", "Rend les noms d'icônes plus lisibles.", "Hace más legibles los nombres de iconos.", "Делает подписи значков на рабочем столе заметнее.", "让桌面图标名称更易读。", "デスクトップのアイコン名を読みやすくします。"]
+  },
+  "hotkey_narrator": {
+   "title": ["Narrator (Win+Ctrl+Enter)", "Ekran Okuyucusu (Win+Ctrl+Enter)", "Sprachausgabe (Win+Strg+Eingabe)", "Narrateur (Win+Ctrl+Entrée)", "Narrador (Win+Ctrl+Entrar)", "Экранный диктор (Win+Ctrl+Enter)", "讲述人 (Win+Ctrl+Enter)", "ナレーター (Win+Ctrl+Enter)"],
+   "text": ["The shortcut that starts Narrator.", "Ekran Okuyucusu'nu başlatan kısayol.", "Das Kürzel, das die Sprachausgabe startet.", "Le raccourci qui lance le Narrateur.", "El atajo que inicia el Narrador.", "Сочетание, запускающее экранного диктора.", "启动讲述人的快捷键。", "ナレーターを起動するショートカットです。"]
+  },
+  "hotkey_sticky": {
+   "title": ["Sticky Keys (Shift 5 times)", "Yapışkan Tuşlar (5 kez Shift)", "Einrastfunktion (5-mal Umschalt)", "Touches rémanentes (5 fois Maj)", "Teclas especiales (Mayús 5 veces)", "Залипание клавиш (5 раз Shift)", "粘滞键（按 5 次 Shift）", "固定キー (Shift を 5 回)"],
+   "text": ["Pressing Shift five times asks to turn on Sticky Keys.", "Shift'e beş kez basmak Yapışkan Tuşlar'ı açmayı sorar.", "Fünfmal Umschalt fragt, ob die Einrastfunktion an soll.", "Cinq appuis sur Maj proposent les touches rémanentes.", "Pulsar Mayús cinco veces ofrece las teclas especiales.", "Пять нажатий Shift предлагают включить залипание.", "连按五次 Shift 会询问是否开启粘滞键。", "Shift を 5 回押すと固定キーを確認します。"]
+  },
+  "hotkey_filter": {
+   "title": ["Filter Keys (hold right Shift)", "Filtre Tuşları (sağ Shift'i basılı tut)", "Anschlagverzögerung (rechte Umschalt halten)", "Touches filtres (maintenir Maj droite)", "Teclas filtro (mantener Mayús derecha)", "Фильтрация ввода (удерживать правый Shift)", "筛选键（按住右 Shift）", "フィルター キー (右 Shift を長押し)"],
+   "text": ["Holding right Shift for eight seconds asks to turn on Filter Keys.", "Sağ Shift'i sekiz saniye basılı tutmak Filtre Tuşları'nı sorar.", "Acht Sekunden rechte Umschalt fragt nach der Anschlagverzögerung.", "Maintenir Maj droite huit secondes propose les touches filtres.", "Mantener Mayús derecha ocho segundos ofrece las teclas filtro.", "Удержание правого Shift 8 секунд предлагает фильтрацию.", "按住右 Shift 八秒会询问是否开启筛选键。", "右 Shift を 8 秒押すとフィルター キーを確認します。"]
+  },
+  "hotkey_toggle": {
+   "title": ["Toggle Keys (hold Num Lock)", "Geçiş Tuşları (Num Lock'u basılı tut)", "Statusanzeige (Num halten)", "Touches bascule (maintenir Verr Num)", "Teclas de alternancia (mantener Bloq Num)", "Озвучивание переключений (удерживать Num Lock)", "切换键（按住 Num Lock）", "切り替えキー (Num Lock を長押し)"],
+   "text": ["Holding Num Lock asks to turn on Toggle Keys.", "Num Lock'u basılı tutmak Geçiş Tuşları'nı sorar.", "Num halten fragt nach der Statusanzeige.", "Maintenir Verr Num propose les touches bascule.", "Mantener Bloq Num ofrece las teclas de alternancia.", "Удержание Num Lock предлагает озвучивание.", "按住 Num Lock 会询问是否开启切换键。", "Num Lock を長押しすると切り替えキーを確認します。"]
+  },
+  "hotkey_mouse": {
+   "title": ["Mouse Keys (Alt+Shift+Num Lock)", "Fare Tuşları (Alt+Shift+Num Lock)", "Tastaturmaus (Alt+Umschalt+Num)", "Touches souris (Alt+Maj+Verr Num)", "Teclas de ratón (Alt+Mayús+Bloq Num)", "Управление мышью с клавиатуры (Alt+Shift+Num Lock)", "鼠标键 (Alt+Shift+Num Lock)", "マウス キー (Alt+Shift+Num Lock)"],
+   "text": ["The shortcut that moves the mouse with the number pad.", "Fareyi sayısal tuş takımıyla hareket ettiren kısayol.", "Das Kürzel, um die Maus mit dem Ziffernblock zu bewegen.", "Le raccourci pour bouger la souris au pavé numérique.", "El atajo para mover el ratón con el teclado numérico.", "Сочетание для управления мышью с цифровой клавиатуры.", "用数字键盘移动鼠标的快捷键。", "テンキーでマウスを動かすショートカットです。"]
+  },
+  "hotkey_contrast": {
+   "title": ["High contrast (Alt+Shift+Print)", "Yüksek karşıtlık (Alt+Shift+Print)", "Hoher Kontrast (Alt+Umschalt+Druck)", "Contraste élevé (Alt+Maj+Impr)", "Contraste alto (Alt+Mayús+ImprPant)", "Высокая контрастность (Alt+Shift+Print)", "高对比度 (Alt+Shift+Print)", "ハイ コントラスト (Alt+Shift+Print)"],
+   "text": ["The shortcut that turns on high contrast colors.", "Yüksek karşıtlık renklerini açan kısayol.", "Das Kürzel für Farben mit hohem Kontrast.", "Le raccourci qui active le contraste élevé.", "El atajo que activa el contraste alto.", "Сочетание для включения высокой контрастности.", "开启高对比度颜色的快捷键。", "ハイ コントラストをオンにするショートカットです。"]
   }
  }
 }

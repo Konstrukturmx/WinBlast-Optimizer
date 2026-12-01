@@ -178,6 +178,10 @@ fn vm_every_choice_option_is_written_read_back_and_undone() {
                     (SettingOp::Text { value, .. }, Some(v)) => v == value,
                     (SettingOp::Time { .. }, Some(v)) => v.len() == 20 && v.ends_with('Z'),
                     (SettingOp::Absent { .. }, None) => true,
+                    (SettingOp::Flag { mask, set, default, .. }, v) => {
+                        let now = v.as_ref().map_or(Some(*default), |v| v.parse().ok());
+                        now.is_some_and(|n| (n & mask != 0) == *set)
+                    }
                     (SettingOp::Protection { on, .. }, None) => {
                         let list = run("reg", &["query", r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SPP\Clients"]);
                         list.contains("(C%3A)") == *on

@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Windows settings, Gaming & Performance (36): Storage Sense, Alt+Tab tabs, search, scroll bars, Auto HDR, automatic color management, visual effects, and the start type of 21 Windows services. Disabling a service or deleting Downloads asks first; services name what depends on them, and Remote Desktop services are locked in a remote session.
 - Network page: your own IPv4 and IPv6 DNS servers, encrypted DNS (Windows 11), a check that names still resolve, and undo. The DNS presets and the reset button can be undone too.
 - Windows settings: System Protection of drive C on or off.
+- Windows settings: 41 single switches of what eight tweaks change together (visual effects, AI in Edge and Office, camera, microphone and other permissions, accessibility shortcuts). Each row names its tweak.
 - Engine behind it: own catalog that Easy Mode and Select All never touch, exact undo, every write read back, policies and "running as another user" detected, values carried in presets and profiles.
 
 ### Changed

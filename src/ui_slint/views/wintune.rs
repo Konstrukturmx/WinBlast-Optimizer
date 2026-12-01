@@ -90,6 +90,9 @@ fn writes_text(s: &AppState, def: &SettingDefinition) -> String {
                     format!("  {key}\\{name} [{byte}] & 0x{mask:02X} = 0x{bits:02X}")
                 }
                 SettingOp::Service { service, start, .. } => format!("  {service}: Start = {start}"),
+                SettingOp::Flag { key, name, mask, set, .. } => {
+                    format!("  {key}\\{name} & {mask} = {}", if *set { *mask } else { 0 })
+                }
                 SettingOp::Protection { on, .. } => {
                     format!("  {} -Drive C:\\", if *on { "Enable-ComputerRestore" } else { "Disable-ComputerRestore" })
                 }
@@ -270,6 +273,9 @@ impl WinTuneView {
         if let Some(owners) = s.wintune.data.owners.get(&def.id) {
             let names: Vec<&str> = owners.iter().map(|o| texts::owner_title(o, lang)).collect();
             row.owners = trf(lang, "WtAlsoBy", &[&names.join(", ")]).into();
+        }
+        if let Some(m) = &def.member_of {
+            row.part_of = trf(lang, "WtPartOf", &[texts::owner_title(m, lang)]).into();
         }
         if let Some(names) = s.wintune.data.dependents.get(&def.id) {
             row.needed_by = trf(lang, "WtNeededBy", &[&names.join(", ")]).into();

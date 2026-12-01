@@ -87,6 +87,17 @@ pub(crate) fn absent_is_enough(op: &SettingOp, backend: &dyn SystemBackend) -> b
     op.flags().absent_ok && value_absent(op, backend)
 }
 
+/// The text a `Flag` operation would write, from the live value. `None` = not a number.
+pub(crate) fn flag_text(op: &SettingOp, backend: &dyn SystemBackend) -> Option<String> {
+    let SettingOp::Flag { mask, set, default, .. } = op else { return None };
+    let (hive, path, name) = op.registry()?;
+    let now = match backend.reg_get_raw(hive, path, name) {
+        Some(raw) => raw_dword(&raw)?,
+        None => *default,
+    };
+    Some(if *set { now | mask } else { now & !mask }.to_string())
+}
+
 /// True when the operation's key, service or task exists here (other operations always apply).
 pub(crate) fn op_present(op: &SettingOp, backend: &dyn SystemBackend) -> bool {
     match op {
@@ -132,6 +143,13 @@ fn raw_dword(raw: &RegRawSnapshot) -> Option<u32> {
 }
 
 fn value_matches(op: &SettingOp, raw: Option<&RegRawSnapshot>) -> bool {
+    if let SettingOp::Flag { mask, set, default, .. } = op {
+        let now = match raw {
+            Some(r) => raw_dword(r),
+            None => Some(*default),
+        };
+        return now.is_some_and(|v| (v & mask != 0) == *set);
+    }
     let Some(raw) = raw else {
         return matches!(op, SettingOp::Absent { .. } | SettingOp::Item { present: false, .. })
             || op.flags().absent_ok;
@@ -163,6 +181,7 @@ fn value_matches(op: &SettingOp, raw: Option<&RegRawSnapshot>) -> bool {
         SettingOp::Absent { .. }
         | SettingOp::Service { .. }
         | SettingOp::Protection { .. }
+        | SettingOp::Flag { .. }
         | SettingOp::Task { .. } => false,
     }
 }

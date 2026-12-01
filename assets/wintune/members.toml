@@ -1,0 +1,1375 @@
+# Windows settings catalog (wintune): single switches of settings that tweaks change together.
+# The tweak stays; it shows "partial" when its members differ.
+
+[[settings]]
+id = "edge_copilot_cdp"
+title = "Copilot reads pages (work account, protected)"
+text = "Copilot with commercial data protection may use the open page."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "CopilotCDPPageContext"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "CopilotCDPPageContext"
+value = 0
+
+[[settings]]
+id = "edge_copilot_page"
+title = "Copilot reads pages"
+text = "Copilot may use the content of the open page to answer."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "CopilotPageContext"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "CopilotPageContext"
+value = 0
+
+[[settings]]
+id = "edge_copilot_entra"
+title = "Copilot reads pages (Entra account)"
+text = "The same for people signed in with a work or school account."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "EdgeEntraCopilotPageContext"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "EdgeEntraCopilotPageContext"
+value = 0
+
+[[settings]]
+id = "edge_sidebar"
+title = "Edge sidebar"
+text = "The sidebar with Copilot and other tools."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "HubsSidebarEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "HubsSidebarEnabled"
+value = 0
+
+[[settings]]
+id = "edge_chat_icon"
+title = "Copilot icon in Edge"
+text = "The Copilot Chat icon in the toolbar."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "Microsoft365CopilotChatIconEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "Microsoft365CopilotChatIconEnabled"
+value = 0
+
+[[settings]]
+id = "edge_history_ai"
+title = "AI search in history"
+text = "Finds visited pages by meaning, not only by words."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "EdgeHistoryAISearchEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "EdgeHistoryAISearchEnabled"
+value = 0
+
+[[settings]]
+id = "edge_compose"
+title = "AI writing help on pages"
+text = "Offers to write or rewrite text in input fields."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "ComposeInlineEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "ComposeInlineEnabled"
+value = 0
+
+[[settings]]
+id = "edge_local_model"
+title = "Download of a local AI model"
+text = "Edge may download a large AI model to this PC."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "GenAILocalFoundationalModelSettings"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "GenAILocalFoundationalModelSettings"
+value = 1
+
+[[settings]]
+id = "edge_builtin_api"
+title = "AI functions for websites"
+text = "Websites may use the AI built into Edge."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "BuiltInAIAPIsEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "BuiltInAIAPIsEnabled"
+value = 0
+
+[[settings]]
+id = "edge_themes"
+title = "AI themes"
+text = "Creating Edge themes with AI."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "AIGenThemesEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "AIGenThemesEnabled"
+value = 0
+
+[[settings]]
+id = "edge_devtools"
+title = "AI in developer tools"
+text = "AI help in the developer tools of Edge."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "DevToolsGenAiSettings"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "no_training"
+title = "On, but do not train AI with it"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "DevToolsGenAiSettings"
+value = 1
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "DevToolsGenAiSettings"
+value = 2
+
+[[settings]]
+id = "edge_share_history"
+title = "Share history with Copilot Search"
+text = "Copilot Search may use your browsing history."
+page = "privacy"
+group = "edge_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_edge_ai_policies"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "ShareBrowsingHistoryWithCopilotSearchAllowed"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Edge'
+name = "ShareBrowsingHistoryWithCopilotSearchAllowed"
+value = 0
+
+[[settings]]
+id = "office_training"
+title = "AI training with optional services"
+text = "Office may use optional connected services for AI training."
+page = "privacy"
+group = "office_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_office_ai_copilot"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Policies\Microsoft\office\16.0\common\ai\training'
+name = "optionalconnectedexperiencesenabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Policies\Microsoft\office\16.0\common\ai\training'
+name = "optionalconnectedexperiencesenabled"
+value = 0
+
+[[settings]]
+id = "office_connected"
+title = "Connected experiences that analyze content"
+text = "Online functions such as translation, dictation and design ideas. Off also disables those that use no AI."
+page = "privacy"
+group = "office_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_office_ai_copilot"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Policies\Microsoft\office\16.0\common\privacy'
+name = "controllerconnectedservicesenabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Policies\Microsoft\office\16.0\common\privacy'
+name = "usercontentdisabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Policies\Microsoft\office\16.0\common\privacy'
+name = "controllerconnectedservicesenabled"
+value = 2
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Policies\Microsoft\office\16.0\common\privacy'
+name = "usercontentdisabled"
+value = 2
+
+[[settings]]
+id = "office_safety"
+title = "AI content check"
+text = "Office sends content to a service that checks it for AI functions."
+page = "privacy"
+group = "office_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_office_ai_copilot"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Policies\Microsoft\office\16.0\common\ai'
+name = "contentsafetyserviceenabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Policies\Microsoft\office\16.0\common\ai'
+name = "contentsafetyserviceenabled"
+value = 0
+
+[[settings]]
+id = "office_word"
+title = "Copilot in Word"
+text = "The Copilot functions of Word."
+page = "privacy"
+group = "office_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_office_ai_copilot"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Office\16.0\Word\Options'
+name = "EnableCopilot"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Office\16.0\Word\Options'
+name = "EnableCopilot"
+value = 0
+
+[[settings]]
+id = "office_excel"
+title = "Copilot in Excel"
+text = "The Copilot functions of Excel."
+page = "privacy"
+group = "office_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_office_ai_copilot"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Office\16.0\Excel\Options'
+name = "EnableCopilot"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Office\16.0\Excel\Options'
+name = "EnableCopilot"
+value = 0
+
+[[settings]]
+id = "office_onenote"
+title = "Copilot in OneNote"
+text = "The Copilot functions of OneNote."
+page = "privacy"
+group = "office_ai"
+kind = "choice"
+default = "on"
+recommended = "off"
+member_of = "disable_office_ai_copilot"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Office\16.0\OneNote\Options\Other'
+name = "EnableCopilot"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Office\16.0\OneNote\Options\Other'
+name = "EnableCopilotNotebooks"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Office\16.0\OneNote\Options\Other'
+name = "EnableCopilotSkittle"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Office\16.0\OneNote\Options\Other'
+name = "EnableCopilot"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Office\16.0\OneNote\Options\Other'
+name = "EnableCopilotNotebooks"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Office\16.0\OneNote\Options\Other'
+name = "EnableCopilotSkittle"
+value = 0
+
+[[settings]]
+id = "perm_camera"
+title = "Camera"
+text = "Whether apps of any user may use the camera."
+page = "privacy"
+group = "permissions"
+kind = "choice"
+default = "allow"
+member_of = "deny_global_camera_mic_diagnostics"
+
+[[settings.options]]
+id = "allow"
+title = "Allowed"
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam'
+name = "Value"
+value = "Allow"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "deny"
+title = "Blocked"
+risk = "expert"
+warning = "Video calls and camera apps stop working for everyone on this PC."
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam'
+name = "Value"
+value = "Deny"
+
+[[settings]]
+id = "perm_microphone"
+title = "Microphone"
+text = "Whether apps of any user may use the microphone."
+page = "privacy"
+group = "permissions"
+kind = "choice"
+default = "allow"
+member_of = "deny_global_camera_mic_diagnostics"
+
+[[settings.options]]
+id = "allow"
+title = "Allowed"
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+name = "Value"
+value = "Allow"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "deny"
+title = "Blocked"
+risk = "expert"
+warning = "Voice chat and calls stop working for everyone on this PC."
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+name = "Value"
+value = "Deny"
+
+[[settings]]
+id = "perm_account"
+title = "Account information"
+text = "Whether apps may read your name and picture."
+page = "privacy"
+group = "permissions"
+kind = "choice"
+default = "allow"
+member_of = "deny_global_camera_mic_diagnostics"
+
+[[settings.options]]
+id = "allow"
+title = "Allowed"
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userAccountInformation'
+name = "Value"
+value = "Allow"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "deny"
+title = "Blocked"
+risk = "expert"
+warning = "Some apps may no longer sign you in by themselves."
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userAccountInformation'
+name = "Value"
+value = "Deny"
+
+[[settings]]
+id = "perm_diagnostics"
+title = "App diagnostics"
+text = "Whether apps may read information about other running apps."
+page = "privacy"
+group = "permissions"
+kind = "choice"
+default = "allow"
+member_of = "deny_global_camera_mic_diagnostics"
+
+[[settings.options]]
+id = "allow"
+title = "Allowed"
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\appDiagnostics'
+name = "Value"
+value = "Allow"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "deny"
+title = "Blocked"
+risk = "expert"
+warning = "Apps that watch other apps may show less."
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\appDiagnostics'
+name = "Value"
+value = "Deny"
+
+[[settings]]
+id = "fx_controls"
+title = "Animate controls in windows"
+text = "Buttons and lists inside windows move smoothly."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_visual_effects_userpreferencesmask_bits"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 4
+min_length = 8
+mask = 2
+bits = 2
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 4
+min_length = 8
+mask = 2
+bits = 0
+template = "9e1e078012000000"
+
+[[settings]]
+id = "fx_minmax"
+title = "Animate minimizing and maximizing"
+text = "Windows shrink and grow smoothly."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_animations"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop\WindowMetrics'
+name = "MinAnimate"
+value = "1"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop\WindowMetrics'
+name = "MinAnimate"
+value = "0"
+
+[[settings]]
+id = "fx_taskbar"
+title = "Taskbar animations"
+text = "Buttons in the taskbar move and fade."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "explorer"
+member_of = "disable_animations"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "TaskbarAnimations"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "TaskbarAnimations"
+value = 0
+
+[[settings]]
+id = "fx_peek"
+title = "Peek at the desktop"
+text = "Shows the desktop when pointing at the corner of the taskbar."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_visual_effects_userpreferencesmask_bits"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "EnableAeroPeek"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "EnableAeroPeek"
+value = 0
+
+[[settings]]
+id = "fx_menus"
+title = "Animate menus"
+text = "Menus fade or slide open."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_visual_effects_userpreferencesmask_bits"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 0
+min_length = 8
+mask = 2
+bits = 2
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 0
+min_length = 8
+mask = 2
+bits = 0
+template = "9e1e078012000000"
+
+[[settings]]
+id = "fx_tooltips"
+title = "Animate tips"
+text = "Small help texts fade or slide in."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_visual_effects_userpreferencesmask_bits"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 1
+min_length = 8
+mask = 8
+bits = 8
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 1
+min_length = 8
+mask = 8
+bits = 0
+template = "9e1e078012000000"
+
+[[settings]]
+id = "fx_menu_fade"
+title = "Fade out clicked menu items"
+text = "A clicked menu item fades away."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_visual_effects_userpreferencesmask_bits"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 1
+min_length = 8
+mask = 4
+bits = 4
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 1
+min_length = 8
+mask = 4
+bits = 0
+template = "9e1e078012000000"
+
+[[settings]]
+id = "fx_pointer_shadow"
+title = "Shadow under the mouse pointer"
+text = "Shows a small shadow below the pointer."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "off"
+restart = "signout"
+member_of = "disable_visual_effects_userpreferencesmask_bits"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 1
+min_length = 8
+mask = 32
+bits = 32
+template = "9e1e078012000000"
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 1
+min_length = 8
+mask = 32
+bits = 0
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+
+[[settings]]
+id = "fx_window_shadow"
+title = "Shadows under windows"
+text = "Shows shadows around windows and menus."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_visual_effects_userpreferencesmask_bits"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 2
+min_length = 8
+mask = 4
+bits = 4
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 2
+min_length = 8
+mask = 4
+bits = 0
+template = "9e1e078012000000"
+
+[[settings]]
+id = "fx_selection"
+title = "Translucent selection"
+text = "The frame drawn around icons is see-through."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "explorer"
+member_of = "disable_mouse_shadow"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewAlphaSelect"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewAlphaSelect"
+value = 0
+
+[[settings]]
+id = "fx_combobox"
+title = "Slide open lists"
+text = "Drop-down lists slide open."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_visual_effects_userpreferencesmask_bits"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 0
+min_length = 8
+mask = 4
+bits = 4
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 0
+min_length = 8
+mask = 4
+bits = 0
+template = "9e1e078012000000"
+
+[[settings]]
+id = "fx_listbox"
+title = "Smooth scrolling of lists"
+text = "List boxes scroll smoothly."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_visual_effects_userpreferencesmask_bits"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 0
+min_length = 8
+mask = 8
+bits = 8
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 0
+min_length = 8
+mask = 8
+bits = 0
+template = "9e1e078012000000"
+
+[[settings]]
+id = "fx_icon_shadow"
+title = "Shadows behind icon names"
+text = "Makes icon names on the desktop easier to read."
+page = "gaming"
+group = "visual_single"
+kind = "choice"
+default = "on"
+restart = "explorer"
+member_of = "disable_mouse_shadow"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewShadow"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewShadow"
+value = 0
+
+[[settings]]
+id = "hotkey_narrator"
+title = "Narrator (Win+Ctrl+Enter)"
+text = "The shortcut that starts Narrator."
+page = "gaming"
+group = "hotkeys"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_extra_accessibility_hotkeys"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "WinEnterLaunchEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "WinEnterLaunchEnabled"
+value = 0
+
+[[settings]]
+id = "hotkey_sticky"
+title = "Sticky Keys (Shift 5 times)"
+text = "Pressing Shift five times asks to turn on Sticky Keys."
+page = "gaming"
+group = "hotkeys"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_sticky_keys"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "flag"
+key = 'HKCU\Control Panel\Accessibility\StickyKeys'
+name = "Flags"
+mask = 4
+set = true
+default = 510
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "flag"
+key = 'HKCU\Control Panel\Accessibility\StickyKeys'
+name = "Flags"
+mask = 4
+set = false
+default = 510
+
+[[settings]]
+id = "hotkey_filter"
+title = "Filter Keys (hold right Shift)"
+text = "Holding right Shift for eight seconds asks to turn on Filter Keys."
+page = "gaming"
+group = "hotkeys"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_sticky_keys"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "flag"
+key = 'HKCU\Control Panel\Accessibility\Keyboard Response'
+name = "Flags"
+mask = 4
+set = true
+default = 126
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "flag"
+key = 'HKCU\Control Panel\Accessibility\Keyboard Response'
+name = "Flags"
+mask = 4
+set = false
+default = 126
+
+[[settings]]
+id = "hotkey_toggle"
+title = "Toggle Keys (hold Num Lock)"
+text = "Holding Num Lock asks to turn on Toggle Keys."
+page = "gaming"
+group = "hotkeys"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_sticky_keys"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "flag"
+key = 'HKCU\Control Panel\Accessibility\ToggleKeys'
+name = "Flags"
+mask = 4
+set = true
+default = 62
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "flag"
+key = 'HKCU\Control Panel\Accessibility\ToggleKeys'
+name = "Flags"
+mask = 4
+set = false
+default = 62
+
+[[settings]]
+id = "hotkey_mouse"
+title = "Mouse Keys (Alt+Shift+Num Lock)"
+text = "The shortcut that moves the mouse with the number pad."
+page = "gaming"
+group = "hotkeys"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_extra_accessibility_hotkeys"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "flag"
+key = 'HKCU\Control Panel\Accessibility\MouseKeys'
+name = "Flags"
+mask = 4
+set = true
+default = 62
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "flag"
+key = 'HKCU\Control Panel\Accessibility\MouseKeys'
+name = "Flags"
+mask = 4
+set = false
+default = 62
+
+[[settings]]
+id = "hotkey_contrast"
+title = "High contrast (Alt+Shift+Print)"
+text = "The shortcut that turns on high contrast colors."
+page = "gaming"
+group = "hotkeys"
+kind = "choice"
+default = "on"
+restart = "signout"
+member_of = "disable_extra_accessibility_hotkeys"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "flag"
+key = 'HKCU\Control Panel\Accessibility\HighContrast'
+name = "Flags"
+mask = 4
+set = true
+default = 126
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "flag"
+key = 'HKCU\Control Panel\Accessibility\HighContrast'
+name = "Flags"
+mask = 4
+set = false
+default = 126

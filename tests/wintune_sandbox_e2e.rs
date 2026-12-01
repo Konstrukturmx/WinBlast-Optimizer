@@ -711,6 +711,11 @@ fn settings_and_the_tweaks_that_bundle_them_share_values() {
 
 // ── Privacy and security ────────────────────────────────────────────────────
 
+/// Single switches of bundled tweaks (Phase 8).
+fn is_member(d: &SettingDefinition) -> bool {
+    ["edge_ai", "office_ai", "permissions", "visual_single", "hotkeys"].contains(&d.group.as_str())
+}
+
 fn privacy(id: &str) -> &'static SettingDefinition {
     catalog().iter().find(|d| d.id == id).unwrap_or_else(|| panic!("{id} missing"))
 }
@@ -720,7 +725,7 @@ fn every_planned_privacy_setting_is_in_the_catalog() {
     // PS-1..PS-14 of the plan (PS-3 is two settings).
     let ids: Vec<&str> = catalog()
         .iter()
-        .filter(|d| d.page == winblast0::core::wintune_catalog::Page::Privacy)
+        .filter(|d| d.page == winblast0::core::wintune_catalog::Page::Privacy && !is_member(d))
         .map(|d| d.id.as_str())
         .collect();
     for id in [
@@ -1043,7 +1048,7 @@ fn ducking_choice_and_tweak_share_the_value() {
 fn every_planned_gaming_setting_is_in_the_catalog() {
     use winblast0::core::wintune_catalog::Page;
     let ids: Vec<&str> =
-        catalog().iter().filter(|d| d.page == Page::Gaming).map(|d| d.id.as_str()).collect();
+        catalog().iter().filter(|d| d.page == Page::Gaming && !is_member(d)).map(|d| d.id.as_str()).collect();
     // GP-1..GP-19 without GP-7, GP-10 and GP-12 (see the plan), then GP-20..GP-40.
     assert_eq!(
         ids,
@@ -1174,6 +1179,84 @@ fn smart_card_tweak_covers_the_helper_services_where_they_exist() {
     for n in ["ScDeviceEnum", "SCPolicySvc"] {
         assert_eq!(s.reg_get_dword("HKLM", &key(n), "Start"), Some(3), "{n}");
     }
+}
+
+// ── Single switches of bundled tweaks ───────────────────────────────────────
+
+#[test]
+fn every_member_switch_exists_and_belongs_to_a_tweak() {
+    let count = |g: &str| catalog().iter().filter(|d| d.group == g).count();
+    let counts = ["visual_single", "edge_ai", "office_ai", "permissions", "hotkeys"].map(count);
+    assert_eq!(counts, [13, 12, 6, 4, 6]);
+    assert!(catalog().iter().filter(|d| is_member(d)).all(|d| d.member_of.is_some()));
+}
+
+/// For every bundle: applying the tweak turns all its members off, and either may be undone first
+/// as long as the newer change goes first.
+#[test]
+fn bundles_and_their_members_agree_and_undo_in_both_orders() {
+    let tweaks = winblast0::core::risk::load_embedded_rules();
+    let mut bundles: BTreeMap<&str, Vec<&SettingDefinition>> = BTreeMap::new();
+    for d in catalog().iter().filter(|d| is_member(d)) {
+        bundles.entry(d.member_of.as_deref().unwrap()).or_default().push(d);
+    }
+    assert_eq!(bundles.len(), 8);
+    for (id, members) in bundles {
+        let t = tweaks.iter().find(|t| t.id == id).unwrap_or_else(|| panic!("{id}"));
+        let state = |s: &SandboxEnv| scan_single_tweak_with(s, t, 26100, "Pro").current_state;
+        let (s, l) = (SandboxEnv::new(), ledger());
+        let start = snapshot(&s);
+        apply_tweak_with(t, &l, &s).unwrap();
+        let applied = snapshot(&s);
+        for d in &members {
+            let last = d.options.last().unwrap().id.clone();
+            assert_eq!(scan_setting(d, &s).state, SettingState::Option(last), "{id}/{}", d.id);
+        }
+        // A member changed later: the tweak is partial and protected until it is undone.
+        for d in &members {
+            apply_setting(d, &opt(&d.options[0].id), &l, &s).unwrap();
+            assert_ne!(state(&s), TweakState::AlreadyOptimized, "{id}/{}", d.id);
+            assert!(undo_tweak_with(id, &l, &s).is_err(), "{id}/{}", d.id);
+            undo_setting(d, &l, &s).unwrap();
+            assert_eq!(snapshot(&s), applied, "{id}/{}", d.id);
+        }
+        undo_tweak_with(id, &l, &s).unwrap();
+        assert_eq!(snapshot(&s), start, "{id}");
+        // The other way round: a member first, then the tweak.
+        let d = members[0];
+        apply_setting(d, &opt(&d.options.last().unwrap().id), &l, &s).unwrap();
+        let member_only = snapshot(&s);
+        apply_tweak_with(t, &l, &s).unwrap();
+        undo_tweak_with(id, &l, &s).unwrap();
+        assert_eq!(snapshot(&s), member_only, "{id}");
+        undo_setting(d, &l, &s).unwrap();
+        assert_eq!(snapshot(&s), start, "{id}");
+    }
+}
+
+#[test]
+fn hotkey_flags_change_one_bit_and_read_odd_values() {
+    let d = privacy("hotkey_sticky");
+    let path = r"Control Panel\Accessibility\StickyKeys";
+    let get = |s: &SandboxEnv| s.reg_get_string("HKCU", path, "Flags", None).map(|v| v.value);
+    let put = |s: &SandboxEnv, v: &str| s.reg_set_string("HKCU", path, "Flags", v, false, None).unwrap();
+    for (raw, state, other, after) in
+        [("510", "on", "off", "506"), ("506", "off", "on", "510"), ("2", "off", "on", "6"), ("4194", "off", "on", "4198")]
+    {
+        let (s, l) = (SandboxEnv::new(), ledger());
+        put(&s, raw);
+        assert_eq!(scan_setting(d, &s).state, SettingState::Option(state.into()), "{raw}");
+        apply_setting(d, &opt(other), &l, &s).unwrap();
+        assert_eq!(get(&s).as_deref(), Some(after));
+        undo_setting(d, &l, &s).unwrap();
+        assert_eq!(get(&s).as_deref(), Some(raw));
+    }
+    let s = SandboxEnv::new();
+    assert_eq!(scan_setting(d, &s).state, SettingState::Option("on".into()));
+    put(&s, "not a number");
+    assert_eq!(scan_setting(d, &s).state, SettingState::Custom);
+    assert!(apply_setting(d, &opt("off"), &ledger(), &s).is_err());
+    assert_eq!(get(&s).as_deref(), Some("not a number"));
 }
 
 // ── Failures ────────────────────────────────────────────────────────────────
