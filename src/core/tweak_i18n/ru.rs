@@ -28,7 +28,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
         }),
         "disable_paint_ai_features" => Some(LocalizedTweakText {
             title: "Отключить облачные и генеративные ИИ-функции Microsoft Paint",
-            description: "Отключает Image Creator, Cocreator, генеративную заливку, генеративное стирание и ИИ-удаление фона в Microsoft Paint для Windows 11 через официальные ключи политик.",
+            description: "Отключает Image Creator, Cocreator и генеративную заливку в Microsoft Paint для Windows 11 через официальные ключи политик.",
             broken_features: &[
                 "Инструменты ИИ-генерации скрыты в Microsoft Paint",
             ],

@@ -122,7 +122,7 @@ fn vm_every_choice_option_is_written_read_back_and_undone() {
     let b = RealBackend;
     let mut problems = Vec::new();
     let mut tested = 0;
-    for def in catalog().iter().filter(|d| d.kind == Kind::Choice) {
+    for def in catalog().iter().filter(|d| d.kind == Kind::Choice && !d.read_only) {
         let start = scan_setting(def, &b);
         println!("[{}] start: {:?} {:?}", def.id, start.state, start.blocked);
         if matches!(start.state, SettingState::NotApplicable(_) | SettingState::Unreadable(_))
@@ -151,6 +151,10 @@ fn vm_every_choice_option_is_written_read_back_and_undone() {
                     (SettingOp::Text { value, .. }, Some(v)) => v == value,
                     (SettingOp::Time { .. }, Some(v)) => v.len() == 20 && v.ends_with('Z'),
                     (SettingOp::Absent { .. }, None) => true,
+                    (SettingOp::Item { present, .. }, None) => !present,
+                    (SettingOp::Item { item, present, .. }, Some(v)) => {
+                        v.split([':', ';']).any(|i| i.eq_ignore_ascii_case(item)) == *present
+                    }
                     (_, None) => op.flags().absent_ok,
                     _ => !op.flags().write_only && matches!(op, SettingOp::Entry { .. } | SettingOp::Bit { .. }),
                 };

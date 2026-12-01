@@ -41,6 +41,15 @@ name = "DisabledByGroupPolicy"
 optimized_value = 1
 default_value = 0
 
+[[tweaks.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\CPSS\\Store\\AdvertisingInfo"
+name = "Value"
+optimized_value = 0
+default_value = 1
+only_if_key_exists = true
+
 # -----------------------------------------------------------------------------
 
 [[tweaks]]

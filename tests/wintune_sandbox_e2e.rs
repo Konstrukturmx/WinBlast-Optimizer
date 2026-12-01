@@ -222,7 +222,7 @@ fn invalid_catalogs_are_rejected() {
 
 #[test]
 fn every_embedded_option_round_trips() {
-    for def in catalog() {
+    for def in catalog().iter().filter(|d| !d.read_only) {
         let s = SandboxEnv::new();
         if let Some(p) = &def.power {
             s.write_power_setting_index(None, &p.subgroup, &p.setting, Some(600), Some(300), false)
@@ -693,6 +693,239 @@ fn settings_and_the_tweaks_that_bundle_them_share_values() {
     assert!(undo_tweak_with(&t.id, &l, &s).is_err(), "the newer choice is protected");
     undo_setting(wu("wu_drivers"), &l, &s).unwrap();
     undo_tweak_with(&t.id, &l, &s).unwrap();
+}
+
+// ── Privacy and security ────────────────────────────────────────────────────
+
+fn privacy(id: &str) -> &'static SettingDefinition {
+    catalog().iter().find(|d| d.id == id).unwrap_or_else(|| panic!("{id} missing"))
+}
+
+#[test]
+fn every_planned_privacy_setting_is_in_the_catalog() {
+    // PS-1..PS-14 of the plan (PS-3 is two settings).
+    let ids: Vec<&str> = catalog()
+        .iter()
+        .filter(|d| d.page == winblast0::core::wintune_catalog::Page::Privacy)
+        .map(|d| d.id.as_str())
+        .collect();
+    for id in [
+        "uac_level",
+        "smart_app_control",
+        "ps_policy_machine",
+        "ps_policy_user",
+        "app_source",
+        "auto_maintenance",
+        "lock_workstation",
+        "notepad_ai",
+        "store_suggestions",
+        "share_suggestions",
+        "get_started",
+        "settings_home",
+        "narrator_online",
+        "narrator_scripting",
+        "ads_suggestions",
+    ] {
+        assert!(ids.contains(&id), "{id}");
+    }
+    assert_eq!(ids.len(), 15);
+}
+
+#[test]
+fn weakening_protection_always_needs_a_confirmation() {
+    use winblast0::core::wintune_catalog::SettingRisk as R;
+    let risk = |id: &str, o: &str| privacy(id).risk_of(&opt(o));
+    for (id, o, want) in [
+        ("uac_level", "never", R::Security),
+        ("uac_level", "no_dim", R::Security),
+        // From "always" this is a step down, so the bulk action must not take it.
+        ("uac_level", "default", R::Security),
+        ("uac_level", "always", R::Normal),
+        ("uac_level", "password", R::Normal),
+        ("ps_policy_machine", "bypass", R::Security),
+        ("ps_policy_user", "unrestricted", R::Security),
+        ("ps_policy_machine", "remote_signed", R::Expert),
+        ("ps_policy_machine", "restricted", R::Normal),
+        ("app_source", "anywhere", R::Security),
+        ("app_source", "store_only", R::Expert),
+        ("app_source", "prefer_store", R::Normal),
+        ("lock_workstation", "off", R::Security),
+        ("auto_maintenance", "off", R::Expert),
+    ] {
+        assert_eq!(risk(id, o), want, "{id} {o}");
+    }
+}
+
+#[test]
+fn account_control_is_not_offered_where_windows_ignores_it() {
+    let sys = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
+    let uac = privacy("uac_level");
+    for (name, off, on) in [("EnableLUA", 0, 1), ("TypeOfAdminApprovalMode", 2, 1)] {
+        let s = SandboxEnv::new();
+        s.reg_set_dword("HKLM", sys, name, on).unwrap();
+        assert_eq!(scan_setting(uac, &s).blocked, None, "{name} = {on}");
+        s.reg_set_dword("HKLM", sys, name, off).unwrap();
+        assert!(matches!(scan_setting(uac, &s).blocked, Some(Blocked::ManagedByPolicy(_))), "{name}");
+        assert!(apply_setting(uac, &opt("always"), &ledger(), &s).is_err());
+    }
+    // An unusual pair is not called one of ours.
+    let s = SandboxEnv::new();
+    s.reg_set_dword("HKLM", sys, "ConsentPromptBehaviorAdmin", 3).unwrap();
+    assert_eq!(scan_setting(uac, &s).state, SettingState::Custom);
+}
+
+#[test]
+fn smart_app_control_is_only_shown() {
+    let def = privacy("smart_app_control");
+    let s = SandboxEnv::new();
+    let key = r"SYSTEM\CurrentControlSet\Control\CI\Policy";
+    assert_eq!(scan_setting(def, &s).state, SettingState::NotSet);
+    for (v, id) in [(0, "off"), (1, "on"), (2, "evaluation")] {
+        s.reg_set_dword("HKLM", key, "VerifiedAndReputablePolicyState", v).unwrap();
+        assert_eq!(scan_setting(def, &s).state, SettingState::Option(id.into()));
+    }
+    let before = snapshot(&s);
+    for o in &def.options {
+        let l = ledger();
+        let e = apply_setting(def, &opt(&o.id), &l, &s).unwrap_err();
+        assert!(e.to_string().contains("Windows itself"), "{e}");
+        assert_eq!(open_rows(&l), 0);
+    }
+    assert_eq!(snapshot(&s), before);
+    let wanted = SettingValues::from([(def.id.clone(), opt("off"))]);
+    let (known, unknown) = split_known(catalog(), &wanted);
+    assert!(known.is_empty() && unknown.contains_key(&def.id), "a profile cannot carry it");
+}
+
+#[test]
+fn hiding_the_settings_home_page_keeps_every_other_page() {
+    let def = privacy("settings_home");
+    let path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+    let name = "SettingsPageVisibility";
+    let text = |s: &SandboxEnv| s.reg_get_string("HKLM", path, name, None).map(|v| v.value);
+    let put = |s: &SandboxEnv, v: &str| s.reg_set_string("HKLM", path, name, v, false, None).unwrap();
+    // From nothing, and back to nothing.
+    let (s, l) = (SandboxEnv::new(), ledger());
+    apply_setting(def, &opt("hide"), &l, &s).unwrap();
+    assert_eq!(text(&s).as_deref(), Some("hide:home"));
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(text(&s), None);
+    // Existing lists, as this kind of value looks on real PCs.
+    for raw in ["hide:cortana;windowsinsider;home;crossdevice;", "hide:Home", "hide:a;b", "hide:a;"] {
+        let s = SandboxEnv::new();
+        put(&s, raw);
+        let l = ledger();
+        for o in ["hide", "show", "hide"] {
+            apply_setting(def, &opt(o), &l, &s).unwrap();
+            assert_eq!(scan_setting(def, &s).state, SettingState::Option(o.into()), "{raw}");
+        }
+        undo_setting(def, &l, &s).unwrap();
+        assert_eq!(text(&s).as_deref(), Some(raw));
+    }
+    // Another program hides a page in between: undo leaves that alone.
+    let (s, l) = (SandboxEnv::new(), ledger());
+    put(&s, "hide:a");
+    apply_setting(def, &opt("hide"), &l, &s).unwrap();
+    put(&s, "hide:a;home;theirs");
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(text(&s).as_deref(), Some("hide:a;theirs"));
+    let (s, l) = (SandboxEnv::new(), ledger());
+    put(&s, "hide:home;a");
+    apply_setting(def, &opt("show"), &l, &s).unwrap();
+    put(&s, "hide:a;theirs");
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(text(&s).as_deref(), Some("hide:a;theirs;home"));
+    // An administrator's list of allowed pages is never edited.
+    let s = SandboxEnv::new();
+    put(&s, "showonly:about;home");
+    assert!(matches!(scan_setting(def, &s).blocked, Some(Blocked::ManagedByPolicy(_))));
+    assert!(apply_setting(def, &opt("hide"), &ledger(), &s).is_err());
+    assert_eq!(text(&s).as_deref(), Some("showonly:about;home"));
+}
+
+#[test]
+fn the_ads_switch_is_computed_and_undone_as_one() {
+    let def = privacy("ads_suggestions");
+    let cdm = r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
+    let s = SandboxEnv::new();
+    assert_eq!(scan_setting(def, &s).state, SettingState::Option("show".into()));
+    s.reg_set_dword("HKCU", cdm, "SoftLandingEnabled", 0).unwrap();
+    assert_eq!(scan_setting(def, &s).state, SettingState::Custom);
+    let before = snapshot(&s);
+    let l = ledger();
+    apply_setting(def, &opt("hide"), &l, &s).unwrap();
+    assert_eq!(scan_setting(def, &s).state, SettingState::Option("hide".into()));
+    // Showing again only turns on what was turned off: missing values already mean "show".
+    apply_setting(def, &opt("show"), &l, &s).unwrap();
+    assert_eq!(s.reg_get_dword("HKCU", cdm, "SoftLandingEnabled"), Some(1));
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(snapshot(&s), before);
+    assert_eq!(open_rows(&l), 0);
+    // A tweak that hides one part later protects its own change.
+    apply_setting(def, &opt("show"), &l, &s).unwrap();
+    let mut t = tweak("later_tweak", "SoftLandingEnabled", 0);
+    if let TweakAction::RegistryDword { path, .. } = &mut t.actions[0] {
+        *path = cdm.into();
+    }
+    apply_tweak_with(&t, &l, &s).unwrap();
+    assert!(undo_setting(def, &l, &s).is_err());
+    undo_tweak_with(&t.id, &l, &s).unwrap();
+    undo_setting(def, &l, &s).unwrap();
+    assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn a_script_policy_from_group_policy_is_shown_as_managed() {
+    let key = r"SOFTWARE\Policies\Microsoft\Windows\PowerShell";
+    for hive in ["HKLM", "HKCU"] {
+        let s = SandboxEnv::new();
+        // Logging policies live under the same key and do not decide this.
+        s.reg_set_dword(hive, &format!(r"{key}\ScriptBlockLogging"), "EnableScriptBlockLogging", 1).unwrap();
+        for id in ["ps_policy_machine", "ps_policy_user"] {
+            assert_eq!(scan_setting(privacy(id), &s).blocked, None);
+        }
+        s.reg_set_dword(hive, key, "EnableScripts", 1).unwrap();
+        for id in ["ps_policy_machine", "ps_policy_user"] {
+            assert!(scan_setting(privacy(id), &s).blocked.is_some(), "{hive} {id}");
+        }
+    }
+}
+
+#[test]
+fn consent_mirrors_follow_their_tweaks_only_where_windows_has_them() {
+    let cv = r"Software\Microsoft\Windows\CurrentVersion";
+    let tweaks = winblast0::core::risk::load_embedded_rules();
+    for (id, paths) in [
+        ("disable_advertising_id", vec![(r"CPSS\Store\AdvertisingInfo", "Value", 1u32, 0u32)]),
+        (
+            "disable_typing_and_inking_telemetry",
+            vec![
+                (r"CPSS\Store\ImproveInkingAndTyping", "Value", 1, 0),
+                (r"CPSS\Store\InkingAndTypingPersonalization", "Value", 1, 0),
+            ],
+        ),
+        ("disable_telemetry_registry", vec![(r"Diagnostics\DiagTrack", "ShowedToastAtLevel", 3, 1)]),
+    ] {
+        let t = tweaks.iter().find(|t| t.id == id).unwrap();
+        let (s, l) = (SandboxEnv::new(), ledger());
+        apply_tweak_with(t, &l, &s).unwrap();
+        let state = |s: &SandboxEnv| scan_single_tweak_with(s, t, 26100, "Pro").current_state;
+        assert_eq!(state(&s), TweakState::AlreadyOptimized, "{id}");
+        for (p, ..) in &paths {
+            assert!(!s.reg_key_exists("HKCU", &format!(r"{cv}\{p}")), "{p} was created");
+        }
+        // Applied by an older version: the mirrors are still on.
+        for (p, n, on, _) in &paths {
+            s.reg_set_dword("HKCU", &format!(r"{cv}\{p}"), n, *on).unwrap();
+        }
+        assert_eq!(state(&s), TweakState::PartiallyOptimized, "{id}");
+        assert_eq!(apply_tweak_with(t, &l, &s).unwrap(), paths.len());
+        assert_eq!(state(&s), TweakState::AlreadyOptimized, "{id}");
+        undo_tweak_with(id, &l, &s).unwrap();
+        for (p, n, on, _) in &paths {
+            assert_eq!(s.reg_get_dword("HKCU", &format!(r"{cv}\{p}"), n), Some(*on), "{p}");
+        }
+    }
 }
 
 // ── Failures ────────────────────────────────────────────────────────────────

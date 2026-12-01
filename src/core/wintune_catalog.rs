@@ -151,6 +151,17 @@ pub enum SettingOp {
         #[serde(default)]
         flags: OpFlags,
     },
+    /// One bare item of a `;` list behind a prefix (`hide:about;home`). Other items stay, and a
+    /// list with another prefix belongs to an administrator and is never edited.
+    Item {
+        key: String,
+        name: String,
+        prefix: String,
+        item: String,
+        present: bool,
+        #[serde(default)]
+        flags: OpFlags,
+    },
     /// Bits of a binary value. `template` is the Windows default used when the value is missing.
     Bit {
         key: String,
@@ -188,6 +199,7 @@ impl SettingOp {
             | SettingOp::Time { flags, .. }
             | SettingOp::Absent { flags, .. }
             | SettingOp::Entry { flags, .. }
+            | SettingOp::Item { flags, .. }
             | SettingOp::Bit { flags, .. }
             | SettingOp::Service { flags, .. }
             | SettingOp::Task { flags, .. } => *flags,
@@ -202,6 +214,7 @@ impl SettingOp {
             | SettingOp::Time { key, name, .. }
             | SettingOp::Absent { key, name, .. }
             | SettingOp::Entry { key, name, .. }
+            | SettingOp::Item { key, name, .. }
             | SettingOp::Bit { key, name, .. } => {
                 let (hive, path) = split_key(key)?;
                 Some((hive, path, name.as_str()))
@@ -221,6 +234,9 @@ impl SettingOp {
             | SettingOp::Absent { key, name, .. } => value_target(key, name),
             SettingOp::Entry { key, name, entry, .. } => {
                 format!("{}#{}", value_target(key, name), entry.trim().to_lowercase())
+            }
+            SettingOp::Item { key, name, prefix, item, .. } => {
+                format!("{}#{}", value_target(key, name), format!("{prefix}{item}").to_lowercase())
             }
             SettingOp::Bit { key, name, byte, mask, .. } => {
                 format!("{}@{byte}/{mask}", value_target(key, name))
@@ -252,6 +268,7 @@ impl SettingOp {
             }
             SettingOp::Absent { .. } => (None, true),
             SettingOp::Entry { value, .. } => (Some(format!("e:{value}")), absent),
+            SettingOp::Item { present, .. } => (Some(format!("i:{present}")), !present),
             SettingOp::Bit { mask, bits, .. } => (Some(format!("b:{}", bits & mask)), absent),
             SettingOp::Service { start, .. } => (Some(format!("v:{start}")), false),
             SettingOp::Task { enabled, .. } => (Some(format!("t:{enabled}")), false),
@@ -312,12 +329,15 @@ pub struct PowerRef {
     pub at_most: Option<String>,
 }
 
-/// A policy value that overrides the setting when present (`*` = any value under the key).
+/// A policy value that overrides the setting when present (`*` = any value under the key), or only
+/// when it holds a certain number.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PolicyRef {
     pub key: String,
     pub name: String,
+    #[serde(default)]
+    pub value: Option<u32>,
 }
 
 /// Estimated effect of the recommended value (-3..3), as for tweaks.
@@ -356,6 +376,13 @@ pub struct SettingDefinition {
     pub exclusive: bool,
     #[serde(default)]
     pub unattend_safe: bool,
+    /// Only shown: Windows keeps the real setting elsewhere, so writing the value would not change
+    /// it. Needs `open`.
+    #[serde(default)]
+    pub read_only: bool,
+    /// Windows page where the user can change it (one of `process::WINDOWS_PAGES`).
+    #[serde(default)]
+    pub open: Option<String>,
     /// Tweak that bundles this setting, if any.
     #[serde(default)]
     pub member_of: Option<String>,
@@ -463,6 +490,17 @@ impl SettingDefinition {
         if self.impact.is_some_and(|i| [i.heat, i.fan, i.speed].iter().any(|v| !(-3..=3).contains(v))) {
             p.push("impact estimates go from -3 to 3".into());
         }
+        if self.open.as_deref().is_some_and(|o| !crate::core::process::WINDOWS_PAGES.contains(&o)) {
+            p.push("unknown Windows page".into());
+        }
+        if self.read_only
+            && (self.open.is_none()
+                || self.recommended.is_some()
+                || self.unattend_safe
+                || self.kind != Kind::Choice)
+        {
+            p.push("a read-only setting is a choice with a Windows page and no recommendation".into());
+        }
         for r in &self.requires.builds {
             if r.max.is_some_and(|m| m < r.min) {
                 p.push(format!("empty build range starting at {}", r.min));
@@ -558,12 +596,19 @@ impl SettingDefinition {
                 }
                 _ => match op.registry() {
                     None => p.push(format!("option '{}' uses an invalid registry key", o.id)),
+                    Some(_) if self.read_only => {}
                     Some((hive, path, _)) => {
                         if let Err(e) = validate_registry_mutation_path(hive, path, false) {
                             p.push(e.to_string());
                         }
                     }
                 },
+            }
+            if let SettingOp::Item { prefix, item, .. } = op {
+                let plain = |s: &str| !s.is_empty() && !s.contains([';', ' ', '#', '|']);
+                if !prefix.ends_with(':') || !plain(prefix) || !plain(item) || item.contains(':') {
+                    p.push(format!("option '{}' has an invalid list item", o.id));
+                }
             }
             if let SettingOp::Bit { byte, min_length, mask, bits, template, .. } = op {
                 if *mask == 0 || bits & !mask != 0 || byte >= min_length {
@@ -674,6 +719,7 @@ pub fn parse_catalog(texts: &[&str]) -> Result<Vec<SettingDefinition>> {
 pub const EMBEDDED: &[&str] = &[
     include_str!("../../assets/wintune/update.toml"),
     include_str!("../../assets/wintune/power.toml"),
+    include_str!("../../assets/wintune/privacy.toml"),
 ];
 
 /// The compiled-in settings catalog. An invalid catalog is empty (and fails the tests).
@@ -714,13 +760,13 @@ pub enum SettingValue {
 pub type SettingValues = BTreeMap<String, SettingValue>;
 
 /// Split imported values into those this version knows and those it does not. A known setting
-/// with an unknown option or the wrong kind of value counts as unknown.
+/// with an unknown option or the wrong kind of value counts as unknown, and so does a read-only one.
 pub fn split_known(
     catalog: &[SettingDefinition],
     values: &SettingValues,
 ) -> (SettingValues, SettingValues) {
     values.clone().into_iter().partition(|(id, v)| {
-        catalog.iter().find(|s| &s.id == id).is_some_and(|s| match v {
+        catalog.iter().find(|s| &s.id == id && !s.read_only).is_some_and(|s| match v {
             SettingValue::Option(o) => s.kind == Kind::Choice && s.option(o).is_some(),
             SettingValue::Power { ac, dc } => {
                 s.kind == Kind::Power && (ac.is_some() || dc.is_some())

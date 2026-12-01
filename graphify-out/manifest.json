@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "src/core/error.rs": {
-    "mtime": 1796081273.202492,
-    "seen": 1796082821.5498614,
-    "ast_hash": "99c673d4057ba7c43eae440774ba6cf9",
+    "mtime": 1796116182.3303773,
+    "seen": 1796117926.6670423,
+    "ast_hash": "6d148416e9b11b51eca736063b96fe0e",
     "semantic_hash": ""
   },
   "src/core/i18n.rs": {
@@ -78,15 +78,15 @@
     "semantic_hash": "4551dba8cd96f7745e1266552aa64b30"
   },
   "src/core/process.rs": {
-    "mtime": 1795610523.4722235,
-    "seen": 1795625156.1508534,
-    "ast_hash": "804f3976cf0eedeb745d404db0e0976a",
+    "mtime": 1796116018.1822367,
+    "seen": 1796117926.6670525,
+    "ast_hash": "19b9bc3479b97e270435a1a8c12d4018",
     "semantic_hash": ""
   },
   "src/core/reg_helpers.rs": {
-    "mtime": 1795610523.4722235,
-    "seen": 1795625156.1508546,
-    "ast_hash": "fe40bf4bb9512a3a405ddff1e7a7cc7e",
+    "mtime": 1796116018.1797366,
+    "seen": 1796117926.667054,
+    "ast_hash": "37c366bbe96a9a692887cec37e925d50",
     "semantic_hash": ""
   },
   "src/core/risk.rs": {
@@ -102,28 +102,28 @@
     "semantic_hash": "293067d6af123ad7d55e754229c6a903"
   },
   "src/core/tweak_i18n/de.rs": {
-    "mtime": 1795610523.475229,
-    "seen": 1795625156.1508617,
-    "ast_hash": "41d8aa2fcf8f006bb8962cb45145cb46",
-    "semantic_hash": "41d8aa2fcf8f006bb8962cb45145cb46"
+    "mtime": 1796116635.364218,
+    "seen": 1796117926.6670637,
+    "ast_hash": "f0e3e4c02ac3513405e98206458cc3c6",
+    "semantic_hash": ""
   },
   "src/core/tweak_i18n/es.rs": {
-    "mtime": 1795610523.4762313,
-    "seen": 1795625156.1508632,
-    "ast_hash": "b9e2838e6843c42f0b124cb21df881dd",
-    "semantic_hash": "b9e2838e6843c42f0b124cb21df881dd"
+    "mtime": 1796116635.3662245,
+    "seen": 1796117926.6670651,
+    "ast_hash": "b0189535b65aecfaf666ce7c9994f1a7",
+    "semantic_hash": ""
   },
   "src/core/tweak_i18n/fr.rs": {
-    "mtime": 1795610523.4772315,
-    "seen": 1795625156.1508644,
-    "ast_hash": "07f273a9293816a1fc6c0c502bcfe79e",
-    "semantic_hash": "07f273a9293816a1fc6c0c502bcfe79e"
+    "mtime": 1796116635.3692362,
+    "seen": 1796117926.6670663,
+    "ast_hash": "9c26ac03c3f5f96389b5996544e62a68",
+    "semantic_hash": ""
   },
   "src/core/tweak_i18n/ja.rs": {
-    "mtime": 1795610523.4782314,
-    "seen": 1795625156.1508653,
-    "ast_hash": "3e40c0c3d75073fa61ec4f446c919e08",
-    "semantic_hash": "3e40c0c3d75073fa61ec4f446c919e08"
+    "mtime": 1796116635.3717425,
+    "seen": 1796117926.6670678,
+    "ast_hash": "68fdcc2740395246f685607e3364999c",
+    "semantic_hash": ""
   },
   "src/core/tweak_i18n/mod.rs": {
     "mtime": 1795610523.4787316,
@@ -132,27 +132,27 @@
     "semantic_hash": "fdc301540752962520ccb7a200852480"
   },
   "src/core/tweak_i18n/ru.rs": {
-    "mtime": 1795610523.4797313,
-    "seen": 1795625156.150868,
-    "ast_hash": "71351c9f429dce989d1bf67f0028f5c2",
-    "semantic_hash": "71351c9f429dce989d1bf67f0028f5c2"
+    "mtime": 1796116635.3732464,
+    "seen": 1796117926.6670704,
+    "ast_hash": "be704fffeb9d4796d1a87daf3c8d148c",
+    "semantic_hash": ""
   },
   "src/core/tweak_i18n/tr.rs": {
-    "mtime": 1795610523.4807315,
-    "seen": 1795625156.150869,
-    "ast_hash": "619ce784dfb427eb5a31b5e2561a74cd",
-    "semantic_hash": "619ce784dfb427eb5a31b5e2561a74cd"
+    "mtime": 1796116635.375281,
+    "seen": 1796117926.6670716,
+    "ast_hash": "eead2345f4e32973803e8d894a26a654",
+    "semantic_hash": ""
   },
   "src/core/tweak_i18n/zh.rs": {
-    "mtime": 1795610523.4812315,
-    "seen": 1795625156.1508703,
-    "ast_hash": "ae239386f5c72a019cd9fd13f3548ec2",
-    "semantic_hash": "ae239386f5c72a019cd9fd13f3548ec2"
+    "mtime": 1796116635.3787928,
+    "seen": 1796117926.667073,
+    "ast_hash": "3d1e33d20473151a73579f0598fbe026",
+    "semantic_hash": ""
   },
   "src/executor/engine.rs": {
-    "mtime": 1796081273.211102,
-    "seen": 1796082821.5499127,
-    "ast_hash": "50a4db32b925aac72b15601e14342758",
+    "mtime": 1796116018.192763,
+    "seen": 1796117926.6670835,
+    "ast_hash": "74a9d74d0f34f7c2b40edd862bbc64f1",
     "semantic_hash": ""
   },
   "src/executor/mod.rs": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796082000.4398117,
-    "seen": 1796082821.5500836,
-    "ast_hash": "4ab240186570016cbb806ba28b52a810",
+    "mtime": 1796117565.5896926,
+    "seen": 1796117926.66725,
+    "ast_hash": "a7101aae0d216c4ba643f4b9cd905040",
     "semantic_hash": ""
   },
   "DEVELOPMENT.md": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "tests/ui_views.rs": {
-    "mtime": 1796081966.9324334,
-    "seen": 1796082821.5500646,
-    "ast_hash": "a8f5ae2996c6bcab0c6d84f78a5a785a",
+    "mtime": 1796116837.478458,
+    "seen": 1796117926.6672316,
+    "ast_hash": "da021dc953d99b06f57a975cfa1fda7a",
     "semantic_hash": ""
   },
   "docs/v1.7.0-bugfixes.md": {
@@ -1224,9 +1224,9 @@
     "semantic_hash": ""
   },
   "src/core/extra_i18n.rs": {
-    "mtime": 1796081273.203494,
-    "seen": 1796082821.5498643,
-    "ast_hash": "2f92c159c7b4862efbf9ee6f02f4a518",
+    "mtime": 1796116182.3343768,
+    "seen": 1796117926.6670454,
+    "ast_hash": "4cb349499290f781db4de9189b171f14",
     "semantic_hash": ""
   },
   "src/core/tweak_explain.rs": {
@@ -1248,39 +1248,39 @@
     "semantic_hash": ""
   },
   "docs/winhance-parity-plan.md": {
-    "mtime": 1796113206.6519132,
-    "seen": 1796113219.7110047,
-    "ast_hash": "09d20da21db19abd7a62455aabfdacd9",
+    "mtime": 1796117565.5816884,
+    "seen": 1796117926.6672642,
+    "ast_hash": "48288e1f7ed9bc5003bb47648b856a6c",
     "semantic_hash": ""
   },
   "src/core/wintune_catalog.rs": {
-    "mtime": 1796081273.2060432,
-    "seen": 1796082821.549908,
-    "ast_hash": "7fd6549de9e15b21aa2e9fd237ed475a",
+    "mtime": 1796116018.186263,
+    "seen": 1796117926.667079,
+    "ast_hash": "b6d7037e7eabc076d5112ef2d5b58fe4",
     "semantic_hash": ""
   },
   "src/executor/wintune_engine.rs": {
-    "mtime": 1796081273.2131095,
-    "seen": 1796082821.5499213,
-    "ast_hash": "f3173a17d6b661d8b08dfa4b2e1b04a3",
+    "mtime": 1796116018.190763,
+    "seen": 1796117926.6670914,
+    "ast_hash": "ea5cf38c7c112fa5324402256164cc23",
     "semantic_hash": ""
   },
   "src/scanner/wintune_scanner.rs": {
-    "mtime": 1796081273.2070675,
-    "seen": 1796082821.5499678,
-    "ast_hash": "86df196c1528920cb2326521932af78c",
+    "mtime": 1796116018.1887631,
+    "seen": 1796117926.667138,
+    "ast_hash": "2784eaf0149718c8cca3acf55305382a",
     "semantic_hash": ""
   },
   "tests/wintune_sandbox_e2e.rs": {
-    "mtime": 1796081966.932937,
-    "seen": 1796082821.5500677,
-    "ast_hash": "4a34e8f1010874adc74df0dd845d33e0",
+    "mtime": 1796116635.3823054,
+    "seen": 1796117926.6672354,
+    "ast_hash": "48d12115a0ad14de340a11c5bb3f7f0b",
     "semantic_hash": ""
   },
   "assets/wintune/i18n.json": {
-    "mtime": 1796081534.777225,
-    "seen": 1796082821.549804,
-    "ast_hash": "fb98d203e5f3107be2a074105115af00",
+    "mtime": 1796117016.48252,
+    "seen": 1796117926.6669898,
+    "ast_hash": "ce72580d0cae90fed514b3afd52c59c0",
     "semantic_hash": ""
   },
   "src/app_wintune.rs": {
@@ -1290,15 +1290,15 @@
     "semantic_hash": ""
   },
   "src/core/wintune_i18n.rs": {
-    "mtime": 1796082000.436803,
-    "seen": 1796082821.5499096,
-    "ast_hash": "3ee065e18658b6f3a6e821526793a08f",
+    "mtime": 1796116182.331877,
+    "seen": 1796117926.6670804,
+    "ast_hash": "bd3e8ba0b97fbc81438d978c061db09d",
     "semantic_hash": ""
   },
   "src/ui_slint/views/wintune.rs": {
-    "mtime": 1796082000.4373064,
-    "seen": 1796082821.550032,
-    "ast_hash": "cd0d50e5a4f4d6126e010e52236ac5ad",
+    "mtime": 1796116018.1987932,
+    "seen": 1796117926.667201,
+    "ast_hash": "5f96d6ac1573c09a2ad50367eaa6840f",
     "semantic_hash": ""
   },
   "scripts/add_cjk_glyphs.py": {
@@ -1314,9 +1314,9 @@
     "semantic_hash": ""
   },
   "tests/vm_wintune.rs": {
-    "mtime": 1796083649.7721584,
-    "seen": 1796113219.7109742,
-    "ast_hash": "b2dc30669633ca4c09fe255db6c9b250",
+    "mtime": 1796116815.4179842,
+    "seen": 1796117926.667234,
+    "ast_hash": "074dea121b808d98cc9b5ccbb6a4f164",
     "semantic_hash": ""
   }
 }

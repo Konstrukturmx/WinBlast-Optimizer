@@ -82,6 +82,10 @@ fn writes_text(s: &AppState, def: &SettingDefinition) -> String {
                 SettingOp::Entry { key, name, entry, value, .. } => {
                     format!("  {key}\\{name} : {entry}={value}")
                 }
+                SettingOp::Item { key, name, prefix, item, present, .. } => {
+                    let sign = if *present { '+' } else { '-' };
+                    format!("  {key}\\{name} : {prefix} {sign}{item}")
+                }
                 SettingOp::Bit { key, name, byte, mask, bits, .. } => {
                     format!("  {key}\\{name} [{byte}] & 0x{mask:02X} = 0x{bits:02X}")
                 }
@@ -180,6 +184,15 @@ impl WinTuneView {
             });
         });
         let c = ctx.clone();
+        st.on_open_page(move |id| {
+            let Some(page) = wt::find(&id).and_then(|d| d.open.as_deref()) else { return };
+            if let Err(e) = crate::core::process::open_windows_page(page) {
+                c.act(|s| {
+                    s.wintune.errors.insert(id.to_string(), e.to_string());
+                });
+            }
+        });
+        let c = ctx.clone();
         st.on_toggle_expanded(move |id| {
             c.act(|s| {
                 let open = s.wintune.expanded.as_deref() == Some(id.as_str());
@@ -233,6 +246,7 @@ impl WinTuneView {
                 Restart::Reboot => t("WtRestartReboot"),
             },
             has_impact: def.impact.is_some(),
+            can_open: def.open.is_some(),
             ..Default::default()
         };
         (row.risk, row.risk_tone) = risk_badge(def.risk, &t);
@@ -268,6 +282,16 @@ impl WinTuneView {
             }
             SettingState::NotApplicable(_) => {
                 row.state = t("WtErrNotAvailable");
+                row.state_tone = "muted".into();
+            }
+            state if def.read_only => {
+                row.state = match state {
+                    SettingState::Option(o) => {
+                        s.wintune_value_text(def, &SettingValue::Option(o.clone())).into()
+                    }
+                    SettingState::NotSet => t("WtNotSet"),
+                    _ => t("WtCustom"),
+                };
                 row.state_tone = "muted".into();
             }
             SettingState::Option(_) | SettingState::Custom | SettingState::NotSet => {

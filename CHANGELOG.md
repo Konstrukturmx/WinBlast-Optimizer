@@ -9,9 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - New page "Windows settings" (Optimization): dropdowns and number fields for Windows Update and power values, separate plugged-in and battery values, search, filters, recommended and default values, what is written, undo per setting, and a confirmation for expert and security settings, in 8 languages. It starts with 12 Windows Update settings (update policy with pauses, restarts, notifications, drivers, Delivery Optimization, Store) and 47 power settings (sleep, buttons and lid, processor, core parking, USB, PCI Express, battery, Energy Saver), shown only where the PC has them; more follow.
 - Profiles carry the Windows settings you changed. Importing asks before applying them, asks again for each risky one, and names the unknown ones.
+- Windows settings, Privacy & Security: 15 settings (User Account Control, app source, locking, PowerShell scripts, ads and suggestions, Store and Share suggestions, Get Started, Settings home page, Notepad AI, Narrator, automatic maintenance). Anything that weakens protection asks first. Smart App Control is shown with a button to Windows Security, because Windows protects it.
 - Engine behind it: own catalog that Easy Mode and Select All never touch, exact undo, every write read back, policies and "running as another user" detected, values carried in presets and profiles.
 
 ### Changed
+- Advertising ID, inking and typing, and AllowTelemetry tweaks also set Windows' newer copies of the choice where they exist. If you applied one of them before, it can show as partially applied; apply it again to complete it.
+- The Paint AI tweak no longer promises Generative Erase and background removal: the current Paint does not read those two values.
 - Messages of refused or failed undo are shown in the chosen language.
 - Undo is refused, and nothing is changed, when another tweak or setting changed the same value later; the message names it. Undoing several tweaks together works in any order.
 - A registry write that Windows refuses no longer leaves an undo entry behind.

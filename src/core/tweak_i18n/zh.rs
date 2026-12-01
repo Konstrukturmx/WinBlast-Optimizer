@@ -28,7 +28,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
         }),
         "disable_paint_ai_features" => Some(LocalizedTweakText {
             title: "禁用 Microsoft 画图云端与生成式 AI 功能",
-            description: "通过官方策略键值禁用 Windows 11 画图中的 Image Creator、Cocreator、生成式填充、生成式擦除和 AI 移除背景功能。",
+            description: "通过官方策略键值禁用 Windows 11 画图中的 Image Creator、Cocreator 和生成式填充功能。",
             broken_features: &[
                 "Microsoft 画图中的 AI 生成工具将被隐藏",
             ],

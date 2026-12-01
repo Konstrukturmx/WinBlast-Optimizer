@@ -27,6 +27,8 @@ pub enum SettingError {
     WrongValue,
     #[error("the cooling mode controls this; choose Balanced on the Temperatures page first")]
     OwnedByCooling,
+    #[error("Windows protects this; it can only be changed in Windows itself")]
+    ReadOnly,
     #[error("must not be below '{other}' ({limit})")]
     BelowOther { other: String, limit: u32 },
     #[error("must not be above '{other}' ({limit})")]

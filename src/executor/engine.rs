@@ -190,6 +190,9 @@ impl LedgerTarget {
         };
         match op {
             SettingOp::Entry { entry, .. } => t.entry = Some(entry.to_lowercase()),
+            SettingOp::Item { prefix, item, .. } => {
+                t.entry = Some(format!("{prefix}{item}").to_lowercase());
+            }
             SettingOp::Bit { byte, mask, .. } => t.bits = Some((*byte, *mask)),
             _ => {}
         }

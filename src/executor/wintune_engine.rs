@@ -62,6 +62,22 @@ fn action_of(op: &SettingOp) -> Option<TweakAction> {
                 trailing_separator: true,
             }
         }
+        SettingOp::Item { prefix, item, present, .. } => {
+            let (hive, path, name) = reg(op)?;
+            let value = if *present { "1" } else { ABSENT_SENTINEL }.to_string();
+            TweakAction::CompositeStringKey {
+                hive,
+                path,
+                name,
+                entry_key: format!("{prefix}{item}"),
+                optimized_entry_value: value.clone(),
+                default_entry_value: value,
+                pair_separator: ";".into(),
+                // Bare items, no values.
+                kv_separator: String::new(),
+                trailing_separator: false,
+            }
+        }
         SettingOp::Bit { byte, min_length, mask, bits, template, .. } => {
             let (hive, path, name) = reg(op)?;
             TweakAction::RegistryBinaryBit {
@@ -258,6 +274,9 @@ pub fn apply_setting(
     ledger: &StateLedger,
     backend: &dyn SystemBackend,
 ) -> Result<usize> {
+    if def.read_only {
+        return Err(SettingError::ReadOnly.into());
+    }
     let _lock = mutation_guard();
     let scan = scan_setting(def, backend);
     if let Some(b) = &scan.blocked {
@@ -385,7 +404,7 @@ pub fn unattend_tweaks(
                 .filter(|op| {
                     op.registry().is_some_and(|(_, path, _)| !path.contains('<'))
                         && !op.flags().only_if_key_exists
-                        && !matches!(op, SettingOp::Time { .. })
+                        && !matches!(op, SettingOp::Time { .. } | SettingOp::Item { .. })
                 })
                 .filter_map(action_of)
                 .collect();

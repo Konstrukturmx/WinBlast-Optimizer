@@ -1,0 +1,829 @@
+# Windows settings catalog (wintune): privacy and security.
+# Sources: CloudContent, CtrlAltDel, SmartScreen, ControlPanel and PowerShellExecutionPolicy .admx
+# (build 26300); value names found in the Windows component that reads them, see
+# docs/winhance-parity-plan.md. Smart App Control is shown only: Microsoft documents changing its
+# value from the recovery environment, together with two protected values.
+
+[[settings]]
+id = "uac_level"
+title = "User Account Control"
+text = "When Windows asks before a program gets administrator rights."
+page = "privacy"
+group = "security"
+kind = "choice"
+default = "default"
+recommended = "default"
+risk = "security"
+warning = "This changes how Windows protects administrator rights."
+policies = [{ key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', name = "EnableLUA", value = 0 }, { key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', name = "TypeOfAdminApprovalMode", value = 2 }]
+
+[[settings.options]]
+id = "password"
+title = "Always ask for the password"
+risk = "normal"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "ConsentPromptBehaviorAdmin"
+value = 1
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "PromptOnSecureDesktop"
+value = 1
+
+[[settings.options]]
+id = "always"
+title = "Always ask"
+risk = "normal"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "ConsentPromptBehaviorAdmin"
+value = 2
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "PromptOnSecureDesktop"
+value = 1
+
+[[settings.options]]
+id = "default"
+title = "Ask when programs make changes"
+risk = "security"
+warning = "Windows does not ask when you change Windows settings yourself. If it asked every time before, this is less strict."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "ConsentPromptBehaviorAdmin"
+value = 5
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "PromptOnSecureDesktop"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "no_dim"
+title = "Ask, but do not dim the screen"
+risk = "security"
+warning = "Without the dimmed screen, another program can imitate or click the question."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "ConsentPromptBehaviorAdmin"
+value = 5
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "PromptOnSecureDesktop"
+value = 0
+
+[[settings.options]]
+id = "never"
+title = "Never ask"
+risk = "security"
+warning = "Any program you start, including malware, gets administrator rights without asking you."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "ConsentPromptBehaviorAdmin"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "PromptOnSecureDesktop"
+value = 0
+
+[[settings]]
+id = "smart_app_control"
+title = "Smart App Control"
+text = "Blocks untrusted apps. Windows protects this, so it can only be changed in Windows Security. Once off, it may not be possible to turn it on again."
+page = "privacy"
+group = "security"
+kind = "choice"
+open = "windowsdefender://appbrowser"
+read_only = true
+requires = { builds = [{ min = 22621 }] }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy'
+name = "VerifiedAndReputablePolicyState"
+value = 0
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy'
+name = "VerifiedAndReputablePolicyState"
+value = 1
+
+[[settings.options]]
+id = "evaluation"
+title = "Evaluation"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy'
+name = "VerifiedAndReputablePolicyState"
+value = 2
+
+[[settings]]
+id = "app_source"
+title = "Where apps may come from"
+text = "Whether Windows warns about or blocks apps that do not come from the Microsoft Store."
+page = "privacy"
+group = "security"
+kind = "choice"
+default = "anywhere"
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\SmartScreen', name = "ConfigureAppInstallControl" }]
+
+[[settings.options]]
+id = "anywhere"
+title = "Anywhere"
+risk = "security"
+warning = "Windows no longer points out apps that do not come from the Store. This is the Windows default."
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+name = "AicEnabled"
+value = "Anywhere"
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "recommendations"
+title = "Anywhere, but suggest a similar Store app"
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+name = "AicEnabled"
+value = "Recommendations"
+
+[[settings.options]]
+id = "prefer_store"
+title = "Anywhere, but warn first"
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+name = "AicEnabled"
+value = "PreferStore"
+
+[[settings.options]]
+id = "store_only"
+title = "Microsoft Store only"
+risk = "expert"
+warning = "Programs from other places can no longer be installed, including new versions of WinBlast."
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+name = "AicEnabled"
+value = "StoreOnly"
+
+[[settings]]
+id = "lock_workstation"
+title = "Locking the PC (Win+L)"
+text = "Whether you can lock the PC with Win+L or from the Start menu."
+page = "privacy"
+group = "security"
+kind = "choice"
+default = "on"
+recommended = "on"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "DisableLockWorkstation"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+risk = "security"
+warning = "You can no longer lock the PC when you walk away, so others can use your account."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "DisableLockWorkstation"
+value = 1
+
+[[settings]]
+id = "ps_policy_machine"
+title = "PowerShell scripts: all users"
+text = "Which scripts Windows PowerShell 5.1 runs. The choice for your account wins over this one. PowerShell 7 has its own setting."
+page = "privacy"
+group = "scripts"
+kind = "choice"
+default = "not_set"
+recommended = "remote_signed"
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell', name = "EnableScripts" }, { key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\PowerShell', name = "EnableScripts" }]
+
+[[settings.options]]
+id = "not_set"
+title = "Not set"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+
+[[settings.options]]
+id = "restricted"
+title = "No scripts"
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Restricted"
+
+[[settings.options]]
+id = "all_signed"
+title = "Only signed scripts"
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "AllSigned"
+
+[[settings.options]]
+id = "remote_signed"
+title = "Own scripts, downloaded ones only signed"
+risk = "expert"
+warning = "Scripts made on this PC run without a signature; downloaded ones need one. This is less strict than blocking all scripts."
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "RemoteSigned"
+
+[[settings.options]]
+id = "unrestricted"
+title = "All scripts, ask before downloaded ones"
+risk = "security"
+warning = "Scripts may be harmful, and Windows no longer stops any of them here."
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Unrestricted"
+
+[[settings.options]]
+id = "bypass"
+title = "All scripts without asking"
+risk = "security"
+warning = "Scripts may be harmful, and Windows no longer stops any of them here."
+[[settings.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Bypass"
+
+[[settings]]
+id = "ps_policy_user"
+title = "PowerShell scripts: your account"
+text = "Which scripts Windows PowerShell 5.1 runs for you. Not set means the choice for all users counts."
+page = "privacy"
+group = "scripts"
+kind = "choice"
+default = "not_set"
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell', name = "EnableScripts" }, { key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\PowerShell', name = "EnableScripts" }]
+
+[[settings.options]]
+id = "not_set"
+title = "Not set"
+[[settings.options.ops]]
+type = "absent"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+
+[[settings.options]]
+id = "restricted"
+title = "No scripts"
+[[settings.options.ops]]
+type = "text"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Restricted"
+
+[[settings.options]]
+id = "all_signed"
+title = "Only signed scripts"
+[[settings.options.ops]]
+type = "text"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "AllSigned"
+
+[[settings.options]]
+id = "remote_signed"
+title = "Own scripts, downloaded ones only signed"
+risk = "expert"
+warning = "Scripts made on this PC run without a signature; downloaded ones need one. This is less strict than blocking all scripts."
+[[settings.options.ops]]
+type = "text"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "RemoteSigned"
+
+[[settings.options]]
+id = "unrestricted"
+title = "All scripts, ask before downloaded ones"
+risk = "security"
+warning = "Scripts may be harmful, and Windows no longer stops any of them here."
+[[settings.options.ops]]
+type = "text"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Unrestricted"
+
+[[settings.options]]
+id = "bypass"
+title = "All scripts without asking"
+risk = "security"
+warning = "Scripts may be harmful, and Windows no longer stops any of them here."
+[[settings.options.ops]]
+type = "text"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Bypass"
+
+[[settings]]
+id = "ads_suggestions"
+title = "Ads and suggestions, all together"
+text = "Tips, promoted apps and apps Windows installs by itself, in Start, Settings, notifications, the lock screen and the welcome page. Hiding also removes the Windows Spotlight pictures from the lock screen."
+page = "privacy"
+group = "suggestions"
+kind = "choice"
+default = "show"
+recommended = "hide"
+restart = "signout"
+
+[[settings.options]]
+id = "show"
+title = "Show"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "ContentDeliveryAllowed"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContentEnabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SoftLandingEnabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "OemPreInstalledAppsEnabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "PreInstalledAppsEnabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "PreInstalledAppsEverEnabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SilentInstalledAppsEnabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "RotatingLockScreenEnabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "RotatingLockScreenOverlayEnabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-310093Enabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338387Enabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338388Enabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338389Enabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338393Enabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353694Enabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353696Enabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353698Enabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested'
+name = "Enabled"
+value = 1
+flags = { absent_ok = true }
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "Start_IrisRecommendations"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "hide"
+title = "Hide all"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "ContentDeliveryAllowed"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContentEnabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SoftLandingEnabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "OemPreInstalledAppsEnabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "PreInstalledAppsEnabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "PreInstalledAppsEverEnabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SilentInstalledAppsEnabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "RotatingLockScreenEnabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "RotatingLockScreenOverlayEnabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-310093Enabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338387Enabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338388Enabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338389Enabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338393Enabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353694Enabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353696Enabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353698Enabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested'
+name = "Enabled"
+value = 0
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "Start_IrisRecommendations"
+value = 0
+
+[[settings]]
+id = "store_suggestions"
+title = "Store suggestions in search"
+text = "Windows Search also shows apps from the Microsoft Store that are not installed."
+page = "privacy"
+group = "suggestions"
+kind = "choice"
+default = "on"
+recommended = "off"
+unattend_safe = true
+requires = { builds = [{ min = 26100, max = 26100 }, { min = 26200, max = 26200 }, { min = 26300 }] }
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+name = "IsStoreSuggestionsEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+name = "IsStoreSuggestionsEnabled"
+value = 0
+
+[[settings]]
+id = "share_suggestions"
+title = "Suggested apps when sharing"
+text = "The Share window also shows apps that are not installed."
+page = "privacy"
+group = "suggestions"
+kind = "choice"
+default = "on"
+recommended = "off"
+unattend_safe = true
+requires = { builds = [{ min = 26100, max = 26100 }, { min = 26200, max = 26200 }, { min = 26300 }] }
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\CDP'
+name = "EnablePromotionalAppsForShare"
+value = 1
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\CDP'
+name = "EnablePromotionalAppsForShare"
+value = 0
+
+[[settings]]
+id = "get_started"
+title = "Get Started app"
+text = "The Windows Get Started app may open by itself after sign-in. Off also closes it when you open it yourself."
+page = "privacy"
+group = "suggestions"
+kind = "choice"
+default = "on"
+recommended = "off"
+unattend_safe = true
+requires = { builds = [{ min = 22000 }] }
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent'
+name = "DisableGetStarted"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent'
+name = "DisableGetStarted"
+value = 1
+
+[[settings]]
+id = "settings_home"
+title = "Home page in Settings"
+text = "The first page of Windows Settings, with suggestions and offers. Other hidden pages are left alone."
+page = "privacy"
+group = "suggestions"
+kind = "choice"
+default = "show"
+requires = { builds = [{ min = 22621 }] }
+
+[[settings.options]]
+id = "show"
+title = "Show"
+[[settings.options.ops]]
+type = "item"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer'
+name = "SettingsPageVisibility"
+prefix = "hide:"
+item = "home"
+present = false
+
+[[settings.options]]
+id = "hide"
+title = "Hide"
+[[settings.options.ops]]
+type = "item"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer'
+name = "SettingsPageVisibility"
+prefix = "hide:"
+item = "home"
+present = true
+
+[[settings]]
+id = "notepad_ai"
+title = "AI in Notepad"
+text = "Writing, rewriting and summarizing with AI in Notepad."
+page = "privacy"
+group = "apps_access"
+kind = "choice"
+default = "on"
+recommended = "off"
+unattend_safe = true
+requires = { builds = [{ min = 22000 }] }
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\WindowsNotepad'
+name = "DisableAIFeatures"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\WindowsNotepad'
+name = "DisableAIFeatures"
+value = 1
+
+[[settings]]
+id = "narrator_online"
+title = "Narrator: online services"
+text = "Narrator sends pictures and links to Microsoft to describe them. Turning this off removes those descriptions."
+page = "privacy"
+group = "apps_access"
+kind = "choice"
+recommended = "off"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "OnlineServicesEnabled"
+value = 1
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "OnlineServicesEnabled"
+value = 0
+
+[[settings]]
+id = "narrator_scripting"
+title = "Narrator: scripting"
+text = "Lets Narrator use scripts for better support of some programs."
+page = "privacy"
+group = "apps_access"
+kind = "choice"
+recommended = "off"
+unattend_safe = true
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "ScriptingEnabled"
+value = 1
+
+[[settings.options]]
+id = "off"
+title = "Off"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "ScriptingEnabled"
+value = 0
+
+[[settings]]
+id = "auto_maintenance"
+title = "Automatic maintenance"
+text = "Windows cleans up, checks and optimizes the PC while you are not using it."
+page = "privacy"
+group = "maintenance"
+kind = "choice"
+default = "on"
+recommended = "on"
+restart = "reboot"
+
+[[settings.options]]
+id = "on"
+title = "On"
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'
+name = "MaintenanceDisabled"
+value = 0
+flags = { absent_ok = true }
+
+[[settings.options]]
+id = "off"
+title = "Off"
+risk = "expert"
+warning = "Virus scans, disk trim and other upkeep may run less often or not at all."
+[[settings.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'
+name = "MaintenanceDisabled"
+value = 1

@@ -260,7 +260,7 @@ case_insensitive = true
 id = "disable_paint_ai_features"
 title = "Disable Microsoft Paint Cloud & Generative AI Features"
 category = "Privacy"
-description = "Disables Image Creator, Cocreator, Generative Fill, Generative Erase, and AI Remove Background inside Windows 11 Paint via official Policy keys."
+description = "Disables Image Creator, Cocreator, and Generative Fill inside Windows 11 Paint via official Policy keys."
 easy_mode_included = true
 unattend_safe = true
 
@@ -942,6 +942,24 @@ path = "Software\\Microsoft\\input\\Settings"
 name = "InsightsEnabled"
 optimized_value = 0
 default_value = 1
+
+[[tweaks.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\CPSS\\Store\\ImproveInkingAndTyping"
+name = "Value"
+optimized_value = 0
+default_value = 1
+only_if_key_exists = true
+
+[[tweaks.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\CPSS\\Store\\InkingAndTypingPersonalization"
+name = "Value"
+optimized_value = 0
+default_value = 1
+only_if_key_exists = true
 
 # -----------------------------------------------------------------------------
 

@@ -213,11 +213,26 @@ pub fn open_url_unelevated(url: &str) -> std::io::Result<()> {
     if !url.starts_with("https://") || url.contains(['"', ' ', '\n', '\r']) {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "only plain https links are opened"));
     }
+    hand_to_explorer(url)
+}
+
+fn hand_to_explorer(target: &str) -> std::io::Result<()> {
     let explorer = system32_dir()
         .parent()
         .map(|w| w.join("explorer.exe"))
         .unwrap_or_else(|| PathBuf::from(r"C:\Windows\explorer.exe"));
-    Command::new(explorer).arg(url).spawn().map(|_| ())
+    Command::new(explorer).arg(target).spawn().map(|_| ())
+}
+
+/// Windows' own pages that may be opened from the app.
+pub const WINDOWS_PAGES: &[&str] = &["windowsdefender://appbrowser"];
+
+/// Open one of [`WINDOWS_PAGES`] through the non-elevated shell.
+pub fn open_windows_page(page: &str) -> std::io::Result<()> {
+    if !WINDOWS_PAGES.contains(&page) {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "unknown Windows page"));
+    }
+    hand_to_explorer(page)
 }
 
 /// Full path for a bare tool name. Paths (anything with a separator) and unknown names are

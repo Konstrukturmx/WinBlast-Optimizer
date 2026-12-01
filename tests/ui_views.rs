@@ -1453,6 +1453,26 @@ fn wintune_search_filters_hidden_and_languages() {
 }
 
 #[test]
+fn wintune_protected_setting_is_shown_with_a_way_to_windows() {
+    let h = wintune_ready();
+    let st = h.window.global::<WinTuneStore>();
+    st.invoke_set_tab(2);
+    h.bridge.sync();
+    let row = wt_row(&h, "smart_app_control");
+    assert_eq!(row.control, 0, "nothing to choose");
+    assert!(row.can_open);
+    assert!(!row.state.is_empty());
+    let uac = wt_row(&h, "uac_level");
+    assert!(!uac.can_open && uac.control == 1);
+    // The bulk action leaves everything alone that needs a confirmation.
+    let safe = h.state.borrow().wintune_recommended();
+    assert!(safe.contains_key("notepad_ai"));
+    for id in ["uac_level", "smart_app_control", "ps_policy_machine"] {
+        assert!(!safe.contains_key(id), "{id}");
+    }
+}
+
+#[test]
 fn wintune_other_user_does_not_lock_machine_wide_settings() {
     let h = wintune_ready();
     let st = h.window.global::<WinTuneStore>();

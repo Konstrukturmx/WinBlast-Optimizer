@@ -104,7 +104,13 @@ component SettingCard inherits Rectangle {
                 enabled: !root.data.locked;
                 clicked => { WinTuneStore.use-default(root.data.id); }
             }
-            WbChip {
+            if root.data.can-open : WbChip {
+                text: Tr.s("WtOpenSecurity");
+                tone: "accent";
+                clicked => { WinTuneStore.open-page(root.data.id); }
+            }
+            // Nothing is written by a setting that is only shown.
+            if !(root.data.can-open && root.data.control == 0) : WbChip {
                 text: root.data.expanded ? Tr.s("WtHideWrites") : Tr.s("WtShowWrites");
                 active: root.data.expanded;
                 clicked => { WinTuneStore.toggle-expanded(root.data.id); }

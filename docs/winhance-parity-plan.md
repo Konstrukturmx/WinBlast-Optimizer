@@ -235,6 +235,18 @@ Parking min/max in the editor call the existing `parking.rs` unit write, so P-co
 PS-8 and PS-9 exist only on builds 26100.x, 26200.x and 26300+; check whether a UBR gate is needed.
 Adding actions to existing tweaks makes PCs where they were applied show as "partially applied". Say so in the changelog and test re-apply plus undo.
 
+**As built (2026-12-01):**
+- [x] PS-1..PS-14 are 15 settings in `assets/wintune/privacy.toml` (PS-3 is two). The scan on the dev PC matches the registry values read beforehand.
+- [x] PS-1: locked when UAC is off (EnableLUA 0) or Administrator protection is on (TypeOfAdminApprovalMode 2), because Windows ignores the values then. EnableLUA is never written. "Default" needs a confirmation, so the bulk action never lowers "always ask".
+- [x] PS-2 is shown only, with a button to Windows Security. Microsoft documents changing the value offline from the recovery environment together with `CI\Protected` VerifiedAndReputablePolicyStateMinValueSeen and `Windows Defender` SacLearningModeSwitch; a live write of the one value Winhance uses is not documented to work. This answers question 2 for Smart App Control.
+- [x] PS-3: absent = not set. RemoteSigned needs a confirmation too, since it allows more than Windows' default. Windows PowerShell 5.1 (64-bit) only.
+- [x] PS-11: new operation kind `item` (one entry of a `hide:` list), undone per entry; a `showonly:` list is never edited.
+- [x] PS-12, PS-13: what Windows does without the value is unknown, so absent is "not set".
+- [x] PS-14: 19 values (Winhance's list of 16 without FeatureManagementEnabled, which is off by default), plus nothing stored.
+- [x] P-PS3..6 added to the existing tweaks, only where the key exists. P-PS8..12: PaintUI.dll 11.2609 contains DisableCocreator, DisableImageCreator and DisableGenerativeFill but not DisableGenerativeErase and DisableRemoveBackground; both are still written, the texts no longer promise them.
+- [x] Strings found in the Windows component that reads them: IsStoreSuggestionsEnabled (SearchUx), EnablePromotionalAppsForShare (SharePickerUI), AicEnabled (smartscreen.dll), DisableAIFeatures (Notepad.exe), MaintenanceDisabled (ubpm.dll), Narrator values (SRH.dll).
+- [ ] **Not verified:** writes on a VM; the effect of any setting in Windows itself; whether PS-8 and PS-9 need a UBR gate; the "Open Windows Security" button on a real desktop; undo of UAC under group policy.
+
 ## 9. Phase 6: Notifications and Sound (M)
 
 NS = `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings`, PN = `...\PushNotifications`. Where not stated: on = 1 or absent, off = 0.

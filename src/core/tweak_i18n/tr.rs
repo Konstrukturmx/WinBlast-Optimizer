@@ -23,7 +23,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
         }),
         "disable_paint_ai_features" => Some(LocalizedTweakText {
             title: "Microsoft Paint Bulut ve Üretken Yapay Zeka Özelliklerini Devre Dışı Bırak",
-            description: "Resmi İlke anahtarları üzerinden Windows 11 Paint içindeki Image Creator, Cocreator, Üretken Doldurma, Üretken Silme ve Yapay Zeka Arka Plan Kaldırma araçlarını devre dışı bırakır.",
+            description: "Resmi İlke anahtarları üzerinden Windows 11 Paint içindeki Image Creator, Cocreator ve Üretken Doldurma araçlarını devre dışı bırakır.",
             broken_features: &["Microsoft Paint içindeki yapay zeka oluşturma araçları gizlenir"],
         }),
         "disable_edge_ai_policies" => Some(LocalizedTweakText {

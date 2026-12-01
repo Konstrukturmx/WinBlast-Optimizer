@@ -23,7 +23,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
         }),
         "disable_paint_ai_features" => Some(LocalizedTweakText {
             title: "Cloud- & generative KI-Funktionen in Microsoft Paint deaktivieren",
-            description: "Deaktiviert Image Creator, Cocreator, Generatives Füllen, Generatives Löschen und KI-Hintergrundentfernung in Windows 11 Paint über offizielle Richtlinienschlüssel.",
+            description: "Deaktiviert Image Creator, Cocreator und Generatives Füllen in Windows 11 Paint über offizielle Richtlinienschlüssel.",
             broken_features: &["KI-Erzeugungswerkzeuge in Microsoft Paint ausgeblendet"],
         }),
         "disable_edge_ai_policies" => Some(LocalizedTweakText {

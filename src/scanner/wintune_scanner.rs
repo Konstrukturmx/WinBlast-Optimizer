@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::core::backend::{is_unsupported_power_guid_error, SystemBackend};
-use crate::core::reg_helpers::{decode_hex, read_composite_entry, RegRawSnapshot};
+use crate::core::reg_helpers::{decode_hex, is_list_of, read_composite_entry, RegRawSnapshot};
 use crate::core::risk::is_edition_allowed;
 use crate::core::wintune_catalog::{split_key, Kind, SettingDefinition, SettingOp, SettingValue};
 
@@ -130,7 +130,8 @@ fn raw_dword(raw: &RegRawSnapshot) -> Option<u32> {
 
 fn value_matches(op: &SettingOp, raw: Option<&RegRawSnapshot>) -> bool {
     let Some(raw) = raw else {
-        return matches!(op, SettingOp::Absent { .. }) || op.flags().absent_ok;
+        return matches!(op, SettingOp::Absent { .. } | SettingOp::Item { present: false, .. })
+            || op.flags().absent_ok;
     };
     match op {
         SettingOp::Dword { value, .. } => raw_dword(raw) == Some(*value),
@@ -144,6 +145,10 @@ fn value_matches(op: &SettingOp, raw: Option<&RegRawSnapshot>) -> bool {
             },
             None => false,
         },
+        SettingOp::Item { prefix, item, present, .. } => raw_text(raw).is_some_and(|t| {
+            let entry = format!("{prefix}{item}");
+            is_list_of(&t, &entry) && read_composite_entry(&t, &entry, ";", "").is_some() == *present
+        }),
         SettingOp::Bit { byte, mask, bits, .. } => {
             raw.reg_type == 3
                 && decode_hex(&raw.hex_bytes)
@@ -334,14 +339,25 @@ fn blocked(def: &SettingDefinition, backend: &dyn SystemBackend) -> Option<Block
     if def.touches_hkcu() && backend.hkcu_is_session_user() == Some(false) {
         return Some(Blocked::OtherUser);
     }
-    def.policies.iter().find_map(|p| {
+    let by_policy = def.policies.iter().find_map(|p| {
         let (hive, path) = split_key(&p.key)?;
         let found = if p.name == "*" {
             backend.reg_key_exists(hive, path)
         } else {
-            backend.reg_get_raw(hive, path, &p.name).is_some()
+            backend
+                .reg_get_raw(hive, path, &p.name)
+                .is_some_and(|raw| p.value.is_none_or(|v| raw_dword(&raw) == Some(v)))
         };
         found.then(|| Blocked::ManagedByPolicy(format!("{}\\{}", p.key, p.name)))
+    });
+    by_policy.or_else(|| {
+        def.options.iter().flat_map(|o| &o.ops).find_map(|op| {
+            let SettingOp::Item { key, name, prefix, item, .. } = op else { return None };
+            let (hive, path, value) = op.registry()?;
+            let text = raw_text(&backend.reg_get_raw(hive, path, value)?)?;
+            (!is_list_of(&text, &format!("{prefix}{item}")))
+                .then(|| Blocked::ManagedByPolicy(format!("{key}\\{name}")))
+        })
     })
 }
 

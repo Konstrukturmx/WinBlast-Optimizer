@@ -34,6 +34,7 @@ export struct WinTuneRow {
     state: string,          // shown as a pill when no option matches or reading failed
     state-tone: string,
     can-default: bool,
+    can-open: bool,
     owners: string,
     changed: bool,
     busy: bool,
@@ -84,6 +85,7 @@ export global WinTuneStore {
     callback step-number(string, bool, int);
     callback undo(string);
     callback use-default(string);
+    callback open-page(string);
     callback toggle-expanded(string);
     callback confirm(bool);
     callback finish-import(bool);

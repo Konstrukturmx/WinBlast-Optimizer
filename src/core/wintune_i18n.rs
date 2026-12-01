@@ -135,6 +135,7 @@ pub fn error_text(e: &WinBlastError, lang: Language) -> String {
         SettingError::NotAllowed(v) => trf(lang, "WtErrNotAllowed", &[&v.to_string()]),
         SettingError::WrongValue => trf(lang, "WtErrWrongValue", &[]),
         SettingError::OwnedByCooling => trf(lang, "WtErrCooling", &[]),
+        SettingError::ReadOnly => trf(lang, "WtErrReadOnly", &[]),
         SettingError::BelowOther { other, limit } | SettingError::AboveOther { other, limit } => {
             let key = if matches!(e, SettingError::BelowOther { .. }) { "WtErrBelow" } else { "WtErrAbove" };
             let name = wintune_catalog::find(other).map_or(other.as_str(), |d| title(d, lang));

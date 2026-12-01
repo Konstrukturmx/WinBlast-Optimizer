@@ -203,6 +203,78 @@ pub fn is_known_numeric_reg_sz(path: &str, name: &str) -> bool {
             ))
 }
 
+/// Bare items of a prefixed list such as `hide:about;home`. `None` when the text has another
+/// prefix (an administrator's `showonly:` list). An empty text is an empty list.
+fn list_items<'a>(raw: &'a str, prefix: &str) -> Option<&'a str> {
+    let raw = raw.trim_start();
+    if raw.trim().is_empty() {
+        return Some("");
+    }
+    raw.get(..prefix.len())
+        .is_some_and(|p| p.eq_ignore_ascii_case(prefix))
+        .then(|| &raw[prefix.len()..])
+}
+
+/// `("hide:", "home")` of an entry key `hide:home`.
+fn split_list_entry(entry_key: &str) -> (&str, &str) {
+    entry_key.split_at(entry_key.find(':').map_or(0, |i| i + 1))
+}
+
+/// True when the text can be edited as a list with this entry's prefix.
+pub fn is_list_of(raw: &str, entry_key: &str) -> bool {
+    list_items(raw, split_list_entry(entry_key).0).is_some()
+}
+
+/// Composite text with bare items (empty key/value separator). Other items stay as they are. The
+/// prior value is `=<whole text>`, so undo is byte-exact unless other items changed meanwhile;
+/// then only this item is put back.
+fn merge_list_item(
+    raw: Option<&str>,
+    entry_key: &str,
+    target_val: &str,
+    sep: &str,
+) -> (String, Option<String>) {
+    let (prefix, item) = split_list_entry(entry_key);
+    let text = raw.unwrap_or("");
+    let Some(items) = list_items(text, prefix) else {
+        return (text.to_string(), None);
+    };
+    // The prefix as the user's text spells it.
+    let head = if items.is_empty() { prefix } else { &text[..text.len() - items.len()] };
+    let is_item = |s: &&str| s.trim().eq_ignore_ascii_case(item);
+    let present = items.split(sep).any(|s| is_item(&s));
+    let prev = present.then(|| format!("={text}"));
+    let without = |items: &str| -> String {
+        items.split(sep).filter(|s| !is_item(s)).collect::<Vec<_>>().join(sep)
+    };
+    let blank = |items: &str| items.split(sep).all(|s| s.trim().is_empty());
+    let next = if target_val == "__ABSENT__" {
+        let rest = without(items);
+        match (present, blank(&rest)) {
+            (false, _) => text.to_string(),
+            (true, true) => String::new(),
+            (true, false) => format!("{head}{rest}"),
+        }
+    } else if present {
+        text.to_string()
+    } else {
+        let original = target_val.strip_prefix('=');
+        let same_rest = original.and_then(|o| list_items(o, prefix)).is_some_and(|o| {
+            let o = without(o);
+            o == items || (blank(&o) && blank(items))
+        });
+        match original {
+            Some(o) if same_rest => o.to_string(),
+            _ if blank(items) => format!("{head}{item}"),
+            _ if items.trim_end().ends_with(sep) => {
+                format!("{head}{}{item}{sep}", items.trim_end())
+            }
+            _ => format!("{head}{items}{sep}{item}"),
+        }
+    };
+    (next, prev)
+}
+
 /// Parse delimited composite key-value pairs (e.g. `DirectXUserGlobalSettings`).
 pub fn parse_composite_pairs(
     raw: &str,
@@ -234,6 +306,10 @@ pub fn read_composite_entry(
     pair_sep: &str,
     kv_sep: &str,
 ) -> Option<String> {
+    if kv_sep.is_empty() {
+        let (_, prev) = merge_list_item(Some(raw), entry_key, "__ABSENT__", pair_sep);
+        return prev.map(|_| "1".to_string());
+    }
     parse_composite_pairs(raw, pair_sep, kv_sep)
         .into_iter()
         .find(|(k, _)| k.eq_ignore_ascii_case(entry_key))
@@ -251,6 +327,9 @@ pub fn merge_composite_pair(
     kv_sep: &str,
     trailing_sep: bool,
 ) -> (String, Option<String>) {
+    if kv_sep.is_empty() {
+        return merge_list_item(raw, entry_key, target_val, pair_sep);
+    }
     let pairs = raw
         .map(|s| parse_composite_pairs(s, pair_sep, kv_sep))
         .unwrap_or_default();
@@ -367,6 +446,33 @@ pub fn parse_pipe_reg_target(target: &str) -> Result<(String, String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_items_are_edited_without_touching_the_rest() {
+        let set =
+            |raw: Option<&str>, v: &str| merge_composite_pair(raw, "hide:home", v, ";", "", false);
+        let here = |raw: &str| read_composite_entry(raw, "hide:home", ";", "").is_some();
+        for raw in ["hide:a;b", "hide:a;", "hide: a ; b", "", "HIDE:a"] {
+            assert!(!here(raw), "{raw}");
+            let (on, prev) = set(Some(raw), "1");
+            assert!(here(&on) && prev.is_none(), "{raw} -> {on}");
+            assert_eq!(set(Some(&on), "__ABSENT__").0, raw);
+        }
+        assert_eq!(set(None, "1").0, "hide:home");
+        for raw in ["hide:home", "hide:home;", "hide:a;Home;b;", "hide:home;a;home"] {
+            assert!(here(raw));
+            let (off, prev) = set(Some(raw), "__ABSENT__");
+            assert!(!here(&off), "{raw} -> {off}");
+            assert_eq!(set(Some(&off), &prev.unwrap()).0, raw);
+        }
+        // Another item came in between: only ours is put back, theirs stays.
+        assert_eq!(set(Some("hide:a;c"), "=hide:home;a").0, "hide:a;c;home");
+        // An item that only contains the name is another item.
+        assert!(!here("hide:homegroup;xhome"));
+        // An administrator's list of allowed pages is never edited.
+        assert_eq!(set(Some("showonly:about"), "1"), ("showonly:about".into(), None));
+        assert!(!is_list_of("showonly:home", "hide:home") && is_list_of("", "hide:home"));
+    }
 
     #[test]
     fn test_composite_string_merge_preserves_siblings() {

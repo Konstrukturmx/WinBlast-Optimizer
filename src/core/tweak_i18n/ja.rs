@@ -28,7 +28,7 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
         }),
         "disable_paint_ai_features" => Some(LocalizedTweakText {
             title: "Microsoft ペイントのクラウドおよび生成 AI 機能を無効化",
-            description: "公式ポリシーキーにより、Windows 11 ペイントの Image Creator、Cocreator、生成塗りつぶし、生成消去、AI 背景削除を無効化します。",
+            description: "公式ポリシーキーにより、Windows 11 ペイントの Image Creator、Cocreator、生成塗りつぶしを無効化します。",
             broken_features: &[
                 "Microsoft ペイント内の AI 生成ツールが非表示になります",
             ],
