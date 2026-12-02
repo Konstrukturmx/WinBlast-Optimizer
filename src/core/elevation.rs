@@ -70,6 +70,24 @@ fn token_user_sid(process: HANDLE) -> Option<Vec<u8>> {
     }
 }
 
+/// The user SID of this process as text (`S-1-5-21-…`), or `None` when the token cannot be read.
+pub fn current_user_sid_string() -> Option<String> {
+    use windows::Win32::Foundation::{LocalFree, HLOCAL};
+    use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
+    use windows::Win32::Security::PSID;
+    // SAFETY: GetCurrentProcess returns a pseudo handle that needs no closing.
+    let mut sid = token_user_sid(unsafe { GetCurrentProcess() })?;
+    let mut text = windows::core::PWSTR::null();
+    // SAFETY: `sid` holds a valid SID copied from the token; `text` receives a LocalAlloc'ed
+    // string that is freed below.
+    unsafe {
+        ConvertSidToStringSidW(PSID(sid.as_mut_ptr().cast()), &mut text).ok()?;
+        let out = text.to_string().ok();
+        let _ = LocalFree(Some(HLOCAL(text.0.cast())));
+        out
+    }
+}
+
 /// True when this process runs as the user whose desktop it is on. `Some(false)` means it was
 /// elevated with another account, so `HKCU` is not the signed-in user's. `None` = unknown (no
 /// shell, or its token cannot be read).

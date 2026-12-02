@@ -38,6 +38,7 @@ component MatrixHeaderRow inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;
+            Tooltip { WbTip { text: data.category-label + " (" + data.category-count + ")"; } }
         }
         WbChip {
             tone: data.all-selected ? "warning" : "accent";
@@ -81,28 +82,34 @@ component MatrixTweakRow inherits Rectangle {
                 if data.broken != "" : Text { text: data.broken; font-size: Scale.font-2xs; color: Theme.warning; wrap: word-wrap; }
                 WbImpactDots { heat: data.heat; fan: data.fan; speed: data.speed; }
             }
-            if root.tier != 0 : HorizontalLayout {
+            // Wide windows only: everything in one row. Narrower tiers use the wrapping block below.
+            if root.tier >= 2 : HorizontalLayout {
                 spacing: Scale.px(8px);
                 alignment: end;
                 Text { text: Tr.s("PerfShort") + " +" + data.perf-gain; font-size: Scale.font-xs; color: Theme.success; vertical-alignment: center; }
                 Text { text: Tr.s("PrivShort") + " +" + data.priv-gain; font-size: Scale.font-xs; color: Theme.accent; vertical-alignment: center; }
                 WbRiskBadge { level: data.risk-level; label: data.risk-label; y: (parent.height - self.height) / 2; }
                 VerticalLayout {
-                    width: Scale.px(170px);
+                    min-width: Scale.px(110px);
+                    preferred-width: Scale.px(170px);
+                    max-width: Scale.px(170px);
                     alignment: center;
                     Text {
                         text: data.state-text;
                         font-size: Scale.font-xs;
                         font-weight: 600;
                         color: data.state-tone == "success" ? Theme.success : data.state-tone == "danger" ? Theme.danger : data.state-tone == "warning" ? Theme.warning : Theme.text-muted;
+                        wrap: word-wrap;
                     }
-                    Text { text: data.detail; font-size: Scale.font-2xs; color: Theme.text-muted; overflow: elide; }
+                    // Wrapped instead of elided: the row already carries the explain tooltip.
+                    if data.detail != "" : Text { text: data.detail; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
                 }
                 WbChip { text: "🔍 " + Tr.s("InspectDiff"); y: (parent.height - self.height) / 2; clicked => { MatrixStore.inspect(data.id); } }
             }
         }
-        if root.tier == 0 : FlexboxLayout {
+        if root.tier < 2 : FlexboxLayout {
             spacing: Scale.px(6px);
+            cross-axis-alignment: center;
             Text { text: Tr.s("PerfShort") + " +" + data.perf-gain; font-size: Scale.font-xs; color: Theme.success; }
             Text { text: Tr.s("PrivShort") + " +" + data.priv-gain; font-size: Scale.font-xs; color: Theme.accent; }
             WbRiskBadge { level: data.risk-level; label: data.risk-label; }
@@ -112,6 +119,7 @@ component MatrixTweakRow inherits Rectangle {
             }
             WbChip { text: "🔍 " + Tr.s("InspectDiff"); clicked => { MatrixStore.inspect(data.id); } }
         }
+        if root.tier == 1 && data.detail != "" : Text { text: data.detail; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
     }
     }
 }
@@ -241,13 +249,18 @@ export component AdvancedMatrixView inherits Rectangle {
                 }
             }
             if MatrixStore.filtered-count == 0 && !AppStore.is-scanning : WbPanel {
-                height: Scale.px(80px);
-                Text {
-                    text: Tr.s("EmptyMatrixList");
-                    font-size: Scale.font-sm;
-                    color: Theme.text-muted;
-                    wrap: word-wrap;
-                    horizontal-alignment: center;
+                min-height: Scale.px(80px);
+                // Height follows the wrapped text (long German / Russian lines).
+                VerticalLayout {
+                    padding: Scale.px(14px);
+                    alignment: center;
+                    Text {
+                        text: Tr.s("EmptyMatrixList");
+                        font-size: Scale.font-sm;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
                 }
             }
             for r in MatrixStore.rows : VerticalLayout {

@@ -40,6 +40,8 @@ export struct ChoiceItem {
     label: string,
     detail: string,
     selected: bool,
+    // The label needs the CJK font (set in Rust, src/ui_slint/shell.rs).
+    cjk: bool,
 }
 
 export global AppStore {
@@ -141,6 +143,11 @@ export global AppStore {
     // Setting "Keep running in the tray".
     in-out property <bool> tray;
     callback toggle-tray();
+    // Setting "Run at start-up": read from Task Scheduler; busy while it is being changed.
+    in-out property <bool> autostart;
+    in-out property <bool> autostart-busy;
+    in-out property <string> autostart-error;
+    callback toggle-autostart();
     callback set-ui-font(int);
     callback set-text-mode(string);
     callback set-text-contrast(int);

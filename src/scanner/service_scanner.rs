@@ -18,6 +18,33 @@ fn start_type_name(st: u32) -> &'static str {
     }
 }
 
+/// Outcome of probing a service's `Start` registry value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ServiceStart {
+    /// The service key does not exist.
+    NotInstalled,
+    /// The key exists (or could not be ruled out) but `Start` could not be read.
+    Unreadable(String),
+    /// The configured start type.
+    Start(u32),
+}
+
+/// Pure evaluation of a probed service start state. `Unreadable` is never reported as optimized.
+pub fn evaluate_service_start_with_kind(
+    state: &ServiceStart,
+    target_start: u32,
+) -> (bool, String, crate::scanner::ScanDetailKind) {
+    match state {
+        ServiceStart::NotInstalled => evaluate_service_value_with_kind(None, target_start),
+        ServiceStart::Start(v) => evaluate_service_value_with_kind(Some(*v), target_start),
+        ServiceStart::Unreadable(err) => (
+            false,
+            format!("Service start type unreadable: {}", err),
+            crate::scanner::ScanDetailKind::ServiceUnreadable,
+        ),
+    }
+}
+
 /// Pure evaluation helper for a service start type value with structured detail kind.
 pub fn evaluate_service_value_with_kind(
     current: Option<u32>,
@@ -73,7 +100,9 @@ pub fn evaluate_service(
     target_start: u32,
     _default_start: u32,
 ) -> (bool, String) {
-    evaluate_service_value(get_service_start_type(service_name), target_start)
+    let (opt, msg, _) =
+        evaluate_service_start_with_kind(&probe_service_start_type(service_name), target_start);
+    (opt, msg)
 }
 
 /// Check if a service's start type matches the expected value.
@@ -82,16 +111,32 @@ pub fn check_service_start_type(service_name: &str, expected_start_type: u32) ->
     evaluate_service(service_name, expected_start_type, 2).0
 }
 
-/// Read the current start type of a service from the registry.
-pub fn get_service_start_type(service_name: &str) -> Option<u32> {
+/// Probe a service's start type, distinguishing a missing service from an unreadable one.
+pub fn probe_service_start_type(service_name: &str) -> ServiceStart {
     let clean = service_name.trim();
     if clean.is_empty() || clean.contains(['\\', '/', '\0']) {
-        return None;
+        return ServiceStart::NotInstalled;
     }
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     let path = format!("SYSTEM\\CurrentControlSet\\Services\\{}", clean);
-    let key = open_subkey_read_64(&hklm, &path).ok()?;
-    key.get_value::<u32, _>("Start").ok()
+    let key = match open_subkey_read_64(&hklm, &path) {
+        Ok(k) => k,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return ServiceStart::NotInstalled,
+        Err(e) => return ServiceStart::Unreadable(e.to_string()),
+    };
+    match key.get_value::<u32, _>("Start") {
+        Ok(v) => ServiceStart::Start(v),
+        Err(e) => ServiceStart::Unreadable(e.to_string()),
+    }
+}
+
+/// Read the current start type of a service from the registry (`None` if absent OR unreadable;
+/// use `probe_service_start_type` to tell them apart).
+pub fn get_service_start_type(service_name: &str) -> Option<u32> {
+    match probe_service_start_type(service_name) {
+        ServiceStart::Start(v) => Some(v),
+        _ => None,
+    }
 }
 
 /// Installed, not disabled services that declare a dependency on each of `services`
@@ -119,6 +164,20 @@ pub fn dependents(services: &[&str]) -> std::collections::HashMap<String, Vec<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_evaluate_service_start_enum() {
+        let (o, m, _) = evaluate_service_start_with_kind(&ServiceStart::NotInstalled, 4);
+        assert!(o && m == "Service not installed");
+        let (o, _, _) = evaluate_service_start_with_kind(&ServiceStart::Start(4), 4);
+        assert!(o);
+        let (o, m, _) =
+            evaluate_service_start_with_kind(&ServiceStart::Unreadable("denied".into()), 4);
+        assert!(!o && m.contains("unreadable") && m.contains("denied"));
+        let (o, _, _) =
+            evaluate_service_start_with_kind(&ServiceStart::Unreadable("x".into()), 3);
+        assert!(!o);
+    }
 
     #[test]
     fn test_evaluate_absent_optional_service() {

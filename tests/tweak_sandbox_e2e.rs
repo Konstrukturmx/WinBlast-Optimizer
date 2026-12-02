@@ -1952,6 +1952,14 @@ impl SystemBackend for FailAtMutationBackend {
     ) -> BlastResult<(u32, u32)> {
         self.inner.read_power_setting_index(sc, sg, st)
     }
+    fn read_power_setting_exact(
+        &self,
+        sc: Option<&str>,
+        sg: &str,
+        st: &str,
+    ) -> BlastResult<(Option<u32>, Option<u32>)> {
+        self.inner.read_power_setting_exact(sc, sg, st)
+    }
     fn write_power_setting_index(
         &self,
         sc: Option<&str>,
@@ -3050,6 +3058,14 @@ impl SystemBackend for PanickingBackend {
     ) -> BlastResult<(u32, u32)> {
         self.inner.read_power_setting_index(sc, sg, st)
     }
+    fn read_power_setting_exact(
+        &self,
+        sc: Option<&str>,
+        sg: &str,
+        st: &str,
+    ) -> BlastResult<(Option<u32>, Option<u32>)> {
+        self.inner.read_power_setting_exact(sc, sg, st)
+    }
     fn write_power_setting_index(
         &self,
         sc: Option<&str>,
@@ -3532,6 +3548,14 @@ impl SystemBackend for SlowScanBackend {
         st: &str,
     ) -> BlastResult<(u32, u32)> {
         self.inner.read_power_setting_index(sc, sg, st)
+    }
+    fn read_power_setting_exact(
+        &self,
+        sc: Option<&str>,
+        sg: &str,
+        st: &str,
+    ) -> BlastResult<(Option<u32>, Option<u32>)> {
+        self.inner.read_power_setting_exact(sc, sg, st)
     }
     fn write_power_setting_index(
         &self,

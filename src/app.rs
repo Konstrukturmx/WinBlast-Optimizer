@@ -1121,7 +1121,8 @@ impl AppState {
             .and_then(|l| l.get_latest_baseline().ok())
             .flatten();
 
-        let cpu_sparkline = vec![initial_metrics.cpu_usage];
+        // An unwarmed first sample is a placeholder, not a 0 % reading: start the line empty.
+        let cpu_sparkline: Vec<f32> = initial_metrics.measured_cpu_usage().into_iter().collect();
         let ram_sparkline = vec![initial_metrics.ram_percentage];
 
         let language = Language::default();
@@ -1717,8 +1718,12 @@ impl AppState {
                     }
 
                     if self.initial_baseline.is_none() {
-                        if let (Ok(l), Some(ref m)) =
-                            (StateLedger::new(&self.ledger_path), &self.realtime_metrics)
+                        // A baseline needs real process and thread counts, never a placeholder.
+                        let counted = self.realtime_metrics.as_ref().is_some_and(|m| {
+                            m.measured_process_count().is_some() && m.measured_thread_count().is_some()
+                        });
+                        if let (true, Ok(l), Some(ref m)) =
+                            (counted, StateLedger::new(&self.ledger_path), &self.realtime_metrics)
                         {
                             let opt_count = self
                                 .scan_results
@@ -1831,14 +1836,17 @@ impl AppState {
             }
             WorkerEvent::MetricsSnapshot(metrics) => {
                 self.reapply_thermal_mode_once();
-                // O(1) in-place rolling sparkline update without memory reallocation
-                if self.cpu_sparkline.len() >= 35 {
-                    self.cpu_sparkline.rotate_left(1);
-                    if let Some(last) = self.cpu_sparkline.last_mut() {
-                        *last = metrics.cpu_usage;
+                // O(1) in-place rolling sparkline update without memory reallocation.
+                // Only measured CPU values enter the line (no 0 % while the sampler warms up).
+                if let Some(cpu) = metrics.measured_cpu_usage() {
+                    if self.cpu_sparkline.len() >= 35 {
+                        self.cpu_sparkline.rotate_left(1);
+                        if let Some(last) = self.cpu_sparkline.last_mut() {
+                            *last = cpu;
+                        }
+                    } else {
+                        self.cpu_sparkline.push(cpu);
                     }
-                } else {
-                    self.cpu_sparkline.push(metrics.cpu_usage);
                 }
 
                 if self.ram_sparkline.len() >= 35 {
@@ -1850,32 +1858,8 @@ impl AppState {
                     self.ram_sparkline.push(metrics.ram_percentage);
                 }
 
-                if !self.core_parking.cores.is_empty() {
-                    let has_parked = !metrics.core_parked.is_empty();
-                    for (i, core) in self.core_parking.cores.iter_mut().enumerate() {
-                        if let Some(&usage) = metrics.core_usages.get(i) {
-                            core.usage_pct = usage;
-                        }
-                        if self.core_parking.is_fully_unparked {
-                            core.is_parked = false;
-                        } else if has_parked {
-                            if let Some(&parked) = metrics.core_parked.get(i) {
-                                core.is_parked = parked;
-                            }
-                        }
-                    }
-                    self.core_parking.parked_count = self
-                        .core_parking
-                        .cores
-                        .iter()
-                        .filter(|c| c.is_parked)
-                        .count();
-                    self.core_parking.unparked_count = self
-                        .core_parking
-                        .cores
-                        .len()
-                        .saturating_sub(self.core_parking.parked_count);
-                }
+                // Measured values only; the power policy never overrides a measured parked flag.
+                self.core_parking.apply_live_metrics(&metrics);
 
                 self.realtime_metrics = Some(metrics);
             }
@@ -2646,7 +2630,10 @@ impl AppState {
 
     fn record_current_baseline(&mut self, label: &str) {
         if let Ok(l) = StateLedger::new(&self.ledger_path) {
-            if let Some(ref m) = self.realtime_metrics {
+            // A baseline needs real process and thread counts, never a placeholder.
+            if let Some(m) = self.realtime_metrics.as_ref().filter(|m| {
+                m.measured_process_count().is_some() && m.measured_thread_count().is_some()
+            }) {
                 let opt_count = self
                     .scan_results
                     .iter()
@@ -2677,7 +2664,7 @@ impl AppState {
         let current_processes = self
             .realtime_metrics
             .as_ref()
-            .map(|m| m.process_count)
+            .and_then(|m| m.measured_process_count())
             .unwrap_or(baseline.process_count);
         let current_timer = self
             .realtime_metrics
@@ -3590,6 +3577,8 @@ impl AppState {
         };
         self.thermal_auto_input = Some(input);
         if self.thermal_busy || self.is_rolling_back || self.is_applying {
+            // Time nobody evaluated must not count as time a wanted mode was held.
+            self.thermal_last_eval = std::time::Instant::now();
             return;
         }
         let elapsed = self.thermal_last_eval.elapsed().as_secs_f32();
@@ -4001,6 +3990,9 @@ impl AppState {
                         let ledger = StateLedger::new(&ledger_path)
                             .map_err(|e| format!("Failed to open ledger: {}", e))?;
                         let snap = backend.capture_latency();
+                        if snap.process_count == 0 || snap.measured_thread_count().is_none() {
+                            return Err("Windows did not report the process and thread counts; the baseline was not changed".to_string());
+                        }
                         ledger
                             .reset_baseline(
                                 snap.total_ram_mb,

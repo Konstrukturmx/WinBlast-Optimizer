@@ -644,14 +644,6 @@ fn parse_feature_kind(s: &str) -> OptionalFeatureKind {
     }
 }
 
-fn format_power_indices(scope: PowerTargetScope, ac: u32, dc: u32) -> String {
-    match scope {
-        PowerTargetScope::AcOnly => format!("ac={}", ac),
-        PowerTargetScope::DcOnly => format!("dc={}", dc),
-        PowerTargetScope::AcAndDc => format!("ac={},dc={}", ac, dc),
-    }
-}
-
 fn parse_power_indices(s: &str) -> (Option<u32>, Option<u32>) {
     let mut ac = None;
     let mut dc = None;
@@ -1015,7 +1007,9 @@ fn apply_action_slice_with(
                         }
                         _ => backend.get_active_power_scheme()?,
                     };
-                    let (prev_ac, prev_dc) = match backend.read_power_setting_index(
+                    // Exact per-side priors: a side that cannot be read is never filled from the
+                    // other side, so the undo record only ever holds real original values.
+                    let prior = match backend.read_power_setting_exact(
                         Some(&resolved_scheme),
                         subgroup_guid,
                         setting_guid,
@@ -1034,28 +1028,40 @@ fn apply_action_slice_with(
                         }
                         Err(e) => return Err(e),
                     };
-                    let ac_opt =
-                        if matches!(scope, PowerTargetScope::AcOnly | PowerTargetScope::AcAndDc) {
-                            Some(*optimized_ac)
-                        } else {
-                            None
-                        };
-                    let dc_opt =
-                        if matches!(scope, PowerTargetScope::DcOnly | PowerTargetScope::AcAndDc) {
-                            Some(*optimized_dc)
-                        } else {
-                            None
-                        };
-                    if ac_opt.is_none_or(|v| v == prev_ac) && dc_opt.is_none_or(|v| v == prev_dc) {
+                    let plan = crate::hardware::power::PowerSidePlan::new(
+                        matches!(scope, PowerTargetScope::AcOnly | PowerTargetScope::AcAndDc)
+                            .then_some(*optimized_ac),
+                        matches!(scope, PowerTargetScope::DcOnly | PowerTargetScope::AcAndDc)
+                            .then_some(*optimized_dc),
+                        prior,
+                    );
+                    if plan.is_empty() {
+                        let e = WinBlastError::Hardware(format!(
+                            "Power setting {subgroup_guid}/{setting_guid}: the current value could not be read, so it was not changed"
+                        ));
+                        tracing::warn!("{e}");
+                        skipped_power += 1;
+                        last_power_err = Some(e);
+                        continue;
+                    }
+                    if plan.dropped {
+                        tracing::warn!(
+                            "Power setting {}/{}: one side could not be read and is left unchanged",
+                            subgroup_guid,
+                            setting_guid
+                        );
+                    }
+                    if plan.already_at_target() {
                         continue; // already at target (F-15)
                     }
+                    let (ac_opt, dc_opt) = (plan.write_ac, plan.write_dc);
                     let action_key = format!(
                         "PowerCfgSetting:{}|{}|{}",
                         resolved_scheme,
                         crate::hardware::power::normalize_guid_str(subgroup_guid),
                         crate::hardware::power::normalize_guid_str(setting_guid)
                     );
-                    let mut original = format_power_indices(*scope, prev_ac, prev_dc);
+                    let mut original = plan.original_text();
                     if *unhide_attribute {
                         let key = format!(
                             "SYSTEM\\CurrentControlSet\\Control\\Power\\PowerSettings\\{}\\{}",
@@ -1068,7 +1074,7 @@ fn apply_action_slice_with(
                         &tweak.id,
                         &action_key,
                         &original,
-                        &format_power_indices(*scope, *optimized_ac, *optimized_dc),
+                        &plan.target_text(),
                     )?;
                     recorded_ids.push(id);
                     if let Err(e) = backend.write_power_setting_index(
@@ -1091,7 +1097,7 @@ fn apply_action_slice_with(
                                 Some(&resolved_scheme),
                                 subgroup_guid,
                                 setting_guid,
-                                ac_opt.map(|_| prev_ac),
+                                plan.prior_ac,
                                 None,
                                 false,
                             );
@@ -1128,6 +1134,17 @@ fn apply_action_slice_with(
                     };
                     if prev == Some(*target_start_type) {
                         continue; // already at target (F-15)
+                    }
+                    if prev.is_none() {
+                        // "Could not read" is not "not installed": nothing is changed or recorded.
+                        if let crate::scanner::service_scanner::ServiceStart::Unreadable(e) =
+                            backend.probe_service_start(service_name)
+                        {
+                            return Err(WinBlastError::TweakFailed(format!(
+                                "Service {}: the start type could not be read ({e}), so it was not changed",
+                                service_name.trim()
+                            )));
+                        }
                     }
                     if prev.is_none() && matches!(*target_start_type, 3 | 4) {
                         continue; // not installed: nothing to switch off
@@ -1667,7 +1684,8 @@ pub fn revert_tweak_with(
                         }
                         _ => backend.get_active_power_scheme()?,
                     };
-                    let (prev_ac, prev_dc) = match backend.read_power_setting_index(
+                    // Exact per-side priors (never mirrored), as on the apply path.
+                    let prior = match backend.read_power_setting_exact(
                         Some(&resolved_scheme),
                         subgroup_guid,
                         setting_guid,
@@ -1686,18 +1704,30 @@ pub fn revert_tweak_with(
                         }
                         Err(e) => return Err(e),
                     };
-                    let ac_opt =
-                        if matches!(scope, PowerTargetScope::AcOnly | PowerTargetScope::AcAndDc) {
-                            Some(*default_ac)
-                        } else {
-                            None
-                        };
-                    let dc_opt =
-                        if matches!(scope, PowerTargetScope::DcOnly | PowerTargetScope::AcAndDc) {
-                            Some(*default_dc)
-                        } else {
-                            None
-                        };
+                    let plan = crate::hardware::power::PowerSidePlan::new(
+                        matches!(scope, PowerTargetScope::AcOnly | PowerTargetScope::AcAndDc)
+                            .then_some(*default_ac),
+                        matches!(scope, PowerTargetScope::DcOnly | PowerTargetScope::AcAndDc)
+                            .then_some(*default_dc),
+                        prior,
+                    );
+                    if plan.is_empty() {
+                        let e = WinBlastError::Hardware(format!(
+                            "Power setting {subgroup_guid}/{setting_guid}: the current value could not be read, so it was not reverted"
+                        ));
+                        tracing::warn!("{e}");
+                        skipped_power += 1;
+                        last_power_err = Some(e);
+                        continue;
+                    }
+                    if plan.dropped {
+                        tracing::warn!(
+                            "Power setting {}/{}: one side could not be read and is left unchanged",
+                            subgroup_guid,
+                            setting_guid
+                        );
+                    }
+                    let (ac_opt, dc_opt) = (plan.write_ac, plan.write_dc);
                     if let Err(e) = backend.write_power_setting_index(
                         Some(&resolved_scheme),
                         subgroup_guid,
@@ -1728,8 +1758,8 @@ pub fn revert_tweak_with(
                     let id = ledger.record_change(
                         &tweak.id,
                         &format!("Revert:{}", action_key),
-                        &format_power_indices(*scope, prev_ac, prev_dc),
-                        &format_power_indices(*scope, *default_ac, *default_dc),
+                        &plan.original_text(),
+                        &plan.target_text(),
                     )?;
                     recorded_ids.push(id);
                     reverted += 1;

@@ -1,14 +1,15 @@
 // ui/views/startup_tasks.slint
 // Startup Apps · Scheduled Tasks · Live Services (port of v1.6.1) with virtualized lists so
 // 300+ services stay smooth.
-import { ListView } from "std-widgets.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr } from "../theme.slint";
 import { StartupStore, StartupRow } from "../stores/startup.slint";
-import { WbChip } from "../components/chip.slint";
+import { WbChip, WbCheckChip } from "../components/chip.slint";
 import { WbButton } from "../components/button.slint";
 import { WbSearchInput } from "../components/search_input.slint";
 import { WbToggle, WbPill, WbPanel } from "../components/toggle.slint";
 import { WbShimmer } from "../components/fx.slint";
+import { WbConfirmChip } from "../components/confirm_button.slint";
 
 component Actions inherits FlexboxLayout {
     in property <StartupRow> data;
@@ -58,9 +59,11 @@ component RowCard inherits Rectangle {
         spacing: Scale.px(8px);
         alignment: stretch;
         cross-axis-alignment: center;
-        if root.tab != 2 : WbChip {
+        if root.tab != 2 : WbCheckChip {
             text: data.selected ? "■" : "□";
             active: data.selected;
+            checked: data.selected;
+            accessible-name: data.name;
             clicked => { StartupStore.toggle-select(data.id); }
         }
         if root.tab == 0 : WbToggle {
@@ -88,7 +91,14 @@ export component StartupTasksView inherits Rectangle {
         padding: root.tier == 0 ? Scale.px(10px) : Scale.px(14px);
         spacing: Scale.px(10px);
 
-        WbPanel {
+        // The header (chip rows + search) scrolls on its own once the window is too short (420x400,
+        // zoom > 1): it keeps its full height while the list can still shrink, then gives way.
+        ScrollView {
+            vertical-stretch: 0;
+            min-height: min(hdr.preferred-height, Scale.px(72px));
+            preferred-height: hdr.preferred-height;
+            max-height: hdr.preferred-height;
+        hdr := WbPanel {
             VerticalLayout {
                 padding: Scale.px(Theme.card-padding);
                 spacing: Scale.px(8px);
@@ -109,12 +119,12 @@ export component StartupTasksView inherits Rectangle {
                     spacing: Scale.px(6px);
                     if StartupStore.sub-tab != 2 : WbChip { text: Tr.s("SelectAll"); clicked => { StartupStore.select-all-filtered(); } }
                     if StartupStore.sub-tab != 2 : WbChip { text: Tr.s("DeselectAll"); clicked => { StartupStore.deselect-all(); } }
-                    if StartupStore.sub-tab != 2 : WbChip {
+                    if StartupStore.sub-tab != 2 : WbConfirmChip {
                         tone: "warning";
                         text: StartupStore.selected-count == 0 ? Tr.s("DisableSelectedBtn") : Tr.s("DisableSelectedBtn") + " (" + StartupStore.selected-count + ")";
                         enabled: !StartupStore.busy && StartupStore.selected-count > 0;
                         tooltip: Tr.s("Explain:scheduled_task_batch_toggle");
-                        clicked => { StartupStore.batch-set(false); }
+                        confirmed => { StartupStore.batch-set(false); }
                     }
                     if StartupStore.sub-tab != 2 : WbChip {
                         tone: "accent";
@@ -123,9 +133,11 @@ export component StartupTasksView inherits Rectangle {
                         tooltip: Tr.s("Explain:scheduled_task_batch_toggle");
                         clicked => { StartupStore.batch-set(true); }
                     }
-                    WbChip {
+                    WbCheckChip {
                         text: (StartupStore.hide-microsoft ? "■ " : "□ ") + Tr.s("HideMicrosoftTasks");
                         active: StartupStore.hide-microsoft;
+                        checked: StartupStore.hide-microsoft;
+                        accessible-name: Tr.s("HideMicrosoftTasks");
                         clicked => { StartupStore.toggle-hide-microsoft(); }
                     }
                     WbChip { text: Tr.s("RefreshStartupInventory"); enabled: !StartupStore.busy; clicked => { StartupStore.refresh(); } }
@@ -144,17 +156,24 @@ export component StartupTasksView inherits Rectangle {
                 }
             }
         }
+        }
 
         if StartupStore.rows.length == 0 && StartupStore.busy : WbPanel {
             VerticalLayout { padding: Scale.px(14px); WbShimmer { lines: 4; } }
         }
         if StartupStore.rows.length == 0 && !StartupStore.busy : WbPanel {
-            height: Scale.px(72px);
-            Text {
-                text: StartupStore.sub-tab == 0 ? Tr.s("EmptyStartupList")
-                    : StartupStore.sub-tab == 1 ? Tr.s("EmptyTasksList") : Tr.s("EmptyServicesList");
-                font-size: Scale.font-sm;
-                color: Theme.text-muted;
+            VerticalLayout {
+                padding: Scale.px(16px);
+                min-height: Scale.px(72px);
+                alignment: center;
+                Text {
+                    text: StartupStore.sub-tab == 0 ? Tr.s("EmptyStartupList")
+                        : StartupStore.sub-tab == 1 ? Tr.s("EmptyTasksList") : Tr.s("EmptyServicesList");
+                    font-size: Scale.font-sm;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                }
             }
         }
         // F4: without a list the header card used to stretch to fill the page.

@@ -18,6 +18,8 @@ export component AppTopBar inherits Rectangle {
     private property <bool> show-scheme: root.tier != 0 && root.avail >= 940;
     private property <bool> show-mode: root.tier != 0 && root.avail >= 760;
     private property <bool> short-labels: root.avail < 1500;
+    // Window x of the chip that opened the current dropdown (AppDropdown anchors under it).
+    out property <length> menu-x: 0;
 
     height: Scale.px(44px);
     background: Theme.bg-sidebar;
@@ -71,7 +73,9 @@ export component AppTopBar inherits Rectangle {
         HorizontalLayout {
             spacing: Scale.px(6px);
             alignment: end;
-            WbChip {
+            // Compact tier: the search and style chips are left out (the sidebar drawer has its
+            // search box and style switch; Ctrl+K still opens the palette).
+            if root.tier != 0 : WbChip {
                 text: root.avail < 1100 ? "🔍" : "🔍 Ctrl+K";
                 tooltip: Tr.s("PaletteOpenTip");
                 active: AppStore.palette-open;
@@ -80,7 +84,7 @@ export component AppTopBar inherits Rectangle {
             lang-chip := WbChip {
                 text: "🌐 " + (root.short-labels ? AppStore.language-code : AppStore.language-label) + " ⌄";
                 active: AppStore.dropdown == "language";
-                clicked => { AppStore.dropdown = AppStore.dropdown == "language" ? "" : "language"; }
+                clicked => { root.menu-x = self.absolute-position.x; AppStore.dropdown = AppStore.dropdown == "language" ? "" : "language"; }
             }
             WbChip {
                 text: root.short-labels ? (AppStore.theme-dark ? "🌙" : "☀️")
@@ -88,16 +92,16 @@ export component AppTopBar inherits Rectangle {
                 tooltip: AppStore.theme-dark ? Tr.s("ThemeDark") : Tr.s("ThemeLight");
                 clicked => { AppStore.dropdown = ""; AppStore.toggle-theme-mode(); }
             }
-            WbChip {
+            if root.tier != 0 : WbChip {
                 text: root.avail < 1100 ? "🎨 ⌄" : "🎨 " + AppStore.theme-style-label + " ⌄";
                 tone: "accent";
                 active: AppStore.dropdown == "style";
-                clicked => { AppStore.dropdown = AppStore.dropdown == "style" ? "" : "style"; }
+                clicked => { root.menu-x = self.absolute-position.x; AppStore.dropdown = AppStore.dropdown == "style" ? "" : "style"; }
             }
             if root.show-scheme : WbChip {
                 text: AppStore.color-scheme-label + " ⌄";
                 active: AppStore.dropdown == "scheme";
-                clicked => { AppStore.dropdown = AppStore.dropdown == "scheme" ? "" : "scheme"; }
+                clicked => { root.menu-x = self.absolute-position.x; AppStore.dropdown = AppStore.dropdown == "scheme" ? "" : "scheme"; }
             }
             if root.show-mode : WbSegmented {
                 left-text: root.short-labels ? Tr.s("TopbarDashboardShort") : Tr.s("EasyMode");

@@ -1,8 +1,11 @@
 // ui/components/confirm_button.slint
-// Two-step button for actions that change the system (checklist F2): the first click arms it
-// ("Click again to confirm"), a second click within 4 s runs the action; otherwise it disarms.
+// Two-step button for actions that change the system (checklist F2): the first click arms it,
+// a second click within 4 s runs the action; otherwise it disarms.
+// While armed the label keeps the action name ("Remove Edge?") and the tooltip says to click
+// again. It disarms when the button is disabled, starts loading, or Esc is pressed on it.
 import { Tr } from "../theme.slint";
 import { WbButton } from "button.slint";
+import { WbChip } from "chip.slint";
 
 export component WbConfirmButton inherits HorizontalLayout {
     in property <string> text;
@@ -13,18 +16,80 @@ export component WbConfirmButton inherits HorizontalLayout {
     callback confirmed();
     private property <bool> armed: false;
 
-    WbButton {
-        variant: root.armed ? "danger" : root.variant;
-        text: root.armed ? Tr.s("ConfirmClickAgain") : root.text;
-        enabled: root.enabled;
-        loading: root.loading;
-        tooltip: root.tooltip;
-        clicked => {
-            if root.armed {
+    changed enabled => { if !root.enabled { root.armed = false; } }
+    changed loading => { if root.loading { root.armed = false; } }
+
+    // Not focusable itself: it only sees the Esc that the focused button passes up.
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if root.armed && event.text == Key.Escape {
                 root.armed = false;
-                root.confirmed();
-            } else {
-                root.armed = true;
+                return accept;
+            }
+            reject
+        }
+        HorizontalLayout {
+            WbButton {
+                variant: root.armed ? "danger" : root.variant;
+                text: root.armed ? root.text + Tr.s("ConfirmSuffix") : root.text;
+                enabled: root.enabled;
+                loading: root.loading;
+                tooltip: root.armed ? Tr.s("ConfirmClickAgain") : root.tooltip;
+                clicked => {
+                    if root.armed {
+                        root.armed = false;
+                        root.confirmed();
+                    } else {
+                        root.armed = true;
+                    }
+                }
+            }
+        }
+    }
+    Timer {
+        interval: 4s;
+        running: root.armed;
+        triggered => { root.armed = false; }
+    }
+}
+
+// Chip-sized variant for toolbars made of WbChip.
+export component WbConfirmChip inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> tone: "warning";
+    in property <bool> enabled: true;
+    in property <string> tooltip: "";
+    callback confirmed();
+    private property <bool> armed: false;
+
+    changed enabled => { if !root.enabled { root.armed = false; } }
+
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if root.armed && event.text == Key.Escape {
+                root.armed = false;
+                return accept;
+            }
+            reject
+        }
+        HorizontalLayout {
+            WbChip {
+                tone: root.armed ? "danger" : root.tone;
+                text: root.armed ? root.text + Tr.s("ConfirmSuffix") : root.text;
+                enabled: root.enabled;
+                tooltip: root.armed ? Tr.s("ConfirmClickAgain") : root.tooltip;
+                clicked => {
+                    if root.armed {
+                        root.armed = false;
+                        root.confirmed();
+                    } else {
+                        root.armed = true;
+                    }
+                }
             }
         }
     }

@@ -12,7 +12,7 @@ use crate::core::settings::UserSettings;
 use super::ctx::Ctx;
 use super::shell::Shell;
 use super::views::Views;
-use super::{i18n, AppTray, MainWindow, TrayMode};
+use super::{i18n, AppStore, AppTray, MainWindow, TrayMode};
 
 /// Apply persisted preferences to a fresh AppState (before the first frame).
 pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
@@ -48,7 +48,17 @@ pub struct SlintBridge {
     /// Nobody can see the window: minimized or hidden in the tray.
     background: Cell<bool>,
     efficient: Cell<bool>,
+    /// Started hidden at sign-in and the tray icon has not appeared yet.
+    hidden_start: Cell<Option<std::time::Instant>>,
+    /// When saving the settings last failed.
+    save_failed: Cell<Option<std::time::Instant>>,
 }
+
+/// Wait this long before saving again after a failed save.
+const SAVE_RETRY: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Show the window after a hidden start when the tray icon could not be added for this long.
+const HIDDEN_START_FALLBACK: std::time::Duration = std::time::Duration::from_secs(60);
 
 type TrayKey = (crate::core::i18n::Language, crate::hardware::thermal_modes::ThermalMode, bool, bool);
 
@@ -84,6 +94,8 @@ impl SlintBridge {
             timer: slint::Timer::default(),
             background: Cell::new(false),
             efficient: Cell::new(false),
+            hidden_start: Cell::new(None),
+            save_failed: Cell::new(None),
         });
         i18n::install(&bridge.window, &bridge.ctx);
         bridge.shell.bind(&bridge.window, &bridge.ctx);
@@ -154,6 +166,19 @@ impl SlintBridge {
         let w = self.window.window();
         if crate::core::background::take_show_request() {
             self.show_window();
+        }
+        // A tray icon that could not be added (taskbar not ready yet) is tried again.
+        if self.tray_shows.get().is_none() && self.tray.borrow().is_some() {
+            self.sync_tray();
+        }
+        if let Some(since) = self.hidden_start.get() {
+            if self.tray_shows.get().is_some() || w.is_visible() {
+                self.hidden_start.set(None);
+            } else if since.elapsed() >= HIDDEN_START_FALLBACK {
+                // Without an icon nobody could reach the program.
+                self.hidden_start.set(None);
+                self.show_window();
+            }
         }
         if self.shell.tray_enabled() && self.tray.borrow().is_some() && w.is_visible() && w.is_minimized() {
             let _ = self.window.hide();
@@ -250,12 +275,50 @@ impl SlintBridge {
         self.sync_tray();
     }
 
-    fn persist_if_changed(&self, snapshot: UserSettings) {
-        if self.persist && *self.saved.borrow() != snapshot {
-            if let Err(e) = snapshot.save() {
-                tracing::warn!("could not save UI settings: {e}");
+    /// "Run at start-up": read the task (moving it to this program file if the old one is gone)
+    /// and change it from the switch. Task Scheduler calls run on a worker thread.
+    fn start_autostart(self: &Rc<Self>) {
+        let store = self.window.global::<AppStore>();
+        store.set_autostart_busy(true);
+        let lang = self.ctx.state.try_borrow().map(|s| s.language).unwrap_or_default();
+        spawn_autostart(self.window.as_weak(), lang, crate::core::autostart::repair_path);
+        let weak = Rc::downgrade(self);
+        store.on_toggle_autostart(move || {
+            let Some(b) = weak.upgrade() else { return };
+            let store = b.window.global::<AppStore>();
+            if store.get_autostart_busy() {
+                return;
             }
-            *self.saved.borrow_mut() = snapshot;
+            let on = !store.get_autostart();
+            store.set_autostart_busy(true);
+            store.set_autostart_error("".into());
+            if on {
+                // Started hidden at sign-in, it has to live in the tray.
+                b.shell.set_tray_enabled(true);
+                b.ctx.dirty.set(true);
+            }
+            let lang = b.ctx.state.try_borrow().map(|s| s.language).unwrap_or_default();
+            spawn_autostart(b.window.as_weak(), lang, move || crate::core::autostart::set_enabled(on));
+        });
+    }
+
+    fn persist_if_changed(&self, snapshot: UserSettings) {
+        if !self.persist || *self.saved.borrow() == snapshot {
+            return;
+        }
+        // A failed save (file locked by a virus scanner, say) is tried again with a later sync.
+        if self.save_failed.get().is_some_and(|t| t.elapsed() < SAVE_RETRY) {
+            return;
+        }
+        match snapshot.save() {
+            Ok(_) => {
+                self.save_failed.set(None);
+                *self.saved.borrow_mut() = snapshot;
+            }
+            Err(e) => {
+                tracing::warn!("could not save UI settings: {e}");
+                self.save_failed.set(Some(std::time::Instant::now()));
+            }
         }
     }
 
@@ -271,8 +334,15 @@ impl SlintBridge {
     }
 
     pub fn run(self: &Rc<Self>) -> Result<(), slint::PlatformError> {
+        // Started by the sign-in task: stay next to the clock.
+        let at_startup = std::env::args().any(|a| a == crate::core::autostart::STARTUP_ARG);
+        if at_startup {
+            self.shell.set_tray_enabled(true);
+            self.ctx.dirty.set(true);
+        }
         self.start_ticking();
         self.start_tray();
+        self.start_autostart();
         let weak = Rc::downgrade(self);
         self.window.window().on_close_requested(move || {
             // Hiding the window does not end the loop; without the tray it has to end here.
@@ -285,7 +355,11 @@ impl SlintBridge {
         #[cfg(windows)]
         crate::core::background::listen_for_second_start();
         let _tour = std::env::var_os("WINBLAST_SCREENSHOT_DIR").map(|dir| self.start_screenshot_tour(dir.into()));
-        self.window.show()?;
+        if at_startup && self.tray.borrow().is_some() {
+            self.hidden_start.set(Some(std::time::Instant::now()));
+        } else {
+            self.window.show()?;
+        }
         let result = slint::run_event_loop_until_quit();
         let _ = self.window.hide();
         result
@@ -376,4 +450,38 @@ fn write_bmp(path: &std::path::Path, width: u32, height: u32, rgba: &[u8]) -> st
         out.extend_from_slice(&[px[2], px[1], px[0], 255]);
     }
     std::fs::write(path, out)
+}
+
+/// Run a Task Scheduler call off the UI thread and show its result in the settings switch.
+fn spawn_autostart(
+    window: slint::Weak<MainWindow>,
+    lang: crate::core::i18n::Language,
+    job: impl FnOnce() -> Result<crate::core::autostart::AutostartState, String> + Send + 'static,
+) {
+    let fallback = window.clone();
+    let spawned = std::thread::Builder::new().name("wb0-autostart".into()).spawn(move || {
+        let result = job();
+        if let Err(e) = &result {
+            tracing::warn!("start-up task: {e}");
+        }
+        let _ = window.upgrade_in_event_loop(move |w| {
+            let store = w.global::<AppStore>();
+            store.set_autostart_busy(false);
+            match result {
+                Ok(state) => {
+                    store.set_autostart(matches!(state, crate::core::autostart::AutostartState::On { .. }));
+                    store.set_autostart_error("".into());
+                }
+                Err(e) => store.set_autostart_error(
+                    crate::core::extra_i18n::trf(lang, "AutostartFailed", &[e.trim()]).into(),
+                ),
+            }
+        });
+    });
+    if spawned.is_err() {
+        tracing::warn!("start-up task: no worker thread");
+        if let Some(w) = fallback.upgrade() {
+            w.global::<AppStore>().set_autostart_busy(false);
+        }
+    }
 }

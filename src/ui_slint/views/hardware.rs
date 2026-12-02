@@ -12,7 +12,7 @@ use crate::core::view_i18n::ViewTextKey;
 use super::super::ctx::Ctx;
 use super::super::models::{new_model, sync_vec};
 use super::super::{ChipItem, HardwareStore, KvRow, MainWindow, MeterCell, TitledRow};
-use super::dashboard::cpu_title;
+use super::dashboard::{count_text, cpu_load_text, cpu_title};
 
 pub fn kv(k: &str, v: impl Into<SharedString>) -> KvRow {
     KvRow { k: k.into(), v: v.into() }
@@ -120,7 +120,7 @@ impl HardwareView {
             Some(m) => {
                 st.set_metrics_available(true);
                 st.set_cpu_title(cpu_title(s).into());
-                st.set_cpu_text(format!("{:.1}% ({} {})", m.cpu_usage, m.thread_count, s.tr(TextKey::ThreadsLabel)).into());
+                st.set_cpu_text(cpu_load_text(m.measured_cpu_usage(), m.measured_thread_count(), s.tr(TextKey::ThreadsLabel)).into());
                 st.set_ram_title(s.tr(TextKey::RamSparklineTitle).into());
                 st.set_ram_text(
                     format!("{:.1} / {:.1} GB ({:.1}%)", m.used_ram_mb as f64 / 1024.0, m.total_ram_mb as f64 / 1024.0, m.ram_percentage).into(),
@@ -177,8 +177,8 @@ impl HardwareView {
         if let Some(m) = &s.realtime_metrics {
             lat.push(kv(s.tr(TextKey::TimerResolution), m.timer_res_ms_display()));
             lat.push(kv(s.tr(TextKey::RamUsage), m.ram_display()));
-            lat.push(kv(s.tr(TextKey::BackgroundProcesses), m.process_count.to_string()));
-            lat.push(kv(s.tr(TextKey::ThreadsLabel), m.thread_count.to_string()));
+            lat.push(kv(s.tr(TextKey::BackgroundProcesses), count_text(m.measured_process_count())));
+            lat.push(kv(s.tr(TextKey::ThreadsLabel), count_text(m.measured_thread_count())));
         }
         if let Some(b) = &s.latest_latency_bench {
             lat.push(kv(s.tr(TextKey::DpcJitterPeak), format!("{} µs ({:.3} ms)", b.dpc.peak_jitter_us, b.dpc.timer_resolution_ms)));
@@ -199,7 +199,12 @@ impl HardwareView {
                         kv(s.tr(TextKey::RamUsage), snap.ram_display()),
                         kv(
                             s.tr(TextKey::BackgroundProcesses),
-                            format!("{} · {} {}", snap.process_count, snap.thread_count, s.tr(TextKey::ThreadsLabel)),
+                            format!(
+                                "{} · {} {}",
+                                snap.process_count,
+                                count_text(snap.measured_thread_count()),
+                                s.tr(TextKey::ThreadsLabel)
+                            ),
                         ),
                     ],
                 );

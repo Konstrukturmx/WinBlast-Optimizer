@@ -2,7 +2,8 @@
 // CPU Core Parking, Thermal & Fan monitor and Disk Health stores (ports of v1.6.1 views).
 import { KvRow } from "common.slint";
 
-export struct CoreCard { title: string, parked: bool, usage: float, usage-text: string }
+// parking-known = false: the kernel's parking status was not measured (badge shows "—").
+export struct CoreCard { title: string, parked: bool, parking-known: bool, usage: float, usage-text: string }
 export struct ThermalRow { name: string, threshold: string, temp: string, status: string, tone: string }
 export struct FanRow { name: string, value: string, source: string }
 export struct DriveCard { title: string, sub: string, health: int, health-text: string, status: string, writes: string, hours: string, temp: string, tone: string }
@@ -12,6 +13,8 @@ export global ParkingStore {
     in-out property <int> total;
     in-out property <int> unparked;
     in-out property <int> parked;
+    // False when live parking status was not measured: the counts above are unknown ("—").
+    in-out property <bool> parking-measured;
     in-out property <string> min-ac-dc;
     in-out property <string> plan;
     in-out property <string> hint;

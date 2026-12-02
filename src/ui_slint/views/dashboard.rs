@@ -68,6 +68,21 @@ pub fn category_buckets(results: &[ScanResult]) -> [(usize, usize); 4] {
     b
 }
 
+/// Shown for a value that was not measured.
+pub(crate) const DASH: &str = "—";
+
+/// A count that may not have been measured: the number, or "—".
+pub(crate) fn count_text(n: Option<usize>) -> String {
+    n.map_or_else(|| DASH.to_string(), |n| n.to_string())
+}
+
+/// "12.5% (2150 threads)"; each part that was not measured is "—" (no 0 % while the
+/// sampler warms up, no estimated thread count).
+pub(crate) fn cpu_load_text(cpu: Option<f32>, threads: Option<usize>, threads_label: &str) -> String {
+    let cpu = cpu.map_or_else(|| DASH.to_string(), |c| format!("{c:.1}%"));
+    format!("{cpu} ({} {threads_label})", count_text(threads))
+}
+
 /// CPU sparkline title adjusted to the configured telemetry interval (v1.6.1 behaviour).
 pub fn cpu_title(s: &AppState) -> String {
     let base = s.tr(TextKey::CpuSparklineTitle);
@@ -177,7 +192,7 @@ impl DashboardView {
             Some(m) => {
                 st.set_metrics_available(true);
                 st.set_cpu_title(cpu_title(s).into());
-                st.set_cpu_text(format!("{:.1}% ({} {})", m.cpu_usage, m.thread_count, s.tr(TextKey::ThreadsLabel)).into());
+                st.set_cpu_text(cpu_load_text(m.measured_cpu_usage(), m.measured_thread_count(), s.tr(TextKey::ThreadsLabel)).into());
                 st.set_ram_title(s.tr(TextKey::RamSparklineTitle).into());
                 st.set_ram_text(
                     format!(
@@ -277,5 +292,18 @@ impl DashboardView {
         st.set_hw_board(ps.map_or(SharedString::new(), |p| p.motherboard.as_str().into()));
         st.set_hw_uptime(ps.map_or(detecting.into(), |p| format!("{:.1} Hours Uptime", p.uptime_hours).into()));
         st.set_hw_rules(format!("{} {}", s.scan_results.len(), s.tr(TextKey::DashboardHwOptimizationRules)).into());
+    }
+}
+
+#[cfg(test)]
+mod measured_text_tests {
+    use super::{count_text, cpu_load_text, DASH};
+
+    #[test]
+    fn unmeasured_cpu_and_threads_render_as_dash() {
+        assert_eq!(cpu_load_text(None, None, "threads"), format!("{DASH} ({DASH} threads)"));
+        assert_eq!(cpu_load_text(Some(12.46), Some(2150), "threads"), "12.5% (2150 threads)");
+        assert_eq!(count_text(None), DASH);
+        assert_eq!(count_text(Some(0)), "0");
     }
 }

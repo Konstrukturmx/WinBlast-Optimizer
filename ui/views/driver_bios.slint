@@ -9,10 +9,12 @@ import { WbButton } from "../components/button.slint";
 import { WbSearchInput } from "../components/search_input.slint";
 import { WbPill, WbPanel } from "../components/toggle.slint";
 import { WbSection } from "../components/kv.slint";
-import { WbShimmer } from "../components/fx.slint";
+import { WbShimmer, WbTip } from "../components/fx.slint";
 
 export component DriverBiosView inherits Rectangle {
     in property <int> tier;
+    // Column minimum that never exceeds the visible width (narrow window at zoom 2).
+    pure function fit(w: length) -> length { min(w, max(0px, root.width - Scale.px(96px))) }
 
     ScrollView {
         VerticalLayout {
@@ -26,7 +28,7 @@ export component DriverBiosView inherits Rectangle {
                 cross-axis-alignment: center;
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    min-width: Scale.px(220px);
+                    min-width: root.fit(Scale.px(220px));
                     Text { text: Tr.s("NavDriverBios"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
                     Text { text: Tr.s("DriverBiosSubtitle"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                 }
@@ -83,17 +85,23 @@ export component DriverBiosView inherits Rectangle {
                                 Text { text: d.icon; font-size: Scale.font-lg; }
                                 VerticalLayout {
                                     horizontal-stretch: 1;
-                                    min-width: Scale.px(220px);
-                                    Text { text: d.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; overflow: elide; }
-                                    Text { text: d.details; font-size: Scale.font-2xs; color: Theme.text-muted; overflow: elide; }
+                                    min-width: root.fit(Scale.px(220px));
+                                    Text {
+                                        text: d.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; overflow: elide;
+                                        Tooltip { WbTip { text: d.name; } }
+                                    }
+                                    Text {
+                                        text: d.details; font-size: Scale.font-2xs; color: Theme.text-muted; overflow: elide;
+                                        if d.details != "" : Tooltip { WbTip { text: d.details; } }
+                                    }
                                     Text { text: d.versions; font-size: Scale.font-2xs; color: Theme.text-secondary; }
                                     Text { text: d.date; font-size: Scale.font-2xs; color: Theme.text-muted; }
                                 }
-                                WbPill { text: d.whql ? "✓ WHQL" : "Unverified"; tone: d.whql ? "success" : "muted"; }
+                                WbPill { text: d.whql ? Tr.s("DriverWhqlSigned") : Tr.s("DriverUnverified"); tone: d.whql ? "success" : "muted"; }
                                 WbPill { text: d.badge; tone: d.badge-tone; }
                                 WbChip { text: Tr.s("DriverBackupBtn"); enabled: !d.busy && !DriverStore.any-in-flight; clicked => { DriverStore.backup(d.id); } }
                                 WbChip {
-                                    text: d.busy ? Tr.s("DriverInstalling") : d.update ? Tr.s("DriverDownloadInstall") : "Verify / Update";
+                                    text: d.busy ? Tr.s("DriverInstalling") : d.update ? Tr.s("DriverDownloadInstall") : Tr.s("DriverVerifyUpdate");
                                     tone: d.update ? "accent" : "neutral";
                                     enabled: !d.busy && !DriverStore.any-in-flight;
                                     clicked => { DriverStore.install(d.id); }
@@ -108,14 +116,14 @@ export component DriverBiosView inherits Rectangle {
                 spacing: Scale.px(12px);
                 alignment: stretch;
                 WbSection {
-                    min-width: Scale.px(260px);
+                    min-width: root.fit(Scale.px(260px));
                     horizontal-stretch: 1;
                     title: "🎛️ " + Tr.s("DriverBiosMotherboardSection");
                     Text { text: DriverStore.board-title; font-size: Scale.font-md; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
                     if DriverStore.board-sub != "" : Text { text: DriverStore.board-sub; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                 }
                 WbSection {
-                    min-width: Scale.px(260px);
+                    min-width: root.fit(Scale.px(260px));
                     horizontal-stretch: 1;
                     title: "💾 " + Tr.s("DriverBiosFirmwareSection");
                     Text { text: DriverStore.firmware-title; font-size: Scale.font-md; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
@@ -140,7 +148,7 @@ export component DriverBiosView inherits Rectangle {
                         alignment: stretch;
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            min-width: Scale.px(220px);
+                            min-width: root.fit(Scale.px(220px));
                             Text { text: g.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
                             Text { text: g.provider; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
                         }

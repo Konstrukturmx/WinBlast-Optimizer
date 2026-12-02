@@ -23,7 +23,7 @@ pub const VIEWS: [(&str, &str, &str, &str); 29] = [
     ("gaming_stats", "🎮", "NavGamingStats", "NavGroupDiagnostics"),
     ("fps_benchmark", "📊", "NavFpsBench", "NavGroupDiagnostics"),
     ("network_diag", "📶", "NavNetwork", "NavGroupDiagnostics"),
-    ("matrix", "⚡", "NavFpsOptimization", "NavGroupOptimization"),
+    ("matrix", "🏁", "NavFpsOptimization", "NavGroupOptimization"),
     ("automation", "🤖", "NavAutomationCenter", "NavGroupOptimization"),
     ("game_prereqs", "🎮", "NavGamePrereqs", "NavGroupOptimization"),
     ("goal_planner", "🎯", "NavGoalPlanner", "NavGroupOptimization"),

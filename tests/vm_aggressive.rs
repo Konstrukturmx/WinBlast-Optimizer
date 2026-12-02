@@ -939,3 +939,89 @@ fn vm_data_folder_is_protected() {
     std::fs::remove_dir(dir).unwrap();
     std::fs::remove_dir_all(&target).unwrap();
 }
+
+/// "Run at start-up": the real Task Scheduler task is created with the right settings, follows a
+/// moved program file, and is gone after turning it off.
+#[test]
+#[ignore = "VM only: creates and deletes a real scheduled task"]
+fn vm_autostart_task_round_trip() {
+    use winblast0::core::autostart::{self, AutostartState};
+    if !guard() {
+        return;
+    }
+    let sid = winblast0::core::elevation::current_user_sid_string().expect("user SID");
+    let name = autostart::task_name(&sid);
+    let query_xml = || {
+        let out = Command::new("schtasks").args(["/Query", "/TN", &name, "/XML"]).output().unwrap();
+        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).to_string())
+    };
+    let _ = autostart::set_enabled(false);
+    assert_eq!(autostart::state().unwrap(), AutostartState::Off);
+    assert!(query_xml().is_none(), "no task before turning it on");
+
+    let exe = std::env::current_exe().unwrap().to_string_lossy().to_string();
+    let on = autostart::set_enabled(true).expect("turn on");
+    assert_eq!(on, AutostartState::On { command: exe.clone() });
+    let xml = query_xml().expect("task exists after turning it on");
+    for part in ["<RunLevel>HighestAvailable</RunLevel>", "<LogonTrigger>", "<Arguments>--startup</Arguments>", "<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>"] {
+        assert!(xml.contains(part), "task XML lacks {part}:\n{xml}");
+    }
+    assert!(xml.contains(&sid), "task belongs to this user");
+    // Turning it on twice keeps one task.
+    autostart::set_enabled(true).expect("turn on again");
+
+    // A program file that is gone is replaced by this one at launch.
+    let gone = r"C:\wb-autostart-missing\winblast0.exe";
+    assert_eq!(autostart::register_for(gone).unwrap(), AutostartState::On { command: gone.into() });
+    assert_eq!(autostart::repair_path().unwrap(), AutostartState::On { command: exe.clone() });
+    // Once the file exists, a second launch changes nothing.
+    assert_eq!(autostart::repair_path().unwrap(), AutostartState::On { command: exe });
+
+    assert_eq!(autostart::set_enabled(false).unwrap(), AutostartState::Off);
+    assert!(query_xml().is_none(), "task deleted after turning it off");
+    // Turning off when already off is fine.
+    assert_eq!(autostart::set_enabled(false).unwrap(), AutostartState::Off);
+}
+
+/// Desktop part (run as the user signed in inside the VM window, next to `winblast0.exe`): the
+/// task starts WinBlast0 with `--startup` and without a visible window, and the task is removed
+/// again.
+#[test]
+#[ignore = "VM desktop only: starts the real program through a scheduled task"]
+fn vm_autostart_desktop_start_is_hidden() {
+    use winblast0::core::autostart;
+    if !guard() {
+        return;
+    }
+    let app = std::env::current_exe().unwrap().with_file_name("winblast0.exe");
+    assert!(app.is_file(), "winblast0.exe must be next to the test program");
+    let ps = |script: &str| {
+        let out = Command::new("powershell").args(["-NoProfile", "-Command", script]).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    ps("Get-Process winblast0 -ErrorAction SilentlyContinue | Stop-Process -Force");
+    autostart::register_for(&app.to_string_lossy()).expect("register");
+    let sid = winblast0::core::elevation::current_user_sid_string().unwrap();
+    let name = autostart::task_name(&sid);
+    let run = Command::new("schtasks").args(["/Run", "/TN", &name]).status().unwrap();
+    assert!(run.success(), "task started on demand");
+    let mut pid = String::new();
+    for _ in 0..40 {
+        pid = ps("(Get-Process winblast0 -ErrorAction SilentlyContinue | Select-Object -First 1).Id");
+        if !pid.is_empty() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    assert!(!pid.is_empty(), "the task started winblast0.exe");
+    // Give it time to come up, then check: still running, no visible main window, elevated.
+    std::thread::sleep(Duration::from_secs(8));
+    let alive = ps(&format!("[bool](Get-Process -Id {pid} -ErrorAction SilentlyContinue)"));
+    let window = ps(&format!("(Get-Process -Id {pid}).MainWindowHandle"));
+    let cmdline = ps(&format!("(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine"));
+    ps(&format!("Stop-Process -Id {pid} -Force"));
+    let _ = autostart::set_enabled(false);
+    assert_eq!(alive, "True", "WinBlast0 kept running after a hidden start");
+    assert_eq!(window, "0", "no visible window after a start at sign-in");
+    assert!(cmdline.contains("--startup"), "started with --startup: {cmdline}");
+}

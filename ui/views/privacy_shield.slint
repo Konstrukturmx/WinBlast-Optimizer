@@ -5,6 +5,7 @@ import { Scale, Theme, Tr } from "../theme.slint";
 import { PrivacyStore } from "../stores/privacy.slint";
 import { MatrixStore } from "../stores/matrix.slint";
 import { WbButton } from "../components/button.slint";
+import { WbConfirmButton } from "../components/confirm_button.slint";
 import { WbToggle, WbRiskBadge, WbPill, WbPanel } from "../components/toggle.slint";
 import { WbTip } from "../components/fx.slint";
 import { WbImpactDots, Impact } from "../components/impact.slint";
@@ -59,13 +60,13 @@ export component PrivacyShieldView inherits Rectangle {
                         spacing: Scale.px(10px);
                         cross-axis-alignment: center;
                         Text { text: PrivacyStore.hosts-status; font-size: Scale.font-sm; color: Theme.text-secondary; min-width: Scale.px(180px); }
-                        WbButton {
+                        WbConfirmButton {
                             variant: "primary";
                             text: PrivacyStore.hosts-inflight ? Tr.s("BusyWorking") : Tr.s("BlockTelemetryHostsBtn");
                             enabled: !PrivacyStore.hosts-inflight && !PrivacyStore.busy;
                             loading: PrivacyStore.hosts-inflight;
                             tooltip: Tr.s("Explain:privacy_hosts_block");
-                            clicked => { PrivacyStore.block-hosts(); }
+                            confirmed => { PrivacyStore.block-hosts(); }
                         }
                         WbImpactDots { heat: Impact.of("privacy_hosts_block").heat; fan: Impact.of("privacy_hosts_block").fan; speed: Impact.of("privacy_hosts_block").speed; }
                     }
@@ -73,13 +74,13 @@ export component PrivacyShieldView inherits Rectangle {
                         spacing: Scale.px(10px);
                         cross-axis-alignment: center;
                         Text { text: PrivacyStore.services-status; font-size: Scale.font-sm; color: Theme.text-secondary; min-width: Scale.px(180px); }
-                        WbButton {
+                        WbConfirmButton {
                             variant: "danger";
                             text: PrivacyStore.services-inflight ? Tr.s("BusyWorking") : Tr.s("NeutralizeServicesBtn");
                             enabled: !PrivacyStore.services-inflight && !PrivacyStore.busy;
                             loading: PrivacyStore.services-inflight;
                             tooltip: Tr.s("Explain:privacy_neutralize_services");
-                            clicked => { PrivacyStore.neutralize-services(); }
+                            confirmed => { PrivacyStore.neutralize-services(); }
                         }
                         WbImpactDots { heat: Impact.of("privacy_neutralize_services").heat; fan: Impact.of("privacy_neutralize_services").fan; speed: Impact.of("privacy_neutralize_services").speed; }
                     }

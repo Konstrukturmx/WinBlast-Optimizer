@@ -70,7 +70,7 @@ pub fn detect_vendor(pnp_id: &str, name: &str) -> GpuVendor {
         return GpuVendor::Amd;
     }
     if name_upper.contains("INTEL")
-        || name_upper.contains("ARC")
+        || has_ascii_token(&name_upper, "ARC")
         || name_upper.contains("IRIS")
         || name_upper.contains("UHD GRAPHICS")
     {
@@ -641,6 +641,12 @@ pub fn set_mpo_disabled(disable: bool) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arc_is_intel_only_as_a_word() {
+        assert_ne!(detect_vendor("", "ArcSoft Virtual Display"), GpuVendor::Intel);
+        assert_eq!(detect_vendor("", "Intel(R) Arc(TM) A770 Graphics"), GpuVendor::Intel);
+    }
 
     #[test]
     fn test_detect_vendor_no_false_positive_ati() {

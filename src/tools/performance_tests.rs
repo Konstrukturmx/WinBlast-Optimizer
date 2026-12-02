@@ -189,8 +189,12 @@ mod tests {
 
     #[test]
     fn ram_latency_is_measured_not_fixed() {
-        let small = measure_ram_latency_ns(16 * 1024, 200_000);
-        let big = measure_ram_latency_ns(64 * 1024 * 1024, 2_000_000);
+        // Best of three: a busy machine (parallel builds) can stall one run of either size.
+        let best = |bytes: usize, steps: usize| {
+            (0..3).map(|_| measure_ram_latency_ns(bytes, steps)).fold(f32::INFINITY, f32::min)
+        };
+        let small = best(16 * 1024, 200_000);
+        let big = best(64 * 1024 * 1024, 2_000_000);
         assert!(small > 0.0 && big > 0.0);
         assert!(big > small, "a 64 MiB chase ({big} ns) must be slower than an L1-sized one ({small} ns)");
         assert_ne!(big, 58.5);

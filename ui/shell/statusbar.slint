@@ -4,8 +4,30 @@
 import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr } from "../theme.slint";
 import { AppStore, ChangelogEntry } from "../stores/app.slint";
-import { WbChip } from "../components/chip.slint";
+import { WbChip, WbTextButton } from "../components/chip.slint";
 import { WbProgressBar } from "../components/progress_bar.slint";
+import { WbConfirmChip } from "../components/confirm_button.slint";
+import { WbTip } from "../components/fx.slint";
+
+// One-line status text; the full text shows in a tooltip whenever it is elided.
+component ElidedText inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size: Scale.font-xs;
+    in property <color> text-color: Theme.text-secondary;
+    min-width: 0;
+    horizontal-stretch: 1;
+    HorizontalLayout {
+        t := Text {
+            text: root.text;
+            font-size: root.font-size;
+            color: root.text-color;
+            vertical-alignment: center;
+            overflow: elide;
+            min-width: 0;
+        }
+    }
+    if t.preferred-width > t.width + 0.5px : Tooltip { WbTip { text: root.text; } }
+}
 
 export component AppProgressStrip inherits Rectangle {
     height: Scale.px(28px);
@@ -16,15 +38,7 @@ export component AppProgressStrip inherits Rectangle {
         padding-top: Scale.px(3px);
         padding-bottom: Scale.px(3px);
         spacing: Scale.px(10px);
-        Text {
-            text: AppStore.progress-text;
-            font-size: Scale.font-xs;
-            color: Theme.text-secondary;
-            vertical-alignment: center;
-            overflow: elide;
-            min-width: 0;
-            horizontal-stretch: 1;
-        }
+        ElidedText { text: AppStore.progress-text; }
         // F5: the bar only shows while something is in progress (it was an empty strip at idle).
         if AppStore.progress-value > 0 : WbProgressBar {
             horizontal-stretch: 2;
@@ -98,7 +112,10 @@ component ChangelogRow inherits Rectangle {
 
 export component AppChangelog inherits Rectangle {
     in property <int> tier;
-    height: tier == 0 ? Scale.px(110px) : Scale.px(150px);
+    // Upper bound from the window (MainWindow sets a share of its height) so the drawer never
+    // eats a short or zoomed window.
+    in property <length> max-h: 1000px;
+    height: min(tier == 0 ? Scale.px(110px) : Scale.px(150px), root.max-h);
     background: Theme.bg-primary;
     Rectangle { height: Theme.border-width; y: 0; background: Theme.border; }
     VerticalLayout {
@@ -116,7 +133,8 @@ export component AppChangelog inherits Rectangle {
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }
-            WbChip { text: Tr.s("ChangelogClear"); tone: "danger"; clicked => { AppStore.clear-changelog(); } }
+            // Deletes the finished (undone / non-reversible) entries for good: second click confirms.
+            WbConfirmChip { text: Tr.s("ChangelogClear"); tone: "danger"; tooltip: Tr.s("ChangelogClearTip"); confirmed => { AppStore.clear-changelog(); } }
         }
         if AppStore.changelog.length == 0 : Text {
             text: Tr.s("ChangelogEmpty");
@@ -144,15 +162,7 @@ export component AppFooter inherits Rectangle {
         padding-left: Scale.px(12px);
         padding-right: Scale.px(8px);
         spacing: Scale.px(10px);
-        Text {
-            text: AppStore.status-message;
-            font-size: Scale.font-xs;
-            color: Theme.text-secondary;
-            vertical-alignment: center;
-            overflow: elide;
-            horizontal-stretch: 1;
-            min-width: 0;
-        }
+        ElidedText { text: AppStore.status-message; }
         if root.tier != 0 : Text {
             text: Tr.s("FooterStatus");
             font-size: Scale.font-2xs;
@@ -160,16 +170,9 @@ export component AppFooter inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
-        report := TouchArea {
-            width: report-text.preferred-width + Scale.px(12px);
-            mouse-cursor: pointer;
+        WbTextButton {
+            text: Tr.s("FooterReportBug");
             clicked => { AppStore.open-bug-report(); }
-            report-text := Text {
-                text: Tr.s("FooterReportBug");
-                font-size: Scale.font-xs;
-                color: report.has-hover ? Theme.accent-hover : Theme.accent;
-                vertical-alignment: center;
-            }
         }
     }
 }

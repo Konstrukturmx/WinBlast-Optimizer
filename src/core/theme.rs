@@ -353,6 +353,11 @@ pub struct ThemePalette {
     pub danger: Color,
     pub neutral_badge: Color,
 
+    /// Log console surface, its text and its "ready / ok" line (Windows Repair).
+    pub log_bg: Color,
+    pub log_fg: Color,
+    pub log_ok: Color,
+
     pub is_dark: bool,
 }
 
@@ -403,6 +408,7 @@ impl ThemePalette {
         let (success, warning, danger);
         let (btn_secondary, btn_secondary_hover, btn_secondary_press);
         let (sparkline_cpu, sparkline_ram, sparkline_bg, neutral_badge, border, border_hover);
+        let (log_bg, log_fg, log_ok);
         if dark {
             // Tonal dark theme: light, desaturated accents carry dark labels (Material 3 "on" colours).
             let l = spec.accent_l_dark;
@@ -426,6 +432,9 @@ impl ThemePalette {
             neutral_badge = oklch(0.60, 0.01, h);
             border = rgba(1.0, 1.0, 1.0, if classic { 0.22 } else { 0.10 });
             border_hover = rgba(1.0, 1.0, 1.0, if classic { 0.40 } else { 0.24 });
+            log_bg = oklch(0.16, 0.01, h);
+            log_fg = oklch(0.90, 0.02, HUE_SUCCESS);
+            log_ok = oklch(0.78, 0.07, HUE_SUCCESS);
         } else {
             let l = spec.accent_l_light;
             accent = oklch(l, spec.accent_chroma, h);
@@ -448,6 +457,9 @@ impl ThemePalette {
             neutral_badge = oklch(0.80, 0.01, h);
             border = rgba(0.0, 0.0, 0.0, if classic { 0.28 } else { 0.12 });
             border_hover = rgba(0.0, 0.0, 0.0, if classic { 0.50 } else { 0.28 });
+            log_bg = oklch(0.95, 0.008, h);
+            log_fg = oklch(0.25, 0.02, HUE_SUCCESS);
+            log_ok = oklch(0.42, 0.10, HUE_SUCCESS);
         }
 
         Self {
@@ -492,6 +504,10 @@ impl ThemePalette {
             warning,
             danger,
             neutral_badge,
+
+            log_bg,
+            log_fg,
+            log_ok,
 
             is_dark: dark,
         }
@@ -687,6 +703,8 @@ mod tests {
             check(&format!("on-accent/{k}"), srgb(p.text_on_accent), srgb(c), 4.5);
         }
         check("on-danger/danger", srgb(p.text_on_danger), srgb(p.danger), 4.5);
+        check("log-fg/log-bg", srgb(p.log_fg), srgb(p.log_bg), 4.5);
+        check("log-ok/log-bg", srgb(p.log_ok), srgb(p.log_bg), 4.5);
         out
     }
 

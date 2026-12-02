@@ -12,9 +12,9 @@ use super::super::ctx::Ctx;
 use super::super::models::{new_model, sync_vec};
 use super::super::{LatencyMetric, LatencyStore, MainWindow, PingRow};
 
-fn ping_text(ms: f64) -> String {
+fn ping_text(s: &AppState, ms: f64) -> String {
     if !ms.is_finite() || ms < 0.0 {
-        "Offline (100% Loss)".into()
+        s.tr_x("PingOffline", &[])
     } else {
         format!("{ms:.1} ms")
     }
@@ -31,7 +31,8 @@ fn jitter_text(ms: f64) -> String {
 fn better(after: f64, before: f64) -> &'static str {
     if after < 0.0 {
         "danger"
-    } else if after <= before {
+    } else if before < 0.0 || after <= before {
+        // No answer before and one now is an improvement too.
         "success"
     } else {
         "warning"
@@ -55,8 +56,8 @@ pub fn comparison(s: &AppState, b: &LatencyBenchmarkSnapshot, a: &LatencyBenchma
         },
         LatencyMetric {
             label: s.tr(TextKey::AvgPingDns).into(),
-            now: ping_text(a.overall_avg_ping_ms).into(),
-            was: format!("({was} {})", ping_text(b.overall_avg_ping_ms)).into(),
+            now: ping_text(s, a.overall_avg_ping_ms).into(),
+            was: format!("({was} {})", ping_text(s, b.overall_avg_ping_ms)).into(),
             tone: better(a.overall_avg_ping_ms, b.overall_avg_ping_ms).into(),
         },
         LatencyMetric {
@@ -132,7 +133,7 @@ impl LatencyView {
                     vec![
                         k(TextKey::DpcJitterPeak, format!("{} µs", bench.dpc.peak_jitter_us)),
                         k(TextKey::TimerResolution, format!("{:.3} ms", bench.dpc.timer_resolution_ms)),
-                        k(TextKey::AvgPingDns, ping_text(bench.overall_avg_ping_ms)),
+                        k(TextKey::AvgPingDns, ping_text(s, bench.overall_avg_ping_ms)),
                         k(TextKey::AvgPingJitter, jitter_text(bench.overall_avg_jitter_ms)),
                     ],
                 );
@@ -159,5 +160,18 @@ impl LatencyView {
                 sync_vec(&self.targets, Vec::new());
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::better;
+
+    #[test]
+    fn an_answer_after_none_is_better() {
+        assert_eq!(better(20.0, -1.0), "success");
+        assert_eq!(better(-1.0, 20.0), "danger");
+        assert_eq!(better(30.0, 20.0), "warning");
+        assert_eq!(better(10.0, 20.0), "success");
     }
 }

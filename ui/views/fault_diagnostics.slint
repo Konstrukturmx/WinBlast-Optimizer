@@ -9,9 +9,12 @@ import { WbButton } from "../components/button.slint";
 import { WbConfirmButton } from "../components/confirm_button.slint";
 import { WbPill, WbPanel } from "../components/toggle.slint";
 import { WbTitledList, WbSection } from "../components/kv.slint";
+import { WbTip } from "../components/fx.slint";
 
 export component FaultDiagnosticsView inherits Rectangle {
     in property <int> tier;
+    // Column minimum that never exceeds the visible width (narrow window at zoom 2).
+    pure function fit(w: length) -> length { min(w, max(0px, root.width - Scale.px(96px))) }
 
     ScrollView {
         VerticalLayout {
@@ -27,7 +30,7 @@ export component FaultDiagnosticsView inherits Rectangle {
                     cross-axis-alignment: center;
                     VerticalLayout {
                         horizontal-stretch: 1;
-                        min-width: Scale.px(220px);
+                        min-width: root.fit(Scale.px(220px));
                         Text { text: Tr.s("FaultTitle"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
                     }
                     if FaultStore.loaded : WbPill {
@@ -61,7 +64,10 @@ export component FaultDiagnosticsView inherits Rectangle {
                         VerticalLayout {
                             padding: Scale.px(6px);
                             spacing: Scale.px(3px);
-                            for f in FaultStore.pending-files : Text { text: f; font-size: Scale.font-2xs; color: Theme.text-secondary; overflow: elide; }
+                            for f in FaultStore.pending-files : Text {
+                                text: f; font-size: Scale.font-2xs; color: Theme.text-secondary; overflow: elide;
+                                Tooltip { WbTip { text: f; } }
+                            }
                             if FaultStore.pending-more != "" : Text { text: FaultStore.pending-more; font-size: Scale.font-2xs; color: Theme.text-muted; }
                         }
                     }
@@ -78,8 +84,11 @@ export component FaultDiagnosticsView inherits Rectangle {
                 }
             }
             if FaultStore.loaded && !FaultStore.pending : WbPanel {
-                min-height: Scale.px(44px);
-                Text { x: Scale.px(12px); width: parent.width - Scale.px(24px); text: FaultStore.scanning ? Tr.s("Scanning") : Tr.s("FaultPendingRebootClean"); font-size: Scale.font-sm; color: Theme.success; wrap: word-wrap; }
+                // Height follows the wrapped text (long German / Russian lines).
+                VerticalLayout {
+                    padding: Scale.px(12px);
+                    Text { text: FaultStore.scanning ? Tr.s("Scanning") : Tr.s("FaultPendingRebootClean"); font-size: Scale.font-sm; color: Theme.success; wrap: word-wrap; }
+                }
             }
 
             WbSection {

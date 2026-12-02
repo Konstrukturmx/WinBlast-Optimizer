@@ -37,6 +37,8 @@ component Gauge inherits WbPanel {
 
 export component ThermalMonitorView inherits Rectangle {
     in property <int> tier;
+    // Column minimum that never exceeds the visible width (narrow window at zoom 2).
+    pure function fit(w: length) -> length { min(w, max(0px, root.width - Scale.px(96px))) }
 
     ScrollView {
         VerticalLayout {
@@ -50,7 +52,7 @@ export component ThermalMonitorView inherits Rectangle {
                 cross-axis-alignment: center;
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    min-width: Scale.px(220px);
+                    min-width: root.fit(Scale.px(220px));
                     Text { text: Tr.s("ThermalTitle"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
                     Text { text: Tr.s("ThermalSubtitle"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                 }
@@ -68,14 +70,19 @@ export component ThermalMonitorView inherits Rectangle {
                 background: ThermalStore.sensors-available ? Theme.success.with-alpha(0.12) : Theme.warning.with-alpha(0.12);
                 border-width: 1px;
                 border-color: ThermalStore.sensors-available ? Theme.success.with-alpha(0.4) : Theme.warning.with-alpha(0.4);
-                min-height: Scale.px(40px);
-                Text {
-                    x: Scale.px(12px);
-                    width: parent.width - Scale.px(24px);
-                    text: ThermalStore.sensors-available ? Tr.s("ThermalActiveSensors") : Tr.s("ThermalOemBanner");
-                    font-size: Scale.font-xs;
-                    color: ThermalStore.sensors-available ? Theme.success : Theme.warning;
-                    wrap: word-wrap;
+                // Height follows the wrapped text (long German / Russian lines).
+                VerticalLayout {
+                    padding-left: Scale.px(12px);
+                    padding-right: Scale.px(12px);
+                    padding-top: Scale.px(10px);
+                    padding-bottom: Scale.px(10px);
+                    Text {
+                        text: ThermalStore.sensors-available ? Tr.s("ThermalActiveSensors") : Tr.s("ThermalOemBanner");
+                        font-size: Scale.font-xs;
+                        color: ThermalStore.sensors-available ? Theme.success : Theme.warning;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
                 }
             }
 
@@ -158,7 +165,7 @@ export component ThermalMonitorView inherits Rectangle {
                             cross-axis-alignment: center;
                             VerticalLayout {
                                 horizontal-stretch: 1;
-                                min-width: Scale.px(200px);
+                                min-width: root.fit(Scale.px(200px));
                                 Text { text: st.name; font-size: Scale.font-sm; color: Theme.text-primary; wrap: word-wrap; }
                                 if st.detail != "" : Text { text: st.detail; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
                             }
@@ -172,10 +179,10 @@ export component ThermalMonitorView inherits Rectangle {
             FlexboxLayout {
                 spacing: Scale.px(12px);
                 alignment: stretch;
-                Gauge { icon: "❄️"; label: Tr.s("ThermalCpuPackage"); value: ThermalStore.cpu-temp; detail: ThermalStore.cpu-detail; tone: ThermalStore.cpu-tone; }
-                Gauge { icon: "🎮"; label: Tr.s("ThermalGpuCore"); value: ThermalStore.gpu-temp; detail: ThermalStore.gpu-detail; tone: ThermalStore.gpu-tone; }
-                Gauge { icon: "💨"; label: Tr.s("FanGpu"); value: ThermalStore.gpu-fan-text; detail: ThermalStore.gpu-fan-detail; tone: "muted"; }
-                Gauge { icon: "🌀"; label: Tr.s("FanChassis"); value: ThermalStore.chassis-fan-text; detail: ThermalStore.chassis-fan-detail; tone: "muted"; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "❄️"; label: Tr.s("ThermalCpuPackage"); value: ThermalStore.cpu-temp; detail: ThermalStore.cpu-detail; tone: ThermalStore.cpu-tone; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "🎮"; label: Tr.s("ThermalGpuCore"); value: ThermalStore.gpu-temp; detail: ThermalStore.gpu-detail; tone: ThermalStore.gpu-tone; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "💨"; label: Tr.s("FanGpu"); value: ThermalStore.gpu-fan-text; detail: ThermalStore.gpu-fan-detail; tone: "muted"; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "🌀"; label: Tr.s("FanChassis"); value: ThermalStore.chassis-fan-text; detail: ThermalStore.chassis-fan-detail; tone: "muted"; }
             }
 
             WbPanel {

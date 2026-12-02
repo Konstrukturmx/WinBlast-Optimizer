@@ -44,7 +44,7 @@ export component SettingsView inherits Rectangle {
                         spacing: Scale.px(6px);
                         for l[i] in AppStore.languages : WbChip {
                             text: l.label;
-                            family: l.detail == "Simplified Chinese" ? Typo.cjk : "";
+                            family: l.cjk ? Typo.cjk : "";
                             active: l.selected;
                             clicked => { AppStore.set-language(i); }
                         }
@@ -215,6 +215,34 @@ export component SettingsView inherits Rectangle {
                             on: AppStore.tray;
                             accessible-name: Tr.s("TraySetting");
                             clicked => { AppStore.toggle-tray(); }
+                        }
+                    }
+                }
+            }
+
+            WbPanel {
+                HorizontalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(10px);
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: Scale.px(2px);
+                        SectionTitle { text: Tr.s("AutostartSetting"); }
+                        Note { text: Tr.s("AutostartSettingDesc"); }
+                        if AppStore.autostart-error != "" : Text {
+                            text: AppStore.autostart-error;
+                            font-size: Scale.font-2xs;
+                            color: Theme.danger;
+                            wrap: word-wrap;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        WbToggle {
+                            on: AppStore.autostart;
+                            busy: AppStore.autostart-busy;
+                            accessible-name: Tr.s("AutostartSetting");
+                            clicked => { AppStore.toggle-autostart(); }
                         }
                     }
                 }

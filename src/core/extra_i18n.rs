@@ -1321,6 +1321,150 @@ pub static EXTRA: &[Entry] = &[
         "关闭或最小化窗口会将其隐藏到时钟旁。此时只有自动风扇模式继续工作，其余全部暂停。请从图标菜单退出。",
         "閉じるか最小化すると時計の横に隠れます。そこでは自動ファンモードだけが動き、ほかは一時停止します。終了はアイコンのメニューから行います。",
     ]),
+    ("AutostartSetting", [
+        "Run at start-up",
+        "Başlangıçta çalıştır",
+        "Beim Start ausführen",
+        "Lancer au démarrage",
+        "Ejecutar al iniciar",
+        "Запускать при входе в систему",
+        "开机时运行",
+        "サインイン時に起動",
+    ]),
+    ("AutostartSettingDesc", [
+        "Starts WinBlast0 hidden next to the clock when you sign in, with administrator rights and without a UAC prompt (a Windows scheduled task). Turns on running in the tray.",
+        "Oturum açtığınızda WinBlast0'ı saatin yanında gizli olarak, yönetici haklarıyla ve UAC sorusu olmadan başlatır (Windows zamanlanmış görevi). Sistem tepsisinde çalışmayı açar.",
+        "Startet WinBlast0 bei der Anmeldung versteckt neben der Uhr, mit Administratorrechten und ohne UAC-Abfrage (eine geplante Windows-Aufgabe). Schaltet das Weiterlaufen im Infobereich ein.",
+        "Lance WinBlast0 masqué près de l'horloge à l'ouverture de session, avec les droits d'administrateur et sans invite UAC (une tâche planifiée Windows). Active l'exécution dans la zone de notification.",
+        "Inicia WinBlast0 oculto junto al reloj al iniciar sesión, con derechos de administrador y sin aviso de UAC (una tarea programada de Windows). Activa seguir en la bandeja del sistema.",
+        "Запускает WinBlast0 скрыто у часов при входе в систему, с правами администратора и без запроса UAC (задание планировщика Windows). Включает работу в области уведомлений.",
+        "登录时以管理员权限在时钟旁隐藏启动 WinBlast0，不弹出 UAC 提示（Windows 计划任务）。同时开启在系统托盘中继续运行。",
+        "サインイン時に WinBlast0 を管理者権限で、UAC の確認なしに時計の横へ隠れた状態で起動します（Windows のタスク スケジューラ）。通知領域での実行もオンになります。",
+    ]),
+    ("AutostartFailed", [
+        "Could not change the start-up task: {0}",
+        "Başlangıç görevi değiştirilemedi: {0}",
+        "Die Startaufgabe konnte nicht geändert werden: {0}",
+        "Impossible de modifier la tâche de démarrage : {0}",
+        "No se pudo cambiar la tarea de inicio: {0}",
+        "Не удалось изменить задание автозапуска: {0}",
+        "无法更改启动任务：{0}",
+        "起動タスクを変更できませんでした: {0}",
+    ]),
+    ("DiskTrimUnknown", [
+        "Windows did not report whether TRIM is on (fsutil gave no answer).",
+        "Windows, TRIM'in açık olup olmadığını bildirmedi (fsutil yanıt vermedi).",
+        "Windows hat nicht gemeldet, ob TRIM aktiv ist (fsutil gab keine Antwort).",
+        "Windows n'a pas indiqué si TRIM est actif (fsutil n'a pas répondu).",
+        "Windows no informó si TRIM está activo (fsutil no respondió).",
+        "Windows не сообщила, включён ли TRIM (fsutil не ответил).",
+        "Windows 未报告 TRIM 是否开启（fsutil 无响应）。",
+        "Windows は TRIM が有効かどうかを報告しませんでした（fsutil の応答なし）。",
+    ]),
+    // Appended to an armed WbConfirmButton/WbConfirmChip label ("Remove Edge" -> "Remove Edge?").
+    ("ConfirmSuffix", [
+        "?", "?", "?", " ?", "?", "?", "？", "？",
+    ]),
+    ("ChangelogClearTip", [
+        "Permanently deletes finished history: undone changes and changes that cannot be undone. Entries you can still undo are kept.",
+        "Tamamlanan geçmişi kalıcı olarak siler: geri alınan değişiklikler ve geri alınamayan değişiklikler. Hala geri alınabilen kayıtlar korunur.",
+        "Löscht den abgeschlossenen Verlauf dauerhaft: rückgängig gemachte und nicht umkehrbare Änderungen. Einträge, die noch rückgängig gemacht werden können, bleiben erhalten.",
+        "Supprime définitivement l'historique terminé : modifications annulées et modifications irréversibles. Les entrées encore annulables sont conservées.",
+        "Elimina de forma permanente el historial terminado: cambios deshechos y cambios que no se pueden deshacer. Se conservan las entradas que aún se pueden deshacer.",
+        "Безвозвратно удаляет завершённую историю: отменённые изменения и изменения, которые нельзя отменить. Записи, которые ещё можно отменить, сохраняются.",
+        "永久删除已完成的记录：已撤销的更改和无法撤销的更改。仍可撤销的条目会保留。",
+        "完了した履歴を完全に削除します：元に戻した変更と元に戻せない変更。まだ元に戻せる項目は残ります。",
+    ]),
+    ("AppxProtectedTip", [
+        "System component, cannot be removed",
+        "Sistem bileşeni, kaldırılamaz",
+        "Systemkomponente, kann nicht entfernt werden",
+        "Composant système, ne peut pas être supprimé",
+        "Componente del sistema, no se puede quitar",
+        "Системный компонент, удалить нельзя",
+        "系统组件，无法删除",
+        "システム コンポーネントのため削除できません",
+    ]),
+    ("AboutWhatsNew181", [
+        "What's new in 1.8.1",
+        "1.8.1 sürümündeki yenilikler",
+        "Neu in 1.8.1",
+        "Nouveautés de la 1.8.1",
+        "Novedades de la 1.8.1",
+        "Что нового в 1.8.1",
+        "1.8.1 新功能",
+        "1.8.1 の新機能",
+    ]),
+    ("AboutNew181a", [
+        "• Run at start-up (Settings): WinBlast0 starts next to the clock when you sign in, with administrator rights and without a UAC prompt.",
+        "• Başlangıçta çalıştır (Ayarlar): WinBlast0 oturum açtığınızda yönetici haklarıyla ve UAC sorusu olmadan saatin yanında başlar.",
+        "• Beim Start ausführen (Einstellungen): WinBlast0 startet bei der Anmeldung neben der Uhr, mit Administratorrechten und ohne UAC-Abfrage.",
+        "• Lancer au démarrage (Paramètres) : WinBlast0 démarre près de l'horloge à l'ouverture de session, avec les droits d'administrateur et sans invite UAC.",
+        "• Ejecutar al iniciar (Configuración): WinBlast0 se inicia junto al reloj al iniciar sesión, con derechos de administrador y sin aviso de UAC.",
+        "• Запуск при входе (Настройки): WinBlast0 запускается у часов при входе в систему, с правами администратора и без запроса UAC.",
+        "• 开机时运行（设置）：登录时 WinBlast0 以管理员权限在时钟旁启动，不弹出 UAC 提示。",
+        "• サインイン時に起動（設定）：サインインすると WinBlast0 が管理者権限で、UAC の確認なしに時計の横で起動します。",
+    ]),
+    ("AboutNew181b", [
+        "• Safer and easier to use: removals and other big steps ask first, switches and chips work with the keyboard, and pages fit small windows and long texts.",
+        "• Daha güvenli ve kolay: kaldırma gibi büyük adımlar önce sorar, anahtarlar klavyeyle çalışır, sayfalar küçük pencerelere ve uzun metinlere sığar.",
+        "• Sicherer und bequemer: Entfernen und andere große Schritte fragen vorher, Schalter funktionieren mit der Tastatur, Seiten passen in kleine Fenster und zu langen Texten.",
+        "• Plus sûr et plus simple : les suppressions et autres grandes étapes demandent d'abord, les interrupteurs fonctionnent au clavier, les pages s'adaptent aux petites fenêtres et aux textes longs.",
+        "• Más seguro y cómodo: las eliminaciones y otros pasos importantes preguntan antes, los interruptores funcionan con el teclado y las páginas caben en ventanas pequeñas y textos largos.",
+        "• Безопаснее и удобнее: удаление и другие важные шаги требуют подтверждения, переключатели работают с клавиатуры, страницы помещаются в маленькие окна и длинные тексты.",
+        "• 更安全、更易用：卸载等重要操作会先确认，开关可用键盘操作，页面适配小窗口和长文本。",
+        "• より安全で使いやすく：削除などの大きな操作は先に確認し、スイッチはキーボードで操作でき、ページは小さなウィンドウや長い文章にも収まります。",
+    ]),
+    ("AboutNew181c", [
+        "• Sensor values that could not be read now show “—” instead of a guess, and more than 15 bugs were fixed in undo, cleaning, services and settings.",
+        "• Okunamayan sensör değerleri artık tahmin yerine “—” gösterir; geri alma, temizlik, hizmetler ve ayarlarda 15'ten fazla hata düzeltildi.",
+        "• Sensorwerte, die nicht gelesen werden konnten, zeigen jetzt „—“ statt einer Schätzung; mehr als 15 Fehler in Rückgängig, Bereinigung, Diensten und Einstellungen behoben.",
+        "• Les valeurs de capteur illisibles affichent désormais « — » au lieu d'une estimation ; plus de 15 bogues corrigés (annulation, nettoyage, services, paramètres).",
+        "• Los valores de sensores que no se pudieron leer muestran ahora «—» en lugar de una estimación; más de 15 errores corregidos en deshacer, limpieza, servicios y ajustes.",
+        "• Непрочитанные значения датчиков теперь показываются как «—», а не догадка; исправлено более 15 ошибок в отмене, очистке, службах и настройках.",
+        "• 无法读取的传感器数值现在显示为“—”而不是估计值；修复了撤销、清理、服务和设置中的 15 个以上问题。",
+        "• 読み取れなかったセンサー値は推定値ではなく「—」と表示されます。元に戻す、クリーンアップ、サービス、設定の 15 件以上の不具合を修正しました。",
+    ]),
+    ("PingOffline", [
+        "Offline (100% loss)",
+        "Çevrimdışı (%100 kayıp)",
+        "Offline (100 % Verlust)",
+        "Hors ligne (100 % de perte)",
+        "Sin conexión (100 % de pérdida)",
+        "Нет связи (100% потерь)",
+        "离线（100% 丢包）",
+        "オフライン（100% 損失）",
+    ]),
+    ("DriverWhqlSigned", [
+        "✓ WHQL",
+        "✓ WHQL",
+        "✓ WHQL",
+        "✓ WHQL",
+        "✓ WHQL",
+        "✓ WHQL",
+        "✓ WHQL",
+        "✓ WHQL",
+    ]),
+    ("DriverUnverified", [
+        "Unverified",
+        "Doğrulanmamış",
+        "Nicht verifiziert",
+        "Non vérifié",
+        "Sin verificar",
+        "Не проверен",
+        "未验证",
+        "未検証",
+    ]),
+    ("DriverVerifyUpdate", [
+        "Verify / Update",
+        "Doğrula / Güncelle",
+        "Prüfen / Aktualisieren",
+        "Vérifier / Mettre à jour",
+        "Verificar / Actualizar",
+        "Проверить / Обновить",
+        "验证 / 更新",
+        "確認 / 更新",
+    ]),
     ("TrayOpen", [
         "Open WinBlast0",
         "WinBlast0'ı aç",
@@ -1863,10 +2007,29 @@ pub fn is_extra_key(key: &str) -> bool {
 
 /// Replace `{0}`, `{1}` … with `args`.
 pub fn fill(template: &str, args: &[&str]) -> String {
-    let mut out = template.to_string();
-    for (i, a) in args.iter().enumerate() {
-        out = out.replace(&format!("{{{i}}}"), a);
+    // One pass over the template: a "{1}" inside an argument stays as it is.
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+        let arg = (digits > 0 && after.as_bytes().get(digits) == Some(&b'}'))
+            .then(|| after[..digits].parse::<usize>().ok())
+            .flatten()
+            .and_then(|i| args.get(i));
+        match arg {
+            Some(a) => {
+                out.push_str(a);
+                rest = &after[digits + 1..];
+            }
+            None => {
+                out.push('{');
+                rest = after;
+            }
+        }
     }
+    out.push_str(rest);
     out
 }
 
@@ -1878,6 +2041,13 @@ pub fn trf(lang: Language, key: &str, args: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fill_does_not_expand_placeholders_inside_arguments() {
+        assert_eq!(fill("{0}-{1}", &["{1}", "x"]), "{1}-x");
+        assert_eq!(fill("{0} {2} {x} {", &["a"]), "a {2} {x} {");
+        assert_eq!(fill("{10}", &["a"]), "{10}");
+    }
 
     fn placeholders(s: &str) -> Vec<String> {
         let mut v: Vec<String> = (0..10)

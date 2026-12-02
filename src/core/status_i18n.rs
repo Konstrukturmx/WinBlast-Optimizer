@@ -2954,6 +2954,20 @@ pub fn localize_scan_detail(
             ],
         )
         .to_string(),
+        ScanDetailKind::ServiceUnreadable => pick(
+            lang,
+            [
+                "Start type could not be read",
+                "Başlangıç türü okunamadı",
+                "Starttyp konnte nicht gelesen werden",
+                "Type de démarrage illisible",
+                "No se pudo leer el tipo de inicio",
+                "Не удалось прочитать тип запуска",
+                "无法读取启动类型",
+                "スタートアップの種類を読み取れませんでした",
+            ],
+        )
+        .to_string(),
         ScanDetailKind::ServiceAbsent => pick(
             lang,
             [

@@ -12,6 +12,8 @@ import { WbShimmer } from "../components/fx.slint";
 
 export component AutomationCenterView inherits Rectangle {
     in property <int> tier;
+    // Column minimum that never exceeds the visible width (narrow window at zoom 2).
+    pure function fit(w: length) -> length { min(w, max(0px, root.width - Scale.px(96px))) }
 
     ScrollView {
         VerticalLayout {
@@ -27,7 +29,7 @@ export component AutomationCenterView inherits Rectangle {
                     cross-axis-alignment: center;
                     VerticalLayout {
                         horizontal-stretch: 1;
-                        min-width: Scale.px(220px);
+                        min-width: root.fit(Scale.px(220px));
                         Text { text: Tr.s("AutomationTitle"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
                         Text { text: Tr.s("AutomationSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                     }
@@ -61,7 +63,7 @@ export component AutomationCenterView inherits Rectangle {
                 spacing: Scale.px(12px);
                 alignment: stretch;
                 WbSection {
-                    min-width: Scale.px(280px);
+                    min-width: root.fit(Scale.px(280px));
                     horizontal-stretch: 1;
                     title: "⚡ " + Tr.s("AutoCenterProfilesTitle");
                     Text { text: Tr.s("AutoCenterProfilesSubtitle"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
@@ -74,7 +76,7 @@ export component AutomationCenterView inherits Rectangle {
                     }
                 }
                 WbSection {
-                    min-width: Scale.px(280px);
+                    min-width: root.fit(Scale.px(280px));
                     horizontal-stretch: 1;
                     title: "🩺 " + Tr.s("AutoCenterHealthAssessment");
                     if AutomationStore.has-health : Text { text: AutomationStore.health-grade; font-size: Scale.font-md; font-weight: 700; color: Theme.accent; }
@@ -123,8 +125,8 @@ export component AutomationCenterView inherits Rectangle {
                         WbToggle { on: m.installed; busy: AutomationStore.maintenance-busy; accessible-name: m.name; clicked => { AutomationStore.toggle-maintenance(m.id); } }
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            min-width: Scale.px(220px);
-                            Text { text: m.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; }
+                            min-width: root.fit(Scale.px(220px));
+                            Text { text: m.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
                             Text { text: m.desc; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
                         }
                         WbPill { text: m.schedule; tone: m.installed ? "success" : "muted"; }

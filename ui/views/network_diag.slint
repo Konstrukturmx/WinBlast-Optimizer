@@ -10,6 +10,7 @@ import { WbPill, WbPanel } from "../components/toggle.slint";
 import { WbField } from "../components/field.slint";
 import { WbSelect } from "../components/select.slint";
 import { WbSwitch } from "../components/switch.slint";
+import { WbTip } from "../components/fx.slint";
 
 component StateCard inherits WbPanel {
     in property <string> label;
@@ -33,6 +34,8 @@ component StateCard inherits WbPanel {
 
 export component NetworkDiagView inherits Rectangle {
     in property <int> tier;
+    // Column minimum that never exceeds the visible width (narrow window at zoom 2).
+    pure function fit(w: length) -> length { min(w, max(0px, root.width - Scale.px(96px))) }
     ScrollView {
         VerticalLayout {
             padding: root.tier == 0 ? Scale.px(10px) : Scale.px(14px);
@@ -60,7 +63,7 @@ export component NetworkDiagView inherits Rectangle {
                 spacing: Scale.px(10px);
                 alignment: stretch;
                 WbPanel {
-                    min-width: Scale.px(220px);
+                    min-width: root.fit(Scale.px(220px));
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: Scale.px(12px);
@@ -70,8 +73,8 @@ export component NetworkDiagView inherits Rectangle {
                         Text { text: NetworkStore.ip-mtu; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
                     }
                 }
-                StateCard { label: Tr.s("NetDiagTcpAckLabel"); ok: NetworkStore.ack-optimized; known: NetworkStore.loaded; }
-                StateCard { label: Tr.s("NetDiagTcpNoDelayLabel"); ok: NetworkStore.nodelay-optimized; known: NetworkStore.loaded; }
+                StateCard { min-width: root.fit(Scale.px(200px)); label: Tr.s("NetDiagTcpAckLabel"); ok: NetworkStore.ack-optimized; known: NetworkStore.loaded; }
+                StateCard { min-width: root.fit(Scale.px(200px)); label: Tr.s("NetDiagTcpNoDelayLabel"); ok: NetworkStore.nodelay-optimized; known: NetworkStore.loaded; }
             }
             WbPanel {
                 VerticalLayout {
@@ -83,14 +86,14 @@ export component NetworkDiagView inherits Rectangle {
                     FlexboxLayout {
                         spacing: Scale.px(10px);
                         alignment: stretch;
-                        WbField { min-width: Scale.px(200px); horizontal-stretch: 1; label: Tr.s("DnsPrimary4"); placeholder: Tr.s("DnsAutomatic"); text: NetworkStore.dns4a; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(0, t); } }
-                        WbField { min-width: Scale.px(200px); horizontal-stretch: 1; label: Tr.s("DnsSecondary4"); text: NetworkStore.dns4b; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(1, t); } }
+                        WbField { min-width: root.fit(Scale.px(200px)); horizontal-stretch: 1; label: Tr.s("DnsPrimary4"); placeholder: Tr.s("DnsAutomatic"); text: NetworkStore.dns4a; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(0, t); } }
+                        WbField { min-width: root.fit(Scale.px(200px)); horizontal-stretch: 1; label: Tr.s("DnsSecondary4"); text: NetworkStore.dns4b; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(1, t); } }
                     }
                     FlexboxLayout {
                         spacing: Scale.px(10px);
                         alignment: stretch;
-                        WbField { min-width: Scale.px(200px); horizontal-stretch: 1; label: Tr.s("DnsPrimary6"); placeholder: Tr.s("DnsAutomatic"); text: NetworkStore.dns6a; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(2, t); } }
-                        WbField { min-width: Scale.px(200px); horizontal-stretch: 1; label: Tr.s("DnsSecondary6"); text: NetworkStore.dns6b; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(3, t); } }
+                        WbField { min-width: root.fit(Scale.px(200px)); horizontal-stretch: 1; label: Tr.s("DnsPrimary6"); placeholder: Tr.s("DnsAutomatic"); text: NetworkStore.dns6a; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(2, t); } }
+                        WbField { min-width: root.fit(Scale.px(200px)); horizontal-stretch: 1; label: Tr.s("DnsSecondary6"); text: NetworkStore.dns6b; enabled: !NetworkStore.busy; edited(t) => { NetworkStore.dns-edited(3, t); } }
                     }
                     if NetworkStore.dns-ready && !NetworkStore.doh-supported : Text { text: Tr.s("DnsNotSupported"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                     if NetworkStore.doh-supported : VerticalLayout {
@@ -99,7 +102,11 @@ export component NetworkDiagView inherits Rectangle {
                         HorizontalLayout {
                             alignment: start;
                             WbSelect {
-                                width: Scale.px(320px);
+                                // Shrinks on narrow windows instead of overflowing them.
+                                min-width: root.fit(Scale.px(150px));
+                                preferred-width: Scale.px(320px);
+                                max-width: Scale.px(320px);
+                                horizontal-stretch: 1;
                                 options: NetworkStore.doh-modes;
                                 index: NetworkStore.doh-mode;
                                 enabled: !NetworkStore.busy;
@@ -135,14 +142,17 @@ export component NetworkDiagView inherits Rectangle {
                     alignment: stretch;
                     cross-axis-alignment: center;
                     VerticalLayout {
-                        min-width: Scale.px(220px);
+                        min-width: root.fit(Scale.px(220px));
                         horizontal-stretch: 1;
                         spacing: Scale.px(2px);
                         HorizontalLayout {
                             spacing: Scale.px(6px);
-                            Text { text: d.name; font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 0; }
+                            Text {
+                                text: d.name; font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; vertical-alignment: center;
+                                horizontal-stretch: 1; min-width: 0; overflow: elide;
+                                Tooltip { WbTip { text: d.name; } }
+                            }
                             WbPill { text: d.category; tone: "muted"; horizontal-stretch: 0; }
-                            Rectangle { horizontal-stretch: 1; }
                         }
                         Text { text: d.ips; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                     }

@@ -8,7 +8,8 @@ import { WbChip } from "../components/chip.slint";
 import { WbButton } from "../components/button.slint";
 import { WbSearchInput } from "../components/search_input.slint";
 import { WbToggle, WbPill, WbPanel } from "../components/toggle.slint";
-import { WbShimmer } from "../components/fx.slint";
+import { WbShimmer, WbTip } from "../components/fx.slint";
+import { WbConfirmButton, WbConfirmChip } from "../components/confirm_button.slint";
 
 component EmptyCard inherits WbPanel {
     in property <string> text;
@@ -93,13 +94,19 @@ export component CleanAppsView inherits Rectangle {
                         }
                     }
                 }
+                // The padded layout makes the banner as tall as the wrapped error text.
                 if CleanAppsStore.clean-errors != "" : Rectangle {
                     border-radius: Scale.px(Theme.card-radius);
                     background: Theme.danger.with-alpha(0.12);
                     border-width: 1px;
                     border-color: Theme.danger.with-alpha(0.4);
-                    Text { x: Scale.px(10px); width: parent.width - Scale.px(20px); text: CleanAppsStore.clean-errors; font-size: Scale.font-xs; color: Theme.danger; wrap: word-wrap; }
-                    min-height: Scale.px(36px);
+                    VerticalLayout {
+                        padding-left: Scale.px(10px);
+                        padding-right: Scale.px(10px);
+                        padding-top: Scale.px(8px);
+                        padding-bottom: Scale.px(8px);
+                        Text { text: CleanAppsStore.clean-errors; font-size: Scale.font-xs; color: Theme.danger; wrap: word-wrap; }
+                    }
                 }
                 if CleanAppsStore.targets.length == 0 && CleanAppsStore.busy : WbShimmer { lines: 3; }
                 if CleanAppsStore.targets.length == 0 && !CleanAppsStore.busy : EmptyCard { text: Tr.s("EmptyCleanTargets"); }
@@ -134,15 +141,15 @@ export component CleanAppsView inherits Rectangle {
                         FlexboxLayout {
                             spacing: Scale.px(6px);
                             WbButton { variant: "secondary"; text: Tr.s("ScanAppsFeatures"); enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.scan-appx(); } }
-                            WbButton { variant: "danger"; text: Tr.s("RemoveSelectedAppx") + " (" + CleanAppsStore.appx-selected + ")"; enabled: !CleanAppsStore.busy; tooltip: Tr.s("Explain:appx_batch_remove"); clicked => { CleanAppsStore.remove-appx(); } }
+                            WbConfirmButton { variant: "danger"; text: Tr.s("RemoveSelectedAppx") + " (" + CleanAppsStore.appx-selected + ")"; enabled: !CleanAppsStore.busy; tooltip: Tr.s("Explain:appx_batch_remove"); confirmed => { CleanAppsStore.remove-appx(); } }
                         }
                         FlexboxLayout {
                             spacing: Scale.px(6px);
                             WbChip { text: Tr.s("SelectAll"); clicked => { CleanAppsStore.select-filtered-appx(); } }
                             WbChip { text: Tr.s("SelectSafeAiBtn"); tone: "accent"; clicked => { CleanAppsStore.select-safe-ai(); } }
                             WbChip { text: Tr.s("DeselectAllBtn"); clicked => { CleanAppsStore.deselect-appx(); } }
-                            WbChip { text: Tr.s("RemoveOneDriveSafe"); tone: "warning"; enabled: !CleanAppsStore.busy; tooltip: Tr.s("Explain:app_onedrive_remove"); clicked => { CleanAppsStore.remove-onedrive(); } }
-                            WbChip { text: Tr.s("RemoveEdgeSafe"); tone: "warning"; enabled: !CleanAppsStore.busy; tooltip: Tr.s("Explain:app_edge_remove"); clicked => { CleanAppsStore.remove-edge(); } }
+                            WbConfirmChip { text: Tr.s("RemoveOneDriveSafe"); tone: "warning"; enabled: !CleanAppsStore.busy; tooltip: Tr.s("Explain:app_onedrive_remove"); confirmed => { CleanAppsStore.remove-onedrive(); } }
+                            WbConfirmChip { text: Tr.s("RemoveEdgeSafe"); tone: "warning"; enabled: !CleanAppsStore.busy; tooltip: Tr.s("Explain:app_edge_remove"); confirmed => { CleanAppsStore.remove-edge(); } }
                         }
                         WbSearchInput {
                             placeholder: Tr.s("SearchPlaceholder");
@@ -162,7 +169,13 @@ export component CleanAppsView inherits Rectangle {
                     HorizontalLayout {
                         padding: Scale.px(10px);
                         spacing: Scale.px(10px);
-                        if p.protected : Text { text: "🔒"; width: Scale.px(40px); horizontal-alignment: center; vertical-alignment: center; }
+                        if p.protected : Rectangle {
+                            width: Scale.px(40px);
+                            accessible-role: text;
+                            accessible-label: Tr.s("AppxProtectedTip");
+                            Text { text: "🔒"; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                            Tooltip { WbTip { text: Tr.s("AppxProtectedTip"); } }
+                        }
                         if !p.protected : WbToggle { on: p.selected; busy: CleanAppsStore.busy; accessible-name: p.name; y: (parent.height - self.height) / 2; clicked => { CleanAppsStore.toggle-appx(p.family); } }
                         VerticalLayout {
                             horizontal-stretch: 1;
@@ -193,11 +206,18 @@ export component CleanAppsView inherits Rectangle {
                                     Text { text: f.desc; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
                                 }
                                 WbPill { text: f.enabled ? Tr.s("StateEnabled") : Tr.s("StateDisabled"); tone: f.enabled ? "success" : "muted"; y: (parent.height - self.height) / 2; }
-                                WbButton {
-                                    variant: f.enabled ? "secondary" : "primary";
-                                    text: f.enabled ? Tr.s("ToggleDisable") : Tr.s("ToggleEnable");
+                                // Disabling a Windows feature asks for a second click; enabling does not.
+                                if f.enabled : WbConfirmButton {
+                                    variant: "secondary";
+                                    text: Tr.s("ToggleDisable");
                                     enabled: !CleanAppsStore.busy;
-                                    clicked => { CleanAppsStore.toggle-feature(f.name, !f.enabled); }
+                                    confirmed => { CleanAppsStore.toggle-feature(f.name, false); }
+                                }
+                                if !f.enabled : WbButton {
+                                    variant: "primary";
+                                    text: Tr.s("ToggleEnable");
+                                    enabled: !CleanAppsStore.busy;
+                                    clicked => { CleanAppsStore.toggle-feature(f.name, true); }
                                 }
                             }
                         }

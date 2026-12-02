@@ -26,12 +26,18 @@ component Kv inherits HorizontalLayout {
     in property <string> k;
     in property <string> v;
     spacing: Scale.px(8px);
-    Text { text: root.k; font-size: Scale.font-xs; color: Theme.text-muted; width: Scale.px(130px); }
+    // Key column: 130px when there is room, narrower and wrapped on small windows / long labels.
+    Text {
+        text: root.k; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap;
+        min-width: Scale.px(64px); preferred-width: Scale.px(130px); max-width: Scale.px(130px); horizontal-stretch: 0;
+    }
     Text { text: root.v; font-size: Scale.font-xs; color: Theme.text-primary; wrap: word-wrap; horizontal-stretch: 1; }
 }
 
 export component GpuTuningView inherits Rectangle {
     in property <int> tier;
+    // Column minimum that never exceeds the visible width (narrow window at zoom 2).
+    pure function fit(w: length) -> length { min(w, max(0px, root.width - Scale.px(96px))) }
 
     ScrollView {
         VerticalLayout {
@@ -51,7 +57,10 @@ export component GpuTuningView inherits Rectangle {
                 for g in GpuStore.adapters : HorizontalLayout {
                     spacing: Scale.px(8px);
                     Text { text: "🟢"; vertical-alignment: center; }
-                    Text { text: "#" + g.index + " " + g.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                    Text {
+                        text: "#" + g.index + " " + g.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 1; overflow: elide;
+                        Tooltip { WbTip { text: g.name; } }
+                    }
                     WbPill {
                         text: g.vendor + " (✓)";
                         tone: g.vendor == "NVIDIA" ? "accent" : g.vendor == "AMD" ? "danger" : g.vendor == "Intel" ? "success" : "muted";
@@ -67,7 +76,7 @@ export component GpuTuningView inherits Rectangle {
                     cross-axis-alignment: center;
                     VerticalLayout {
                         horizontal-stretch: 1;
-                        min-width: Scale.px(220px);
+                        min-width: root.fit(Scale.px(220px));
                         Text { text: Tr.s("HagsTitle"); font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; }
                         Text {
                             text: !GpuStore.hags-supported ? Tr.s("HagsUnsupportedNote") : GpuStore.hags-enabled ? Tr.s("HagsActiveStatus") : Tr.s("HagsDisabledStatus");
@@ -93,7 +102,7 @@ export component GpuTuningView inherits Rectangle {
                     cross-axis-alignment: center;
                     VerticalLayout {
                         horizontal-stretch: 1;
-                        min-width: Scale.px(220px);
+                        min-width: root.fit(Scale.px(220px));
                         Text { text: Tr.s("MpoTitle"); font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; }
                         Text { text: GpuStore.mpo-disabled ? Tr.s("MpoFixedStatus") : Tr.s("MpoEnabledStatus"); font-size: Scale.font-xs; color: GpuStore.mpo-disabled ? Theme.success : Theme.text-muted; wrap: word-wrap; }
                     }
@@ -159,7 +168,7 @@ export component GpuTuningView inherits Rectangle {
                 spacing: Scale.px(10px);
                 alignment: stretch;
                 for t in GpuStore.tweaks : Rectangle {
-                    min-width: root.tier == 0 ? Scale.px(240px) : Scale.px(300px);
+                    min-width: root.fit(root.tier == 0 ? Scale.px(240px) : Scale.px(300px));
                     horizontal-stretch: 1;
                     border-radius: Scale.px(Theme.card-radius);
                     background: t.supported ? Theme.bg-card : Theme.warning.with-alpha(0.08);

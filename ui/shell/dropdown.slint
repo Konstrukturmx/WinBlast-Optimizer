@@ -71,7 +71,7 @@ export component AppDropdown inherits Rectangle {
                     spacing: Scale.px(6px);
                     Text {
                         text: item.label;
-                        font-family: item.detail == "Simplified Chinese" ? Typo.cjk : Typo.ui;
+                        font-family: item.cjk ? Typo.cjk : Typo.ui;
                         font-size: Scale.font-sm;
                         color: item.selected ? Theme.accent : Theme.text-primary;
                         vertical-alignment: center;

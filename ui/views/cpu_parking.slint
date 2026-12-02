@@ -67,8 +67,8 @@ export component CpuParkingView inherits Rectangle {
                     spacing: Scale.px(14px);
                     alignment: stretch;
                     StatCell { label: Tr.s("TotalLogicalCores"); value: ParkingStore.total; }
-                    StatCell { label: Tr.s("ActiveUnparked"); value: ParkingStore.unparked; tone: Theme.success; }
-                    StatCell { label: Tr.s("ParkedSleeping"); value: ParkingStore.parked; tone: ParkingStore.parked > 0 ? Theme.warning : Theme.text-muted; }
+                    StatCell { label: Tr.s("ActiveUnparked"); value: ParkingStore.parking-measured ? "\{ParkingStore.unparked}" : "—"; tone: ParkingStore.parking-measured ? Theme.success : Theme.text-muted; }
+                    StatCell { label: Tr.s("ParkedSleeping"); value: ParkingStore.parking-measured ? "\{ParkingStore.parked}" : "—"; tone: ParkingStore.parked > 0 ? Theme.warning : Theme.text-muted; }
                     StatCell { label: Tr.s("MinCoresAcDc"); value: ParkingStore.min-ac-dc; }
                     if ParkingStore.plan != "" : StatCell { label: Tr.s("ParkingPlanLabel"); value: ParkingStore.plan; }
                 }
@@ -92,10 +92,10 @@ export component CpuParkingView inherits Rectangle {
                         spacing: Scale.px(4px);
                         HorizontalLayout {
                             Text { text: c.title; font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; horizontal-stretch: 1; }
-                            Text { text: c.parked ? Tr.s("CoreStatusParked") : Tr.s("CoreStatusUnparked"); font-size: Scale.font-2xs; color: c.parked ? Theme.warning : Theme.success; }
+                            Text { text: !c.parking-known ? "—" : c.parked ? Tr.s("CoreStatusParked") : Tr.s("CoreStatusUnparked"); font-size: Scale.font-2xs; color: !c.parking-known ? Theme.text-muted : c.parked ? Theme.warning : Theme.success; }
                         }
                         Text { text: c.usage-text; font-size: Scale.font-xs; color: Theme.text-secondary; }
-                        WbProgressBar { height: Scale.px(5px); progress: c.usage; bar-color: c.parked ? Theme.warning : Theme.success; }
+                        WbProgressBar { height: Scale.px(5px); progress: c.usage; bar-color: !c.parking-known ? Theme.text-muted : c.parked ? Theme.warning : Theme.success; }
                     }
                 }
             }

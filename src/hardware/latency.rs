@@ -18,7 +18,8 @@ pub struct LatencySnapshot {
     pub used_ram_mb: u64,
     /// Number of active processes running.
     pub process_count: usize,
-    /// Estimated active thread count.
+    /// Active thread count from the NT kernel; 0 = could not be read (shown as "—"). Read
+    /// through [`LatencySnapshot::measured_thread_count`].
     pub thread_count: usize,
     /// When this snapshot was taken.
     pub timestamp: DateTime<Utc>,
@@ -33,8 +34,8 @@ impl LatencySnapshot {
         let total_ram_mb = sys.total_memory() / (1024 * 1024);
         let used_ram_mb = sys.used_memory() / (1024 * 1024);
         let process_count = sys.processes().len();
-        let thread_count =
-            super::monitor::query_system_thread_count().unwrap_or(process_count * 12);
+        // No estimate when the kernel count is unavailable: 0 = unknown.
+        let thread_count = super::monitor::query_system_thread_count().unwrap_or(0);
 
         // Exact system timer resolution query from NT kernel
         let timer_resolution_ns = super::monitor::query_nt_timer_resolution();
@@ -47,6 +48,11 @@ impl LatencySnapshot {
             thread_count,
             timestamp: Utc::now(),
         }
+    }
+
+    /// Thread count, or `None` when it could not be read.
+    pub fn measured_thread_count(&self) -> Option<usize> {
+        (self.thread_count > 0).then_some(self.thread_count)
     }
 
     /// Formatted timer resolution string in milliseconds.
@@ -68,5 +74,25 @@ impl LatencySnapshot {
             self.total_ram_mb as f64 / 1024.0,
             pct
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::LatencySnapshot;
+
+    #[test]
+    fn unread_thread_count_is_not_estimated() {
+        let mut snap = LatencySnapshot {
+            timer_resolution_ns: 1,
+            total_ram_mb: 1,
+            used_ram_mb: 1,
+            process_count: 100,
+            thread_count: 0,
+            timestamp: chrono::Utc::now(),
+        };
+        assert_eq!(snap.measured_thread_count(), None);
+        snap.thread_count = 1500;
+        assert_eq!(snap.measured_thread_count(), Some(1500));
     }
 }

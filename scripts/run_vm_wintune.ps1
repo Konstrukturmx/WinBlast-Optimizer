@@ -46,13 +46,18 @@ try {
     Write-Host "Running $($exes.Count) test programs (about 10 minutes)..."
     Invoke-Command -Session $session {
         $env:WINBLAST_VM_AGGRESSIVE = '1'
+        $filter = $using:Filter
         Set-Location C:\wbtune
         foreach ($name in $using:names) {
+            # The program itself is only started by the desktop test below.
+            if ($name -eq 'winblast0.exe') { continue }
             "===== $name"
-            # Only the VM programs run their system tests; the others run as on any PC.
-            $extra = if ($name -like 'vm_*') { @('--include-ignored', '--test-threads=1') } else { @() }
+            # Only the VM programs run their system tests; the others run as on any PC. The
+            # desktop start-up test needs the signed-in user and runs below.
+            $extra = if ($name -like 'vm_*') { @('--include-ignored', '--test-threads=1', '--skip', 'vm_autostart_desktop') } else { @() }
             # The other unit tests read the source folder, which is not in the VM.
-            $only = if ($using:Filter) { @($using:Filter) } elseif ($name -eq 'lib_unit.exe') { @('hardware::', 'core::trust', 'core::background', 'core::process') } else { @() }
+            # [string[]]: a one-item list would otherwise become a string, and splatting a string passes nothing.
+            [string[]]$only = if ($filter) { @($filter) } elseif ($name -eq 'lib_unit.exe') { @('hardware::', 'core::trust', 'core::background', 'core::process') } else { @() }
             & ".\$name" @only @extra --nocapture 2>&1 | ForEach-Object { "$_" }
             "===== $name exit code $LASTEXITCODE"
         }
@@ -63,10 +68,22 @@ try {
     Invoke-Command -Session $session {
         '===== desktop'
         $who = (Get-CimInstance Win32_ComputerSystem).UserName
+        # A sign-in through the enhanced session (Remote Desktop) has no console user: take the
+        # owner of a process every signed-in desktop has. Explorer may just be restarting after the
+        # Instant Mode tests, so the shell host processes count too.
+        if (-not $who) {
+            $owner = Get-CimInstance Win32_Process -Filter "Name='sihost.exe' OR Name='taskhostw.exe' OR Name='ctfmon.exe' OR Name='explorer.exe'" |
+                Where-Object { $_.SessionId -ne 0 } | Select-Object -First 1 | Invoke-CimMethod -MethodName GetOwner
+            if ($owner.User) { $who = "$($owner.Domain)\$($owner.User)" }
+        }
+        "Signed in: $(if ($who) { $who } else { 'nobody' })"
         if (-not $who) { 'Nobody is signed in inside the VM window: desktop test NOT run.'; return }
         '@echo off', 'set WINBLAST_VM_AGGRESSIVE=1', 'cd /d C:\wbtune',
             'vm_wintune.exe vm_instant --include-ignored --nocapture > desktop.log 2>&1',
-            'echo exit code %ERRORLEVEL%>> desktop.log', 'echo done> desktop.done' | Set-Content C:\wbtune\desktop.cmd -Encoding ascii
+            'echo exit code %ERRORLEVEL%>> desktop.log',
+            'if exist winblast0.exe if exist vm_aggressive.exe vm_aggressive.exe vm_autostart_desktop --include-ignored --nocapture >> desktop.log 2>&1',
+            'if exist winblast0.exe echo autostart exit code %ERRORLEVEL%>> desktop.log',
+            'echo done> desktop.done' | Set-Content C:\wbtune\desktop.cmd -Encoding ascii
         $a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c C:\wbtune\desktop.cmd'
         $p = New-ScheduledTaskPrincipal -UserId $who -LogonType Interactive -RunLevel Highest
         Register-ScheduledTask -TaskName WbDesktopTest -Action $a -Principal $p -Force | Out-Null

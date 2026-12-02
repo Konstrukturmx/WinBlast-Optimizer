@@ -39,6 +39,9 @@ pub fn apply(window: &MainWindow, p: &ThemePalette, reduced_motion: bool) {
     t.set_warning(to_slint(p.warning));
     t.set_danger(to_slint(p.danger));
     t.set_neutral_badge(to_slint(p.neutral_badge));
+    t.set_log_bg(to_slint(p.log_bg));
+    t.set_log_fg(to_slint(p.log_fg));
+    t.set_log_ok(to_slint(p.log_ok));
     t.set_card_radius(p.card_radius);
     t.set_btn_radius(p.btn_radius);
     t.set_input_radius(p.input_radius);

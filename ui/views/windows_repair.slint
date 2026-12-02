@@ -11,6 +11,8 @@ import { WbPanel } from "../components/toggle.slint";
 
 export component WindowsRepairView inherits Rectangle {
     in property <int> tier;
+    // Column minimum that never exceeds the visible width (narrow window at zoom 2).
+    pure function fit(w: length) -> length { min(w, max(0px, root.width - Scale.px(96px))) }
 
     ScrollView {
         VerticalLayout {
@@ -24,7 +26,7 @@ export component WindowsRepairView inherits Rectangle {
                 cross-axis-alignment: center;
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    min-width: Scale.px(220px);
+                    min-width: root.fit(Scale.px(220px));
                     Text { text: Tr.s("RepairTitle"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
                     Text { text: Tr.s("RepairSubtitle"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                 }
@@ -41,7 +43,7 @@ export component WindowsRepairView inherits Rectangle {
                 spacing: Scale.px(10px);
                 alignment: stretch;
                 for t in RepairStore.tasks : WbPanel {
-                    min-width: Scale.px(260px);
+                    min-width: root.fit(Scale.px(260px));
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: Scale.px(12px);
@@ -74,14 +76,14 @@ export component WindowsRepairView inherits Rectangle {
                     }
                     Rectangle {
                         border-radius: Scale.px(Theme.btn-radius);
-                        background: #0b0d12;
+                        background: Theme.log-bg;
                         min-height: Scale.px(90px);
                         VerticalLayout {
                             padding: Scale.px(10px);
                             spacing: Scale.px(2px);
                             alignment: start;
-                            if RepairStore.log.length == 0 : Text { text: Tr.s("RepairReadyStatus"); font-family: Typo.mono; font-size: Scale.font-xs; color: #8fbf8f; }
-                            for l in RepairStore.log : Text { text: l; font-family: Typo.mono; font-size: Scale.font-xs; color: #d6e2d6; wrap: word-wrap; }
+                            if RepairStore.log.length == 0 : Text { text: Tr.s("RepairReadyStatus"); font-family: Typo.mono; font-size: Scale.font-xs; color: Theme.log-ok; }
+                            for l in RepairStore.log : Text { text: l; font-family: Typo.mono; font-size: Scale.font-xs; color: Theme.log-fg; wrap: word-wrap; }
                         }
                     }
                 }

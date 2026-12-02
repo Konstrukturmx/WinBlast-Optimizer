@@ -314,6 +314,62 @@ pub fn read_power_setting_exact(
     Ok(((ac_rc == 0).then_some(ac), (dc_rc == 0).then_some(dc)))
 }
 
+/// Which sides of a power setting a change touches, given the wanted targets and the values
+/// read by [`read_power_setting_exact`]. A wanted side whose current value could not be read is
+/// dropped: it is neither written nor recorded for undo, so no mirrored "original" is stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PowerSidePlan {
+    pub write_ac: Option<u32>,
+    pub write_dc: Option<u32>,
+    /// Exact prior value of each written side (`Some` exactly when that side is written).
+    pub prior_ac: Option<u32>,
+    pub prior_dc: Option<u32>,
+    /// A wanted side was dropped because its current value could not be read.
+    pub dropped: bool,
+}
+
+impl PowerSidePlan {
+    pub fn new(target_ac: Option<u32>, target_dc: Option<u32>, prior: (Option<u32>, Option<u32>)) -> Self {
+        let keep = |target: Option<u32>, prior: Option<u32>| match (target, prior) {
+            (Some(t), Some(p)) => (Some(t), Some(p)),
+            _ => (None, None),
+        };
+        let (write_ac, prior_ac) = keep(target_ac, prior.0);
+        let (write_dc, prior_dc) = keep(target_dc, prior.1);
+        let dropped = (target_ac.is_some() && write_ac.is_none()) || (target_dc.is_some() && write_dc.is_none());
+        Self { write_ac, write_dc, prior_ac, prior_dc, dropped }
+    }
+
+    /// Nothing can be written (every wanted side was unreadable, or none was wanted).
+    pub fn is_empty(&self) -> bool {
+        self.write_ac.is_none() && self.write_dc.is_none()
+    }
+
+    /// Every side that would be written already holds its target.
+    pub fn already_at_target(&self) -> bool {
+        self.write_ac == self.prior_ac && self.write_dc == self.prior_dc
+    }
+
+    /// Ledger text of the exact prior values of the written sides (`ac=..`, `dc=..`).
+    pub fn original_text(&self) -> String {
+        format_power_sides(self.prior_ac, self.prior_dc)
+    }
+
+    /// Ledger text of the values written.
+    pub fn target_text(&self) -> String {
+        format_power_sides(self.write_ac, self.write_dc)
+    }
+}
+
+/// `ac=..`, `dc=..` or `ac=..,dc=..` for the sides present.
+pub fn format_power_sides(ac: Option<u32>, dc: Option<u32>) -> String {
+    let parts: Vec<String> = [ac.map(|v| format!("ac={v}")), dc.map(|v| format!("dc={v}"))]
+        .into_iter()
+        .flatten()
+        .collect();
+    parts.join(",")
+}
+
 /// What Windows says about the values of a power setting. Names and units are in the Windows
 /// display language.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -948,6 +1004,32 @@ pub fn set_usb_root_hub_power_saving(disable_power_saving: bool) -> Result<usize
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn side_plan_never_mirrors_an_unreadable_side() {
+        // Both sides readable: both written, exact priors recorded.
+        let both = PowerSidePlan::new(Some(100), Some(100), (Some(5), Some(10)));
+        assert_eq!(both.original_text(), "ac=5,dc=10");
+        assert_eq!(both.target_text(), "ac=100,dc=100");
+        assert!(!both.dropped && !both.already_at_target());
+
+        // DC unreadable: DC is neither written nor recorded; AC is never copied into DC.
+        let no_dc = PowerSidePlan::new(Some(100), Some(100), (Some(5), None));
+        assert_eq!((no_dc.write_ac, no_dc.write_dc), (Some(100), None));
+        assert_eq!(no_dc.original_text(), "ac=5");
+        assert!(no_dc.dropped);
+
+        // AC unreadable, AC-only target: nothing to write.
+        let none = PowerSidePlan::new(Some(100), None, (None, Some(7)));
+        assert!(none.is_empty() && none.dropped);
+        assert_eq!(none.original_text(), "");
+
+        // A side that is not wanted is never written, recorded, or reported as dropped.
+        let dc_only = PowerSidePlan::new(None, Some(3), (None, Some(3)));
+        assert!(!dc_only.dropped);
+        assert!(dc_only.already_at_target());
+        assert_eq!(dc_only.original_text(), "dc=3");
+    }
+
     use super::*;
 
     #[test]

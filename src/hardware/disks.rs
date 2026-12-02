@@ -50,6 +50,9 @@ pub struct PhysicalDriveHealth {
 pub struct DiskSubsystemReport {
     pub drives: Vec<PhysicalDriveHealth>,
     pub global_trim_active: bool,
+    /// `fsutil` answered with an NTFS TRIM line; otherwise `global_trim_active` is not a reading.
+    #[serde(default)]
+    pub global_trim_known: bool,
     pub nvme_direct_storage_supported: bool,
 }
 
@@ -103,24 +106,43 @@ impl Drop for HandleGuard {
     }
 }
 
+/// TRIM switched off for NTFS in `fsutil behavior query DisableDeleteNotify` output.
+/// Newer Windows prints one line per file system ("NTFS DisableDeleteNotify = 0",
+/// "ReFS DisableDeleteNotify = 1"); older Windows prints one line without a prefix. Only the NTFS
+/// (or unprefixed) line counts. `None` when no such line is found.
+pub fn parse_disable_delete_notify(text: &str) -> Option<bool> {
+    text.lines().find_map(|line| {
+        let line = line.trim();
+        let pos = line.find("DisableDeleteNotify")?;
+        let prefix = line[..pos].trim();
+        if !(prefix.is_empty() || prefix.eq_ignore_ascii_case("NTFS")) {
+            return None;
+        }
+        let value = line[pos..].split('=').nth(1)?.trim();
+        match value.chars().next()? {
+            '0' => Some(false),
+            '1' => Some(true),
+            _ => None,
+        }
+    })
+}
+
 impl DiskSubsystemReport {
     /// Probe all physical drives and verify TRIM status from live Windows APIs.
     pub fn probe() -> Self {
         let mut report = Self::default();
 
         // Check global Windows TRIM status via fsutil
-        let mut trim_active = true;
-        if let Ok(output) = SilentCommand::new("fsutil")
+        let disabled = SilentCommand::new("fsutil")
             .timeout(std::time::Duration::from_secs(20))
             .args(["behavior", "query", "DisableDeleteNotify"])
             .output()
-        {
-            let text = String::from_utf8_lossy(&output.stdout);
-            if text.contains("DisableDeleteNotify = 1") {
-                trim_active = false;
-            }
-        }
+            .ok()
+            .and_then(|o| parse_disable_delete_notify(&String::from_utf8_lossy(&o.stdout)));
+        // Windows sends TRIM unless it was switched off; per drive it is only claimed when known.
+        let trim_active = disabled == Some(false);
         report.global_trim_active = trim_active;
+        report.global_trim_known = disabled.is_some();
 
         // Query real physical drives (\\.\PhysicalDrive0..7) in parallel via Rayon
         let drives: Vec<PhysicalDriveHealth> = (0..8u32)
@@ -1117,6 +1139,15 @@ fn extract_null_terminated_str(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trim_reads_only_the_ntfs_line() {
+        let win11 = "NTFS DisableDeleteNotify = 0  (Allows TRIM operations to be sent to the storage device)\r\nReFS DisableDeleteNotify = 1  (Disallows TRIM)\r\n";
+        assert_eq!(parse_disable_delete_notify(win11), Some(false));
+        assert_eq!(parse_disable_delete_notify("NTFS DisableDeleteNotify = 1\nReFS DisableDeleteNotify = 0"), Some(true));
+        assert_eq!(parse_disable_delete_notify("DisableDeleteNotify = 1"), Some(true));
+        assert_eq!(parse_disable_delete_notify("Access is denied."), None);
+    }
 
     #[test]
     fn test_query_smart_health_wmi_fallback() {

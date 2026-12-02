@@ -501,8 +501,40 @@ pub fn get_raw(
     })
 }
 
-fn snapshot_key_recursive(
-    key: &RegKey,
+/// Read-only view of one registry key used by the snapshot walk (abstracted for testing).
+trait SnapshotSource: Sized {
+    fn values(&self) -> std::io::Result<Vec<(String, crate::core::reg_helpers::RegRawSnapshot)>>;
+    fn subkey_names(&self) -> std::io::Result<Vec<String>>;
+    fn open_child(&self, name: &str) -> std::io::Result<Self>;
+}
+
+impl SnapshotSource for RegKey {
+    fn values(&self) -> std::io::Result<Vec<(String, crate::core::reg_helpers::RegRawSnapshot)>> {
+        let mut out = Vec::new();
+        for item in self.enum_values() {
+            let (vname, rval) = item?;
+            out.push((
+                vname,
+                crate::core::reg_helpers::RegRawSnapshot {
+                    reg_type: reg_type_to_u32(&rval.vtype),
+                    hex_bytes: crate::core::reg_helpers::encode_hex(&rval.bytes),
+                },
+            ));
+        }
+        Ok(out)
+    }
+    fn subkey_names(&self) -> std::io::Result<Vec<String>> {
+        self.enum_keys().collect()
+    }
+    fn open_child(&self, name: &str) -> std::io::Result<Self> {
+        open_subkey_read_64(self, name)
+    }
+}
+
+/// Strict snapshot walk: any failure aborts (the caller deletes the tree afterwards, so a partial
+/// snapshot would make undo lossy). Only `NotFound` (key vanished mid-walk) is tolerated.
+fn snapshot_key_recursive<K: SnapshotSource>(
+    key: &K,
     subkey_name: &str,
     depth: usize,
 ) -> Result<crate::core::reg_helpers::RegTreeSnapshot> {
@@ -512,20 +544,23 @@ fn snapshot_key_recursive(
             "Exceeded maximum registry tree snapshot depth (32)",
         ));
     }
-    let mut values = Vec::new();
-    for (vname, rval) in key.enum_values().filter_map(|v| v.ok()) {
-        values.push((
-            vname,
-            crate::core::reg_helpers::RegRawSnapshot {
-                reg_type: reg_type_to_u32(&rval.vtype),
-                hex_bytes: crate::core::reg_helpers::encode_hex(&rval.bytes),
-            },
-        ));
-    }
+    let not_found = |e: &std::io::Error| e.kind() == std::io::ErrorKind::NotFound;
+    let values = match key.values() {
+        Ok(v) => v,
+        Err(e) if not_found(&e) => Vec::new(),
+        Err(e) => return Err(WinBlastError::from_reg_err(e)),
+    };
+    let names = match key.subkey_names() {
+        Ok(v) => v,
+        Err(e) if not_found(&e) => Vec::new(),
+        Err(e) => return Err(WinBlastError::from_reg_err(e)),
+    };
     let mut children = Vec::new();
-    for cname in key.enum_keys().filter_map(|k| k.ok()) {
-        if let Ok(ck) = open_subkey_read_64(key, &cname) {
-            children.push(snapshot_key_recursive(&ck, &cname, depth + 1)?);
+    for cname in names {
+        match key.open_child(&cname) {
+            Ok(ck) => children.push(snapshot_key_recursive(&ck, &cname, depth + 1)?),
+            Err(e) if not_found(&e) => {}
+            Err(e) => return Err(WinBlastError::from_reg_err(e)),
         }
     }
     Ok(crate::core::reg_helpers::RegTreeSnapshot {
@@ -553,6 +588,104 @@ pub fn snapshot_tree(
 mod tests {
     use super::*;
     use uuid::Uuid;
+
+    /// In-memory registry tree: (values, children by name -> Some(node) | None = open fails).
+    struct MockKey {
+        values: Vec<String>,
+        children: Vec<(String, std::io::Result<MockKey>)>,
+        fail_values: Option<std::io::ErrorKind>,
+    }
+    struct MockRef<'a>(&'a MockKey);
+    impl SnapshotSource for MockRef<'_> {
+        fn values(
+            &self,
+        ) -> std::io::Result<Vec<(String, crate::core::reg_helpers::RegRawSnapshot)>> {
+            if let Some(k) = self.0.fail_values {
+                return Err(std::io::Error::from(k));
+            }
+            Ok(self
+                .0
+                .values
+                .iter()
+                .map(|n| {
+                    (
+                        n.clone(),
+                        crate::core::reg_helpers::RegRawSnapshot {
+                            reg_type: 4,
+                            hex_bytes: "01000000".into(),
+                        },
+                    )
+                })
+                .collect())
+        }
+        fn subkey_names(&self) -> std::io::Result<Vec<String>> {
+            Ok(self.0.children.iter().map(|(n, _)| n.clone()).collect())
+        }
+        fn open_child(&self, name: &str) -> std::io::Result<Self> {
+            let (_, r) = self.0.children.iter().find(|(n, _)| n == name).unwrap();
+            match r {
+                Ok(k) => Ok(MockRef(k)),
+                Err(e) => Err(std::io::Error::from(e.kind())),
+            }
+        }
+    }
+    fn leaf(v: &[&str]) -> MockKey {
+        MockKey {
+            values: v.iter().map(|s| s.to_string()).collect(),
+            children: vec![],
+            fail_values: None,
+        }
+    }
+
+    #[test]
+    fn snapshot_walk_collects_full_tree() {
+        let root = MockKey {
+            values: vec!["a".into()],
+            children: vec![("c1".into(), Ok(leaf(&["x", "y"])))],
+            fail_values: None,
+        };
+        let snap = snapshot_key_recursive(&MockRef(&root), "", 0).unwrap();
+        assert_eq!(snap.values.len(), 1);
+        assert_eq!(snap.children.len(), 1);
+        assert_eq!(snap.children[0].subkey, "c1");
+        assert_eq!(snap.children[0].values.len(), 2);
+    }
+
+    #[test]
+    fn snapshot_walk_fails_on_unreadable_child_but_skips_vanished() {
+        let denied = MockKey {
+            values: vec![],
+            children: vec![(
+                "locked".into(),
+                Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+            )],
+            fail_values: None,
+        };
+        assert!(snapshot_key_recursive(&MockRef(&denied), "", 0).is_err());
+
+        let vanished = MockKey {
+            values: vec![],
+            children: vec![(
+                "gone".into(),
+                Err(std::io::Error::from(std::io::ErrorKind::NotFound)),
+            )],
+            fail_values: None,
+        };
+        let snap = snapshot_key_recursive(&MockRef(&vanished), "", 0).unwrap();
+        assert!(snap.children.is_empty());
+    }
+
+    #[test]
+    fn snapshot_walk_fails_on_unreadable_values_in_nested_key() {
+        let mut bad = leaf(&[]);
+        bad.fail_values = Some(std::io::ErrorKind::PermissionDenied);
+        let root = MockKey {
+            values: vec![],
+            children: vec![("bad".into(), Ok(bad))],
+            fail_values: None,
+        };
+        assert!(snapshot_key_recursive(&MockRef(&root), "", 0).is_err());
+    }
 
     struct ScratchCleanup(String);
     impl Drop for ScratchCleanup {

@@ -7,12 +7,12 @@
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.8.0)-0%2F68%20clean-22c55e?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/149c22b9f0a5ad8bcdee24b46b3f238c579d2f704ceb24a76a56666615b95c71)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.8.1)-0%2F68%20clean-22c55e?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/ecf51e27d45121703dc2d0dbbe348431ce74f963f2613f2e3ffcbc574bedd886)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v1.8.0**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-180) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
+[**⬇ Download v1.8.1**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-181) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
 
 <br/>
 
@@ -89,6 +89,17 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 </table>
 
 ---
+
+## 🆕 What's new in 1.8.1
+
+- **Run at start-up** (Settings): WinBlast0 starts hidden next to the clock when you sign in, with administrator rights and without a UAC prompt. It uses a Task Scheduler task for your account, which the switch reads directly and deletes when you turn it off. The task follows the program file when you move it.
+- **Big steps ask first**: removing AppX packages, OneDrive or Edge, disabling Windows features, batch-disabling start-up items, the telemetry buttons and clearing the changelog.
+- **Keyboard and screen readers**: switches and chips work with Tab and Space/Enter and show a focus ring; check chips announce their state.
+- **Small windows and long texts**: banners grow with their text, page headers scroll, fixed widths adapt to window size and zoom, and cut-off texts show a tooltip.
+- **No guessed values**: sensor values that could not be read show "—" instead of an estimate, and undo never records a power value it could not read.
+- **More than 15 bugs fixed**, among them a registry tree deleted without a complete backup, "Clean temp" trusting an unsafe TEMP folder, and one bad value resetting all settings; see the [changelog](CHANGELOG.md).
+
+**Download check (v1.8.1):** `winblast0.exe` (81,377,184 bytes) — SHA-256 `ECF51E27D45121703DC2D0DBBE348431CE74F963F2613F2E3FFCBC574BEDD886`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 0 / 68 engines flag it](https://www.virustotal.com/gui/file/ecf51e27d45121703dc2d0dbbe348431ce74f963f2613f2e3ffcbc574bedd886) (5 engines do not scan this file type; scanned 2026-12-02).
 
 ## 🆕 What's new in 1.8.0
 
@@ -172,7 +183,7 @@ WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update stag
 git clone https://github.com/Konstrukturmx/WinBlast-Optimizer.git
 cd WinBlast-Optimizer
 cargo build --release          # target\release\winblast0.exe
-cargo test --workspace --all-targets   # 502 tests, none of them change your system
+cargo test --workspace --all-targets   # 532 tests, none of them change your system
 ```
 
 - Tests run against `SandboxEnv`, an in-memory Windows model. Tests that change a real system are behind `--features vm-tests` and run only in a disposable VM.

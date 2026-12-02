@@ -98,8 +98,11 @@ export component MainWindow inherits Window {
     }
     // Logical window width for the top bar's progressive disclosure (see AppTopBar.avail).
     in-out property <float> header-w: 1280;
-    init => { root.tier = root.compute-tier(); root.wide-header = root.width / Scale.factor >= 1600px; root.header-w = root.width / Scale.factor / 1px; }
+    // Changelog drawer cap: at most a quarter of the window height (set from handlers, like tier).
+    in-out property <length> changelog-max-h: 200px;
+    init => { root.tier = root.compute-tier(); root.wide-header = root.width / Scale.factor >= 1600px; root.header-w = root.width / Scale.factor / 1px; root.changelog-max-h = root.height * 0.25; }
     changed width => { root.tier = root.compute-tier(); root.wide-header = root.width / Scale.factor >= 1600px; root.header-w = root.width / Scale.factor / 1px; }
+    changed height => { root.changelog-max-h = root.height * 0.25; }
 
     forward-focus: keys;
     keys := FocusScope {
@@ -175,7 +178,7 @@ export component MainWindow inherits Window {
                 }
                 }
             }
-            if AppStore.show-changelog : AppChangelog { tier: root.tier; }
+            if AppStore.show-changelog : AppChangelog { tier: root.tier; max-h: root.changelog-max-h; }
             AppProgressStrip {}
             AppFooter { tier: root.tier; }
         }
@@ -192,7 +195,8 @@ export component MainWindow inherits Window {
             }
         }
         if AppStore.dropdown != "" : AppDropdown {
-            anchor-x: root.width - Scale.px(300px);
+            // Under the top-bar chip that opened it (clamped to the window inside AppDropdown).
+            anchor-x: topbar.menu-x;
             anchor-y: topbar.height + Scale.px(4px);
         }
         if AppStore.diff-visible : WbDiffModal {}

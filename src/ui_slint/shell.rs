@@ -382,6 +382,11 @@ impl Shell {
         self.tray.get()
     }
 
+    /// Turn "Keep running in the tray" on or off (saved with the next sync).
+    pub fn set_tray_enabled(&self, on: bool) {
+        self.tray.set(on);
+    }
+
     /// Current persisted-preference snapshot.
     pub fn settings_snapshot(&self, s: &AppState) -> UserSettings {
         UserSettings {
@@ -456,7 +461,13 @@ impl Shell {
             Language::ALL
                 .iter()
                 .zip(LANGUAGE_EN_NAMES)
-                .map(|(l, en)| ChoiceItem { label: l.label().into(), detail: en.into(), selected: *l == lang })
+                .map(|(l, en)| ChoiceItem {
+                    label: l.label().into(),
+                    detail: en.into(),
+                    selected: *l == lang,
+                    // "简体中文" needs Noto Sans SC whatever the current UI font is.
+                    cjk: *l == Language::Chinese,
+                })
                 .collect(),
         );
         sync_vec(
@@ -468,6 +479,7 @@ impl Shell {
                     label: f.label.into(),
                     detail: f.family.into(),
                     selected: i == self.text.font.get(),
+                    cjk: false,
                 })
                 .collect(),
         );
@@ -479,7 +491,12 @@ impl Shell {
             &self.styles,
             THEME_STYLES
                 .iter()
-                .map(|(st, label)| ChoiceItem { label: (*label).into(), detail: SharedString::new(), selected: *st == s.theme_style })
+                .map(|(st, label)| ChoiceItem {
+                    label: (*label).into(),
+                    detail: SharedString::new(),
+                    selected: *st == s.theme_style,
+                    cjk: false,
+                })
                 .collect(),
         );
         store.set_color_scheme_label(s.tr(s.color_scheme.text_key()).into());
@@ -487,7 +504,12 @@ impl Shell {
             &self.schemes,
             COLOR_SCHEMES
                 .iter()
-                .map(|cs| ChoiceItem { label: s.tr(cs.text_key()).into(), detail: SharedString::new(), selected: *cs == s.color_scheme })
+                .map(|cs| ChoiceItem {
+                    label: s.tr(cs.text_key()).into(),
+                    detail: SharedString::new(),
+                    selected: *cs == s.color_scheme,
+                    cjk: false,
+                })
                 .collect(),
         );
 

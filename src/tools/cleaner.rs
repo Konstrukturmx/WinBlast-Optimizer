@@ -172,6 +172,63 @@ fn record_dir_io_error(slot: &mut Option<String>, dir: &Path, err: &std::io::Err
     }
 }
 
+fn path_components(p: &str) -> Vec<String> {
+    let p = p.replace('/', "\\");
+    let p = p.strip_prefix("\\\\?\\").unwrap_or(&p);
+    p.split('\\')
+        .filter(|c| !c.is_empty())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+fn is_strictly_under(path: &[String], base: &[String]) -> bool {
+    !base.is_empty() && path.len() > base.len() && path[..base.len()] == *base
+}
+
+/// Pure safety check for the `%TEMP%` cleanup root: it must be a strict descendant of the user
+/// profile or `%LOCALAPPDATA%`, never a drive root, the profile root, `%LOCALAPPDATA%` (or one of
+/// its ancestors such as `AppData`), nor `%WINDIR%` or anything inside it.
+pub(crate) fn user_temp_is_safe(
+    path: &str,
+    profile: Option<&str>,
+    windir: &str,
+    local_app_data: Option<&str>,
+) -> bool {
+    let p = path_components(path);
+    if p.len() < 3 {
+        return false;
+    }
+    let win = path_components(windir);
+    if !win.is_empty() && (p == win || is_strictly_under(&p, &win)) {
+        return false;
+    }
+    let prof = profile.map(path_components).unwrap_or_default();
+    let la = local_app_data.map(path_components).unwrap_or_default();
+    if !la.is_empty() && la.len() >= p.len() && la[..p.len()] == p[..] {
+        return false; // equal to, or an ancestor of, %LOCALAPPDATA%
+    }
+    if !prof.is_empty() && prof.len() >= p.len() && prof[..p.len()] == p[..] {
+        return false; // the profile root or one of its ancestors
+    }
+    is_strictly_under(&p, &prof) || is_strictly_under(&p, &la)
+}
+
+/// `%TEMP%` if it passes `user_temp_is_safe`, otherwise a description of why not.
+fn checked_user_temp() -> std::result::Result<PathBuf, String> {
+    let t = std::env::temp_dir();
+    let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".to_string());
+    let profile = std::env::var("USERPROFILE").ok();
+    let la = std::env::var("LOCALAPPDATA").ok();
+    if user_temp_is_safe(&t.to_string_lossy(), profile.as_deref(), &windir, la.as_deref()) {
+        Ok(t)
+    } else {
+        Err(format!(
+            "Refusing to clean unsafe temp directory '{}' (not a dedicated folder inside the user profile)",
+            t.display()
+        ))
+    }
+}
+
 fn resolve_target_paths(kind: CleanTargetKind) -> Vec<PathBuf> {
     let windir =
         PathBuf::from(std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".to_string()));
@@ -181,7 +238,7 @@ fn resolve_target_paths(kind: CleanTargetKind) -> Vec<PathBuf> {
     );
 
     match kind {
-        CleanTargetKind::UserTemp => vec![std::env::temp_dir()],
+        CleanTargetKind::UserTemp => checked_user_temp().into_iter().collect(),
         CleanTargetKind::WindowsTemp => vec![windir.join("Temp")],
         CleanTargetKind::WindowsUpdateCache => {
             vec![windir.join("SoftwareDistribution").join("Download")]
@@ -458,6 +515,11 @@ pub fn scan_all_clean_targets() -> Vec<CleanTargetScan> {
                 let mut total_bytes = 0u64;
                 let mut total_files = 0u64;
                 let mut first_error = None;
+                if kind == CleanTargetKind::UserTemp {
+                    if let Err(e) = checked_user_temp() {
+                        first_error = Some(e);
+                    }
+                }
                 for dir in &paths {
                     measure_dir(
                         kind,
@@ -501,6 +563,11 @@ pub fn execute_clean_targets(kinds: &[CleanTargetKind]) -> Result<CleanExecution
             skipped_locked: 0,
             error: None,
         };
+        if kind == CleanTargetKind::UserTemp {
+            if let Err(e) = checked_user_temp() {
+                r.error = Some(e);
+            }
+        }
         for dir in resolve_target_paths(kind) {
             delete_dir_contents(kind, &dir, false, &mut r);
         }
@@ -522,6 +589,28 @@ pub fn execute_clean_targets(kinds: &[CleanTargetKind]) -> Result<CleanExecution
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn user_temp_safety_rules() {
+        let prof = Some(r"C:\Users\x");
+        let la = Some(r"C:\Users\x\AppData\Local");
+        let w = r"C:\Windows";
+        assert!(user_temp_is_safe(r"C:\Users\x\AppData\Local\Temp", prof, w, la));
+        assert!(user_temp_is_safe(r"c:/users/X/appdata/local/temp/", prof, w, la));
+        assert!(user_temp_is_safe(r"C:\Users\x\scratch", prof, w, la));
+        assert!(!user_temp_is_safe(r"C:\", prof, w, la));
+        assert!(!user_temp_is_safe(r"C:", prof, w, la));
+        assert!(!user_temp_is_safe(r"C:\Users", prof, w, la));
+        assert!(!user_temp_is_safe(r"C:\Users\x", prof, w, la));
+        assert!(!user_temp_is_safe(r"C:\Users\x\AppData", prof, w, la));
+        assert!(!user_temp_is_safe(r"C:\Users\x\AppData\Local", prof, w, la));
+        assert!(!user_temp_is_safe(r"C:\Windows", prof, w, la));
+        assert!(!user_temp_is_safe(r"C:\Windows\Temp", prof, w, la));
+        assert!(!user_temp_is_safe(r"C:\Other\Temp", prof, w, la));
+        assert!(!user_temp_is_safe(r"D:\Temp", prof, w, la));
+        assert!(!user_temp_is_safe(r"C:\Users\x\Temp", None, w, None));
+        assert!(!user_temp_is_safe(r"C:\Users\y\AppData\Local\Temp", prof, w, la));
+    }
 
     #[test]
     fn test_delete_dir_preserves_dot_net_and_reparse_safe() {

@@ -3,15 +3,17 @@
 import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr } from "../theme.slint";
 import { BackupStore } from "../stores/backup.slint";
-import { WbChip } from "../components/chip.slint";
+import { WbChip, WbCheckChip } from "../components/chip.slint";
 import { WbButton } from "../components/button.slint";
 import { WbPill, WbPanel } from "../components/toggle.slint";
 
-component Check inherits WbChip {
+component Check inherits WbCheckChip {
     in property <bool> on;
     in property <string> label;
     text: (on ? "■ " : "□ ") + label;
     active: on;
+    checked: on;
+    accessible-name: label;
 }
 
 export component WindowsSetupView inherits Rectangle {

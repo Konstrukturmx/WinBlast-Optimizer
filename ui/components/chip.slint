@@ -13,6 +13,11 @@ export component WbChip inherits Rectangle {
     in property <bool> mono: false;
     // Explicit font family for the label (e.g. Typo.cjk for "简体中文"); empty = default.
     in property <string> family: "";
+    // Checkbox semantics (set by WbCheckChip; the role itself must be a constant).
+    in property <bool> checkable: false;
+    in property <bool> checked: false;
+    // Screen-reader name when the visible text is only a symbol; empty = the visible text.
+    in property <string> accessible-name: "";
     callback clicked();
 
     private property <color> tone-color:
@@ -33,11 +38,38 @@ export component WbChip inherits Rectangle {
     border-color: active ? Theme.accent.with-alpha(0.7) : tone == "neutral" ? Theme.border : tone-color.with-alpha(0.55);
     opacity: enabled ? 1.0 : 0.55;
     accessible-role: button;
-    accessible-label: root.text;
+    accessible-label: root.accessible-name != "" ? root.accessible-name : root.text;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checkable && root.checked;
     accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    forward-focus: focus-scope;
     animate background, border-color { duration: Theme.anim; }
 
     if root.tooltip != "" : Tooltip { WbTip { text: root.tooltip; } }
+
+    // Keyboard focus ring (same as WbButton).
+    Rectangle {
+        visible: focus-scope.has-focus && root.enabled;
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: root.border-radius + 2px;
+        border-width: 2px;
+        border-color: Theme.border-focus;
+        background: transparent;
+    }
+    focus-scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
 
     touch := TouchArea {
         enabled: root.enabled;
@@ -58,6 +90,59 @@ export component WbChip inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
+    }
+}
+
+// Chip with a "■/□" state: a checkbox for screen readers (role, checked state, real name).
+export component WbCheckChip inherits WbChip {
+    accessible-role: checkbox;
+    checkable: true;
+}
+
+// Borderless text/symbol button (footer link, toast close): Tab focus, Space/Enter, focus ring.
+export component WbTextButton inherits Rectangle {
+    in property <string> text;
+    // Screen-reader name; empty = the visible text.
+    in property <string> accessible-name: "";
+    in property <length> font-size: Scale.font-xs;
+    in property <color> text-color: Theme.accent;
+    in property <color> hover-color: Theme.accent-hover;
+    out property <bool> focused: focus-scope.has-focus;
+    callback clicked();
+
+    min-width: label.preferred-width + Scale.px(12px);
+    border-radius: Scale.px(Theme.badge-radius);
+    accessible-role: button;
+    accessible-label: root.accessible-name != "" ? root.accessible-name : root.text;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus-scope;
+
+    Rectangle {
+        visible: focus-scope.has-focus;
+        border-radius: root.border-radius;
+        border-width: 2px;
+        border-color: Theme.border-focus;
+    }
+    focus-scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    label := Text {
+        text: root.text;
+        font-size: root.font-size;
+        color: touch.has-hover ? root.hover-color : root.text-color;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
     }
 }
 

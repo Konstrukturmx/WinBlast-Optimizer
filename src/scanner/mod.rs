@@ -133,6 +133,8 @@ pub enum ScanDetailKind {
     },
     ServiceNotInstalled,
     ServiceAbsent,
+    /// The service exists (or could not be ruled out) but its start type could not be read.
+    ServiceUnreadable,
     // From task_scanner:
     TaskFound {
         active: bool,
@@ -556,8 +558,8 @@ fn evaluate_single_action(
             target_start_type,
             ..
         } => {
-            let (optimized, detail, kind) = service_scanner::evaluate_service_value_with_kind(
-                cached.inner().get_service_start_type(service_name),
+            let (optimized, detail, kind) = service_scanner::evaluate_service_start_with_kind(
+                &cached.inner().probe_service_start(service_name),
                 *target_start_type,
             );
             ActionEval::Evaluated {

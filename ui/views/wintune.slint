@@ -1,6 +1,6 @@
 // ui/views/wintune.slint
 // Windows settings: choices and power values. One virtualized list per page, search across pages.
-import { ListView } from "std-widgets.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr } from "../theme.slint";
 import { WinTuneStore, WinTuneRow } from "../stores/wintune.slint";
 import { WbChip } from "../components/chip.slint";
@@ -8,7 +8,7 @@ import { WbButton } from "../components/button.slint";
 import { WbConfirmButton } from "../components/confirm_button.slint";
 import { WbSearchInput } from "../components/search_input.slint";
 import { WbPill, WbPanel } from "../components/toggle.slint";
-import { WbShimmer } from "../components/fx.slint";
+import { WbShimmer, WbTip } from "../components/fx.slint";
 import { WbImpactDots } from "../components/impact.slint";
 import { WbSelect } from "../components/select.slint";
 import { WbNumber } from "../components/number.slint";
@@ -45,6 +45,8 @@ component Side inherits VerticalLayout {
 
 component SettingCard inherits Rectangle {
     in property <WinTuneRow> data;
+    // Widest a column minimum may be: the visible list width (narrow window at zoom 2).
+    in property <length> fit-max: 10000px;
     border-radius: Scale.px(Theme.card-radius);
     background: Theme.bg-card;
     border-width: 1px;
@@ -60,14 +62,18 @@ component SettingCard inherits Rectangle {
             cross-axis-alignment: start;
             VerticalLayout {
                 horizontal-stretch: 1;
-                min-width: Scale.px(240px);
+                min-width: min(Scale.px(240px), root.fit-max);
                 spacing: Scale.px(3px);
                 alignment: start;
                 Text { text: root.data.title; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
                 Text { text: root.data.text; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
             }
             if root.data.control == 1 : WbSelect {
-                width: Scale.px(280px);
+                // Shrinks on narrow windows instead of overflowing them.
+                min-width: min(Scale.px(150px), root.fit-max);
+                preferred-width: Scale.px(280px);
+                max-width: Scale.px(280px);
+                horizontal-stretch: 1;
                 options: root.data.options;
                 index: root.data.index;
                 placeholder: root.data.current;
@@ -177,41 +183,51 @@ export component WinTuneView inherits Rectangle {
         padding: root.tier == 0 ? Scale.px(10px) : Scale.px(14px);
         spacing: Scale.px(10px);
 
-        WbPanel {
-            VerticalLayout {
-                padding: Scale.px(Theme.card-padding);
-                spacing: Scale.px(8px);
-                Text { text: Tr.s("WinTuneTitle"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
-                if root.tier != 0 : Text { text: Tr.s("WinTuneSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
-                FlexboxLayout {
-                    spacing: Scale.px(6px);
-                    for t[i] in WinTuneStore.tabs : WbChip {
-                        text: t.label;
-                        active: t.active;
-                        clicked => { WinTuneStore.set-tab(i); }
+        // On short windows or at high zoom the header scrolls on its own and gives up height
+        // first, so the settings list below keeps its room.
+        ScrollView {
+            vertical-stretch: 0;
+            min-height: min(head.preferred-height, Scale.px(80px));
+            preferred-height: head.preferred-height;
+            max-height: head.preferred-height;
+            head := VerticalLayout {
+                WbPanel {
+                    VerticalLayout {
+                        padding: Scale.px(Theme.card-padding);
+                        spacing: Scale.px(8px);
+                        Text { text: Tr.s("WinTuneTitle"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
+                        if root.tier != 0 : Text { text: Tr.s("WinTuneSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                        FlexboxLayout {
+                            spacing: Scale.px(6px);
+                            for t[i] in WinTuneStore.tabs : WbChip {
+                                text: t.label;
+                                active: t.active;
+                                clicked => { WinTuneStore.set-tab(i); }
+                            }
+                        }
+                        WbSearchInput {
+                            placeholder: Tr.s("SearchPlaceholder");
+                            text: WinTuneStore.query;
+                            changed(t) => { WinTuneStore.query-edited(t); }
+                        }
+                        FlexboxLayout {
+                            spacing: Scale.px(6px);
+                            cross-axis-alignment: center;
+                            WbChip { text: Tr.s("WtFilterAll"); active: WinTuneStore.filter == 0; clicked => { WinTuneStore.set-filter(0); } }
+                            WbChip { text: Tr.s("WtFilterChanged"); active: WinTuneStore.filter == 1; clicked => { WinTuneStore.set-filter(1); } }
+                            WbChip { text: Tr.s("WtFilterDiffers"); active: WinTuneStore.filter == 2; clicked => { WinTuneStore.set-filter(2); } }
+                            WbChip { text: Tr.s("WtFilterRestart"); active: WinTuneStore.filter == 3; clicked => { WinTuneStore.set-filter(3); } }
+                            WbChip { text: Tr.s("WtRefresh"); enabled: !WinTuneStore.scanning && !WinTuneStore.locked; clicked => { WinTuneStore.refresh(); } }
+                            if WinTuneStore.recommended-count > 0 : WbChip {
+                                text: Tr.s("WtApplyRecommended") + " (" + WinTuneStore.recommended-count + ")";
+                                tone: "accent";
+                                tooltip: Tr.s("WtApplyRecommendedTip");
+                                enabled: !WinTuneStore.locked;
+                                clicked => { WinTuneStore.apply-recommended(); }
+                            }
+                            if WinTuneStore.plan != "" : WbPill { text: WinTuneStore.plan; tone: "accent"; }
+                        }
                     }
-                }
-                WbSearchInput {
-                    placeholder: Tr.s("SearchPlaceholder");
-                    text: WinTuneStore.query;
-                    changed(t) => { WinTuneStore.query-edited(t); }
-                }
-                FlexboxLayout {
-                    spacing: Scale.px(6px);
-                    cross-axis-alignment: center;
-                    WbChip { text: Tr.s("WtFilterAll"); active: WinTuneStore.filter == 0; clicked => { WinTuneStore.set-filter(0); } }
-                    WbChip { text: Tr.s("WtFilterChanged"); active: WinTuneStore.filter == 1; clicked => { WinTuneStore.set-filter(1); } }
-                    WbChip { text: Tr.s("WtFilterDiffers"); active: WinTuneStore.filter == 2; clicked => { WinTuneStore.set-filter(2); } }
-                    WbChip { text: Tr.s("WtFilterRestart"); active: WinTuneStore.filter == 3; clicked => { WinTuneStore.set-filter(3); } }
-                    WbChip { text: Tr.s("WtRefresh"); enabled: !WinTuneStore.scanning && !WinTuneStore.locked; clicked => { WinTuneStore.refresh(); } }
-                    if WinTuneStore.recommended-count > 0 : WbChip {
-                        text: Tr.s("WtApplyRecommended") + " (" + WinTuneStore.recommended-count + ")";
-                        tone: "accent";
-                        tooltip: Tr.s("WtApplyRecommendedTip");
-                        enabled: !WinTuneStore.locked;
-                        clicked => { WinTuneStore.apply-recommended(); }
-                    }
-                    if WinTuneStore.plan != "" : WbPill { text: WinTuneStore.plan; tone: "accent"; }
                 }
             }
         }
@@ -258,8 +274,9 @@ export component WinTuneView inherits Rectangle {
                     font-weight: 700;
                     color: Theme.accent;
                     overflow: elide;
+                    Tooltip { WbTip { text: r.header; } }
                 }
-                if !r.is-header : SettingCard { data: r; }
+                if !r.is-header : SettingCard { data: r; fit-max: max(0px, root.width - Scale.px(80px)); }
             }
         }
     }

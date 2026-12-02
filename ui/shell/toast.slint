@@ -1,13 +1,18 @@
 // ui/shell/toast.slint
 // Bottom-right toast stack. Rust appends an item whenever a finished action changes the status
-// message; each toast removes itself after a timeout (longer for errors) or on click.
+// message; each toast removes itself after a timeout (longer for errors) or on click. The
+// countdown pauses while the pointer is over the toast or its close button has focus.
 import { Scale, Theme, Tr } from "../theme.slint";
 import { AppStore, ToastItem } from "../stores/app.slint";
+import { WbTextButton } from "../components/chip.slint";
 
 component WbToast inherits Rectangle {
     in property <ToastItem> item;
     private property <bool> shown: Theme.reduced-motion;
     private property <duration> life: root.item.tone == "danger" ? 9s : root.item.tone == "warning" ? 7s : 5s;
+    // Time shown so far; it only advances while not paused.
+    private property <duration> elapsed: 0ms;
+    private property <bool> paused: hover.has-hover || close.focused;
     private property <color> tone: root.item.tone == "success" ? Theme.success : root.item.tone == "warning" ? Theme.warning
         : root.item.tone == "danger" ? Theme.danger : Theme.accent;
 
@@ -32,26 +37,29 @@ component WbToast inherits Rectangle {
         triggered => { root.shown = true; }
     }
     Timer {
-        interval: root.life;
-        running: true;
-        triggered => { AppStore.dismiss-toast(root.item.id); }
+        interval: 100ms;
+        running: !root.paused;
+        triggered => {
+            root.elapsed += 100ms;
+            if root.elapsed >= root.life { AppStore.dismiss-toast(root.item.id); }
+        }
     }
 
-    TouchArea {
-        mouse-cursor: pointer;
-        clicked => { AppStore.dismiss-toast(root.item.id); }
-    }
+    // Wraps the content so hover stays on while the pointer is over the close button.
+    hover := TouchArea {
+    mouse-cursor: pointer;
+    clicked => { AppStore.dismiss-toast(root.item.id); }
 
     // Tone bar
     Rectangle { x: 0; width: Scale.px(4px); background: root.tone; }
-    // Countdown line (static with reduced motion)
+    // Countdown line (hidden with reduced motion)
     if !Theme.reduced-motion : Rectangle {
         x: 0;
         y: parent.height - self.height;
         height: 2px;
-        width: root.shown ? 0px : root.width;
+        width: root.width * max(0, 1 - root.elapsed / root.life);
         background: root.tone.with-alpha(0.6);
-        animate width { duration: root.life; easing: linear; }
+        animate width { duration: 100ms; easing: linear; }
     }
 
     HorizontalLayout {
@@ -75,14 +83,15 @@ component WbToast inherits Rectangle {
             vertical-alignment: center;
             horizontal-stretch: 1;
         }
-        Text {
+        close := WbTextButton {
             text: "×";
-            font-size: Scale.font-xs;
-            color: Theme.text-muted;
-            vertical-alignment: center;
-            accessible-role: button;
-            accessible-label: Tr.s("ToastDismiss");
+            accessible-name: Tr.s("ToastDismiss");
+            font-size: Scale.font-md;
+            text-color: Theme.text-muted;
+            hover-color: Theme.text-primary;
+            clicked => { AppStore.dismiss-toast(root.item.id); }
         }
+    }
     }
 }
 

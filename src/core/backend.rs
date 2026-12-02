@@ -276,6 +276,14 @@ pub trait SystemBackend: Send + Sync + 'static {
 
     // Services
     fn get_service_start_type(&self, service_name: &str) -> Option<u32>;
+    /// Start type with "not installed" and "could not be read" kept apart.
+    fn probe_service_start(&self, service_name: &str) -> crate::scanner::service_scanner::ServiceStart {
+        use crate::scanner::service_scanner::ServiceStart;
+        match self.get_service_start_type(service_name) {
+            Some(v) => ServiceStart::Start(v),
+            None => ServiceStart::NotInstalled,
+        }
+    }
     fn set_service_start_type(&self, service_name: &str, start_type: u32) -> Result<()>;
 
     // Scheduled Tasks
@@ -382,8 +390,8 @@ pub trait SystemBackend: Send + Sync + 'static {
     fn capture_parking_snapshot(&self) -> Result<parking::ParkingSnapshot> {
         let scheme = self.get_active_power_scheme()?;
         let read_scheme = scheme.clone();
-        parking::capture_parking_snapshot_with(Some(scheme), |guid| {
-            self.read_power_setting_index(Some(&read_scheme), parking::SUB_PROCESSOR, guid)
+        parking::capture_parking_snapshot_exact_with(Some(scheme), |guid| {
+            self.read_power_setting_exact(Some(&read_scheme), parking::SUB_PROCESSOR, guid)
         })
     }
     fn apply_parking_snapshot(&self, snap: &parking::ParkingSnapshot) -> Result<()> {
@@ -972,6 +980,10 @@ impl SystemBackend for RealBackend {
 
     fn get_service_start_type(&self, service_name: &str) -> Option<u32> {
         crate::scanner::service_scanner::get_service_start_type(service_name)
+    }
+
+    fn probe_service_start(&self, service_name: &str) -> crate::scanner::service_scanner::ServiceStart {
+        crate::scanner::service_scanner::probe_service_start_type(service_name)
     }
 
     fn set_service_start_type(&self, service_name: &str, start_type: u32) -> Result<()> {

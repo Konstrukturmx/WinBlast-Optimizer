@@ -321,13 +321,14 @@ impl PdhParkingCollector {
         Some(collector)
     }
 
-    fn sample(&mut self, core_count: usize) -> Vec<bool> {
-        let mut parked = vec![false; core_count];
+    /// Live kernel parking flags, one per logical core. `None` when PDH did not deliver a valid
+    /// reading for every core: an unreported core is unknown, never assumed unparked.
+    fn sample(&mut self, core_count: usize) -> Option<Vec<bool>> {
         if core_count == 0 {
-            return parked;
+            return None;
         }
         if unsafe { PdhCollectQueryData(self.query) } != 0 {
-            return parked;
+            return None;
         }
 
         let mut buf_size = 0u32;
@@ -342,7 +343,7 @@ impl PdhParkingCollector {
             )
         };
         if rc != PDH_MORE_DATA || buf_size == 0 {
-            return parked;
+            return None;
         }
 
         let item_sz = std::mem::size_of::<PDH_FMT_COUNTERVALUE_ITEM_W>();
@@ -362,27 +363,18 @@ impl PdhParkingCollector {
             };
             if rc == 0 {
                 let valid = (actual_count as usize).min(items.len());
-                for item in &items[..valid] {
+                let readings = items[..valid].iter().filter_map(|item| {
                     if item.szName.is_null() {
-                        continue;
+                        return None;
                     }
-                    let Ok(name) = (unsafe { item.szName.to_string() }) else {
-                        continue;
-                    };
-                    let Some(idx) = parse_pdh_processor_instance(&name, &self.group_bases) else {
-                        continue;
-                    };
-                    if idx < parked.len()
-                        && (item.FmtValue.CStatus == PDH_CSTATUS_VALID_DATA
-                            || item.FmtValue.CStatus == PDH_CSTATUS_NEW_DATA)
-                    {
-                        let val = unsafe { item.FmtValue.Anonymous.doubleValue };
-                        if val.is_finite() {
-                            parked[idx] = val >= 0.5;
-                        }
-                    }
-                }
-                return parked;
+                    let name = unsafe { item.szName.to_string() }.ok()?;
+                    let idx = parse_pdh_processor_instance(&name, &self.group_bases)?;
+                    let ok = item.FmtValue.CStatus == PDH_CSTATUS_VALID_DATA
+                        || item.FmtValue.CStatus == PDH_CSTATUS_NEW_DATA;
+                    let val = if ok { unsafe { item.FmtValue.Anonymous.doubleValue } } else { f64::NAN };
+                    Some((idx, val))
+                });
+                return collect_parked_flags(core_count, readings);
             }
             if rc == PDH_MORE_DATA && actual_buf_size > 0 {
                 buf_size = actual_buf_size;
@@ -391,32 +383,74 @@ impl PdhParkingCollector {
             break;
         }
 
-        parked
+        None
     }
 }
 
+/// Turn per-instance `(logical core index, Parking Status value)` readings into one flag per
+/// core. Invalid readings are passed as NaN. Returns `None` unless every core in
+/// `0..core_count` got a finite reading, so a missing core is never reported as unparked.
+fn collect_parked_flags(
+    core_count: usize,
+    readings: impl IntoIterator<Item = (usize, f64)>,
+) -> Option<Vec<bool>> {
+    if core_count == 0 {
+        return None;
+    }
+    let mut flags: Vec<Option<bool>> = vec![None; core_count];
+    for (idx, val) in readings {
+        if let Some(slot) = flags.get_mut(idx) {
+            if val.is_finite() {
+                *slot = Some(val >= 0.5);
+            }
+        }
+    }
+    flags.into_iter().collect()
+}
+
+/// One live CPU / parking sample. A part that could not be measured is `None` (shown as "—").
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveCpuSample {
+    /// Logical processors Windows reports as active.
+    pub core_count: usize,
+    /// Per-core utilization; `None` when no measured interval was available.
+    pub core_usages: Option<Vec<f32>>,
+    /// Per-core kernel parking flags; `None` when PDH did not report every core.
+    pub core_parked: Option<Vec<bool>>,
+}
+
 /// Shared live CPU utilization & kernel parking status sampler reused by [`SystemMonitor`]
-/// and [`crate::hardware::parking::CoreParkingState`].
-pub fn sample_live_cpu_and_parking(sleep_if_cold: bool) -> (Vec<f32>, Vec<bool>) {
+/// and [`crate::hardware::parking::CoreParkingState`]. Without `sleep_if_cold` no utilization
+/// interval exists, so `core_usages` is `None` rather than zeros.
+pub fn sample_live_cpu_and_parking(sleep_if_cold: bool) -> LiveCpuSample {
     let mut pdh = PdhParkingCollector::new();
-    let core_usages = if sleep_if_cold {
+    let (core_count, core_usages) = if sleep_if_cold {
         let mut cpu_sampler = NtCpuSampler::new();
         let core_count = cpu_sampler.core_count().max(1);
         std::thread::sleep(CPU_SAMPLE_MIN_INTERVAL);
-        match cpu_sampler.sample() {
-            Some((_, cores)) if !cores.is_empty() => cores,
-            _ => vec![0.0; core_count],
-        }
+        let usages = match cpu_sampler.sample() {
+            Some((_, cores)) if !cores.is_empty() => Some(sanitize_usages(&cores)),
+            _ => None,
+        };
+        (usages.as_ref().map_or(core_count, |u| u.len().max(core_count)), usages)
     } else {
-        vec![0.0; active_logical_core_count()]
+        (active_logical_core_count().max(1), None)
     };
 
-    let core_parked = pdh
-        .as_mut()
-        .map(|p| p.sample(core_usages.len()))
-        .unwrap_or_else(|| vec![false; core_usages.len()]);
+    let core_parked = pdh.as_mut().and_then(|p| p.sample(core_count));
 
-    (core_usages, core_parked)
+    LiveCpuSample {
+        core_count,
+        core_usages,
+        core_parked,
+    }
+}
+
+fn sanitize_usages(cores: &[f32]) -> Vec<f32> {
+    cores
+        .iter()
+        .map(|&u| if u.is_finite() { u.clamp(0.0, 100.0) } else { 0.0 })
+        .collect()
 }
 
 /// Query the exact NT kernel timer resolution in nanoseconds.
@@ -461,11 +495,14 @@ pub fn query_system_thread_count() -> Option<usize> {
 /// Real-time Task Manager style system telemetry snapshot.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SystemMetrics {
-    /// Overall CPU usage percentage (0.0 – 100.0).
+    /// Overall CPU usage percentage (0.0 – 100.0). Only a measurement when `core_usages` is
+    /// non-empty (see [`SystemMetrics::measured_cpu_usage`]).
     pub cpu_usage: f32,
-    /// Per-core CPU usage percentages.
+    /// Per-core CPU usage percentages. Empty = no full sampling interval has elapsed yet: CPU
+    /// usage is then not measured, shown as "—" and never pushed into any history.
     pub core_usages: Vec<f32>,
-    /// Per-core live kernel Parking Status flags (`true` = parked).
+    /// Per-core live kernel Parking Status flags (`true` = parked). Empty = not measured this
+    /// tick (PDH unavailable or did not report every core); never filled with assumed values.
     #[serde(default)]
     pub core_parked: Vec<bool>,
     /// Total system RAM in Megabytes.
@@ -476,9 +513,11 @@ pub struct SystemMetrics {
     pub available_ram_mb: u64,
     /// Memory utilization percentage (0.0 – 100.0).
     pub ram_percentage: f32,
-    /// Total count of active operating system processes.
+    /// Total count of active operating system processes; 0 = could not be read (a running
+    /// system always has processes). Read through [`SystemMetrics::measured_process_count`].
     pub process_count: usize,
-    /// Estimated total active threads across all processes.
+    /// Total active threads across all processes; 0 = could not be read. Read through
+    /// [`SystemMetrics::measured_thread_count`].
     pub thread_count: usize,
     /// Current system timer resolution in nanoseconds.
     pub timer_resolution_ns: u64,
@@ -487,6 +526,36 @@ pub struct SystemMetrics {
 }
 
 impl SystemMetrics {
+    /// Overall CPU usage, or `None` while the sampler is still warming up.
+    pub fn measured_cpu_usage(&self) -> Option<f32> {
+        (!self.core_usages.is_empty() && self.cpu_usage.is_finite())
+            .then(|| self.cpu_usage.clamp(0.0, 100.0))
+    }
+
+    /// Process count, or `None` when it could not be read.
+    pub fn measured_process_count(&self) -> Option<usize> {
+        (self.process_count > 0).then_some(self.process_count)
+    }
+
+    /// Thread count, or `None` when it could not be read.
+    pub fn measured_thread_count(&self) -> Option<usize> {
+        (self.thread_count > 0).then_some(self.thread_count)
+    }
+
+    /// Usage of one core, or `None` while warming up / for an unknown core.
+    pub fn measured_core_usage(&self, core: usize) -> Option<f32> {
+        self.core_usages
+            .get(core)
+            .copied()
+            .filter(|u| u.is_finite())
+            .map(|u| u.clamp(0.0, 100.0))
+    }
+
+    /// Parked flag of one core, or `None` when parking was not measured this tick.
+    pub fn measured_core_parked(&self, core: usize) -> Option<bool> {
+        self.core_parked.get(core).copied()
+    }
+
     /// Format timer resolution in milliseconds (e.g. "0.500 ms" or "15.625 ms").
     pub fn timer_res_ms_display(&self) -> String {
         let ms = self.timer_resolution_ns as f64 / 1_000_000.0;
@@ -571,34 +640,27 @@ impl SystemMonitor {
             let _ = self.cpu_sampler.sample();
         }
 
-        let (cpu_usage, core_usages) = if self.cpu_warmed {
+        let core_count = self.cpu_sampler.core_count().max(1);
+        let cpu_measured = self.cpu_warmed;
+        // Unwarmed: no core values at all (not zeros), which marks the CPU as not measured.
+        let (cpu_usage, core_usages) = if cpu_measured {
             (
                 if self.cpu_sampler.last_global.is_finite() {
                     self.cpu_sampler.last_global.clamp(0.0, 100.0)
                 } else {
                     0.0
                 },
-                self.cpu_sampler
-                    .last_cores
-                    .iter()
-                    .map(|&u| {
-                        if u.is_finite() {
-                            u.clamp(0.0, 100.0)
-                        } else {
-                            0.0
-                        }
-                    })
-                    .collect(),
+                sanitize_usages(&self.cpu_sampler.last_cores),
             )
         } else {
-            (0.0, vec![0.0; self.cpu_sampler.core_count().max(1)])
+            (0.0, Vec::new())
         };
 
         let core_parked = self
             .pdh_parking
             .as_mut()
-            .map(|p| p.sample(core_usages.len()))
-            .unwrap_or_else(|| vec![false; core_usages.len()]);
+            .and_then(|p| p.sample(core_count.max(core_usages.len())))
+            .unwrap_or_default();
 
         let perf_info = query_system_perf_info();
         let (total_ram_mb, used_ram_mb, available_ram_mb, process_count, thread_count) =
@@ -620,8 +682,8 @@ impl SystemMonitor {
                 let total = self.sys.total_memory() / (1024 * 1024);
                 let used = self.sys.used_memory() / (1024 * 1024);
                 let avail = self.sys.available_memory() / (1024 * 1024);
-                let (p, t) = query_system_process_and_thread_counts()
-                    .unwrap_or_else(|| (0, core_usages.len().max(1) * 16));
+                // Unknown counts stay 0 = unknown ("—"); nothing is estimated from the core count.
+                let (p, t) = query_system_process_and_thread_counts().unwrap_or((0, 0));
                 (total, used, avail, p, t)
             };
 
@@ -633,11 +695,13 @@ impl SystemMonitor {
 
         let timer_resolution_ns = query_nt_timer_resolution();
 
-        // Push to rolling history
-        if self.cpu_history.len() >= self.max_history {
-            self.cpu_history.pop_front();
+        // Push to rolling history (an unwarmed placeholder is not a measurement)
+        if cpu_measured {
+            if self.cpu_history.len() >= self.max_history {
+                self.cpu_history.pop_front();
+            }
+            self.cpu_history.push_back(cpu_usage);
         }
-        self.cpu_history.push_back(cpu_usage);
 
         if self.ram_history.len() >= self.max_history {
             self.ram_history.pop_front();
@@ -761,11 +825,14 @@ mod tests {
         let m = monitor.sample();
         assert!(m.cpu_usage.is_finite());
         assert!(m.cpu_usage < 99.9 || m.core_usages.iter().all(|&u| u >= 99.9));
+        // Off the "main" thread the first sample waits one interval, so it is measured.
+        assert!(m.measured_cpu_usage().is_some());
         assert!(!m.core_usages.is_empty());
-        assert_eq!(m.core_parked.len(), m.core_usages.len());
+        assert!(m.core_parked.is_empty() || m.core_parked.len() == m.core_usages.len());
         assert!(m.total_ram_mb > 0);
-        assert!(m.process_count > 0);
-        assert!(m.thread_count >= m.process_count);
+        if let (Some(p), Some(t)) = (m.measured_process_count(), m.measured_thread_count()) {
+            assert!(t >= p);
+        }
         assert!(!m.ram_display().is_empty());
         assert!(!m.timer_res_ms_display().is_empty());
     }
@@ -789,8 +856,74 @@ mod tests {
             "Cold sample on 'main' thread slept too long: {:?}",
             elapsed
         );
-        assert_eq!(m.cpu_usage, 0.0);
-        assert!(m.core_usages.iter().all(|&u| u == 0.0));
-        assert_eq!(m.core_parked.len(), m.core_usages.len());
+        // An unwarmed sample carries no core values, never a 0 % "measurement".
+        assert!(m.core_usages.is_empty());
+        assert_eq!(m.measured_cpu_usage(), None);
+        assert_eq!(m.measured_core_usage(0), None);
+    }
+
+    #[test]
+    fn unwarmed_sample_is_not_pushed_into_history() {
+        let (measured, history_len) = std::thread::Builder::new()
+            .name("main".to_string())
+            .spawn(|| {
+                let mut monitor = SystemMonitor::new(4);
+                let m = monitor.sample();
+                (m.measured_cpu_usage().is_some(), monitor.cpu_history.len())
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        assert!(!measured);
+        assert_eq!(history_len, 0, "placeholder 0 % must not enter cpu_history");
+    }
+
+    #[test]
+    fn parked_flags_require_every_core() {
+        // All cores reported: exact flags.
+        assert_eq!(
+            collect_parked_flags(3, [(0, 0.0), (1, 1.0), (2, 0.0)]),
+            Some(vec![false, true, false])
+        );
+        // Core 2 missing: unknown, not "unparked".
+        assert_eq!(collect_parked_flags(3, [(0, 0.0), (1, 1.0)]), None);
+        // Invalid (NaN) reading for a core: unknown.
+        assert_eq!(collect_parked_flags(2, [(0, 0.0), (1, f64::NAN)]), None);
+        // Out-of-range instances are ignored; no cores at all is unknown.
+        assert_eq!(collect_parked_flags(1, [(0, 1.0), (7, 0.0)]), Some(vec![true]));
+        assert_eq!(collect_parked_flags(0, []), None);
+    }
+
+    #[test]
+    fn measured_accessors_hide_placeholders() {
+        let mut m = SystemMetrics {
+            cpu_usage: 0.0,
+            core_usages: Vec::new(),
+            core_parked: Vec::new(),
+            total_ram_mb: 1,
+            used_ram_mb: 1,
+            available_ram_mb: 0,
+            ram_percentage: 100.0,
+            process_count: 0,
+            thread_count: 0,
+            timer_resolution_ns: 1,
+            timestamp: Utc::now(),
+        };
+        assert_eq!(m.measured_cpu_usage(), None);
+        assert_eq!(m.measured_core_usage(1), None);
+        assert_eq!(m.measured_core_parked(0), None);
+        assert_eq!(m.measured_process_count(), None);
+        assert_eq!(m.measured_thread_count(), None);
+        m.process_count = 120;
+        m.thread_count = 2000;
+        assert_eq!(m.measured_process_count(), Some(120));
+        assert_eq!(m.measured_thread_count(), Some(2000));
+        m.cpu_usage = 12.5;
+        m.core_usages = vec![3.0, 150.0];
+        m.core_parked = vec![false, true];
+        assert_eq!(m.measured_cpu_usage(), Some(12.5));
+        assert_eq!(m.measured_core_usage(1), Some(100.0));
+        assert_eq!(m.measured_core_usage(2), None);
+        assert_eq!(m.measured_core_parked(1), Some(true));
     }
 }

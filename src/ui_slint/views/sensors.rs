@@ -22,6 +22,15 @@ use crate::hardware::thermal_modes::{AutoInput, Lever, StepStatus, ThermalMode};
 
 const DASH: &str = "—";
 
+/// Progress-bar fraction and label of a core's utilization; "—" and an empty bar when it was
+/// not measured (never "0.0%").
+fn core_usage_display(usage: Option<f32>) -> (f32, String) {
+    match usage {
+        Some(u) => ((u / 100.0).clamp(0.02, 1.0), format!("{u:.1}%")),
+        None => (0.0, DASH.to_string()),
+    }
+}
+
 pub fn temp_tone(t: f32, warn: f32, hot: f32) -> &'static str {
     if t > hot {
         "danger"
@@ -113,6 +122,8 @@ impl SensorsView {
         let cp = &s.core_parking;
         st.set_fully_unparked(cp.is_fully_unparked);
         st.set_total(cp.total_cores as i32);
+        let parking_measured = cp.parking_measured();
+        st.set_parking_measured(parking_measured);
         st.set_unparked(cp.unparked_count as i32);
         st.set_parked(cp.parked_count as i32);
         st.set_min_ac_dc(if cp.thresholds_known {
@@ -132,7 +143,7 @@ impl SensorsView {
             String::new()
         } else if cp.is_fully_unparked {
             s.tr_x("ParkingHintAllAwake", &[if plan.is_empty() { "?" } else { plan.as_str() }])
-        } else if cp.parked_count == 0 {
+        } else if parking_measured && cp.parked_count == 0 {
             s.tr_x("ParkingHintAllowed", &[&min_now.to_string()])
         } else {
             String::new()
@@ -155,12 +166,13 @@ impl SensorsView {
                         "E-Core" => s.tr(TextKey::ECoreLabel),
                         _ => s.tr(TextKey::CoreLabel),
                     };
-                    let u = if c.usage_pct.is_finite() { c.usage_pct.clamp(0.0, 100.0) } else { 0.0 };
+                    let (usage, usage_text) = core_usage_display(c.measured_usage());
                     CoreCard {
                         title: format!("{label} #{}", c.core_index).into(),
-                        parked: c.is_parked,
-                        usage: (u / 100.0).clamp(0.02, 1.0),
-                        usage_text: format!("{u:.1}%").into(),
+                        parked: parking_measured && c.is_parked,
+                        parking_known: parking_measured,
+                        usage,
+                        usage_text: usage_text.into(),
                     }
                 })
                 .collect(),
@@ -343,10 +355,12 @@ impl SensorsView {
         st.set_trim_inflight(s.disk_trim_inflight);
         let r = s.disk_report.clone().unwrap_or_default();
         st.set_trim_active(r.global_trim_active);
-        let trim = if r.global_trim_active {
-            s.tr_v(ViewTextKey::DiskGlobalTrimActive)
+        let trim = if !r.global_trim_known {
+            s.tr_x("DiskTrimUnknown", &[])
+        } else if r.global_trim_active {
+            s.tr_v(ViewTextKey::DiskGlobalTrimActive).to_string()
         } else {
-            s.tr_v(ViewTextKey::DiskGlobalTrimDisabled)
+            s.tr_v(ViewTextKey::DiskGlobalTrimDisabled).to_string()
         };
         // v1.7.0 fix: only claim DirectStorage when the probe actually detected it.
         st.set_trim_banner(if r.nvme_direct_storage_supported {
@@ -393,5 +407,17 @@ impl SensorsView {
                 })
                 .collect(),
         );
+    }
+}
+
+#[cfg(test)]
+mod core_usage_tests {
+    use super::{core_usage_display, DASH};
+
+    #[test]
+    fn unmeasured_core_usage_is_a_dash() {
+        assert_eq!(core_usage_display(None), (0.0, DASH.to_string()));
+        assert_eq!(core_usage_display(Some(0.0)), (0.02, "0.0%".to_string()));
+        assert_eq!(core_usage_display(Some(55.0)).1, "55.0%");
     }
 }

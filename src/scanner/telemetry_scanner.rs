@@ -63,7 +63,10 @@ pub fn parse_blocked_hosts_from_content(content: &str) -> Vec<String> {
             }
             let mut parts = clean_line.split_whitespace();
             let ip = parts.next()?;
-            if matches!(ip, "0.0.0.0" | "127.0.0.1" | "::1" | "::") {
+            if ip
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|a| a.is_unspecified() || a.is_loopback())
+            {
                 Some(parts.map(|s| s.to_string()).collect::<Vec<_>>())
             } else {
                 None
@@ -129,4 +132,28 @@ pub fn full_telemetry_audit() -> TelemetryAuditResult {
 #[allow(dead_code)]
 pub fn scan_telemetry_agents() -> Vec<String> {
     full_telemetry_audit().active_services
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosts_blocking_ip_forms_are_recognised() {
+        let content = "\u{FEFF}0.0.0.0 a.example\n127.0.0.1\tb.example c.example # x\n\
+            ::1 d.example\n:: e.example\n::0 f.example\n0:0:0:0:0:0:0:0 g.example\n\
+            0:0:0:0:0:0:0:1 h.example\n127.0.0.53 i.example\n";
+        let got = parse_blocked_hosts_from_content(content);
+        for h in ["a", "b", "c", "d", "e", "f", "g", "h", "i"] {
+            assert!(got.contains(&format!("{h}.example")), "missing {h}");
+        }
+    }
+
+    #[test]
+    fn hosts_non_blocking_ips_are_ignored() {
+        let got = parse_blocked_hosts_from_content(
+            "192.168.1.1 x.example\n8.8.8.8 y.example\nnotanip z.example\n# 0.0.0.0 c.example\n",
+        );
+        assert!(got.is_empty());
+    }
 }

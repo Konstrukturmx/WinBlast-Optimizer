@@ -484,36 +484,24 @@ fn query_task_via_schtasks(canonical_path: &str) -> Result<Option<(String, bool)
             return Ok(None);
         }
 
+        // The error text is localized, so it is never inspected. Existence is decided from the
+        // language-neutral CSV listing of all tasks instead.
         let stderr = decode_oem_bytes(&output.stderr);
-        let stdout = decode_oem_bytes(&output.stdout);
-        let combined = format!("{} {}", stdout.trim(), stderr.trim());
-        let lower = combined.to_lowercase();
-        if lower.contains("access is denied")
-            || lower.contains("erişim engellendi")
-            || lower.contains("zugriff verweigert")
-        {
-            return Err(WinBlastError::ElevationRequired(format!(
-                "Access denied querying scheduled task '{}': {}",
-                tn,
-                combined.trim()
-            )));
-        }
-        if lower.contains("cannot find the file")
-            || lower.contains("does not exist")
-            || lower.contains("cannot find the path")
-            || lower.contains("belirtilen dosya")
-            || lower.contains("bulunamıyor")
-            || lower.contains("bulunamadi")
-            || lower.contains("nicht gefunden")
-            || lower.contains("fichier introuvable")
-            || lower.contains("no se puede encontrar")
-        {
-            return Ok(None);
+        let listing = crate::core::process::SilentCommand::new("schtasks")
+            .args(["/Query", "/FO", "CSV", "/NH"])
+            .output()
+            .map_err(|e| {
+                WinBlastError::ScheduledTask(format!("Failed to invoke schtasks: {}", e))
+            })?;
+        if listing.status.success() {
+            let text = decode_oem_bytes(&listing.stdout);
+            return Ok(find_task_in_csv_listing(&text, tn).map(|en| (tn.to_string(), en)));
         }
         Err(WinBlastError::ScheduledTask(format!(
-            "schtasks query failed for '{}': {}",
+            "schtasks query failed for '{}' (exit {:?}): {}",
             tn,
-            combined.trim()
+            output.status.code(),
+            stderr.trim()
         )))
     };
 
@@ -522,6 +510,24 @@ fn query_task_via_schtasks(canonical_path: &str) -> Result<Option<(String, bool)
     }
     let exp_variant = format!("{} Exp", canonical_path);
     query_one(&exp_variant)
+}
+
+/// Find a task in `schtasks /Query /FO CSV /NH` output by path (language-neutral: only the
+/// first column, the task path, is matched). Returns its enabled state when present.
+pub(crate) fn find_task_in_csv_listing(text: &str, task_path: &str) -> Option<bool> {
+    let wanted = normalize_task_path(task_path);
+    text.lines().find_map(|line| {
+        let line = line.trim();
+        if line.is_empty() {
+            return None;
+        }
+        let cols = parse_csv_line(line);
+        if cols.len() >= 3 && normalize_task_path(&cols[0]) == wanted {
+            Some(!is_disabled_status(&cols[cols.len() - 1]))
+        } else {
+            None
+        }
+    })
 }
 
 /// Query a single scheduled task distinguishing `NotFound` (`Ok(None)`), `AccessDenied` (`Err(ElevationRequired)`),
@@ -579,6 +585,18 @@ pub fn parse_csv_line(line: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn csv_listing_lookup_is_language_neutral() {
+        let csv = concat!(
+            r#""\Microsoft\Windows\Foo\Bar","N/A","Devre Dışı""#, "\n",
+            r#""\Baz","12/1/2026","Ready""#, "\n\n"
+        );
+        assert_eq!(find_task_in_csv_listing(csv, r"\Microsoft\Windows\Foo\Bar"), Some(false));
+        assert_eq!(find_task_in_csv_listing(csv, "/baz"), Some(true));
+        assert_eq!(find_task_in_csv_listing(csv, r"\Nope"), None);
+        assert_eq!(find_task_in_csv_listing("", r"\Baz"), None);
+    }
 
     #[test]
     fn task_state_lines_are_language_independent() {

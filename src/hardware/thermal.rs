@@ -104,17 +104,20 @@ impl SystemThermalSnapshot {
         // 2. Graphics cards: NVIDIA driver library, otherwise the graphics kernel (every vendor).
         let nvidia = nvml::gpus();
         let adapters = d3dkmt::adapters();
-        let gpus: Vec<(String, f32, Option<bool>, Option<f32>)> = if nvidia.iter().any(|g| g.temp_c.is_some()) {
-            nvidia
-                .iter()
-                .filter_map(|g| {
-                    let pct = g.fans.iter().filter_map(|f| f.pct).max().map(|p| p as f32);
-                    Some((g.name.clone(), g.temp_c?, g.thermal_throttling, pct))
-                })
-                .collect()
-        } else {
-            adapters.iter().filter_map(|a| Some((a.name.clone(), a.temp_c?, None, None))).collect()
-        };
+        let nvidia_rows: Vec<GpuReading> = nvidia
+            .iter()
+            .map(|g| GpuReading {
+                name: g.name.clone(),
+                temp_c: g.temp_c,
+                throttling: g.thermal_throttling,
+                fan_pct: g.fans.iter().filter_map(|f| f.pct).max().map(|p| p as f32),
+            })
+            .collect();
+        let adapter_rows: Vec<GpuReading> = adapters
+            .iter()
+            .map(|a| GpuReading { name: a.name.clone(), temp_c: a.temp_c, throttling: None, fan_pct: None })
+            .collect();
+        let gpus = merge_gpu_readings(&nvidia_rows, &adapter_rows);
         for (i, (name, temp, throttling, fan_pct)) in gpus.into_iter().enumerate() {
             snapshot.sensors_available = true;
             if i == 0 {
@@ -165,6 +168,53 @@ impl SystemThermalSnapshot {
     }
 }
 
+/// One graphics card reading from the NVIDIA driver library or the graphics kernel.
+#[derive(Debug, Clone, PartialEq)]
+struct GpuReading {
+    name: String,
+    temp_c: Option<f32>,
+    throttling: Option<bool>,
+    fan_pct: Option<f32>,
+}
+
+fn normalized_gpu_name(name: &str) -> String {
+    name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+/// Graphics cards with a temperature: the NVIDIA rows first (index 0 stays the discrete card),
+/// then every graphics-kernel adapter that is not the same card as an NVIDIA row that already
+/// produced a temperature. On hybrid laptops the integrated / AMD adapter therefore stays
+/// listed, and a card NVIDIA reports without a temperature keeps the kernel's reading.
+fn merge_gpu_readings(
+    nvidia: &[GpuReading],
+    adapters: &[GpuReading],
+) -> Vec<(String, f32, Option<bool>, Option<f32>)> {
+    let covered: Vec<String> = nvidia
+        .iter()
+        .filter(|g| g.temp_c.is_some())
+        .map(|g| normalized_gpu_name(&g.name))
+        .collect();
+    // Same card: equal names, or one is the other without a vendor prefix
+    // ("GeForce RTX 2080" vs "NVIDIA GeForce RTX 2080"), never "RTX 4060" vs "RTX 4060 Ti".
+    let same_card = |a: &str| {
+        let a = normalized_gpu_name(a);
+        let suffix = |long: &str, short: &str| long.ends_with(&format!(" {short}"));
+        covered
+            .iter()
+            .any(|n| !n.is_empty() && !a.is_empty() && (a == *n || suffix(&a, n) || suffix(n, &a)))
+    };
+    nvidia
+        .iter()
+        .filter_map(|g| Some((g.name.clone(), g.temp_c?, g.throttling, g.fan_pct)))
+        .chain(
+            adapters
+                .iter()
+                .filter(|a| !same_card(&a.name))
+                .filter_map(|a| Some((a.name.clone(), a.temp_c?, None, None))),
+        )
+        .collect()
+}
+
 /// Counter that is opened once and kept; `Some(None)` = this PC does not have it.
 type Kept<T> = Mutex<Option<Option<T>>>;
 
@@ -208,6 +258,49 @@ fn cached_disk_report() -> crate::hardware::disks::DiskSubsystemReport {
 
 #[cfg(test)]
 mod tests {
+    fn reading(name: &str, temp_c: Option<f32>) -> super::GpuReading {
+        super::GpuReading { name: name.to_string(), temp_c, throttling: None, fan_pct: None }
+    }
+
+    #[test]
+    fn hybrid_gpus_keep_the_integrated_adapter() {
+        let nvidia = [super::GpuReading {
+            throttling: Some(false),
+            fan_pct: Some(40.0),
+            ..reading("NVIDIA GeForce RTX 4060 Laptop GPU", Some(61.0))
+        }];
+        let adapters = [
+            reading("NVIDIA  GeForce RTX 4060 Laptop GPU", Some(60.0)),
+            reading("AMD Radeon(TM) 780M", Some(48.0)),
+            reading("Microsoft Basic Render Driver", None),
+        ];
+        let merged = super::merge_gpu_readings(&nvidia, &adapters);
+        let names: Vec<&str> = merged.iter().map(|g| g.0.as_str()).collect();
+        assert_eq!(names, ["NVIDIA GeForce RTX 4060 Laptop GPU", "AMD Radeon(TM) 780M"]);
+        assert_eq!(merged[0].1, 61.0, "NVIDIA row first, with its own reading");
+        assert_eq!(merged[0].2, Some(false));
+        assert_eq!(merged[1].1, 48.0);
+    }
+
+    #[test]
+    fn nvidia_without_temperature_keeps_the_kernel_reading() {
+        let nvidia = [reading("NVIDIA GeForce GTX 1650", None)];
+        let adapters = [reading("NVIDIA GeForce GTX 1650", Some(55.0)), reading("Intel(R) UHD Graphics", Some(50.0))];
+        let merged = super::merge_gpu_readings(&nvidia, &adapters);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].0, "NVIDIA GeForce GTX 1650");
+        assert_eq!(merged[0].1, 55.0);
+        // No NVIDIA at all: every adapter with a temperature.
+        assert_eq!(super::merge_gpu_readings(&[], &adapters).len(), 2);
+        assert!(super::merge_gpu_readings(&[], &[]).is_empty());
+        // A different model whose name merely starts the same stays listed.
+        let rtx = [reading("NVIDIA GeForce RTX 4060", Some(60.0))];
+        let ti = [reading("NVIDIA GeForce RTX 4060 Ti", Some(58.0)), reading("GeForce RTX 4060", Some(59.0))];
+        let merged = super::merge_gpu_readings(&rtx, &ti);
+        let names: Vec<&str> = merged.iter().map(|g| g.0.as_str()).collect();
+        assert_eq!(names, ["NVIDIA GeForce RTX 4060", "NVIDIA GeForce RTX 4060 Ti"]);
+    }
+
     use super::*;
 
     #[test]

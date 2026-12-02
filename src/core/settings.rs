@@ -105,9 +105,33 @@ impl UserSettings {
             .unwrap_or_default()
     }
 
-    /// Parse JSON bytes leniently: unknown fields are ignored, missing fields default.
+    /// Parse JSON bytes leniently: unknown fields are ignored, missing fields default, and a
+    /// field that cannot be read (wrong type, a value from a newer version) falls back to its
+    /// default alone, so the other settings, the cooling mode's switched-off tweaks among them,
+    /// are kept.
     pub fn from_json_bytes(bytes: &[u8]) -> Self {
-        serde_json::from_slice::<UserSettings>(bytes)
+        if let Ok(s) = serde_json::from_slice::<UserSettings>(bytes) {
+            return s.sanitized();
+        }
+        let Ok(serde_json::Value::Object(input)) = serde_json::from_slice::<serde_json::Value>(bytes) else {
+            return Self::default();
+        };
+        let Ok(serde_json::Value::Object(mut merged)) = serde_json::to_value(Self::default()) else {
+            return Self::default();
+        };
+        for (key, value) in input {
+            if !merged.contains_key(&key) {
+                continue;
+            }
+            let mut candidate = merged.clone();
+            candidate.insert(key.clone(), value.clone());
+            if serde_json::from_value::<UserSettings>(serde_json::Value::Object(candidate)).is_ok() {
+                merged.insert(key, value);
+            } else {
+                tracing::warn!("settings: ignoring unreadable value of {key}");
+            }
+        }
+        serde_json::from_value::<UserSettings>(serde_json::Value::Object(merged))
             .map(UserSettings::sanitized)
             .unwrap_or_default()
     }
@@ -132,6 +156,19 @@ impl UserSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_unreadable_field_keeps_the_others() {
+        let s = UserSettings::from_json_bytes(
+            br#"{"color_scheme":"SchemeFromTheFuture","ui_zoom":"big","tray":true,
+                "thermal_mode":0,"thermal_reverted_tweaks":["a","b"]}"#,
+        );
+        assert_eq!(s.thermal_reverted_tweaks, vec!["a".to_string(), "b".to_string()]);
+        assert!(s.tray);
+        assert_eq!(s.thermal_mode, 0);
+        assert_eq!(s.color_scheme, ColorScheme::default());
+        assert_eq!(s.ui_zoom, 1.0);
+    }
 
     #[test]
     fn corrupt_json_falls_back_to_defaults() {

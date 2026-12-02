@@ -8,8 +8,11 @@ export component WbToggle inherits Rectangle {
     in property <bool> on;
     in property <bool> busy;
     in property <bool> enabled: true;
-    in property <string> accessible-name: "Toggle";
+    // Screen-reader name; callers pass the row's title (no English default).
+    in property <string> accessible-name: "";
     callback clicked();
+
+    private property <bool> interactive: root.enabled && !root.busy;
 
     width: Scale.px(40px);
     height: Scale.px(22px);
@@ -22,11 +25,34 @@ export component WbToggle inherits Rectangle {
     accessible-role: switch;
     accessible-label: root.accessible-name;
     accessible-checked: root.on;
-    accessible-enabled: root.enabled && !root.busy;
-    accessible-action-default => { if root.enabled && !root.busy { root.clicked(); } }
+    accessible-enabled: root.interactive;
+    accessible-action-default => { if root.interactive { root.clicked(); } }
+    forward-focus: focus-scope;
 
+    // Keyboard focus ring (same as WbButton).
+    Rectangle {
+        visible: focus-scope.has-focus && root.interactive;
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: self.height / 2;
+        border-width: 2px;
+        border-color: Theme.border-focus;
+        background: transparent;
+    }
+    focus-scope := FocusScope {
+        enabled: root.interactive;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
     TouchArea {
-        enabled: root.enabled && !root.busy;
+        enabled: root.interactive;
         mouse-cursor: self.enabled ? pointer : default;
         clicked => { root.clicked(); }
     }

@@ -12,6 +12,8 @@ import { WbShimmer } from "../components/fx.slint";
 
 export component DiskHealthView inherits Rectangle {
     in property <int> tier;
+    // Column minimum that never exceeds the visible width (narrow window at zoom 2).
+    pure function fit(w: length) -> length { min(w, max(0px, root.width - Scale.px(96px))) }
 
     ScrollView {
         VerticalLayout {
@@ -25,7 +27,7 @@ export component DiskHealthView inherits Rectangle {
                 cross-axis-alignment: center;
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    min-width: Scale.px(220px);
+                    min-width: root.fit(Scale.px(220px));
                     Text { text: Tr.s("DiskTitle"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
                     Text { text: Tr.s("DiskSubtitle"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                 }
@@ -43,14 +45,19 @@ export component DiskHealthView inherits Rectangle {
                 background: DiskStore.trim-active ? Theme.success.with-alpha(0.12) : Theme.warning.with-alpha(0.12);
                 border-width: 1px;
                 border-color: DiskStore.trim-active ? Theme.success.with-alpha(0.4) : Theme.warning.with-alpha(0.4);
-                min-height: Scale.px(36px);
-                Text {
-                    x: Scale.px(12px);
-                    width: parent.width - Scale.px(24px);
-                    text: DiskStore.trim-banner;
-                    font-size: Scale.font-xs;
-                    color: DiskStore.trim-active ? Theme.success : Theme.warning;
-                    wrap: word-wrap;
+                // Height follows the wrapped text (long German / Russian lines).
+                VerticalLayout {
+                    padding-left: Scale.px(12px);
+                    padding-right: Scale.px(12px);
+                    padding-top: Scale.px(9px);
+                    padding-bottom: Scale.px(9px);
+                    Text {
+                        text: DiskStore.trim-banner;
+                        font-size: Scale.font-xs;
+                        color: DiskStore.trim-active ? Theme.success : Theme.warning;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
                 }
             }
 

@@ -4,6 +4,38 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+## [v1.8.1] - 2026-12-02
+
+### Added
+- Settings: **Run at start-up**. A Task Scheduler logon task for your account starts WinBlast0 hidden next to the clock, with administrator rights and without a UAC prompt (Windows skips administrator programs in the Run keys). The switch always reads the task itself; turning it off deletes the task. If the program file was moved, the task follows it at the next launch. If the tray icon cannot be added within 60 s of a hidden start, the window opens instead.
+- About: "What's new in 1.8.1".
+
+### Changed
+- Big steps ask first: removing AppX packages, OneDrive or Edge, disabling Windows features, batch-disabling start-up items, blocking telemetry hosts, neutralizing telemetry services and clearing the changelog. An armed button names its action ("Remove Edge?") and disarms with Esc or when it becomes unavailable.
+- Keyboard and screen readers: switches and chips take focus with Tab and react to Space/Enter with a focus ring; check chips announce their state; "Report bug" and the toast close button are real buttons; the lock on protected apps explains itself.
+- Small windows and long texts: banners grow with their text; the headers of Start-up and Windows settings scroll; fixed widths adapt to the window and zoom; the top bar drops the style and search chips at the narrowest width; the changelog panel stays within a quarter of the window.
+- Cut-off names and status texts show the full text as a tooltip; toasts pause while the pointer is on them; dropdowns open under their button; the repair log follows light and dark theme; FPS Optimization has its own icon; the remaining English driver texts are translated.
+
+### Fixed
+- Sensor values that could not be read were shown as readings: cores as active (parking assumed from the power plan or missing counters), 0 % CPU before the first measurement, invented thread counts (cores x 16, processes x 12), and TRIM as on when fsutil gave no answer. They now show "—" or say that Windows did not report them; a baseline is not saved without real counts.
+- Undo could store an invented original: a power setting whose plugged-in or battery value could not be read was recorded with the other side's value. Unreadable sides are now neither changed nor recorded. "Restore stock parking" no longer falls back to a fixed 10/5 value.
+- Deleting a registry tree went ahead when parts of it could not be backed up first; undo then restored an incomplete tree. The backup must now be complete, or nothing is deleted.
+- "Clean temp" trusted the TEMP variable; a TEMP pointing at a drive, the user folder or Windows would have been emptied. Such a folder is now refused.
+- A service whose start type could not be read was reported as "not installed" (optimized) and skipped; it is now reported as unreadable and not changed.
+- One unreadable value in settings.json reset every setting, including the list of tweaks a cooling mode had switched off (they would never have been switched back on). Only that value falls back now. A failed settings save is retried.
+- Automatic fan mode counted the time of a manual mode change or undo as waiting time and could switch at once afterwards.
+- The TRIM warning used the ReFS line of fsutil; only the NTFS line counts now.
+- Hybrid laptops lost the integrated graphics from the temperature list when the NVIDIA card reported one.
+- Latency: a DNS server that answered again after being offline was coloured as worse; "Offline" is translated.
+- Scheduled task checks no longer depend on the Windows display language; blocked hosts written as `::0` or other loopback forms are recognised; an adapter name containing "ARC" is no longer taken for Intel; a `{1}` inside a name is no longer replaced in messages.
+
+### Release
+- `winblast0.exe` (81,377,184 bytes) SHA-256 `ECF51E27D45121703DC2D0DBBE348431CE74F963F2613F2E3FFCBC574BEDD886`, Authenticode-signed (CN=Konstrukturmx, `070A70E0…404D`, DigiCert timestamp).
+- VirusTotal: [0 / 68](https://www.virustotal.com/gui/file/ecf51e27d45121703dc2d0dbbe348431ce74f963f2613f2e3ffcbc574bedd886) (5 engines: type unsupported).
+- 532 tests passed, 36 VM-only or real-system tests not run on the host; clippy clean (also with the VM test feature). Windows 10 Hyper-V VM: every test program passed, including the new start-up task test (created with highest privileges at sign-in, follows a moved program file, deleted when turned off). The desktop part (a hidden start through the task, Instant Mode desktop values) needs someone signed in inside the VM window and was not run.
+- The 1.8.0 note about a launch that ended by itself: a second start hands over to a WinBlast0 that is already running and ends, by design. That is the likely cause, but it was not proven.
+- Not verified on real hardware: a real sign-in start, setting NVIDIA fans and power limit through the driver, the chassis fan sources, laptops, and Windows 11 in a VM.
+
 ## [v1.8.0] - 2026-12-01
 
 ### Added
