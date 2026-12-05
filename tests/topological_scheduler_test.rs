@@ -1,13 +1,10 @@
-//! `dual_engine_validation_test.rs`
-//! Verification test suite for the Dual-Engine Coding & Algorithmic Delegation Protocol.
-//!
-//! Validates the Tier 2 (Gemini Neon · High) generated `schedule_optimizations_topological`
-//! algorithm integrated by Tier 1 (Antigravity Coordinator).
+//! End-to-end tests for `schedule_optimizations_topological`, which orders
+//! interdependent optimization tweaks.
 
 use winblast0::graph::topological_scheduler::{schedule_optimizations_topological, MAX_NODES};
 
 #[test]
-fn test_dual_engine_topological_scheduler_end_to_end() {
+fn topological_scheduler_end_to_end() {
     // End-to-end integration scenario:
     // 5 interdependent Windows optimization tweaks:
     // Node 0: Disable Telemetry (no reboot)
@@ -71,7 +68,7 @@ fn test_dual_engine_topological_scheduler_end_to_end() {
 }
 
 #[test]
-fn test_dual_engine_capacity_boundary() {
+fn topological_scheduler_capacity_boundary() {
     let too_large = MAX_NODES + 1;
     let res = schedule_optimizations_topological(too_large, &[], &[], &vec![false; too_large]);
     assert!(res.is_err());

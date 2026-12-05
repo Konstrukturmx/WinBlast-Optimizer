@@ -59,7 +59,7 @@ cargo clippy --all-targets --features vm-tests -- -D warnings
 | `--lib` | Unit tests, including raw SMART hex-dump fixtures in `tests/fixtures/smart/` |
 | `tweak_sandbox_e2e` | Apply → scan → re-apply → undo for all 230 tweaks, checked byte-for-byte |
 | `fuzz_mutation_properties` | proptest reversibility and idempotence (`PROPTEST_CASES=400` for a deeper run) |
-| `edge_cases_unorthodox`, `selection_automation_e2e`, `dual_engine_validation_test` | Edge cases, selection and automation flows |
+| `edge_cases_unorthodox`, `selection_automation_e2e`, `topological_scheduler_test` | Edge cases, selection and automation flows |
 | `ui_views`, `ui_parity`, `ui_layout_collision`, `nav_labels`, `ui_render_preview` | Headless UI: every view renders, every callback is wired, labels and layout |
 | `font_coverage`, `glyph_coverage` | Every UI character exists in the embedded fonts |
 | `real_windows_env` | Read-only checks against the real Windows APIs |
