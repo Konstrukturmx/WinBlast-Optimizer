@@ -21,4 +21,6 @@ export global Fx {
     // startup from a DXGI probe). Enables the 3D depth layer: pointer-tracked light, parallax
     // shadows and lift. Components combine it with !Theme.reduced-motion.
     in-out property <bool> gpu: false;
+    // Bumped by Rust on every theme change after the first: plays the theme-switch fade.
+    in-out property <int> theme-serial: 0;
 }

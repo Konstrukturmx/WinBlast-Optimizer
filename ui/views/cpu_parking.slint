@@ -15,7 +15,7 @@ component StatCell inherits VerticalLayout {
     min-width: Scale.px(130px);
     horizontal-stretch: 1;
     Text { text: root.label; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
-    Text { text: root.value; font-size: Scale.font-lg; font-weight: 800; color: root.tone; }
+    Text { text: root.value; font-family: Theme.numbers-family; font-size: Scale.font-lg; font-weight: 800; color: root.tone; }
 }
 
 export component CpuParkingView inherits Rectangle {

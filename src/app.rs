@@ -813,6 +813,8 @@ pub struct AppState {
     pub language: Language,
     pub theme_mode: ThemeMode,
     pub color_scheme: ColorScheme,
+    /// Signature look; `None` = classic scheme x style x mode.
+    pub signature_theme: Option<crate::core::theme::SignatureTheme>,
     pub theme_palette: ThemePalette,
     pub core_parking: CoreParkingState,
     pub latest_latency_bench: Option<LatencyBenchmarkSnapshot>,
@@ -1144,6 +1146,7 @@ impl AppState {
             language,
             theme_mode,
             color_scheme,
+            signature_theme: None,
             theme_palette,
             core_parking,
             latest_latency_bench: None,
@@ -2791,21 +2794,33 @@ impl AppState {
     /// Set theme mode (Dark or Light) and immediately rebuild theme palette.
     pub fn set_theme_mode(&mut self, mode: ThemeMode) {
         self.theme_mode = mode;
+        self.signature_theme = None;
+        self.rebuild_palette();
+    }
+
+    /// Choose a signature look (`None` returns to the classic scheme, style and mode).
+    pub fn set_signature_theme(&mut self, sig: Option<crate::core::theme::SignatureTheme>) {
+        self.signature_theme = sig;
+        self.rebuild_palette();
+    }
+
+    fn rebuild_palette(&mut self) {
         self.theme_palette =
-            ThemePalette::new(self.theme_mode, self.color_scheme, self.theme_style);
+            ThemePalette::build(self.signature_theme, self.theme_mode, self.color_scheme, self.theme_style);
     }
 
     /// Set brand accent color scheme.
     pub fn set_color_scheme(&mut self, scheme: ColorScheme) {
         self.color_scheme = scheme;
-        self.theme_palette =
-            ThemePalette::new(self.theme_mode, self.color_scheme, self.theme_style);
+        self.signature_theme = None;
+        self.rebuild_palette();
     }
 
     /// Set complete UI theme layout & geometry style (Minimalistic, Classic, Glassy, Compact, Materialistic).
     pub fn set_theme_style(&mut self, style: crate::core::theme::UiThemeStyle) {
         self.theme_style = style;
-        self.theme_palette = ThemePalette::new(self.theme_mode, self.color_scheme, style);
+        self.signature_theme = None;
+        self.rebuild_palette();
     }
 
     /// Toggle compact navigation drawer open/closed.

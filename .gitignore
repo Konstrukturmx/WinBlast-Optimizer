@@ -32,3 +32,6 @@ AGENTS.md
 *.local.toml
 *.local.json
 *.code-workspace
+
+# Stitch design mockups (large, kept locally)
+docs/themes-1.9.0/mockups/

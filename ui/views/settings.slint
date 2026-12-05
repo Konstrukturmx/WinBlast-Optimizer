@@ -7,6 +7,7 @@ import { AppStore } from "../stores/app.slint";
 import { WbButton } from "../components/button.slint";
 import { WbChip, WbSegmented } from "../components/chip.slint";
 import { WbPill, WbPanel, WbToggle } from "../components/toggle.slint";
+import { WbThemeCard } from "../components/theme_card.slint";
 
 component Note inherits Text {
     font-size: Scale.font-xs;
@@ -52,29 +53,60 @@ export component SettingsView inherits Rectangle {
                 }
             }
 
+            // Theme gallery (1.9.0): signature looks, then the classic schemes.
+            WbPanel {
+                VerticalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(10px);
+                    SectionTitle { text: Tr.s("ThemeGallery"); }
+                    HorizontalLayout {
+                        spacing: Scale.px(8px);
+                        Text { text: Tr.s("ThemeSignatureRow"); font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; }
+                        Note { text: Tr.s("ThemeSignatureHint"); vertical-alignment: center; horizontal-stretch: 1; }
+                    }
+                    FlexboxLayout {
+                        spacing: Scale.px(10px);
+                        for c in AppStore.signature-cards : WbThemeCard {
+                            card: c;
+                            picked => { AppStore.select-theme(c.id); }
+                            variant(v) => { AppStore.set-theme-variant(c.id, v); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Scale.px(8px);
+                        Text { text: Tr.s("ThemeClassicRow"); font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; }
+                        Note { text: Tr.s("ThemeClassicHint"); vertical-alignment: center; horizontal-stretch: 1; }
+                    }
+                    FlexboxLayout {
+                        spacing: Scale.px(10px);
+                        for c in AppStore.classic-cards : WbThemeCard {
+                            card: c;
+                            picked => { AppStore.select-theme(c.id); }
+                            variant(v) => { AppStore.set-theme-variant(c.id, v); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Scale.px(8px);
+                        Text { text: Tr.s("ThemeShape"); font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; }
+                        Note { text: Tr.s("ThemeShapeHint"); vertical-alignment: center; horizontal-stretch: 1; }
+                    }
+                    FlexboxLayout {
+                        spacing: Scale.px(6px);
+                        for st[i] in AppStore.theme-styles : WbChip {
+                            text: st.label;
+                            active: st.selected && !AppStore.signature-active;
+                            enabled: !AppStore.signature-active;
+                            clicked => { AppStore.set-theme-style(i); }
+                        }
+                    }
+                }
+            }
+
             WbPanel {
                 VerticalLayout {
                     padding: Scale.px(12px);
                     spacing: Scale.px(10px);
                     SectionTitle { text: Tr.s("SettingsAppearance"); }
-                    HorizontalLayout {
-                        spacing: Scale.px(10px);
-                        Text { text: Tr.s("SettingsThemeMode"); font-size: Scale.font-sm; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
-                        WbToggle {
-                            on: AppStore.theme-dark;
-                            accessible-name: Tr.s("SettingsThemeMode");
-                            clicked => { AppStore.toggle-theme-mode(); }
-                        }
-                    }
-                    Note { text: Tr.s("SettingsColorScheme"); }
-                    FlexboxLayout {
-                        spacing: Scale.px(6px);
-                        for c[i] in AppStore.color-schemes : WbChip {
-                            text: c.label;
-                            active: c.selected;
-                            clicked => { AppStore.set-color-scheme(i); }
-                        }
-                    }
                     Note { text: Tr.s("SettingsZoom"); }
                     HorizontalLayout {
                         spacing: Scale.px(6px);

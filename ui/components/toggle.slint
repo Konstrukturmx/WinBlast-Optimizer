@@ -137,12 +137,14 @@ export component WbPanel inherits Rectangle {
     border-radius: Scale.px(Theme.card-radius);
     background: Theme.bg-card;
     border-width: Theme.border-width;
-    border-color: root.glow ? transparent : root.hot ? Theme.border-accent : Theme.border;
+    // Aurora gives every card a permanent gradient edge (Theme.edge-gradient).
+    private property <bool> edge: root.glow || Theme.edge-gradient;
+    border-color: root.edge && !root.hot ? transparent : root.hot ? Theme.border-accent : Theme.border;
     drop-shadow-blur: root.depth ? Scale.px(30px) : root.hot ? Scale.px(20px) : root.glow ? Scale.px(16px) : 0px;
     drop-shadow-offset-x: root.depth ? Scale.px(-10px) * root.px : 0px;
     drop-shadow-offset-y: root.depth ? Scale.px(10px) - Scale.px(8px) * root.py : root.hot ? Scale.px(4px) : 0px;
-    drop-shadow-color: root.hot ? Theme.accent.with-alpha(Theme.dark ? 0.24 : 0.18)
-        : root.glow ? Theme.accent.with-alpha(0.14) : Theme.accent.with-alpha(0);
+    drop-shadow-color: root.hot ? Theme.accent.with-alpha(min(0.6, (Theme.dark ? 0.24 : 0.18) * Theme.glow-k))
+        : root.glow ? Theme.accent.with-alpha(min(0.4, 0.14 * Theme.glow-k)) : Theme.accent.with-alpha(0);
     opacity: root.shown ? 1 : 0;
     transform-scale: !root.shown ? 0.985 : root.depth ? 1.005 : 1;
     animate opacity, transform-scale { duration: Theme.anim-enter; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
@@ -165,7 +167,12 @@ export component WbPanel inherits Rectangle {
     if root.glow : Rectangle {
         border-radius: root.border-radius;
         border-width: 1.5px;
-        border-color: @linear-gradient(135deg, Theme.accent.with-alpha(0.85) 0%, Theme.sparkline-ram.with-alpha(0.40) 50%, Theme.accent.with-alpha(0.10) 100%);
+        border-color: @linear-gradient(135deg, Theme.accent.with-alpha(0.85) 0%, Theme.accent2.with-alpha(0.40) 50%, Theme.accent.with-alpha(0.10) 100%);
+    }
+    if !root.glow && Theme.edge-gradient && !root.hot : Rectangle {
+        border-radius: root.border-radius;
+        border-width: 1px;
+        border-color: @linear-gradient(135deg, Theme.accent.with-alpha(0.42) 0%, Theme.accent2.with-alpha(0.30) 55%, Theme.accent.with-alpha(0.08) 100%);
     }
     // Pointer-tracked specular light (behind the content, clipped to the card shape).
     if root.depth : Rectangle {

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::core::i18n::Language;
-use crate::core::theme::{ColorScheme, ThemeMode, UiThemeStyle};
+use crate::core::theme::{ColorScheme, SignatureTheme, ThemeMode, UiThemeStyle};
 
 /// Minimum / maximum UI zoom factor accepted by the Slint `Scale` global.
 pub const MIN_ZOOM: f32 = 0.75;
@@ -23,6 +23,8 @@ pub struct UserSettings {
     pub theme_mode: ThemeMode,
     pub color_scheme: ColorScheme,
     pub theme_style: UiThemeStyle,
+    /// Signature look (Aurora, Neon Grid, ...); `None` uses the classic scheme, style and mode.
+    pub signature_theme: Option<SignatureTheme>,
     pub ui_zoom: f32,
     pub telemetry_interval_ms: u64,
     pub sidebar_open: bool,
@@ -52,6 +54,7 @@ impl Default for UserSettings {
             theme_mode: ThemeMode::default(),
             color_scheme: ColorScheme::default(),
             theme_style: UiThemeStyle::default(),
+            signature_theme: None,
             ui_zoom: 1.0,
             telemetry_interval_ms: 1000,
             sidebar_open: true,
@@ -208,5 +211,20 @@ mod tests {
         assert_eq!(UserSettings::load(), s);
         unsafe { std::env::remove_var("WINBLAST_SETTINGS_PATH") };
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn signature_theme_is_kept_and_old_files_stay_classic() {
+        let s = UserSettings { signature_theme: Some(SignatureTheme::NeonGrid), ..Default::default() };
+        let json = serde_json::to_vec(&s).expect("serialize");
+        assert_eq!(UserSettings::from_json_bytes(&json).signature_theme, Some(SignatureTheme::NeonGrid));
+        // A 1.8.x file has no such field: the classic look it had stays.
+        let old = UserSettings::from_json_bytes(br#"{"color_scheme":"EmeraldMint","theme_mode":"Light"}"#);
+        assert_eq!(old.signature_theme, None);
+        assert_eq!(old.color_scheme, ColorScheme::EmeraldMint);
+        // A look from a newer version is ignored alone.
+        let newer = UserSettings::from_json_bytes(br#"{"signature_theme":"FutureLook","color_scheme":"CrimsonSunset"}"#);
+        assert_eq!(newer.signature_theme, None);
+        assert_eq!(newer.color_scheme, ColorScheme::CrimsonSunset);
     }
 }

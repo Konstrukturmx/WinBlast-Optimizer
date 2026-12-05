@@ -11,12 +11,12 @@ use crate::core::i18n::{I18n, Language, TextKey};
 use crate::core::settings::UserSettings;
 use crate::core::status_i18n::StatusMessageSpec;
 use crate::core::text_render::{self, RenderMode};
-use crate::core::theme::{ColorScheme, ThemeMode, UiThemeStyle};
+use crate::core::theme::{ColorScheme, SignatureTheme, ThemeMode, ThemePalette, UiThemeStyle};
 use crate::scanner::TweakState;
 
 use super::ctx::Ctx;
 use super::models::{new_model, sync_vec};
-use super::{i18n, palette, theme, AppStore, ChangelogEntry, ChoiceItem, DiffRowData, Fx, MainWindow, PaletteItem, Scale, ToastItem, Typo};
+use super::{i18n, palette, theme, AppStore, ChangelogEntry, ChoiceItem, DiffRowData, Fx, MainWindow, PaletteItem, Scale, ThemeCard, ToastItem, Typo};
 
 /// Most toasts kept on screen at once (oldest is dropped first).
 pub const MAX_TOASTS: usize = 3;
@@ -89,6 +89,91 @@ pub const THEME_STYLES: [(UiThemeStyle, &str); 5] = [
 
 pub const COLOR_SCHEMES: [ColorScheme; 4] = ColorScheme::ALL;
 
+/// Mode, scheme, style, reduced motion and signature look last pushed to the Slint `Theme`.
+type AppliedTheme = (ThemeMode, ColorScheme, UiThemeStyle, bool, Option<SignatureTheme>);
+
+/// Gallery id of a classic scheme card ("classic-0" ..).
+fn classic_card_id(i: usize) -> String {
+    format!("classic-{i}")
+}
+
+fn classic_card_scheme(id: &str) -> Option<ColorScheme> {
+    id.strip_prefix("classic-").and_then(|i| i.parse::<usize>().ok()).and_then(|i| COLOR_SCHEMES.get(i).copied())
+}
+
+/// Translation keys of the classic scheme cards (plain names, no emoji).
+const CLASSIC_CARD_KEYS: [(&str, &str); 4] = [
+    ("ThemeCyberIndigo", "ThemeCyberIndigoDesc"),
+    ("ThemeMidnightStealth", "ThemeMidnightStealthDesc"),
+    ("ThemeEmeraldMint", "ThemeEmeraldMintDesc"),
+    ("ThemeCrimsonSunset", "ThemeCrimsonSunsetDesc"),
+];
+
+fn card_of(p: &ThemePalette, id: String, name_key: &str, desc_key: &str, selected: bool, variants: (&str, &str, bool)) -> ThemeCard {
+    let c = theme::to_slint;
+    ThemeCard {
+        id: id.into(),
+        name_key: name_key.into(),
+        desc_key: desc_key.into(),
+        signature: p.signature.is_some(),
+        selected,
+        variant_a_key: variants.0.into(),
+        variant_b_key: variants.1.into(),
+        variant_b_on: variants.2,
+        kind: p.backdrop.id(),
+        bg: c(p.canvas_top),
+        canvas_bottom: c(p.canvas_bottom),
+        sidebar: c(p.bg_sidebar.alpha(1.0)),
+        card: c(p.bg_card.alpha(1.0)),
+        border: c(p.border),
+        accent: c(p.accent),
+        accent2: c(p.accent2),
+        text: c(p.text_primary),
+        muted: c(p.text_muted),
+        radius: p.card_radius,
+    }
+}
+
+/// The gallery: Aurora, Neon Grid, Phosphor (one card, Green/Amber), Paper & Ink, then the four
+/// classic schemes in the current mode and style (each with its own Dark/Light switch).
+fn theme_cards(s: &AppState) -> (Vec<ThemeCard>, Vec<ThemeCard>) {
+    theme_cards_for(s.signature_theme, s.theme_mode, s.color_scheme, s.theme_style)
+}
+
+/// Gallery cards (signature row, classic row) for the given choice.
+pub fn theme_cards_for(
+    signature: Option<SignatureTheme>,
+    mode: ThemeMode,
+    scheme: ColorScheme,
+    style: UiThemeStyle,
+) -> (Vec<ThemeCard>, Vec<ThemeCard>) {
+    let mut out = Vec::new();
+    let amber = signature == Some(SignatureTheme::PhosphorAmber);
+    for sig in [SignatureTheme::Aurora, SignatureTheme::NeonGrid, SignatureTheme::PhosphorGreen, SignatureTheme::PaperInk] {
+        let (shown, variants) = match sig {
+            SignatureTheme::PhosphorGreen => {
+                (if amber { SignatureTheme::PhosphorAmber } else { sig }, ("ThemeGreen", "ThemeAmber", amber))
+            }
+            _ => (sig, ("", "", false)),
+        };
+        let selected = match sig {
+            SignatureTheme::PhosphorGreen => matches!(signature, Some(SignatureTheme::PhosphorGreen | SignatureTheme::PhosphorAmber)),
+            _ => signature == Some(sig),
+        };
+        let id = if sig == SignatureTheme::PhosphorGreen { "phosphor".to_string() } else { sig.id().to_string() };
+        out.push(card_of(&ThemePalette::signature(shown), id, sig.name_key(), sig.desc_key(), selected, variants));
+    }
+    let light = mode == ThemeMode::Light;
+    let mut classic = Vec::new();
+    for (i, cs) in COLOR_SCHEMES.iter().enumerate() {
+        let p = ThemePalette::new(mode, *cs, style);
+        let selected = signature.is_none() && scheme == *cs;
+        let (name, desc) = CLASSIC_CARD_KEYS[i];
+        classic.push(card_of(&p, classic_card_id(i), name, desc, selected, ("ThemeVariantDark", "ThemeVariantLight", light)));
+    }
+    (out, classic)
+}
+
 const LANGUAGE_EN_NAMES: [&str; 8] = [
     "English", "Turkish", "German", "French", "Spanish", "Russian", "Simplified Chinese", "Japanese",
 ];
@@ -104,9 +189,11 @@ pub struct Shell {
     diff_rows: Rc<VecModel<DiffRowData>>,
     languages: Rc<VecModel<ChoiceItem>>,
     styles: Rc<VecModel<ChoiceItem>>,
+    signature_cards: Rc<VecModel<ThemeCard>>,
+    classic_cards: Rc<VecModel<ThemeCard>>,
     schemes: Rc<VecModel<ChoiceItem>>,
     hud_since: Cell<Option<Instant>>,
-    applied_theme: Cell<Option<(ThemeMode, ColorScheme, UiThemeStyle, bool)>>,
+    applied_theme: Cell<Option<AppliedTheme>>,
     zoom: Rc<Cell<f32>>,
     reduced_motion: Rc<Cell<bool>>,
     tray: Rc<Cell<bool>>,
@@ -127,6 +214,8 @@ impl Shell {
         let (diff_rows, d_rc) = new_model();
         let (languages, l_rc) = new_model();
         let (styles, s_rc) = new_model();
+        let (signature_cards, sig_rc) = new_model();
+        let (classic_cards, cl_rc) = new_model();
         let (schemes, sc_rc) = new_model();
         let (palette, p_rc) = new_model();
         let (toasts, t_rc) = new_model();
@@ -140,6 +229,8 @@ impl Shell {
         store.set_diff_rows(d_rc);
         store.set_languages(l_rc);
         store.set_theme_styles(s_rc);
+        store.set_signature_cards(sig_rc);
+        store.set_classic_cards(cl_rc);
         store.set_color_schemes(sc_rc);
         store.set_app_version(env!("CARGO_PKG_VERSION").into());
         let zoom = settings.ui_zoom;
@@ -150,6 +241,8 @@ impl Shell {
             diff_rows,
             languages,
             styles,
+            signature_cards,
+            classic_cards,
             schemes,
             hud_since: Cell::new(None),
             applied_theme: Cell::new(None),
@@ -221,6 +314,29 @@ impl Shell {
         store.on_set_color_scheme(move |idx| {
             if let Some(cs) = usize::try_from(idx).ok().and_then(|i| COLOR_SCHEMES.get(i).copied()) {
                 c.act(|s| s.set_color_scheme(cs));
+            }
+        });
+        let c = ctx.clone();
+        store.on_select_theme(move |id| {
+            let id = id.as_str();
+            if let Some(sig) = SignatureTheme::from_id(id) {
+                c.act(|s| s.set_signature_theme(Some(sig)));
+            } else if let Some(cs) = classic_card_scheme(id) {
+                c.act(|s| s.set_color_scheme(cs));
+            }
+        });
+        let c = ctx.clone();
+        store.on_set_theme_variant(move |id, variant| {
+            let b = variant.as_str() == "b";
+            let id = id.as_str();
+            if id.starts_with("phosphor") {
+                let sig = if b { SignatureTheme::PhosphorAmber } else { SignatureTheme::PhosphorGreen };
+                c.act(|s| s.set_signature_theme(Some(sig)));
+            } else if let Some(cs) = classic_card_scheme(id) {
+                c.act(|s| {
+                    s.set_color_scheme(cs);
+                    s.set_theme_mode(if b { ThemeMode::Light } else { ThemeMode::Dark });
+                });
             }
         });
         let c = ctx.clone();
@@ -393,6 +509,7 @@ impl Shell {
             language: s.language,
             theme_mode: s.theme_mode,
             color_scheme: s.color_scheme,
+            signature_theme: s.signature_theme,
             theme_style: s.theme_style,
             ui_zoom: self.zoom.get(),
             telemetry_interval_ms: s.telemetry_interval_ms(),
@@ -420,10 +537,16 @@ impl Shell {
             self.text.apply(window);
         }
 
-        let key = (s.theme_mode, s.color_scheme, s.theme_style, self.reduced_motion.get());
+        let key = (s.theme_mode, s.color_scheme, s.theme_style, self.reduced_motion.get(), s.signature_theme);
         if self.applied_theme.get() != Some(key) {
+            // A change of look (not the first paint, not only reduced motion) plays the fade.
+            let look_changed = self.applied_theme.get().is_some_and(|old| (old.0, old.1, old.2, old.4) != (key.0, key.1, key.2, key.4));
             theme::apply(window, s.palette(), key.3);
             self.applied_theme.set(Some(key));
+            if look_changed {
+                let fx = window.global::<Fx>();
+                fx.set_theme_serial(fx.get_theme_serial().wrapping_add(1));
+            }
         }
 
         store.set_is_elevated(s.is_admin_elevated());
@@ -499,6 +622,10 @@ impl Shell {
                 })
                 .collect(),
         );
+        store.set_signature_active(s.signature_theme.is_some());
+        let (sig_cards, classic) = theme_cards(s);
+        sync_vec(&self.signature_cards, sig_cards);
+        sync_vec(&self.classic_cards, classic);
         store.set_color_scheme_label(s.tr(s.color_scheme.text_key()).into());
         sync_vec(
             &self.schemes,

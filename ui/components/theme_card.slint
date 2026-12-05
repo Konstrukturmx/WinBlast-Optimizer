@@ -1,0 +1,207 @@
+// ui/components/theme_card.slint
+// One card of the Settings theme gallery (1.9.0): a miniature of the app drawn in that look's
+// own colours (written by Rust from core::theme::ThemePalette), its name, a one-line
+// description and, where it has one, a Dark/Light or Green/Amber switch. The miniature shows
+// shapes only, never readings.
+import { Scale, Theme, Tr } from "../theme.slint";
+import { ThemeCard } from "../stores/app.slint";
+import { WbChip } from "chip.slint";
+
+export component WbThemeCard inherits Rectangle {
+    in property <ThemeCard> card;
+    callback picked();
+    callback variant(string);
+
+    private property <length> r: Scale.px(min(root.card.radius, 10) * 1px);
+    private property <bool> hot: touch.has-hover || focus.has-focus;
+
+    width: Scale.px(214px);
+    // Grows with its text (long descriptions wrap to more lines in some languages).
+    height: inner.preferred-height;
+    border-radius: Scale.px(Theme.card-radius);
+    background: root.hot ? Theme.bg-card-hover : Theme.bg-card;
+    border-width: root.card.selected ? 2px : Theme.border-width;
+    border-color: root.card.selected ? Theme.accent : root.hot ? Theme.border-hover : Theme.border;
+    animate background, border-color { duration: Theme.anim; }
+    accessible-role: button;
+    accessible-label: Tr.s(root.card.name-key);
+    accessible-description: Tr.s(root.card.desc-key);
+    accessible-action-default => { root.picked(); }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.picked(); }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return {
+                root.picked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if focus.has-focus : Rectangle {
+        border-radius: root.border-radius;
+        border-width: 2px;
+        border-color: Theme.border-focus;
+    }
+
+    inner := VerticalLayout {
+        padding: Scale.px(8px);
+        spacing: Scale.px(6px);
+
+        // ---- Miniature ----
+        mini := Rectangle {
+            height: Scale.px(104px);
+            border-radius: root.r;
+            clip: true;
+            border-width: 1px;
+            border-color: root.card.border;
+            background: @linear-gradient(180deg, root.card.bg 0%, root.card.canvas-bottom 100%);
+
+            // Backdrop hint per look (core::theme::Backdrop ids).
+            if root.card.kind == 1 || root.card.kind == 3 || root.card.kind == 5 : Rectangle {
+                width: mini.width * 0.9;
+                height: self.width;
+                x: mini.width * (root.card.kind == 3 ? 0.2 : 0.55);
+                y: root.card.kind == 3 ? mini.height * 0.55 : -self.height * 0.55;
+                background: @radial-gradient(circle, root.card.accent.with-alpha(0.30) 0%, root.card.accent2.with-alpha(0.12) 40%, root.card.accent.with-alpha(0) 66%);
+            }
+            if root.card.kind == 4 : Rectangle {
+                width: mini.width;
+                height: self.width;
+                x: mini.width * 0.5;
+                y: -self.height * 0.6;
+                background: @radial-gradient(circle, root.card.accent2.with-alpha(0.35) 0%, root.card.accent2.with-alpha(0) 62%);
+            }
+            if root.card.kind == 2 : Rectangle {
+                background: @linear-gradient(115deg, root.card.text.with-alpha(0.08) 0%, root.card.text.with-alpha(0) 35%, root.card.text.with-alpha(0.05) 62%, root.card.text.with-alpha(0) 100%);
+            }
+            if root.card.kind == 6 : Path {
+                x: mini.width * 0.16;
+                y: mini.height * 0.55;
+                width: mini.width * 0.84;
+                height: mini.height * 0.45;
+                viewbox-width: 100;
+                viewbox-height: 40;
+                clip: true;
+                stroke: root.card.accent2.with-alpha(0.55);
+                stroke-width: 1px;
+                commands: "M 50 0 L -40 40 M 50 0 L -5 40 M 50 0 L 20 40 M 50 0 L 50 40 M 50 0 L 80 40 M 50 0 L 105 40 M 50 0 L 140 40 M 0 6 L 100 6 M 0 16 L 100 16 M 0 30 L 100 30";
+            }
+            if root.card.kind == 7 : Image {
+                width: mini.width;
+                height: mini.height;
+                source: @image-url("../textures/scanlines.png");
+                horizontal-tiling: repeat;
+                vertical-tiling: repeat;
+                opacity: 0.35;
+            }
+            if root.card.kind == 8 : Image {
+                width: mini.width;
+                height: mini.height;
+                source: @image-url("../textures/paper_grain.png");
+                horizontal-tiling: repeat;
+                vertical-tiling: repeat;
+            }
+
+            // Sidebar strip with a logo square and three nav bars.
+            Rectangle {
+                x: 0;
+                width: mini.width * 0.16;
+                background: root.card.sidebar;
+                for i in 4 : Rectangle {
+                    x: parent.width * 0.25;
+                    y: Scale.px(10px) + i * Scale.px(13px);
+                    width: i == 0 ? Scale.px(10px) : parent.width * 0.5;
+                    height: i == 0 ? Scale.px(10px) : Scale.px(4px);
+                    border-radius: Scale.px(2px);
+                    background: i == 0 ? root.card.accent : root.card.muted.with-alpha(0.55);
+                }
+            }
+            // Gauge ring.
+            Rectangle {
+                x: mini.width * 0.22;
+                y: Scale.px(10px);
+                width: Scale.px(30px);
+                height: self.width;
+                border-radius: self.width / 2;
+                border-width: Scale.px(3px);
+                border-color: root.card.accent;
+            }
+            // Two data lines.
+            Path {
+                x: mini.width * 0.40;
+                y: Scale.px(12px);
+                width: mini.width * 0.55;
+                height: Scale.px(26px);
+                viewbox-width: 100;
+                viewbox-height: 30;
+                stroke: root.card.accent;
+                stroke-width: 1.5px;
+                commands: "M 0 22 L 14 18 L 28 21 L 42 12 L 56 15 L 70 7 L 84 10 L 100 4";
+            }
+            Path {
+                x: mini.width * 0.40;
+                y: Scale.px(12px);
+                width: mini.width * 0.55;
+                height: Scale.px(26px);
+                viewbox-width: 100;
+                viewbox-height: 30;
+                stroke: root.card.accent2;
+                stroke-width: 1.5px;
+                commands: "M 0 26 L 14 24 L 28 25 L 42 20 L 56 22 L 70 17 L 84 19 L 100 14";
+            }
+            // Three tiles.
+            for i in 3 : Rectangle {
+                x: mini.width * (0.22 + 0.255 * i);
+                y: mini.height - Scale.px(32px);
+                width: mini.width * 0.23;
+                height: Scale.px(20px);
+                border-radius: min(root.r, Scale.px(4px));
+                background: i == 1 ? root.card.accent.with-alpha(0.22) : root.card.card;
+                border-width: 1px;
+                border-color: root.card.border;
+            }
+            if root.card.selected : Rectangle {
+                x: mini.width - self.width - Scale.px(6px);
+                y: Scale.px(6px);
+                width: Scale.px(20px);
+                height: self.width;
+                border-radius: self.width / 2;
+                background: Theme.accent;
+                Text { text: "✓"; color: Theme.text-on-accent; font-size: Scale.font-xs; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+
+        // ---- Name, variant switch, description ----
+        Text {
+            text: Tr.s(root.card.name-key);
+            font-size: Scale.font-sm;
+            font-weight: 700;
+            color: Theme.text-primary;
+            wrap: word-wrap;
+        }
+        if root.card.variant-a-key != "" : HorizontalLayout {
+                spacing: Scale.px(4px);
+                alignment: start;
+                WbChip {
+                    text: Tr.s(root.card.variant-a-key);
+                    active: root.card.selected && !root.card.variant-b-on;
+                    clicked => { root.variant("a"); }
+                }
+                WbChip {
+                    text: Tr.s(root.card.variant-b-key);
+                    active: root.card.selected && root.card.variant-b-on;
+                    clicked => { root.variant("b"); }
+                }
+        }
+        Text {
+            text: Tr.s(root.card.desc-key);
+            font-size: Scale.font-2xs;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
+}

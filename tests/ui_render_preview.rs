@@ -12,7 +12,7 @@ use slint::platform::{Platform, WindowAdapter};
 use slint::{ComponentHandle, ModelRc, PhysicalSize, Rgb8Pixel, VecModel};
 
 use winblast0::core::i18n::Language;
-use winblast0::core::theme::{ColorScheme, ThemeMode, ThemePalette, UiThemeStyle};
+use winblast0::core::theme::{ColorScheme, SignatureTheme, ThemeMode, ThemePalette, UiThemeStyle};
 use winblast0::ui_slint::{palette, theme, AppStore, DashboardStore, DiskStore, MainWindow, ToastItem, Tr};
 
 struct Headless {
@@ -252,4 +252,60 @@ fn render_wintune_page() {
     st.invoke_enter_number("power_usb_hub_timeout".into(), false, "80".into());
     bridge.sync();
     settle_and_save(&window, &dir, "x-confirm", 500);
+}
+
+
+/// 1.9.0 looks: dashboard and the Settings theme gallery in every signature look and in each
+/// classic scheme. `WINBLAST_PREVIEW_DIR=<dir> cargo test --test ui_render_preview render_themes -- --ignored`
+#[test]
+#[ignore = "manual visual check; writes images to WINBLAST_PREVIEW_DIR"]
+fn render_themes() {
+    use winblast0::ui_slint::{shell::theme_cards_for, Fx};
+    let Some(dir) = std::env::var_os("WINBLAST_PREVIEW_DIR").map(std::path::PathBuf::from) else {
+        eprintln!("WINBLAST_PREVIEW_DIR not set; nothing rendered");
+        return;
+    };
+    std::fs::create_dir_all(&dir).expect("preview dir");
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    window.set_size(PhysicalSize::new(W, H));
+    slint::platform::set_platform(Box::new(Headless { window: window.clone(), start: Instant::now() }))
+        .expect("platform");
+    let ui = MainWindow::new().expect("MainWindow");
+    ui.global::<Tr>().on_lookup(|key, _| winblast0::ui_slint::i18n::lookup(Language::English, key.as_str()));
+    let app = ui.global::<AppStore>();
+    app.set_app_version(env!("CARGO_PKG_VERSION").into());
+    app.set_metrics_available(true);
+    app.set_cpu_usage(37.0);
+    app.set_ram_usage(58.0);
+    let dash = ui.global::<DashboardStore>();
+    dash.set_health_score(72);
+    dash.set_health_tone("warning".into());
+    dash.set_metrics_available(true);
+    dash.set_cpu_title("CPU".into());
+    dash.set_cpu_text("37% • 8 cores".into());
+    dash.set_ram_title("RAM".into());
+    dash.set_ram_text("58% • 9.3 / 16 GB".into());
+    ui.global::<Fx>().set_gpu(std::env::var_os("WINBLAST_PREVIEW_GPU").is_some());
+    ui.show().expect("show");
+
+    let mut looks: Vec<(String, Option<SignatureTheme>, ThemeMode, ColorScheme)> = SignatureTheme::ALL
+        .into_iter()
+        .map(|s| (format!("{s:?}"), Some(s), ThemeMode::Dark, ColorScheme::default()))
+        .collect();
+    for scheme in ColorScheme::ALL {
+        looks.push((format!("{scheme:?}-Dark"), None, ThemeMode::Dark, scheme));
+    }
+    looks.push(("CrimsonSunset-Light".into(), None, ThemeMode::Light, ColorScheme::CrimsonSunset));
+    for (i, (name, sig, mode, scheme)) in looks.into_iter().enumerate() {
+        let style = UiThemeStyle::default();
+        theme::apply(&ui, &ThemePalette::build(sig, mode, scheme, style), false);
+        let (a, b) = theme_cards_for(sig, mode, scheme, style);
+        app.set_signature_active(sig.is_some());
+        app.set_signature_cards(ModelRc::new(VecModel::from(a)));
+        app.set_classic_cards(ModelRc::new(VecModel::from(b)));
+        app.set_active_view("dashboard".into());
+        settle_and_save(&window, &dir, &format!("t{i:02}-{name}-dashboard"), 900);
+        app.set_active_view("settings".into());
+        settle_and_save(&window, &dir, &format!("t{i:02}-{name}-settings"), 700);
+    }
 }

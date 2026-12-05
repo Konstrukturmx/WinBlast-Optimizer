@@ -20,6 +20,7 @@ pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
     s.set_theme_mode(cfg.theme_mode);
     s.set_color_scheme(cfg.color_scheme);
     s.set_theme_style(cfg.theme_style);
+    s.set_signature_theme(cfg.signature_theme);
     s.set_telemetry_interval_ms(cfg.telemetry_interval_ms);
     s.sidebar_open = cfg.sidebar_open;
     use crate::hardware::thermal_modes::ThermalMode;

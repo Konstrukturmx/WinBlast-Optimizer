@@ -44,6 +44,31 @@ export struct ChoiceItem {
     cjk: bool,
 }
 
+// One card of the Settings theme gallery: a miniature of the app in that look's own colours.
+export struct ThemeCard {
+    id: string,
+    name-key: string,
+    desc-key: string,
+    signature: bool,
+    selected: bool,
+    // Two-way variant switch on the card: Dark/Light (classic) or Green/Amber (Phosphor).
+    variant-a-key: string,
+    variant-b-key: string,
+    variant-b-on: bool,
+    // Backdrop id (core::theme::Backdrop) for the miniature's texture hint.
+    kind: int,
+    bg: color,
+    canvas-bottom: color,
+    sidebar: color,
+    card: color,
+    border: color,
+    accent: color,
+    accent2: color,
+    text: color,
+    muted: color,
+    radius: float,
+}
+
 export global AppStore {
     // ---- Identity / environment ----
     in-out property <string> app-version: "";
@@ -71,6 +96,10 @@ export global AppStore {
     in-out property <[ChoiceItem]> theme-styles: [];
     in-out property <string> color-scheme-label: "";
     in-out property <[ChoiceItem]> color-schemes: [];
+    // Settings → Theme gallery (signature looks first, then the classic schemes).
+    in-out property <[ThemeCard]> signature-cards: [];
+    in-out property <[ThemeCard]> classic-cards: [];
+    in-out property <bool> signature-active: false;
     in-out property <float> zoom: 1.0;
     // Settings → Text
     in-out property <[ChoiceItem]> ui-fonts: [];
@@ -126,6 +155,9 @@ export global AppStore {
     callback set-color-scheme(int);
     callback cycle-color-scheme();
     callback cycle-theme-style();
+    // Gallery: pick a card; switch its Dark/Light or Green/Amber variant ("a" or "b").
+    callback select-theme(string);
+    callback set-theme-variant(string, string);
     callback set-zoom(float);
     callback relaunch-elevated();
     callback nav-prev();

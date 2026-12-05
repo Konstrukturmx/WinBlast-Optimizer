@@ -50,5 +50,13 @@ pub fn apply(window: &MainWindow, p: &ThemePalette, reduced_motion: bool) {
     t.set_border_width(p.border_width);
     t.set_sidebar_width(p.sidebar_width);
     t.set_motion(p.theme_style.easing_duration_ms() as i64);
+    t.set_backdrop(p.backdrop.id());
+    t.set_canvas_top(to_slint(p.canvas_top));
+    t.set_canvas_bottom(to_slint(p.canvas_bottom));
+    t.set_accent2(to_slint(p.accent2));
+    t.set_glow_k(p.glow_k);
+    t.set_edge_gradient(p.edge_gradient);
+    t.set_mono_numbers(p.mono_numbers);
+    t.set_signature(p.signature.map_or("", |s| s.id()).into());
     t.set_reduced_motion(reduced_motion);
 }

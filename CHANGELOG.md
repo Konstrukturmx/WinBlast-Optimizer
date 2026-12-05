@@ -4,6 +4,29 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+## [v1.9.0] - not released yet
+
+### Added
+- **Signature themes** (Settings → Theme): four complete looks, each with its own colours, shapes, motion and backdrop.
+  - **Aurora**: night sky, teal-to-violet northern-lights ribbons, see-through navy cards with a gradient edge, soft glows.
+  - **Neon Grid**: near-black, a magenta perspective horizon grid under a sunset glow, sharp 2 px corners, cyan edges, monospaced numbers.
+  - **Phosphor Terminal**, green or amber: CRT scanlines and vignette, square boxes, monospaced numbers.
+  - **Paper & Ink** (light): warm paper grain, hairline borders, ink-black text and a single vermilion accent, no glow.
+- **Theme gallery** in Settings: live miniature previews of every look (shapes only, never readings), with a Dark/Light switch on each classic scheme and Green/Amber on Phosphor. It replaces the colour scheme chips and the dark mode switch there. Shape & density applies to the classic schemes.
+- **Theme-switch fade**: a short fade when the look changes (off with reduced motion).
+
+### Improved
+- **Classic schemes with their own atmosphere**: Cyber Indigo keeps its drifting glows, Midnight Stealth gets a cool steel sheen, Emerald Mint a mist rising from the bottom, Crimson Sunset warm light from the top corner. Each has a canvas gradient toward its second colour.
+- **Contrast**: the WCAG AA unit test now covers the 5 signature palettes, both ends of every canvas gradient and cards over the darker end (40 classic combinations + 5 looks).
+- Glows scale per look (`Theme.glow-k`); big measured numbers use the monospaced font in Neon Grid and Phosphor.
+
+### Notes
+- Only Aurora's ribbons move on their own: a 7 s drift every 24 s, only with the GPU renderer and without reduced motion. All other backdrops are static, and a window hidden in the tray is not drawn.
+- Saved 1.8.x settings load unchanged (no signature look); a look name from a newer version is ignored on its own.
+- New Chinese and Japanese strings use only characters in the embedded Noto Sans SC subset, so the font was not rebuilt.
+- Renders of the looks: `docs/themes-1.9.0/renders/` (regenerate with `cargo test --test ui_render_preview render_themes -- --ignored`). The Stitch design mockups stay local (`docs/themes-1.9.0/mockups/`, git-ignored).
+
+---
 ## [v1.8.2] - 2026-12-05
 
 ### Added & Improved

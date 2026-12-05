@@ -27,6 +27,7 @@ component Gauge inherits WbPanel {
         }
         Text {
             text: root.value;
+            font-family: Theme.numbers-family;
             font-size: Scale.font-2xl;
             font-weight: 800;
             color: root.tone == "danger" ? Theme.danger : root.tone == "warning" ? Theme.warning : root.tone == "success" ? Theme.success : Theme.text-muted;

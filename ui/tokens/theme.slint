@@ -37,6 +37,22 @@ export global Theme {
     in-out property <color> log-fg:              #d6e2d6;
     in-out property <color> log-ok:              #8fbf8f;
 
+    // ---- Look (1.9.0, written by Rust) ----
+    // Backdrop behind the views: 1 glows, 2 steel, 3 mist, 4 horizon, 5 aurora ribbons,
+    // 6 neon grid, 7 scanlines, 8 paper grain (core::theme::Backdrop).
+    in-out property <int> backdrop: 1;
+    in-out property <color> canvas-top:          #1d1f2a;
+    in-out property <color> canvas-bottom:       #1a1b28;
+    in-out property <color> accent2:             #eeb4f9;
+    // Glow strength (0 none, 1 default); cards with a permanent gradient edge; mono numbers.
+    in-out property <float> glow-k: 1.0;
+    in-out property <bool> edge-gradient: false;
+    in-out property <bool> mono-numbers: false;
+    // Signature look id ("" = classic).
+    in-out property <string> signature: "";
+    // Family for big measured numbers ("" = the UI font).
+    out property <string> numbers-family: mono-numbers ? "JetBrains Mono" : "";
+
     // ---- Geometry / motion from UiThemeStyle (written by Rust) ----
     in-out property <length> card-radius: 12px;
     in-out property <length> btn-radius: 8px;
@@ -108,5 +124,5 @@ export global Theme {
     out property <duration> anim-gauge: reduced-motion ? 0ms : 480ms;
     out property <duration> anim-slow:  reduced-motion ? 0ms : 1000ms;
     // Accent glow used by primary buttons, focus rings and highlighted cards.
-    out property <color> glow: accent.with-alpha(dark ? 0.45 : 0.30);
+    out property <color> glow: accent.with-alpha(min(0.9, (dark ? 0.45 : 0.30) * glow-k));
 }

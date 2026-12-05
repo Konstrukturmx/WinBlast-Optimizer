@@ -90,6 +90,12 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 
 ---
 
+## 🆕 What's new in 1.9.0 (not released yet)
+
+- **Signature themes** (Settings → Theme): **Aurora** (northern-lights ribbons), **Neon Grid** (synthwave horizon grid), **Phosphor Terminal** (green or amber CRT) and **Paper & Ink** (warm paper, one vermilion accent), each with its own background, shapes and motion.
+- **A theme gallery** with live previews; the four classic schemes each got their own atmosphere (glows, steel sheen, mint mist, sunset light) and keep their Dark/Light switch.
+- **Smooth theme switching**, and every theme passes the WCAG AA contrast check. Moving backgrounds only run on the GPU renderer and stop with reduced motion.
+
 ## 🆕 What's new in 1.8.1
 
 - **Run at start-up** (Settings): WinBlast0 starts hidden next to the clock when you sign in, with administrator rights and without a UAC prompt. It uses a Task Scheduler task for your account, which the switch reads directly and deletes when you turn it off. The task follows the program file when you move it.
