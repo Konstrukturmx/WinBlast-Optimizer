@@ -144,10 +144,10 @@ export component WbPanel inherits Rectangle {
     drop-shadow-color: root.hot ? Theme.accent.with-alpha(Theme.dark ? 0.24 : 0.18)
         : root.glow ? Theme.accent.with-alpha(0.14) : Theme.accent.with-alpha(0);
     opacity: root.shown ? 1 : 0;
-    transform-scale: !root.shown ? 0.97 : root.depth ? 1.012 : 1;
+    transform-scale: !root.shown ? 0.985 : root.depth ? 1.005 : 1;
     animate opacity, transform-scale { duration: Theme.anim-enter; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
     animate border-color, drop-shadow-blur, drop-shadow-color, drop-shadow-offset-y { duration: Theme.anim; }
-    animate drop-shadow-offset-x { duration: 90ms; }
+    animate drop-shadow-offset-x { duration: Theme.reduced-motion ? 0ms : 90ms; }
 
     init => {
         if Fx.entering && !Theme.reduced-motion {
@@ -157,7 +157,7 @@ export component WbPanel inherits Rectangle {
         }
     }
     Timer {
-        interval: 20ms + min(root.order, 8) * 45ms;
+        interval: 16ms + min(root.order, 5) * 24ms;
         running: !root.shown;
         triggered => { root.shown = true; }
     }

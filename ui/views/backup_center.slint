@@ -53,7 +53,7 @@ export component BackupCenterView inherits Rectangle {
                             padding: Scale.px(8px);
                             spacing: Scale.px(10px);
                             Text { text: rp.seq; font-size: Scale.font-xs; font-weight: 700; color: Theme.accent; vertical-alignment: center; }
-                            Text { text: rp.description; font-size: Scale.font-sm; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                            Text { text: rp.description; font-size: Scale.font-sm; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 1; min-width: 0; overflow: elide; }
                             Text { text: rp.created; font-size: Scale.font-2xs; color: Theme.text-muted; vertical-alignment: center; }
                         }
                     }

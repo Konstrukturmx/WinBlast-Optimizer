@@ -104,9 +104,9 @@ export global Theme {
     // Animation duration honouring reduced motion.
     out property <duration> anim: reduced-motion ? 0ms : motion;
     // 1.7.0 motion layer (all collapse to 0 with reduced motion).
-    out property <duration> anim-enter: reduced-motion ? 0ms : 320ms;
-    out property <duration> anim-gauge: reduced-motion ? 0ms : 650ms;
-    out property <duration> anim-slow:  reduced-motion ? 0ms : 1400ms;
+    out property <duration> anim-enter: reduced-motion ? 0ms : 200ms;
+    out property <duration> anim-gauge: reduced-motion ? 0ms : 480ms;
+    out property <duration> anim-slow:  reduced-motion ? 0ms : 1000ms;
     // Accent glow used by primary buttons, focus rings and highlighted cards.
     out property <color> glow: accent.with-alpha(dark ? 0.45 : 0.30);
 }

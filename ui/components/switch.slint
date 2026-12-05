@@ -29,7 +29,7 @@ export component WbSwitch inherits Rectangle {
     forward-focus: focus-scope;
 
     animate background, border-color, opacity {
-        duration: 200ms;
+        duration: Theme.reduced-motion ? 0ms : 200ms;
         easing: spring(0.2);
     }
 
@@ -63,7 +63,7 @@ export component WbSwitch inherits Rectangle {
         drop-shadow-color: Theme.shadow-sm;
 
         animate x, width, background {
-            duration: 240ms;
+            duration: Theme.reduced-motion ? 0ms : 240ms;
             easing: spring(0.2);
         }
     }

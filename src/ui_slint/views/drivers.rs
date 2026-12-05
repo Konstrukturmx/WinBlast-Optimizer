@@ -84,7 +84,10 @@ impl DriversView {
         }
         st.set_category(s.driver_category_filter.map(|c| format!("{c:?}")).unwrap_or_default().into());
         st.set_total(s.driver_updates.len() as i32);
-        st.set_devices_scanned(format!("{} Devices Scanned", s.driver_updates.len()).into());
+        let scanned_count = s.driver_updates.len().to_string();
+        st.set_devices_scanned(
+            crate::core::extra_i18n::trf(s.language, "DriversDevicesScanned", &[&scanned_count]).into(),
+        );
 
         let q = s.driver_search_edit.text.trim();
         let q = if q.is_empty() { String::new() } else { I18n::fold_search_str(q) };

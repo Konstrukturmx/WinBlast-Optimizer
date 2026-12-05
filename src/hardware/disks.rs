@@ -304,24 +304,27 @@ fn probe_physical_drive(index: u32, trim_enabled: bool) -> Option<PhysicalDriveH
     let desc =
         unsafe { std::ptr::read_unaligned(buf.as_ptr() as *const STORAGE_DEVICE_DESCRIPTOR) };
 
+    let ret_len = (bytes_ret as usize).min(sz);
+    let desc_buf = &buf[..ret_len];
+
     // Extract Product/Model string
     let mut model_str = String::new();
-    if desc.VendorIdOffset > 0 && (desc.VendorIdOffset as usize) < sz {
-        let vendor = extract_null_terminated_str(&buf[desc.VendorIdOffset as usize..]);
+    if desc.VendorIdOffset > 0 && (desc.VendorIdOffset as usize) < ret_len {
+        let vendor = extract_null_terminated_str(&desc_buf[desc.VendorIdOffset as usize..]);
         if !vendor.is_empty() {
             model_str.push_str(&vendor);
             model_str.push(' ');
         }
     }
-    if desc.ProductIdOffset > 0 && (desc.ProductIdOffset as usize) < sz {
-        let product = extract_null_terminated_str(&buf[desc.ProductIdOffset as usize..]);
+    if desc.ProductIdOffset > 0 && (desc.ProductIdOffset as usize) < ret_len {
+        let product = extract_null_terminated_str(&desc_buf[desc.ProductIdOffset as usize..]);
         model_str.push_str(&product);
     }
     if model_str.is_empty() {
         model_str = format!("Physical Disk {}", index);
     }
-    let firmware_str = if desc.ProductRevisionOffset > 0 && (desc.ProductRevisionOffset as usize) < sz {
-        extract_null_terminated_str(&buf[desc.ProductRevisionOffset as usize..])
+    let firmware_str = if desc.ProductRevisionOffset > 0 && (desc.ProductRevisionOffset as usize) < ret_len {
+        extract_null_terminated_str(&desc_buf[desc.ProductRevisionOffset as usize..])
     } else {
         String::new()
     };
@@ -669,7 +672,7 @@ pub fn parse_nvme_smart_log(smart: &[u8]) -> Option<DriveSmartData> {
     let power_on_hours = if smart.len() >= 136 {
         let mut poh_bytes = [0u8; 8];
         poh_bytes.copy_from_slice(&smart[128..136]);
-        Some(u64::from_le_bytes(poh_bytes) as u32)
+        Some(u64::from_le_bytes(poh_bytes).min(u32::MAX as u64) as u32)
     } else {
         None
     };

@@ -260,7 +260,7 @@ export component CleanAppsView inherits Rectangle {
                             HorizontalLayout {
                                 spacing: Scale.px(8px);
                                 WbToggle { on: a.selected; busy: CleanAppsStore.busy; accessible-name: a.name; clicked => { CleanAppsStore.toggle-winget(a.id); } }
-                                Text { text: a.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                                Text { text: a.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 1; min-width: 0; overflow: elide; }
                                 WbPill { text: a.category; tone: "accent"; }
                             }
                             Text { text: a.desc; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }

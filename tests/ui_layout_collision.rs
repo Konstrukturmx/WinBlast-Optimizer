@@ -326,6 +326,54 @@ fn top_bar_fits_in_every_language_at_every_width() {
     assert!(problems.is_empty(), "{} top bar collisions:\n{}", problems.len(), problems.join("\n"));
 }
 
+#[test]
+fn top_bar_with_status_pill_fits_in_every_language_at_every_width() {
+    let h = harness();
+    let app = h.window.global::<AppStore>();
+    let mut problems = Vec::new();
+    for lang in 0..8 {
+        app.invoke_set_language(lang);
+        h.bridge.sync();
+        for width in [560.0, 700.0, 800.0, 900.0, 1024.0, 1100.0, 1280.0, 1366.0, 1600.0, 1920.0] {
+            h.window.window().set_size(LogicalSize::new(width, HEIGHT));
+            app.set_hud_status(winblast0::core::extra_i18n::trf(
+                winblast0::core::i18n::Language::ALL[lang as usize],
+                "HudStatusScanning",
+                &[],
+            ).into());
+            app.set_hud_elapsed("12s".into());
+            app.set_hud_visible(true);
+            for _ in 0..5 {
+                i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(20));
+                slint::platform::update_timers_and_animations();
+            }
+            let top = region(&h.window, "AppTopBar").map(|r| r.bottom()).unwrap_or(44.0);
+            let texts = visible_texts(&h.window);
+            let in_shell: Vec<&Rect> = texts.iter().filter(|t| t.bottom() <= top + 0.5 && t.y >= -0.5).collect();
+            for t in &in_shell {
+                if t.right() > width + 1.0 && t.x < width {
+                    problems.push(format!("lang {lang}@{width}px: '{}' runs off right edge ({:.0} > {width})", t.label, t.right()));
+                }
+            }
+            for (i, a) in in_shell.iter().enumerate() {
+                for b in &in_shell[i + 1..] {
+                    if let Some((ox, oy)) = a.overlap(b) {
+                        problems.push(format!(
+                            "lang {lang}@{width}px: '{}' overlaps '{}' by {ox:.0}x{oy:.0}px at ({:.0},{:.0})",
+                            a.label, b.label, a.x.max(b.x), a.y.max(b.y)
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    app.set_hud_visible(false);
+    app.invoke_set_language(0);
+    problems.sort();
+    problems.dedup();
+    assert!(problems.is_empty(), "{} top bar (with status pill) collisions:\n{}", problems.len(), problems.join("\n"));
+}
+
 /// Y coordinate of an "... at (x,y)" overlap report.
 fn overlap_y(p: &str) -> Option<f32> {
     let tail = &p[p.rfind(" at (")? + 5..];

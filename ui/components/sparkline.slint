@@ -38,7 +38,7 @@ export component WbSparkline inherits Rectangle {
             background: root.stroke-color;
             opacity: 0.85;
 
-            animate height { duration: 150ms; easing: ease-out; }
+            animate height { duration: Theme.reduced-motion ? 0ms : 150ms; easing: ease-out; }
         }
     }
 }

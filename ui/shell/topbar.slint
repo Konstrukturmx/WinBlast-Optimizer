@@ -5,6 +5,7 @@
 import { Scale, Theme, Tr, Typo } from "../theme.slint";
 import { AppStore } from "../stores/app.slint";
 import { WbChip, WbSegmented } from "../components/chip.slint";
+import { WbHeaderStatusPill } from "../components/in_progress_hud.slint";
 
 export component AppTopBar inherits Rectangle {
     in property <int> tier; // 0 compact, 1 medium, 2 wide
@@ -37,7 +38,7 @@ export component AppTopBar inherits Rectangle {
         padding-bottom: Scale.px(4px);
         spacing: Scale.px(8px);
 
-        // ---- Brand group ----
+        // ---- Brand + non-blocking status indicator ----
         HorizontalLayout {
             spacing: Scale.px(8px);
             alignment: start;
@@ -58,13 +59,22 @@ export component AppTopBar inherits Rectangle {
                 // Never squeezed under the controls (it overlapped them at ~1024 px).
                 min-width: self.preferred-width;
             }
-            if root.tier == 2 : Text {
+            if root.tier == 2 && (!AppStore.hud-visible || root.avail >= 1380) : Text {
                 text: Tr.s("AppSubtitle");
                 font-size: Scale.font-xs;
                 color: Theme.text-muted;
                 vertical-alignment: center;
                 overflow: elide;
-                horizontal-stretch: 1;
+                horizontal-stretch: AppStore.hud-visible ? 0 : 1;
+                max-width: AppStore.hud-visible ? Scale.px(190px) : 10000px;
+                min-width: 0;
+            }
+            if AppStore.hud-visible : WbHeaderStatusPill {
+                y: (parent.height - self.height) / 2;
+                compact: root.avail < 1020;
+                horizontal-stretch: root.avail < 1020 ? 0 : 1;
+                max-width: root.avail < 1020 ? Scale.px(96px)
+                    : root.avail < 1380 ? Scale.px(220px) : Scale.px(320px);
                 min-width: 0;
             }
         }

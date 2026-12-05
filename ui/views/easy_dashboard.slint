@@ -8,6 +8,7 @@ import { AppStore } from "../stores/app.slint";
 import { MatrixStore } from "../stores/matrix.slint";
 import { DashboardStore } from "../stores/dashboard.slint";
 import { WbButton } from "../components/button.slint";
+import { WbChip } from "../components/chip.slint";
 import { WbPanel } from "../components/toggle.slint";
 import { WbSparkline } from "../components/sparkline.slint";
 import { WbProgressBar } from "../components/progress_bar.slint";
@@ -101,26 +102,26 @@ export component EasyDashboardView inherits Rectangle {
                 }
             }
 
-            // ---- Self-updater ----
-            WbPanel {
+            // ---- Self-updater (full actionable banner only while active / update ready / failed) ----
+            if DashboardStore.update-state != "idle" && DashboardStore.update-state != "uptodate" : WbPanel {
                 FlexboxLayout {
                     padding: Scale.px(10px);
                     spacing: Scale.px(10px);
                     cross-axis-alignment: center;
                     Text {
                         text: DashboardStore.update-state == "available" ? "🚀" : DashboardStore.update-state == "downloading" ? "📥"
-                            : DashboardStore.update-state == "checking" ? "↻" : DashboardStore.update-state == "failed" ? "⚠"
-                            : DashboardStore.update-state == "idle" ? "📦" : "✓";
+                            : DashboardStore.update-state == "checking" ? "↻" : "⚠";
                         font-size: Scale.font-md;
                         color: DashboardStore.update-state == "failed" ? Theme.danger : Theme.accent;
                     }
                     VerticalLayout {
                         min-width: root.fit(Scale.px(200px));
+                        horizontal-stretch: 1;
                         Text { text: DashboardStore.update-title; font-size: Scale.font-sm; font-weight: 600; color: DashboardStore.update-state == "failed" ? Theme.danger : Theme.text-primary; wrap: word-wrap; }
                         if DashboardStore.update-detail != "" : Text { text: DashboardStore.update-detail; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                         if DashboardStore.update-state == "downloading" : WbProgressBar { height: Scale.px(6px); progress: DashboardStore.update-progress; }
                     }
-                    if DashboardStore.update-state == "idle" || DashboardStore.update-state == "uptodate" || DashboardStore.update-state == "failed" : WbButton {
+                    if DashboardStore.update-state == "failed" : WbButton {
                         variant: "secondary"; text: Tr.s("UpdateCheckBtn"); clicked => { DashboardStore.check-updates(); }
                     }
                     if DashboardStore.update-state == "available" : WbButton {
@@ -132,7 +133,7 @@ export component EasyDashboardView inherits Rectangle {
                 }
             }
 
-            // ---- Header: title + health ring + scan ----
+            // ---- Header: title + compact update chip + health ring + scan ----
             WbPanel {
                 glow: true;
                 FlexboxLayout {
@@ -141,9 +142,20 @@ export component EasyDashboardView inherits Rectangle {
                     cross-axis-alignment: center;
                     VerticalLayout {
                         min-width: root.fit(Scale.px(220px));
+                        horizontal-stretch: 1;
                         spacing: Scale.px(4px);
                         Text { text: Tr.s("NavSystemPanel"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
                         Text { text: Tr.s("DashboardSubtitle"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                        if DashboardStore.update-state == "idle" || DashboardStore.update-state == "uptodate" : HorizontalLayout {
+                            padding-top: Scale.px(4px);
+                            spacing: Scale.px(6px);
+                            alignment: start;
+                            WbChip {
+                                tone: DashboardStore.update-state == "uptodate" ? "success" : "neutral";
+                                text: (DashboardStore.update-state == "uptodate" ? "✓ " : "📦 ") + DashboardStore.update-title + " · " + Tr.s("UpdateCheckBtn");
+                                clicked => { DashboardStore.check-updates(); }
+                            }
+                        }
                     }
                     HorizontalLayout {
                         spacing: Scale.px(10px);
@@ -226,17 +238,26 @@ export component EasyDashboardView inherits Rectangle {
                     spacing: Scale.px(10px);
                     CardTitle { icon: "📊"; text: Tr.s("DashboardCatBreakdownTitle"); }
                     FlexboxLayout {
-                        spacing: Scale.px(14px);
+                        spacing: Scale.px(16px);
                         for c in DashboardStore.categories : VerticalLayout {
-                            min-width: Scale.px(140px);
+                            min-width: root.fit(Scale.px(195px));
                             horizontal-stretch: 1;
-                            spacing: Scale.px(4px);
+                            spacing: Scale.px(5px);
                             HorizontalLayout {
+                                spacing: Scale.px(8px);
                                 Text {
-                                    text: c.label; font-size: Scale.font-xs; color: Theme.text-secondary; horizontal-stretch: 1; overflow: elide;
+                                    text: c.label; font-size: Scale.font-xs; color: Theme.text-secondary;
+                                    min-width: 0; horizontal-stretch: 1; overflow: elide;
                                     Tooltip { WbTip { text: c.label; } }
                                 }
-                                Text { text: c.optimized + "/" + c.total; font-size: Scale.font-xs; font-weight: 700; color: Theme.text-primary; }
+                                Text {
+                                    text: c.optimized + "/" + c.total;
+                                    font-family: Typo.mono;
+                                    font-size: Scale.font-xs;
+                                    font-weight: 700;
+                                    color: Theme.text-primary;
+                                    horizontal-stretch: 0;
+                                }
                             }
                             WbProgressBar {
                                 height: Scale.px(6px);

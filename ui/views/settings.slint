@@ -189,7 +189,7 @@ export component SettingsView inherits Rectangle {
                                 spacing: Scale.px(4px);
                                 HorizontalLayout {
                                     spacing: Scale.px(6px);
-                                    Text { text: st.label; font-size: Scale.font-sm; font-weight: 700; color: st.selected ? Theme.accent : Theme.text-primary; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                                    Text { text: st.label; font-size: Scale.font-sm; font-weight: 700; color: st.selected ? Theme.accent : Theme.text-primary; horizontal-stretch: 1; min-width: 0; vertical-alignment: center; overflow: elide; }
                                     if st.selected : WbPill { text: Tr.s("AboutActiveBadge"); tone: "accent"; }
                                 }
                                 if st.detail != "" : Text { text: st.detail; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }

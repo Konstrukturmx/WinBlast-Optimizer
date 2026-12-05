@@ -59,7 +59,7 @@ component WbToast inherits Rectangle {
         height: 2px;
         width: root.width * max(0, 1 - root.elapsed / root.life);
         background: root.tone.with-alpha(0.6);
-        animate width { duration: 100ms; easing: linear; }
+        animate width { duration: Theme.reduced-motion ? 0ms : 100ms; easing: linear; }
     }
 
     HorizontalLayout {

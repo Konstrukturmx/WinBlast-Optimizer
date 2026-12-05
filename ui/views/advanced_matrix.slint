@@ -37,6 +37,7 @@ component MatrixHeaderRow inherits Rectangle {
             color: Theme.text-primary;
             vertical-alignment: center;
             overflow: elide;
+            min-width: 0;
             horizontal-stretch: 1;
             Tooltip { WbTip { text: data.category-label + " (" + data.category-count + ")"; } }
         }

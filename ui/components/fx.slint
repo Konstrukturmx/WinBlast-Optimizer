@@ -16,7 +16,7 @@ export component WbViewEnter inherits Rectangle {
         triggered => { root.shown = true; }
     }
     Rectangle {
-        y: root.shown ? 0px : Scale.px(14px);
+        y: root.shown ? 0px : Scale.px(8px);
         animate y { duration: Theme.anim-enter; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
         @children
     }

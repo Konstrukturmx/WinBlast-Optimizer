@@ -56,6 +56,9 @@ pub fn ownership(path: &Path) -> Option<Ownership> {
             &mut sd,
         );
         if rc.is_err() || owner.is_invalid() {
+            if rc.is_ok() && !sd.0.is_null() {
+                let _ = LocalFree(Some(HLOCAL(sd.0)));
+            }
             return None;
         }
         let (mut control, mut revision) = (0u16, 0u32);

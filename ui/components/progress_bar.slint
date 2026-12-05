@@ -7,7 +7,7 @@ export component WbProgressBar inherits Rectangle {
     in property <color> bar-color: Theme.accent;
 
     private property <float> clamped: clamp(root.progress, 0.0, 1.0);
-    private property <float> ind-phase: mod(animation-tick() / 1ms, 1400) / 1400;
+    private property <float> ind-phase: Theme.reduced-motion ? 0.5 : mod(animation-tick() / 1ms, 1400) / 1400;
 
     height: Scale.px(6px);
     min-width: Scale.px(64px);
@@ -34,7 +34,7 @@ export component WbProgressBar inherits Rectangle {
         );
 
         animate width {
-            duration: 280ms;
+            duration: Theme.reduced-motion ? 0ms : 280ms;
             easing: spring(0.2);
         }
     }

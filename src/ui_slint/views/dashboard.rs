@@ -148,7 +148,7 @@ impl DashboardView {
 
         // Updater
         let (state, title, detail, progress): (&str, String, String, f32) = match &s.update_status {
-            UpdateStatus::Idle => ("idle", format!("WinBlast0 v{} • Slint 1.19", env!("CARGO_PKG_VERSION")), String::new(), 0.0),
+            UpdateStatus::Idle => ("idle", format!("WinBlast0 v{}", env!("CARGO_PKG_VERSION")), String::new(), 0.0),
             UpdateStatus::Checking => ("checking", s.tr(TextKey::UpdateChecking).into(), String::new(), 0.0),
             UpdateStatus::Available(info) => (
                 "available",
@@ -273,16 +273,21 @@ impl DashboardView {
         }
 
         // Hardware summary — real values only.
+        let trf = crate::core::extra_i18n::trf;
+        let lang = s.language;
         let cpu = s.cpu_info.as_ref();
         st.set_hw_cpu(cpu.map_or(detecting.into(), |c| c.model_name.as_str().into()));
         st.set_hw_cpu_topology(cpu.map_or(SharedString::new(), |c| {
-            format!("{} Physical / {} Logical Threads", c.physical_cores, c.logical_cores).into()
+            let phys = c.physical_cores.to_string();
+            let log = c.logical_cores.to_string();
+            trf(lang, "HwCpuTopology", &[&phys, &log]).into()
         }));
         let gpu = s.gpus.first();
         st.set_hw_gpu(gpu.map_or(detecting.into(), |g| g.name.as_str().into()));
         st.set_hw_gpu_detail(gpu.map_or(SharedString::new(), |g| {
             if g.dedicated_vram_mb > 0 {
-                format!("{:.1} GB Dedicated VRAM", g.dedicated_vram_mb as f64 / 1024.0).into()
+                let gb = format!("{:.1}", g.dedicated_vram_mb as f64 / 1024.0);
+                trf(lang, "HwVramDedicated", &[&gb]).into()
             } else {
                 SharedString::new()
             }
@@ -290,7 +295,10 @@ impl DashboardView {
         let ps = s.platform_security.as_ref();
         st.set_hw_ram(ps.map_or(detecting.into(), |p| p.ram_summary.as_str().into()));
         st.set_hw_board(ps.map_or(SharedString::new(), |p| p.motherboard.as_str().into()));
-        st.set_hw_uptime(ps.map_or(detecting.into(), |p| format!("{:.1} Hours Uptime", p.uptime_hours).into()));
+        st.set_hw_uptime(ps.map_or(detecting.into(), |p| {
+            let hrs = format!("{:.1}", p.uptime_hours);
+            trf(lang, "HwHoursUptime", &[&hrs]).into()
+        }));
         st.set_hw_rules(format!("{} {}", s.scan_results.len(), s.tr(TextKey::DashboardHwOptimizationRules)).into());
     }
 }

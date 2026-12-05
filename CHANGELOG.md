@@ -4,6 +4,23 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+## [v1.8.2] - 2026-12-05
+
+### Added & Improved
+- **Non-blocking Header Status Pill (`WbHeaderStatusPill`)**: Replaced the centered modal overlay (`WbInProgressHud`) and dark screen scrim with a compact animated status indicator in the top header bar (`ui/components/in_progress_hud.slint`, `ui/shell/topbar.slint`). Shows live scan/operation status, elapsed timer, hover tooltip, and an `x` / `Esc` dismiss control without blocking UI interaction.
+- **Dashboard & View Responsive Reflow Fixes**: Fixed category breakdown row text clipping/collisions in `ui/views/easy_dashboard.slint`, compacted idle update status into a clean Hero badge (`WbChip`) while reserving the full banner for active updates, and added `min-width: 0` guards to elided labels across `gpu_tuning`, `backup_center`, `clean_apps`, `settings`, and `advanced_matrix`.
+- **Animation & Reduced-Motion Consistency**: Tightened entrance (`200ms`), gauge (`480ms`), view enter (`350ms` / `8px`), and card stagger timings (`24ms` capped) across `ui/tokens/theme.slint`, `ui/components/fx.slint`, and `ui/main.slint`, while gating all `animation-tick()` and transitions on `Theme.reduced-motion` and softening hover scales (`1.005` / `1.015`).
+- **Complete Localization & Contrast**: Localized all 15 background progress status strings (`HudStatus*`), hardware summary units (`HwCpuTopology`, `HwVramDedicated`, `HwHoursUptime`), and `DriversDevicesScanned` across all 8 languages, and refined dark-mode non-classic borders in `src/core/theme.rs`.
+
+### Fixed
+- **Storage Descriptor Bounds (`src/hardware/disks.rs`)**: Clamped `STORAGE_DEVICE_DESCRIPTOR` string extraction strictly to `bytes_ret.min(sz)` and saturated NVMe `power_on_hours` at `u32::MAX` instead of truncating.
+- **Security Descriptor Cleanup (`src/core/trust.rs`)**: Ensured `LocalFree` runs on `PSECURITY_DESCRIPTOR` before early return when `GetSecurityInfo` yields an invalid owner SID.
+- **Layout Collision Coverage (`tests/ui_layout_collision.rs`)**: Added `top_bar_with_status_pill_fits_in_every_language_at_every_width` verifying zero collisions across all 8 languages and responsive widths `[560..1920]`.
+
+### Release Binary
+- `winblast0.exe` (`v1.8.2.0`, `81,633,184` bytes): Authenticode-signed with `CN=Konstrukturmx` (`070A70E017B5BB8F7A345688C82D8A578DAC404D`), timestamped by DigiCert, SHA-256 `3EE80E75C6EC4E3CF08B71099356352A2DBF682D728133D2B1EF66F262B664F7`.
+
+---
 ## [v1.8.1] - 2026-12-02
 
 ### Added

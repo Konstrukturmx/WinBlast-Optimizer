@@ -1,125 +1,119 @@
 // ui/components/in_progress_hud.slint
-// Centered modal "IN PROGRESS" HUD: comet-ring spinner with a counter-rotating inner orbit,
-// breathing core, indeterminate sweep bar, elapsed timer and wrapped live status.
-// Close button / click outside / Esc hide it; the operation keeps running in the background
-// (AppState::dismiss_progress_hud). Everything is static when reduced motion is on.
-import { Scale, Theme, Tr } from "../theme.slint";
+// Non-blocking header status indicator pill: compact orbiting spinner, localized operation
+// description, elapsed timer and quick-dismiss button inside AppTopBar. Never darkens or
+// blocks the main viewport so users can keep navigating while work runs in the background.
+import { Scale, Theme, Tr, Typo } from "../theme.slint";
 import { AppStore } from "../stores/app.slint";
-import { WbButton } from "button.slint";
+import { WbTip } from "fx.slint";
 
-export component WbInProgressHud inherits Rectangle {
-    background: Theme.scrim;
-    private property <float> phase: Theme.reduced-motion ? 0 : mod(animation-tick() / 1ms, 2400) / 2400;
-    private property <bool> shown: false;
+export component WbHeaderStatusPill inherits Rectangle {
+    in property <bool> compact: false;
+
+    private property <float> phase: Theme.reduced-motion ? 0 : mod(animation-tick() / 1ms, 1200) / 1200;
+    private property <string> label: AppStore.hud-status == "" ? Tr.s("HudOptimizing") : AppStore.hud-status;
+    private property <bool> shown: Theme.reduced-motion;
     init => { root.shown = true; }
+
+    height: Scale.px(28px);
+    min-width: Scale.px(56px);
+    border-radius: Scale.radius-pill;
+    background: Theme.accent.with-alpha(0.14);
+    border-width: Theme.border-width;
+    border-color: Theme.accent.with-alpha(0.48);
+    clip: true;
     opacity: root.shown ? 1 : 0;
-    animate opacity { duration: Theme.anim; }
+    animate opacity { duration: Theme.anim; easing: ease-out; }
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
 
-    // Scrim: outside click dismisses.
-    TouchArea { clicked => { AppStore.dismiss-hud(); } }
+    Tooltip {
+        WbTip {
+            text: root.label + (AppStore.hud-elapsed != "" ? " (" + AppStore.hud-elapsed + ")" : "");
+        }
+    }
 
-    card := Rectangle {
-        width: min(root.width - Scale.px(32px), Scale.px(440px));
-        height: content.preferred-height;
-        border-radius: Scale.px(Theme.card-radius);
-        background: Theme.bg-card.with-alpha(1);
-        border-width: 1.5px;
-        border-color: Theme.border-accent;
-        drop-shadow-blur: 28px;
-        drop-shadow-offset-y: 6px;
-        drop-shadow-color: Theme.shadow-lg;
-        transform-scale: root.shown ? 1 : 0.94;
-        animate transform-scale { duration: Theme.anim-enter; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
-        // Swallow clicks on the card so only the scrim / Close button dismiss.
-        TouchArea {}
+    HorizontalLayout {
+        padding-left: Scale.px(8px);
+        padding-right: Scale.px(5px);
+        spacing: Scale.px(6px);
+        alignment: start;
 
-        content := VerticalLayout {
-            padding: Scale.px(22px);
-            spacing: Scale.px(12px);
-            alignment: center;
+        // Compact animated ring (static accent dot when reduced motion is enabled).
+        Rectangle {
+            width: Scale.px(14px);
+            height: Scale.px(14px);
+            y: (parent.height - self.height) / 2;
 
-            spinner := Rectangle {
-                height: Scale.px(100px);
-                // Outer comet ring: 14 dots, the head is largest/brightest, the tail fades over 300deg.
-                for i in 14 : Rectangle {
-                    property <float> t: i / 14;
-                    property <angle> a: root.phase * 360deg - t * 300deg;
-                    property <length> size: Scale.px(9px) * (1 - t * 0.7);
-                    width: self.size;
-                    height: self.size;
-                    border-radius: self.size / 2;
-                    x: parent.width / 2 + cos(self.a) * Scale.px(38px) - self.width / 2;
-                    y: parent.height / 2 + sin(self.a) * Scale.px(38px) - self.height / 2;
-                    background: Theme.accent.with-alpha(1 - self.t * 0.85);
-                }
-                // Inner orbit: 3 dots counter-rotating at double speed in the second data hue.
-                for i in 3 : Rectangle {
-                    property <angle> a: i * 120deg - root.phase * 720deg;
-                    width: Scale.px(6px);
-                    height: Scale.px(6px);
-                    border-radius: self.width / 2;
-                    x: parent.width / 2 + cos(self.a) * Scale.px(22px) - self.width / 2;
-                    y: parent.height / 2 + sin(self.a) * Scale.px(22px) - self.height / 2;
-                    background: Theme.sparkline-ram;
-                }
-                // Breathing core.
-                Rectangle {
-                    property <float> breath: 0.5 + 0.5 * sin(root.phase * 720deg);
-                    width: Scale.px(30px);
-                    height: Scale.px(30px);
-                    border-radius: self.width / 2;
-                    background: Theme.accent.with-alpha(0.16 + 0.14 * self.breath);
-                    drop-shadow-blur: Scale.px(6px) + Scale.px(10px) * self.breath;
-                    drop-shadow-color: Theme.glow;
-                    Text { text: "⚡"; font-size: Scale.font-lg; color: Theme.accent; }
-                }
-            }
-
-            HorizontalLayout {
-                alignment: center;
-                spacing: Scale.px(6px);
-                Text { text: Tr.s("HudInProgress"); font-size: Scale.font-xs; font-weight: 800; letter-spacing: 1.2px; color: Theme.accent; }
-                if AppStore.hud-elapsed != "" : Text { text: "•"; font-size: Scale.font-xs; color: Theme.text-muted; }
-                if AppStore.hud-elapsed != "" : Text { text: AppStore.hud-elapsed; font-size: Scale.font-xs; color: Theme.text-muted; }
-            }
-            Text {
-                text: AppStore.hud-status == "" ? Tr.s("HudOptimizing") : AppStore.hud-status;
-                font-size: Scale.font-md;
-                color: Theme.text-primary;
-                wrap: word-wrap;
-                horizontal-alignment: center;
-            }
-
-            // Indeterminate sweep (a calm static track under reduced motion).
             Rectangle {
-                height: Scale.px(4px);
-                border-radius: self.height / 2;
-                background: Theme.accent.with-alpha(0.16);
-                clip: true;
-                Rectangle {
-                    width: Theme.reduced-motion ? parent.width : parent.width * 0.35;
-                    height: parent.height;
-                    x: Theme.reduced-motion ? 0 : (parent.width + self.width) * mod(root.phase * 2, 1) - self.width;
-                    border-radius: parent.border-radius;
-                    background: Theme.reduced-motion ? Theme.accent.with-alpha(0.45)
-                        : @linear-gradient(90deg, Theme.accent.with-alpha(0) 0%, Theme.accent 50%, Theme.accent.with-alpha(0) 100%);
-                }
+                width: parent.width;
+                height: parent.height;
+                border-radius: parent.width / 2;
+                border-width: 1.5px;
+                border-color: Theme.accent.with-alpha(0.28);
+                background: transparent;
             }
+            if !Theme.reduced-motion : Rectangle {
+                private property <angle> theta: root.phase * 360deg;
+                width: Scale.px(4.5px);
+                height: Scale.px(4.5px);
+                border-radius: self.width / 2;
+                x: (parent.width - self.width) / 2 + cos(self.theta) * (parent.width / 2 - Scale.px(1.5px));
+                y: (parent.height - self.height) / 2 + sin(self.theta) * (parent.height / 2 - Scale.px(1.5px));
+                background: Theme.accent;
+            }
+            if Theme.reduced-motion : Rectangle {
+                width: Scale.px(6px);
+                height: Scale.px(6px);
+                border-radius: self.width / 2;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                background: Theme.accent;
+            }
+        }
 
-            Text {
-                text: Tr.s("HudBackgroundHint");
-                font-size: Scale.font-2xs;
-                color: Theme.text-muted;
-                wrap: word-wrap;
-                horizontal-alignment: center;
+        if !root.compact : Text {
+            text: root.label;
+            font-size: Scale.font-xs;
+            font-weight: 600;
+            color: Theme.text-primary;
+            vertical-alignment: center;
+            overflow: elide;
+            min-width: 0;
+            horizontal-stretch: 1;
+        }
+
+        if AppStore.hud-elapsed != "" : Text {
+            text: AppStore.hud-elapsed;
+            font-family: Typo.mono;
+            font-size: Scale.font-2xs;
+            font-weight: 700;
+            color: Theme.accent;
+            vertical-alignment: center;
+        }
+
+        close-btn := Rectangle {
+            width: Scale.px(18px);
+            height: Scale.px(18px);
+            y: (parent.height - self.height) / 2;
+            border-radius: self.width / 2;
+            background: close-ta.pressed ? Theme.accent.with-alpha(0.32)
+                : close-ta.has-hover ? Theme.accent.with-alpha(0.18) : transparent;
+            animate background { duration: Theme.anim; }
+            accessible-role: button;
+            accessible-label: Tr.s("CloseBtn");
+
+            close-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { AppStore.dismiss-hud(); }
             }
-            HorizontalLayout {
-                alignment: center;
-                close := WbButton {
-                    variant: "secondary";
-                    text: Tr.s("CloseBtn");
-                    clicked => { AppStore.dismiss-hud(); }
-                }
+            Text {
+                text: "×";
+                font-size: Scale.font-xs;
+                font-weight: 700;
+                color: close-ta.has-hover ? Theme.text-primary : Theme.text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
             }
         }
     }

@@ -36,7 +36,6 @@ import { AppSidebar } from "shell/sidebar.slint";
 import { AppProgressStrip, AppChangelog, AppFooter } from "shell/statusbar.slint";
 import { AppDropdown } from "shell/dropdown.slint";
 import { WbDiffModal } from "components/diff_modal.slint";
-import { WbInProgressHud } from "components/in_progress_hud.slint";
 import { WbViewEnter, WbAurora } from "components/fx.slint";
 import { AppCommandPalette } from "shell/command_palette.slint";
 import { AppToasts } from "shell/toast.slint";
@@ -200,7 +199,6 @@ export component MainWindow inherits Window {
             anchor-y: topbar.height + Scale.px(4px);
         }
         if AppStore.diff-visible : WbDiffModal {}
-        if AppStore.hud-visible : WbInProgressHud {}
         toasts := AppToasts {
             width: min(Scale.px(380px), root.width - Scale.px(32px));
             x: root.width - self.width - Scale.px(16px);
@@ -214,7 +212,7 @@ export component MainWindow inherits Window {
 
     // Ends the staggered card entrance window opened by Rust on navigation.
     Timer {
-        interval: 700ms;
+        interval: 350ms;
         running: Fx.entering;
         triggered => { Fx.entering = false; }
     }

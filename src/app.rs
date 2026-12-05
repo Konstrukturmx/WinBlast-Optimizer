@@ -1615,54 +1615,56 @@ impl AppState {
         self.busy_mask() & !self.hud_dismissed_mask != 0
     }
 
-    /// Dynamic status description for the centered in-progress HUD overlay.
+    /// Dynamic status description for the non-blocking header status indicator.
     pub fn in_progress_status(&self) -> String {
+        use crate::core::extra_i18n::trf;
+        let lang = self.language;
         if self.is_scanning {
-            return "Scanning system optimization matrix...".to_string();
+            return trf(lang, "HudStatusScanning", &[]);
         }
         if self.is_applying {
             if let Some(ref msg) = self.progress_message {
                 return msg.clone();
             }
-            return "Applying selected system optimizations...".to_string();
+            return trf(lang, "HudStatusApplying", &[]);
         }
         if self.is_rolling_back {
-            return "Rolling back optimizations to baseline...".to_string();
+            return trf(lang, "HudStatusRollingBack", &[]);
         }
         if self.is_bios_scanning {
-            return "Probing SMBIOS motherboard tables & UEFI firmware...".to_string();
+            return trf(lang, "HudStatusBios", &[]);
         }
         if self.is_driver_scanning {
-            return "Scanning online and local device driver store...".to_string();
+            return trf(lang, "HudStatusDrivers", &[]);
         }
         if self.is_thermal_scanning {
-            return "Querying CPU/GPU junction temperatures & fan speeds...".to_string();
+            return trf(lang, "HudStatusThermal", &[]);
         }
         if self.is_disk_scanning {
-            return "Evaluating physical storage SMART health & TRIM telemetry...".to_string();
+            return trf(lang, "HudStatusDisk", &[]);
         }
         if self.disk_trim_inflight {
-            return "Issuing ReTrim to all fixed volumes...".to_string();
+            return trf(lang, "HudStatusTrim", &[]);
         }
         if let Some(ref id) = self.repair_running {
-            return format!("Running Windows repair routine: {id}...");
+            return trf(lang, "HudStatusRepair", &[id.as_str()]);
         }
         if self.clean_apps_busy {
-            return "Executing system cleanup and app management...".to_string();
+            return trf(lang, "HudStatusCleanApps", &[]);
         }
         if self.startup_tasks_busy {
-            return "Updating startup services and scheduled tasks...".to_string();
+            return trf(lang, "HudStatusStartup", &[]);
         }
         if let Some(ref d) = self.driver_install_in_flight {
-            return format!("Staging driver installation for {}...", d);
+            return trf(lang, "HudStatusDriverInstall", &[d.as_str()]);
         }
         if let Some(ref p) = self.prereq_install_in_flight {
-            return format!("Installing gaming prerequisite: {}...", p);
+            return trf(lang, "HudStatusPrereqInstall", &[p.as_str()]);
         }
         if self.is_benchmarking_latency {
-            return "Benchmarking microsecond DPC and execution latency...".to_string();
+            return trf(lang, "HudStatusLatency", &[]);
         }
-        "Executing background operation...".to_string()
+        trf(lang, "HudStatusBackground", &[])
     }
 
     fn sync_startup_tasks_busy(&mut self) {

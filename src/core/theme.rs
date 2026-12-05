@@ -430,8 +430,8 @@ impl ThemePalette {
             sparkline_ram = oklch(0.76, 0.13, spec.hue2);
             sparkline_bg = rgba(1.0, 1.0, 1.0, 0.04);
             neutral_badge = oklch(0.60, 0.01, h);
-            border = rgba(1.0, 1.0, 1.0, if classic { 0.22 } else { 0.10 });
-            border_hover = rgba(1.0, 1.0, 1.0, if classic { 0.40 } else { 0.24 });
+            border = rgba(1.0, 1.0, 1.0, if classic { 0.22 } else { 0.12 });
+            border_hover = rgba(1.0, 1.0, 1.0, if classic { 0.40 } else { 0.26 });
             log_bg = oklch(0.16, 0.01, h);
             log_fg = oklch(0.90, 0.02, HUE_SUCCESS);
             log_ok = oklch(0.78, 0.07, HUE_SUCCESS);
