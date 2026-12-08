@@ -53,7 +53,7 @@ fn a_mode_reaches_the_system_without_restart_steps() {
     let before = max_state(&sbx);
     s.select_thermal_mode(ThermalMode::Silent);
     wait(&mut s, "silent", |s| !s.thermal_busy && s.thermal_mode == ThermalMode::Silent);
-    assert_eq!(max_state(&sbx), 70);
+    assert_eq!(max_state(&sbx), 85);
     s.select_thermal_mode(ThermalMode::Balanced);
     wait(&mut s, "balanced", |s| !s.thermal_busy && s.thermal_mode == ThermalMode::Balanced);
     assert_eq!(max_state(&sbx), before);
@@ -90,7 +90,7 @@ fn a_click_during_a_change_is_not_lost() {
     assert_eq!(s.thermal_pending, Some(ThermalMode::Silent), "the last click counts");
     wait(&mut s, "queued mode", |s| !s.thermal_busy && s.thermal_pending.is_none());
     assert_eq!(s.thermal_mode, ThermalMode::Silent);
-    assert_eq!(max_state(&sbx), 70);
+    assert_eq!(max_state(&sbx), 85);
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn automatic_applies_the_first_reading_and_follows_cpu_and_gpu() {
     s.set_thermal_auto(true);
     send_load(&mut s, 3.0, Some(1.0));
     wait(&mut s, "idle", |s| !s.thermal_busy && s.thermal_mode == ThermalMode::Silent);
-    assert_eq!(max_state(&sbx), 70);
+    assert_eq!(max_state(&sbx), 85);
     // A game: little CPU load, full graphics load. Two readings a second apart are enough.
     let start = Instant::now();
     while s.thermal_mode != ThermalMode::Performance {

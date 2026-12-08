@@ -145,6 +145,8 @@ export component ThermalMonitorView inherits Rectangle {
                         }
                     }
                     if ThermalModeStore.auto && ThermalModeStore.auto-input != "" : Text { text: ThermalModeStore.auto-input; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+                    // Heat guard (manual modes): what it watches, or why it cannot.
+                    if !ThermalModeStore.auto && ThermalModeStore.guard != "" : Text { text: ThermalModeStore.guard; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                     HorizontalLayout {
                         alignment: start;
                         WbButton {

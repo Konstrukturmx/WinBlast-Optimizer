@@ -6,7 +6,7 @@
 
 use crate::hardware::fans::{self, FanReading};
 use crate::hardware::thermal_modes::trusted_cpu_temp;
-use crate::hardware::{d3dkmt, nvml, pdh};
+use crate::hardware::{cpu_temp, d3dkmt, nvml, pdh};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
@@ -54,6 +54,12 @@ pub struct SystemThermalSnapshot {
     pub ambient_estimate_c: f32,
     pub status_message: String,
     pub components: Vec<ComponentThermal>,
+    /// Where the CPU temperature came from ("" = no CPU reading).
+    #[serde(default)]
+    pub cpu_temp_source: String,
+    /// i18n key of the hint shown when no CPU sensor could be read ("" = none needed).
+    #[serde(default)]
+    pub cpu_hint_key: String,
     /// Graphics card and chassis fans; empty = this PC offers no reading.
     #[serde(default)]
     pub fans: Vec<FanReading>,
@@ -79,16 +85,53 @@ impl SystemThermalSnapshot {
             ..Default::default()
         };
 
-        // 1. ACPI thermal zones. One reading per zone; a per-core maximum is not measured here.
-        // A zone can be any sensor of the board, so it only counts as the CPU when the value can
-        // be one (a constant 17 °C cannot).
+        // 1. CPU: the CPU's own sensor (PawnIO driver, or a running sensor tool), otherwise the
+        // ACPI thermal zone. A zone can be any sensor of the board, so it only counts as the CPU
+        // when the value can be one (a constant 17 °C cannot).
         let zone = cpu_zone();
-        let cpu = zone.filter(|(t, _)| trusted_cpu_temp(*t).is_some());
-        if let Some((temp, throttling)) = cpu {
-            snapshot.cpu_package_temp_c = temp;
-            // Throttling comes from the "Throttle Reasons" counter only, never from a temperature.
-            snapshot.cpu_throttling_active = throttling;
+        let real_cpu = cpu_temp::read();
+        let mut cpu_label = "";
+        if let Some(r) = &real_cpu {
+            snapshot.cpu_package_temp_c = r.celsius;
+            snapshot.cpu_max_core_temp_c = r.sensors.iter().map(|s| s.1).fold(r.celsius, f32::max);
+            snapshot.cpu_throttling_active = zone.and_then(|z| z.1);
             snapshot.sensors_available = true;
+            snapshot.cpu_temp_source = r.source.label().to_string();
+            cpu_label = r.source.label();
+            let tj = r.tjmax.unwrap_or(95.0);
+            snapshot.components.push(ComponentThermal {
+                name: format!("CPU ({})", r.source.label()),
+                current_temp_c: r.celsius,
+                max_temp_c: tj,
+                throttling: zone.and_then(|z| z.1).unwrap_or(false),
+                fan_speed_pct: None,
+                status: health(r.celsius, tj - 10.0, tj - 20.0, 60.0),
+            });
+            for (name, t) in &r.sensors {
+                snapshot.components.push(ComponentThermal {
+                    name: format!("CPU {name}"),
+                    current_temp_c: *t,
+                    max_temp_c: tj,
+                    throttling: false,
+                    fan_speed_pct: None,
+                    status: health(*t, tj - 10.0, tj - 20.0, 60.0),
+                });
+            }
+        } else {
+            snapshot.cpu_hint_key = match cpu_temp::driver_state() {
+                cpu_temp::DriverState::CannotOpen => "ThermalCpuNeedsAdmin",
+                cpu_temp::DriverState::NotInstalled => "ThermalCpuNeedsDriver",
+                _ => "",
+            }
+            .to_string();
+            if let Some((temp, throttling)) = zone.filter(|(t, _)| trusted_cpu_temp(*t).is_some()) {
+                snapshot.cpu_package_temp_c = temp;
+                // Throttling comes from the "Throttle Reasons" counter only, never from a temperature.
+                snapshot.cpu_throttling_active = throttling;
+                snapshot.sensors_available = true;
+                snapshot.cpu_temp_source = cpu_temp::CpuTempSource::AcpiZone.label().to_string();
+                cpu_label = "CPU ACPI";
+            }
         }
         if let Some((temp, throttling)) = zone {
             snapshot.components.push(ComponentThermal {
@@ -154,8 +197,8 @@ impl SystemThermalSnapshot {
 
         if snapshot.sensors_available {
             let mut parts = Vec::new();
-            if cpu.is_some() {
-                parts.push("CPU ACPI");
+            if !cpu_label.is_empty() {
+                parts.push(cpu_label);
             }
             if snapshot.gpu_core_temp_c > 0.0 {
                 parts.push("GPU Hardware");
@@ -233,7 +276,7 @@ fn cpu_zone() -> Option<(f32, Option<bool>)> {
 /// Returns the raw reading; callers decide whether it is trustworthy
 /// ([`crate::hardware::thermal_modes::trusted_cpu_temp`]).
 pub fn read_cpu_temp() -> Option<f32> {
-    cpu_zone().map(|(c, _)| c)
+    cpu_temp::read().map(|r| r.celsius).or_else(|| cpu_zone().map(|(c, _)| c))
 }
 
 /// Load of the busiest graphics engine (%); the first reading has no earlier one to compare with.

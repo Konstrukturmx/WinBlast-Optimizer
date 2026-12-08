@@ -4,7 +4,45 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
-## [v1.9.0] - not released yet
+## [v1.9.0] - 2026-12-08
+
+### Fixed (critical): CPU temperature and overheating
+- **Real CPU temperature** (`src/hardware/cpu_temp.rs`). Before, WinBlast0 only read the ACPI thermal zone, and many desktop boards report a fixed value there (on a Gigabyte A620M H: 16.9 °C, always). That meant no CPU temperature, and nothing could react to heat. Sources now, in order:
+  - **PawnIO**, a signed open-source kernel driver (pawnio.eu, installed separately), with its signed modules shipped in `assets/pawnio` (LGPL-2.1):
+    - AMD Zen 1–5 (families 17h–1Ah): Tctl/Tdie and per-CCD sensors.
+    - AMD families 10h–16h and 0Fh.
+    - Intel: package, or the hottest core when there is no package sensor, against the CPU's own TjMax.
+  - The shared memory of a running HWiNFO, Core Temp or AIDA64.
+  - LibreHardwareMonitor / OpenHardwareMonitor WMI.
+  - The ACPI zone, only when its value can be a CPU.
+  - The Thermal page names the source. With no sensor it says what to install, and it never shows a guessed value.
+- **Heat guard** in every manual mode (`HeatGuard`):
+  - When the CPU's own sensor stays at 88 °C or above for 2 s, it steps one mode cooler. It steps again every 5 s while still hot, down to Silent.
+  - After 30 s at 76 °C or less, it steps back up one mode at a time to the mode you picked. Your own mode is what gets saved.
+  - Before, only Automatic looked at temperature, and it never had one.
+- **Mode ladder by measurement** (Ryzen 5 7600 on its stock cooler, full load on CPUs 2–11):
+  - The old modes made a cliff, not a curve. Silent, Cool and Balanced ran at 47 °C because any max state below 100 % switches boost off. Performance and Max hit 95 °C within 2 s.
+  - New **Boost limit** lever (maximum processor frequency) keeps boost but stops it before the steep end:
+
+    | Cap | Load temp | Work |
+    |---|---|---|
+    | 4.2 GHz | 52.8 °C | 85 % |
+    | 4.5 GHz | 59.4 °C | 94 % |
+    | 4.8 GHz | 87.6 °C | 99.6 % |
+    | none | 94.5 °C | 100 % |
+
+  - Mode settings now:
+    - Silent: boost off, 85 % max state.
+    - Cool: boost capped at about 1.1× base clock.
+    - Performance: boost capped at about 1.2× base clock.
+    - Max: no cap.
+    - Mobile CPUs with a base clock under 2.8 GHz get wider steps.
+  - Benchmark: `tests/mode_heat_bench.rs` (ignored; elevated; `WINBLAST_HEAT_BENCH=1`). It restores every setting it changed.
+- **Minimum CPU speed lever**: Silent, Cool, Performance and Max set the minimum processor state to 5 %. Balanced restores your own value. A minimum of 100 % keeps every core at full clock even when idle.
+- The "Active Power Plan Ultra-Low-Latency Tuning" tweak no longer sets the minimum processor state to 100 % on AC. It did that without saying so, and it was one reason the CPU never cooled down. Undo of an earlier apply still restores the recorded value.
+- Smaller fixes:
+  - ACPI zones up to 150 °C are read; before, readings above 107 °C were dropped.
+  - A graphics card power reading that is not a number is no longer recorded as the original value.
 
 ### Added
 - **Signature themes** (Settings → Theme): four complete looks, each with its own colours, shapes, motion and backdrop.
@@ -25,6 +63,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Saved 1.8.x settings load unchanged (no signature look); a look name from a newer version is ignored on its own.
 - New Chinese and Japanese strings use only characters in the embedded Noto Sans SC subset, so the font was not rebuilt.
 - Renders of the looks: `docs/themes-1.9.0/renders/` (regenerate with `cargo test --test ui_render_preview render_themes -- --ignored`). The Stitch design mockups stay local (`docs/themes-1.9.0/mockups/`, git-ignored).
+
+### Fixed
+- **Window stuck in the tray**: a WinBlast0 started minimized (from a shortcut set to "Minimized", or a hidden console) went to the tray, and starting it again could not bring it back: the window was shown and, in the same tick, still read as minimized and hidden again. A second start now restores and focuses it (`bridge.rs` `watch_window`, `background::focus_window`).
+
+### Release Binary
+- `winblast0.exe` (`v1.9.0`, `85,929,888` bytes, standalone: static C runtime, only Windows system DLLs, PawnIO modules embedded): Authenticode-signed with `CN=Konstrukturmx` (`070A70E017B5BB8F7A345688C82D8A578DAC404D`), timestamped by DigiCert, SHA-256 `93989ED2ACEA8CAC73D5AB5C4E8B6CF5868E2DA01C1BAC2EEFBE95399B025C6D`.
+- VirusTotal 1 / 67 (Gridinsoft generic heuristic `Trojan.Heur!.00014023`, false positive; 66 clean; scanned 2026-12-08).
+- The PawnIO driver itself is not inside the exe; without it the CPU temperature comes from HWiNFO, Core Temp, AIDA64 or LibreHardwareMonitor when one is running.
 
 ---
 ## [v1.8.2] - 2026-12-05

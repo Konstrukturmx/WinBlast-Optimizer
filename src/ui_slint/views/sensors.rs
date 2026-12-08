@@ -186,6 +186,21 @@ impl SensorsView {
         st.set_auto(s.thermal_auto);
         st.set_ceiling(s.thermal_auto_ceiling.index() as i32);
         st.set_busy(s.thermal_busy);
+        let mode_name = |m: ThermalMode| s.tr_x(&format!("ThermalMode{}", m.key()), &[]);
+        st.set_guard(
+            if s.thermal_auto {
+                String::new()
+            } else if let Some(base) = s.thermal_guard.base() {
+                s.tr_x("ThermalGuardHolding", &[&mode_name(s.thermal_mode), &mode_name(base)])
+            } else if let Some(t) = s.thermal_guard_temp {
+                s.tr_x("ThermalGuardWatching", &[&format!("{t:.0}")])
+            } else if s.thermal_snapshot.as_ref().is_some_and(|t| t.cpu_temp_source.is_empty()) {
+                s.tr_x("ThermalGuardNoSensor", &[])
+            } else {
+                String::new()
+            }
+            .into(),
+        );
         st.set_auto_input(
             match s.thermal_auto_input {
                 Some(AutoInput::Temperature { cpu_c, load_pct }) => s.tr_x(
@@ -285,7 +300,14 @@ impl SensorsView {
         st.set_cpu_temp(fmt(t.cpu_package_temp_c).into());
         st.set_cpu_tone(if real && t.cpu_package_temp_c > 0.0 { temp_tone(t.cpu_package_temp_c, 75.0, 85.0) } else { "muted" }.into());
         st.set_cpu_detail(if real && t.cpu_package_temp_c > 0.0 {
-            format!("{}: {}{}", s.tr_v(ViewTextKey::ThermalMaxCore), fmt(t.cpu_max_core_temp_c), throttle(t.cpu_throttling_active)).into()
+            let mut d = s.tr_x("ThermalCpuSourceLine", &[&t.cpu_temp_source]);
+            if t.cpu_max_core_temp_c > t.cpu_package_temp_c {
+                d.push_str(&format!(" • {}: {}", s.tr_v(ViewTextKey::ThermalMaxCore), fmt(t.cpu_max_core_temp_c)));
+            }
+            d.push_str(&throttle(t.cpu_throttling_active));
+            d.into()
+        } else if !t.cpu_hint_key.is_empty() {
+            s.tr_x(&t.cpu_hint_key, &[]).into()
         } else {
             SharedString::new()
         });

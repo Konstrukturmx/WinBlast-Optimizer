@@ -819,7 +819,7 @@ fn vm_thermal_modes_restore_exact_and_never_flood_ledger() {
     let silent = run_thermal_mode(&b, &path, &tweaks, ThermalMode::Silent, true, &[], &[]);
     eprintln!("silent: {:?}", silent.steps);
     assert!(silent.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{:?}", silent.steps);
-    assert_eq!(powercfg_q(&scheme, tm::PROCTHROTTLEMAX), Some((70, 70)));
+    assert_eq!(powercfg_q(&scheme, tm::PROCTHROTTLEMAX), Some((85, 85)));
     assert_eq!(powercfg_q(&scheme, tm::PERFBOOSTMODE), Some((0, 0)));
     for s in &silent.steps {
         if matches!(s.what.as_str(), "GpuPower" | "VendorFan") {

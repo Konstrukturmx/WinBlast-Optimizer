@@ -167,6 +167,9 @@ impl SlintBridge {
         let w = self.window.window();
         if crate::core::background::take_show_request() {
             self.show_window();
+            // The restore lands later; checking "minimized" now would send it straight back to the tray.
+            self.set_background(false);
+            return;
         }
         // A tray icon that could not be added (taskbar not ready yet) is tried again.
         if self.tray_shows.get().is_none() && self.tray.borrow().is_some() {

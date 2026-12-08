@@ -881,6 +881,10 @@ pub struct AppState {
     pub thermal_reverted_tweaks: Vec<String>,
     pub thermal_governor: crate::hardware::thermal_modes::AutoGovernor,
     pub thermal_auto_input: Option<crate::hardware::thermal_modes::AutoInput>,
+    /// Holds the CPU in a cooler mode while it is too hot (every manual mode).
+    pub thermal_guard: crate::hardware::thermal_modes::HeatGuard,
+    /// Last CPU temperature the guard saw (for the Thermal page).
+    pub thermal_guard_temp: Option<f32>,
     pub thermal_last_switch: std::time::Instant,
     pub thermal_last_eval: std::time::Instant,
     /// Mode clicked while another change was running; applied as soon as that is done.
@@ -1207,6 +1211,8 @@ impl AppState {
             thermal_reverted_tweaks: Vec::new(),
             thermal_governor: Default::default(),
             thermal_auto_input: None,
+            thermal_guard: Default::default(),
+            thermal_guard_temp: None,
             thermal_last_switch: std::time::Instant::now(),
             thermal_last_eval: std::time::Instant::now(),
             thermal_pending: None,
@@ -1491,8 +1497,12 @@ impl AppState {
             self.active_view == ActiveView::ThermalMonitor && !self.background,
             std::sync::atomic::Ordering::Relaxed,
         );
-        let auto_changed = self.thermal_auto_flag.swap(self.thermal_auto, std::sync::atomic::Ordering::Relaxed)
-            != self.thermal_auto;
+        // The heat guard needs readings in every mode that can make real heat.
+        let sample = self.thermal_auto
+            || self.thermal_mode >= crate::hardware::thermal_modes::ThermalMode::Cool
+            || self.thermal_guard.base().is_some();
+        let auto_changed =
+            self.thermal_auto_flag.swap(sample, std::sync::atomic::Ordering::Relaxed) != sample;
         let background_changed = self.background_flag.swap(self.background, std::sync::atomic::Ordering::Relaxed)
             != self.background;
         if auto_changed || background_changed {
@@ -3467,6 +3477,7 @@ impl AppState {
     /// User picked a thermal mode: switches automatic mode off and applies it.
     pub fn select_thermal_mode(&mut self, mode: crate::hardware::thermal_modes::ThermalMode) {
         self.thermal_auto = false;
+        self.thermal_guard.reset();
         if self.start_thermal_mode(mode, true) {
             self.thermal_pending = None;
         } else {
@@ -3488,6 +3499,7 @@ impl AppState {
     pub fn set_thermal_auto(&mut self, on: bool) {
         self.thermal_auto = on;
         self.thermal_governor = Default::default();
+        self.thermal_guard.reset();
         self.thermal_auto_input = None;
         self.thermal_last_eval = std::time::Instant::now();
         if on {
@@ -3585,6 +3597,7 @@ impl AppState {
     fn on_thermal_auto_sample(&mut self, cpu: f32, temp: Option<f32>, gpu: Option<f32>) {
         use crate::hardware::thermal_modes::{system_load, trusted_cpu_temp, AutoInput};
         if !self.thermal_auto {
+            self.on_heat_guard_sample(temp);
             return;
         }
         let load_pct = self.thermal_governor.push_load(system_load(cpu, gpu));
@@ -3607,6 +3620,28 @@ impl AppState {
             // Only a switch that actually starts counts as one.
             if self.start_thermal_mode(m, false) {
                 self.thermal_last_switch = std::time::Instant::now();
+            }
+        }
+    }
+
+    /// Manual modes: step cooler while the CPU is too hot, back to the user's mode once it cooled.
+    fn on_heat_guard_sample(&mut self, temp: Option<f32>) {
+        self.thermal_guard_temp = temp.and_then(crate::hardware::thermal_modes::trusted_cpu_temp);
+        if self.thermal_busy || self.is_rolling_back || self.is_applying || self.thermal_pending.is_some() {
+            self.thermal_last_eval = std::time::Instant::now();
+            return;
+        }
+        let elapsed = self.thermal_last_eval.elapsed().as_secs_f32();
+        self.thermal_last_eval = std::time::Instant::now();
+        let since = self.thermal_last_switch.elapsed().as_secs_f32();
+        // A switch that does not start is simply asked for again by a later reading.
+        if let Some(m) = self.thermal_guard.evaluate(self.thermal_mode, temp, elapsed, since) {
+            if self.start_thermal_mode(m, false) {
+                self.thermal_last_switch = std::time::Instant::now();
+                let t = format!("{:.0}", self.thermal_guard_temp.unwrap_or_default());
+                let name = self.tr_x(&format!("ThermalMode{}", m.key()), &[]);
+                let key = if m < self.thermal_mode { "ThermalGuardCooling" } else { "ThermalGuardBack" };
+                self.set_status_spec(StatusMessageSpec::Raw(self.tr_x(key, &[&t, &name])));
             }
         }
     }

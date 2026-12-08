@@ -3,6 +3,7 @@
 //! Detects CPU topology, GPU capabilities, and captures latency snapshots.
 
 pub mod bios;
+pub mod cpu_temp;
 pub mod cpu;
 pub mod d3dkmt;
 pub mod disks;

@@ -519,7 +519,8 @@ impl Shell {
             ui_font: text_render::UI_FONTS[self.text.font.get()].family.to_string(),
             text_rendering: self.text.mode.get().id().to_string(),
             text_contrast: self.text.contrast.get(),
-            thermal_mode: s.thermal_mode as u8,
+            // While the heat guard holds a cooler mode, the user's own mode is the one kept.
+            thermal_mode: s.thermal_guard.base().unwrap_or(s.thermal_mode) as u8,
             thermal_auto: s.thermal_auto,
             thermal_auto_ceiling: s.thermal_auto_ceiling as u8,
             thermal_reverted_tweaks: s.thermal_reverted_tweaks.clone(),

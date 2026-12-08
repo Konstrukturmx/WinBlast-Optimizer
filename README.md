@@ -7,12 +7,12 @@
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.8.1)-0%2F68%20clean-22c55e?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/ecf51e27d45121703dc2d0dbbe348431ce74f963f2613f2e3ffcbc574bedd886)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.0)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/93989ed2acea8cac73d5ab5c4e8b6cf5868e2da01c1bac2eefbe95399b025c6d)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v1.8.1**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-181) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
+[**⬇ Download v1.9.0**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-190) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
 
 <br/>
 
@@ -90,11 +90,18 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 
 ---
 
-## 🆕 What's new in 1.9.0 (not released yet)
+## 🆕 What's new in 1.9.0
 
+- **CPU temperature that is real** (Sensors): read straight from the processor through the signed [PawnIO](https://pawnio.eu) driver, on AMD (K8 to Zen 5, including each CCD) and Intel (package and hottest core). Without the driver it reads HWiNFO, Core Temp, AIDA64 or LibreHardwareMonitor when one of them runs. The fixed ACPI value many boards report (for example a constant 16.9 °C) is no longer shown as the CPU temperature.
+- **Fixed: Balanced, Performance and Maximum let the CPU run at its temperature limit.** A **heat guard** steps any mode one level cooler at 88 °C and back after 30 s at 76 °C, a hidden "minimum CPU state 100 %" was removed from a tweak, and every mode except Balanced lets idle cores slow down (5 %).
+- **Modes chosen by measurement**: on AMD, any maximum CPU state under 100 % turns boost off completely (47 °C vs 95 °C on a Ryzen 5 7600). Cool and Performance now limit the boost clock instead (about 1.1× and 1.2× the base clock), which on the test PC gave about 53 °C at 85 % of the speed instead of 95 °C.
 - **Signature themes** (Settings → Theme): **Aurora** (northern-lights ribbons), **Neon Grid** (synthwave horizon grid), **Phosphor Terminal** (green or amber CRT) and **Paper & Ink** (warm paper, one vermilion accent), each with its own background, shapes and motion.
 - **A theme gallery** with live previews; the four classic schemes each got their own atmosphere (glows, steel sheen, mint mist, sunset light) and keep their Dark/Light switch.
 - **Smooth theme switching**, and every theme passes the WCAG AA contrast check. Moving backgrounds only run on the GPU renderer and stop with reduced motion.
+- **From 1.8.2**: a small status pill in the header replaces the blocking progress overlay; layout, animation and translation fixes.
+- **Fixed**: a WinBlast0 started minimized could get stuck in the tray; starting it again now brings the window back.
+
+**Download check (v1.9.0):** `winblast0.exe` (85,929,888 bytes) — SHA-256 `93989ED2ACEA8CAC73D5AB5C4E8B6CF5868E2DA01C1BAC2EEFBE95399B025C6D`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 1 / 67 engines flag it](https://www.virustotal.com/gui/file/93989ed2acea8cac73d5ab5c4e8b6cf5868e2da01c1bac2eefbe95399b025c6d) (Gridinsoft, generic heuristic `Trojan.Heur!.00014023`, a false positive; the other 66 report it clean, 6 do not scan this file type; scanned 2026-12-08).
 
 ## 🆕 What's new in 1.8.1
 
@@ -160,6 +167,7 @@ The full list is in the [changelog](CHANGELOG.md).
 | 🛡️ | **Administrator account** | Needed to change system settings and to read SMART data. Without admin rights WinBlast0 opens in inspection mode and shows *Requires admin*. |
 | 🎨 | **Any GPU with DirectX 12 / Vulkan** *(optional)* | Used for smooth rendering. It also runs without a GPU (VMs, Remote Desktop) using software rendering. |
 | 🧩 | **Nothing else to install** | Single portable `.exe`; the C runtime is linked in. PowerShell 5.1, `powercfg`, `schtasks` and `curl` ship with Windows. |
+| 🌡️ | **[PawnIO](https://pawnio.eu)** *(optional, recommended)* | Signed driver for the exact CPU temperature (install `PawnIO_setup.exe` from pawnio.eu). Without it, a running HWiNFO, Core Temp, AIDA64 or LibreHardwareMonitor is used; with none, the CPU temperature shows "—" and the heat guard waits. |
 | 🌐 | **Internet** *(optional)* | Only for the update check, DNS ping tests and the WinGet installer tab (needs [WinGet](https://learn.microsoft.com/windows/package-manager/winget/)). |
 
 > **About the signature.** `winblast0.exe` is Authenticode-signed with the project's own *self-signed* certificate (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`) and a DigiCert timestamp. Windows SmartScreen may say *"Windows protected your PC / Unknown publisher"* the first time; choose **More info → Run anyway**. Always check the SHA-256 against the release page.
@@ -209,6 +217,6 @@ cargo test --workspace --all-targets   # 532 tests, none of them change your sys
 ## 📜 License & credits
 
 WinBlast0 is released under the [MIT License](LICENSE).
-UI built with [Slint](https://slint.dev) under the Slint Royalty-Free Desktop License. Fonts: [Inter](https://rsms.me/inter/) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL OFL 1.1, see `ui/fonts/`). SATA wear-attribute units follow the [smartmontools](https://www.smartmontools.org/) drive database.
+UI built with [Slint](https://slint.dev) under the Slint Royalty-Free Desktop License. Fonts: [Inter](https://rsms.me/inter/) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL OFL 1.1, see `ui/fonts/`). SATA wear-attribute units follow the [smartmontools](https://www.smartmontools.org/) drive database. CPU temperature through [PawnIO](https://pawnio.eu) (installed separately); its signed modules in `assets/pawnio/` are from [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.12 under LGPL-2.1 (`assets/pawnio/COPYING.LGPL-2.1`).
 
 <div align="center"><sub>Use at your own risk: back up and create a restore point before making system changes.</sub></div>

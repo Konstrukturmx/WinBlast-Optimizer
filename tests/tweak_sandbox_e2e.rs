@@ -2679,12 +2679,12 @@ fn test_wave1_compound_actions_deep_edge_cases() {
         apply_tweak_with(&pure_pwr_tweak, &pwr_ledger, &sbx_pwr).is_err(),
         "Pure PowerCfgSetting tweak must error when 0 settings exist on system"
     );
-    // Seed ONLY the first 2 power settings on `power_settings_pcie_usb_nvme_epb` (8 PowerCfgSetting + 2 RegistryDword)
+    // Seed ONLY the first 2 power settings on `power_settings_pcie_usb_nvme_epb` (7 PowerCfgSetting + 2 RegistryDword; 1.9.0 dropped its hidden "minimum CPU state 100 %")
     sbx_pwr.seed_tweak_defaults(&pwr_tweak.actions[..2]);
     let pwr_applied = apply_tweak_with(pwr_tweak, &pwr_ledger, &sbx_pwr).unwrap();
     assert_eq!(
         pwr_applied, 4,
-        "2 present power settings + 2 RegistryDword actions should apply while 6 unsupported power GUIDs skip"
+        "2 present power settings + 2 RegistryDword actions should apply while 5 unsupported power GUIDs skip"
     );
 
     // 7. WindowsFeature: full `~~~~` suffix + shorthand prefix matching

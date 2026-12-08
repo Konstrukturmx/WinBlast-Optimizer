@@ -134,7 +134,7 @@ pub struct ThermalZones {
 
 /// Tenths of Kelvin to °C; `None` outside 0 to 107 °C.
 pub fn decikelvin_to_c(v: f64) -> Option<f32> {
-    (v > 2732.0 && v < 3800.0).then(|| ((v - 2732.0) / 10.0) as f32)
+    (v > 2732.0 && v < 4232.0).then(|| ((v - 2732.0) / 10.0) as f32)
 }
 
 impl ThermalZones {

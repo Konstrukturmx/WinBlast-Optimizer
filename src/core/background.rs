@@ -85,9 +85,13 @@ pub fn set_efficiency(on: bool) {
 /// Bring the own top-level window to the front.
 #[cfg(windows)]
 pub fn focus_window() {
-    use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
+    use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
     if let Some(h) = crate::core::window_icon::main_window() {
         unsafe {
+            // A window started minimized (e.g. from a hidden console) stays iconic otherwise.
+            if IsIconic(h).as_bool() {
+                let _ = ShowWindow(h, SW_RESTORE);
+            }
             let _ = SetForegroundWindow(h);
         }
     }

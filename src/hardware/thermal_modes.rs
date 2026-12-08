@@ -28,6 +28,12 @@ pub const SYSCOOLPOL: &str = "94d3a615-a899-4ac5-ae2b-e4d8f634367f";
 /// Class 1 (P-core) variants on hybrid CPUs; absent elsewhere (then skipped).
 pub const PROCTHROTTLEMAX1: &str = "bc5038f7-23e0-4960-96da-33abaf5935ed";
 pub const PERFEPP1: &str = "36687f9e-e3a5-4dbf-b1dc-15eb381c6864";
+/// Minimum processor state (%), and its Class 1 variant on hybrid CPUs.
+pub const PROCTHROTTLEMIN: &str = "893dee8e-2bef-41e0-89c6-b55d0929964c";
+pub const PROCTHROTTLEMIN1: &str = "893dee8e-2bef-41e0-89c6-b55d0929964d";
+/// Maximum processor frequency (MHz, 0 = no limit), and its Class 1 variant.
+pub const PROCFREQMAX: &str = "75b0ae3f-bce0-45a7-8c89-c9611c25e100";
+pub const PROCFREQMAX1: &str = "75b0ae3f-bce0-45a7-8c89-c9611c25e101";
 
 /// Windows 10/11 power-mode overlays (Settings → Power mode). OEM firmware often maps its fan
 /// tables to these. Only honoured while the Balanced plan is active.
@@ -99,12 +105,17 @@ pub enum Lever {
     Boost,
     /// Maximum processor state (%).
     MaxState,
+    /// Boost frequency cap (MHz). Below 100 % max state boost is simply off; the cap keeps boost
+    /// but stops it before the steep end of the voltage curve.
+    FreqCap,
     /// Windows power mode overlay (OEM fan tables).
     PowerMode,
     /// Energy-performance preference.
     Epp,
     /// Core parking minimum cores.
     Parking,
+    /// Minimum processor state (%): 100 % keeps every core at full clock even when idle.
+    MinState,
     /// System cooling policy (fans first vs. slow down first).
     CoolingPolicy,
     /// NVIDIA GPU board power limit.
@@ -116,12 +127,14 @@ pub enum Lever {
 }
 
 impl Lever {
-    pub const ALL: [Lever; 9] = [
+    pub const ALL: [Lever; 11] = [
         Lever::Boost,
         Lever::MaxState,
+        Lever::FreqCap,
         Lever::PowerMode,
         Lever::Epp,
         Lever::Parking,
+        Lever::MinState,
         Lever::GpuPower,
         Lever::VendorFan,
         Lever::GpuFan,
@@ -132,9 +145,11 @@ impl Lever {
         match self {
             Lever::Boost => "Boost",
             Lever::MaxState => "MaxState",
+            Lever::FreqCap => "FreqCap",
             Lever::PowerMode => "PowerMode",
             Lever::Epp => "Epp",
             Lever::Parking => "Parking",
+            Lever::MinState => "MinState",
             Lever::CoolingPolicy => "CoolingPolicy",
             Lever::GpuPower => "GpuPower",
             Lever::VendorFan => "VendorFan",
@@ -147,9 +162,11 @@ impl Lever {
         match self {
             Lever::Boost => (-3, -3, -2),
             Lever::MaxState => (-3, -2, -2),
+            Lever::FreqCap => (-3, -2, -1),
             Lever::PowerMode => (-2, -2, -1),
             Lever::Epp => (-2, -1, -1),
             Lever::Parking => (-1, -1, 0),
+            Lever::MinState => (-1, -1, 0),
             Lever::CoolingPolicy => (0, -2, -1),
             Lever::GpuPower => (-1, -2, -1),
             Lever::VendorFan => (-1, -3, -1),
@@ -163,8 +180,10 @@ impl Lever {
         match self {
             Lever::Boost => &[PERFBOOSTMODE],
             Lever::MaxState => &[PROCTHROTTLEMAX, PROCTHROTTLEMAX1],
+            Lever::FreqCap => &[PROCFREQMAX, PROCFREQMAX1],
             Lever::Epp => &[PERFEPP, PERFEPP1],
             Lever::Parking => &[parking::CPMINCORES, parking::CPMINCORES1],
+            Lever::MinState => &[PROCTHROTTLEMIN, PROCTHROTTLEMIN1],
             Lever::CoolingPolicy => &[SYSCOOLPOL],
             _ => &[],
         }
@@ -173,16 +192,44 @@ impl Lever {
 
 /// Target (AC, DC) value of a plan-based lever in a mode; \`None\` = Balanced (restore original).
 pub fn power_target(lever: Lever, mode: ThermalMode) -> Option<(u32, u32)> {
+    power_target_for(lever, mode, crate::hardware::cpu::base_mhz())
+}
+
+/// Boost cap (MHz) of a mode, from the processor's base clock.
+///
+/// Measured on a Ryzen 5 7600 (base 3.8 GHz, boost 5.1 GHz) under full load on CPUs 2–11:
+/// no cap 94.5 °C / 100 % work, 4.8 GHz 87.6 °C / 99.6 %, 4.5 GHz 59.4 °C / 94 %,
+/// 4.2 GHz 52.8 °C / 85 %, boost off 47 °C / 67 %. The last few hundred MHz cost 35 °C, so Cool and
+/// Performance stop before that knee. Desktop parts boost to about 1.35× base, mobile parts with a
+/// low base clock much further, so the steps scale with the base.
+pub fn freq_cap_mhz(mode: ThermalMode, base_mhz: Option<u32>) -> Option<u32> {
+    let b = base_mhz.filter(|b| (800..=7000).contains(b))? as f32;
+    let (cool, perf) = if b >= 2800.0 { (1.105, 1.21) } else { (1.35, 1.7) };
+    let round = |v: f32| ((v / 100.0).round() * 100.0) as u32;
+    match mode {
+        ThermalMode::Cool => Some(round(b * cool)),
+        ThermalMode::Performance => Some(round(b * perf)),
+        // Silent has boost off anyway; Max runs without a limit.
+        ThermalMode::Silent | ThermalMode::Max => Some(0),
+        ThermalMode::Balanced => None,
+    }
+}
+
+/// [`power_target`] for a given base clock (MHz).
+pub fn power_target_for(lever: Lever, mode: ThermalMode, base_mhz: Option<u32>) -> Option<(u32, u32)> {
     use ThermalMode::*;
+    if lever == Lever::FreqCap {
+        return freq_cap_mhz(mode, base_mhz).map(|v| (v, v));
+    }
     let v = match (lever, mode) {
         (_, Balanced) => return None,
         // 0 = boost off, 3 = efficient boost, 2 = aggressive boost.
         (Lever::Boost, Silent) => 0,
         (Lever::Boost, Cool) => 3,
         (Lever::Boost, Performance | Max) => 2,
-        (Lever::MaxState, Silent) => 70,
-        (Lever::MaxState, Cool) => 85,
-        (Lever::MaxState, Performance | Max) => 100,
+        // Below 100 % boost is off: Silent runs at base clock, the other modes boost up to their cap.
+        (Lever::MaxState, Silent) => 85,
+        (Lever::MaxState, Cool | Performance | Max) => 100,
         // EPP: 0 = all-out performance, 100 = maximum efficiency.
         (Lever::Epp, Silent) => 85,
         (Lever::Epp, Cool) => 60,
@@ -192,6 +239,9 @@ pub fn power_target(lever: Lever, mode: ThermalMode) -> Option<(u32, u32)> {
         (Lever::Parking, Cool) => 10,
         (Lever::Parking, Performance) => 50,
         (Lever::Parking, Max) => 100,
+        // Clocks may drop when idle in every mode: a CPU held at full clock makes heat for
+        // nothing (boost still reacts in microseconds).
+        (Lever::MinState, Silent | Cool | Performance | Max) => 5,
         // 0 = passive (slow the CPU before spinning fans up), 1 = active (fans first).
         (Lever::CoolingPolicy, Silent | Cool) => 0,
         (Lever::CoolingPolicy, Performance | Max) => 1,
@@ -734,6 +784,83 @@ impl AutoGovernor {
     }
 }
 
+/// Heat guard (1.9.0): protects the CPU in every manual mode, not only in Automatic.
+///
+/// When the CPU's own sensor stays at or above [`HeatGuard::HOT_C`] it steps one mode cooler
+/// (again every [`HeatGuard::STEP_S`] while it stays hot, down to Silent). Once the CPU has been
+/// at or below [`HeatGuard::COOL_C`] for [`HeatGuard::RECOVER_S`] it steps back up, one mode at a
+/// time, until the mode the user picked is active again. Without a trustworthy temperature it
+/// does nothing (it never guesses).
+#[derive(Debug, Clone, Default)]
+pub struct HeatGuard {
+    /// The user's own mode while the guard holds the CPU cooler.
+    base: Option<ThermalMode>,
+    hot_s: f32,
+    cool_s: f32,
+}
+
+impl HeatGuard {
+    /// Zen 4 runs up to 95 °C and most Intel parts to 100 °C before they throttle themselves;
+    /// the guard acts well before that.
+    pub const HOT_C: f32 = 88.0;
+    pub const COOL_C: f32 = 76.0;
+    /// Seconds a hot reading must last (one spike of a boosting core is not heat).
+    pub const HOT_HOLD_S: f32 = 2.0;
+    /// Seconds between two cooler steps.
+    pub const STEP_S: f32 = 5.0;
+    /// Seconds of cool CPU before one step back up.
+    pub const RECOVER_S: f32 = 30.0;
+
+    /// The user's mode while the guard holds a cooler one.
+    pub fn base(&self) -> Option<ThermalMode> {
+        self.base
+    }
+
+    /// The user picked a mode or switched Automatic on: the guard lets go.
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    /// One reading; returns the mode to switch to, if any.
+    pub fn evaluate(
+        &mut self,
+        current: ThermalMode,
+        temp_c: Option<f32>,
+        elapsed_s: f32,
+        since_switch_s: f32,
+    ) -> Option<ThermalMode> {
+        // Heat is only believed from a plausible CPU reading; "cool" is any real low value (an idle
+        // CPU in a cold room can read below the trusted range, and must still bring the mode back).
+        let t = temp_c.filter(|t| t.is_finite() && *t > 0.0)?;
+        let dt = elapsed_s.clamp(0.0, 10.0);
+        if t >= Self::HOT_C && trusted_cpu_temp(t).is_some() {
+            self.cool_s = 0.0;
+            self.hot_s += dt;
+            if self.hot_s >= Self::HOT_HOLD_S && since_switch_s >= Self::STEP_S && current > ThermalMode::Silent {
+                self.base.get_or_insert(current);
+                self.hot_s = 0.0;
+                return Some(current.cooler());
+            }
+        } else if t <= Self::COOL_C {
+            self.hot_s = 0.0;
+            let base = self.base?;
+            self.cool_s += dt;
+            if self.cool_s >= Self::RECOVER_S && since_switch_s >= Self::RECOVER_S {
+                self.cool_s = 0.0;
+                let next = current.hotter().min(base);
+                if next >= base {
+                    self.base = None;
+                }
+                return (next != current).then_some(next);
+            }
+        } else {
+            self.hot_s = 0.0;
+            self.cool_s = 0.0;
+        }
+        None
+    }
+}
+
 // ── Real (Win32 / driver / firmware) implementations ─────────────────────────
 
 type GetOverlayFn = unsafe extern "system" fn(*mut windows::core::GUID) -> u32;
@@ -799,7 +926,8 @@ pub fn parse_gpu_power_limits(csv: &str) -> Option<GpuPowerLimits> {
     let line = csv.lines().next()?;
     let v: Vec<f32> = line.split(',').map(|s| s.trim().parse::<f32>().ok()).collect::<Option<_>>()?;
     let [min_w, default_w, max_w, current_w] = <[f32; 4]>::try_from(v).ok()?;
-    (min_w > 0.0 && max_w >= min_w && default_w > 0.0).then_some(GpuPowerLimits { min_w, default_w, max_w, current_w })
+    (min_w > 0.0 && max_w >= min_w && default_w > 0.0 && current_w.is_finite() && current_w > 0.0)
+        .then_some(GpuPowerLimits { min_w, default_w, max_w, current_w })
 }
 
 /// 0 = not probed, 1 = adjustable, 2 = not available (cached for the session: no repeated
@@ -958,6 +1086,26 @@ mod tests {
         for l in Lever::ALL {
             assert!(power_target(l, ThermalMode::Balanced).is_none());
         }
+    }
+
+    #[test]
+    fn freq_caps_step_up_with_the_mode() {
+        let r7600 = Some(3800);
+        assert_eq!(freq_cap_mhz(ThermalMode::Cool, r7600), Some(4200));
+        assert_eq!(freq_cap_mhz(ThermalMode::Performance, r7600), Some(4600));
+        assert_eq!(freq_cap_mhz(ThermalMode::Max, r7600), Some(0));
+        assert_eq!(freq_cap_mhz(ThermalMode::Balanced, r7600), None);
+        // Low-base mobile part: steps still above base and below its boost.
+        let lap = Some(1800);
+        let cool = freq_cap_mhz(ThermalMode::Cool, lap).unwrap();
+        let perf = freq_cap_mhz(ThermalMode::Performance, lap).unwrap();
+        assert!(1800 < cool && cool < perf && perf <= 3200, "{cool} {perf}");
+        // Unknown or nonsense base clock: the cap is left alone.
+        assert_eq!(freq_cap_mhz(ThermalMode::Cool, None), None);
+        assert_eq!(freq_cap_mhz(ThermalMode::Cool, Some(1)), None);
+        assert_eq!(power_target_for(Lever::FreqCap, ThermalMode::Cool, r7600), Some((4200, 4200)));
+        // Every mode but Silent keeps boost; the cap does the limiting.
+        assert!(power_target(Lever::MaxState, ThermalMode::Cool).unwrap().0 == 100);
     }
 
     #[test]
@@ -1123,7 +1271,7 @@ mod tests {
         assert!(steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{steps:?}");
         assert_eq!(
             sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX).unwrap(),
-            (70, 70)
+            (85, 85)
         );
         assert_eq!(sbx.gpu_power_limits().unwrap().current_w, 140.0);
         assert_eq!(sbx.get_power_overlay().unwrap(), OVERLAY_BEST_EFFICIENCY);
@@ -1182,7 +1330,7 @@ mod tests {
         sbx.write_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX1, Some(100), Some(100), false).unwrap();
         let st = apply_lever(&sbx, &ledger, ThermalMode::Silent, Lever::MaxState, Some(&scheme));
         assert_eq!(st, StepStatus::Applied);
-        assert_eq!(sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX1).unwrap(), (70, 70));
+        assert_eq!(sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX1).unwrap(), (85, 85));
         let steps = restore_originals(&sbx, &ledger);
         assert_eq!(steps.len(), 1, "class 1 folds into its lever: {steps:?}");
         assert_eq!(sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PROCTHROTTLEMAX1).unwrap(), (100, 100));
@@ -1211,6 +1359,57 @@ mod tests {
         let st = apply_lever(&sbx, &ledger, ThermalMode::Silent, Lever::Boost, Some(&scheme));
         assert!(matches!(st, StepStatus::Failed(_)), "{st:?}");
         assert!(ledger.get_history().unwrap().iter().all(|e| e.rolled_back || e.tweak_id != LEDGER_ID));
+    }
+
+    #[test]
+    fn heat_guard_steps_down_when_hot_and_back_when_cool() {
+        let mut g = HeatGuard::default();
+        let m = ThermalMode::Max;
+        // No sensor or a nonsense value: nothing happens.
+        assert_eq!(g.evaluate(m, None, 1.0, 100.0), None);
+        assert_eq!(g.evaluate(m, Some(17.0), 1.0, 100.0), None);
+        assert_eq!(g.evaluate(m, Some(f32::NAN), 1.0, 100.0), None);
+        // One hot second is a spike; two are heat.
+        assert_eq!(g.evaluate(m, Some(93.0), 1.0, 100.0), None);
+        assert_eq!(g.evaluate(m, Some(93.0), 1.0, 100.0), Some(ThermalMode::Performance));
+        assert_eq!(g.base(), Some(ThermalMode::Max));
+        // Still hot: the next step waits for STEP_S since the last switch.
+        let cur = ThermalMode::Performance;
+        assert_eq!(g.evaluate(cur, Some(92.0), 1.0, 1.0), None);
+        assert_eq!(g.evaluate(cur, Some(92.0), 1.0, 2.0), None);
+        assert_eq!(g.evaluate(cur, Some(92.0), 1.0, 6.0), Some(ThermalMode::Balanced));
+        // Warm but not cool: holds.
+        let cur = ThermalMode::Balanced;
+        for _ in 0..60 {
+            assert_eq!(g.evaluate(cur, Some(82.0), 1.0, 100.0), None);
+        }
+        // Cool for 30 s: one step back up per 30 s, ending at the user's mode.
+        let mut cur = cur;
+        let mut steps = Vec::new();
+        for i in 0..200 {
+            if let Some(n) = g.evaluate(cur, Some(60.0), 1.0, if i % 31 == 0 { 0.0 } else { 100.0 }) {
+                steps.push(n);
+                cur = n;
+            }
+        }
+        assert_eq!(steps, vec![ThermalMode::Performance, ThermalMode::Max]);
+        assert_eq!(g.base(), None);
+    }
+
+    #[test]
+    fn heat_guard_never_goes_below_silent_and_reset_forgets() {
+        let mut g = HeatGuard::default();
+        assert_eq!(g.evaluate(ThermalMode::Silent, Some(99.0), 3.0, 100.0), None);
+        assert_eq!(g.evaluate(ThermalMode::Cool, Some(99.0), 3.0, 100.0), Some(ThermalMode::Silent));
+        // A cold CPU (below the trusted range) still counts as cooled down.
+        let mut cold = HeatGuard::default();
+        assert_eq!(cold.evaluate(ThermalMode::Cool, Some(95.0), 3.0, 100.0), Some(ThermalMode::Silent));
+        assert_eq!(cold.evaluate(ThermalMode::Silent, Some(24.0), 10.0, 100.0), None);
+        assert_eq!(cold.evaluate(ThermalMode::Silent, Some(24.0), 10.0, 100.0), None);
+        assert_eq!(cold.evaluate(ThermalMode::Silent, Some(24.0), 10.0, 100.0), Some(ThermalMode::Cool));
+        g.reset();
+        assert_eq!(g.base(), None);
+        assert_eq!(g.evaluate(ThermalMode::Silent, Some(50.0), 60.0, 100.0), None);
     }
 
     #[test]

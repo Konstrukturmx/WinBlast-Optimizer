@@ -226,6 +226,35 @@ impl CpuInfo {
     }
 }
 
+/// Base (nominal) clock of the processor in MHz, from the kernel's processor power
+/// information (`MaxMhz`; boost is above it). Cached; `None` when Windows does not report it.
+pub fn base_mhz() -> Option<u32> {
+    static BASE: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+    *BASE.get_or_init(|| {
+        use windows::Win32::System::Power::{CallNtPowerInformation, ProcessorInformation};
+        /// PROCESSOR_POWER_INFORMATION (one per logical processor).
+        #[repr(C)]
+        #[derive(Clone, Copy, Default)]
+        struct Ppi {
+            number: u32,
+            max_mhz: u32,
+            current_mhz: u32,
+            mhz_limit: u32,
+            max_idle_state: u32,
+            current_idle_state: u32,
+        }
+        let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).clamp(1, 1024);
+        let mut buf = vec![Ppi::default(); n];
+        let bytes = (buf.len() * std::mem::size_of::<Ppi>()) as u32;
+        // SAFETY: the output buffer is `bytes` long and holds plain integers.
+        let status = unsafe { CallNtPowerInformation(ProcessorInformation, None, 0, Some(buf.as_mut_ptr().cast()), bytes) };
+        if status.0 != 0 {
+            return None;
+        }
+        buf.iter().map(|p| p.max_mhz).filter(|m| *m > 0).max()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
