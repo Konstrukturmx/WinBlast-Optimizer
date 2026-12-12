@@ -21,7 +21,7 @@ You'll get a reply within 7 days. Fixes are released as a new signed version and
 ## What WinBlast0 does to stay safe
 
 - **Signed releases.** `winblast0.exe` is Authenticode-signed (certificate thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`, DigiCert timestamp). Each release lists its SHA-256 and a VirusTotal report.
-- **Pinned updates.** The updater talks only to this repository over HTTPS, accepts only `.exe` assets from its `releases/download/` URL, stages them in an admin-only folder and installs only if the signature matches the pinned certificate, checked after download and again before the swap. Nothing installs without clicking Restart.
+- **Pinned updates.** The updater talks only to this repository over HTTPS, accepts only `.exe` assets from its `releases/download/` URL, stages them in an admin-only folder and installs only if the signature matches the pinned certificate, checked after download and again before the swap. From 1.9.2 on, a release manifest signed with one of two built-in Ed25519 keys must name exactly that file. Nothing installs without clicking Restart.
 - **Built-in catalog.** Release builds use only the tweak catalog compiled into the exe; rules files placed next to it are ignored.
 - **Protected start-up.** "Run at start-up" starts only a copy under Program Files that administrators alone can change.
 - **Protected data.** The undo ledger is used only from a folder that administrators alone can write to.

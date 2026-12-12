@@ -470,8 +470,10 @@ mod tests {
         assert!(app_link_parts(b"MZ an ordinary program").is_none(), "not a link");
         assert!(app_link_parts(&[]).is_none());
         assert!(!blocked("winget").exists(), "a refused tool is never found");
-        // This PC's own WinGet, where there is one.
-        if known_local_app_data_dir().unwrap().join(r"Microsoft\WindowsApps\winget.exe").symlink_metadata().is_ok() {
+        // This PC's own WinGet, where there is one. Store apps need a desktop, which a remote
+        // session (the VM tests) does not have.
+        let desktop = crate::core::elevation::is_session_user().is_some();
+        if desktop && known_local_app_data_dir().unwrap().join(r"Microsoft\WindowsApps\winget.exe").symlink_metadata().is_ok() {
             let out = SilentCommand::new("winget").arg("--version").output().expect("starts while the link is held");
             assert!(out.status.success() && out.stdout.starts_with(b"v"), "{out:?}");
         }

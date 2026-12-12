@@ -7,8 +7,9 @@
 //! * it is staged in an admin-only folder (`%ProgramData%\WinBlast0\update`, Administrators and
 //!   SYSTEM only), so a standard user cannot swap it between download and install;
 //! * its Authenticode signature is intact and was made with the pinned release certificate
-//!   ([`RELEASE_SIGNER_THUMBPRINT`]). Once [`UPDATE_KEYS`] holds keys, a release manifest signed
-//!   with one of them has to name exactly this file instead, whoever signed the program;
+//!   ([`RELEASE_SIGNER_THUMBPRINT`]). When [`UPDATE_KEYS`] holds keys (it does since 1.9.2), a
+//!   release manifest signed with one of them has to name exactly this file instead, whoever
+//!   signed the program, so the certificate can be changed;
 //! * it carries the version of the release and is newer than the running program;
 //! * both are checked after download and again right before the swap;
 //! * the user clicks Restart; nothing is installed automatically.
@@ -54,8 +55,11 @@ pub const GITHUB_REPO: &str = "Konstrukturmx/WinBlast-Optimizer";
 pub const RELEASE_SIGNER_THUMBPRINT: &str = "070A70E017B5BB8F7A345688C82D8A578DAC404D";
 
 /// Ed25519 public keys (hex) that may sign a release manifest. The second one is a spare whose
-/// private half is kept offline. Empty: the pinned certificate alone decides.
-pub const UPDATE_KEYS: &[&str] = &[];
+/// private half is kept offline. Every release needs a manifest signed with one of them.
+pub const UPDATE_KEYS: &[&str] = &[
+    "03eac95c042e142a063c5e4a5cb1c0b647f2b9115453b2a7c743eb05b89f7bec",
+    "8505b00b88bb5d3fbe38ccc0cdafb12c0c521d6a9040350f85523d95b746ab71",
+];
 
 /// Name of the manifest asset of a release.
 pub const MANIFEST_ASSET: &str = "winblast0-update.json";
@@ -656,6 +660,21 @@ mod tests {
         // Everything about the manifest fits; only the program's own version is wrong.
         let last = refused(Some(&json(&manifest, 1)), "v9.0.0");
         assert!(last.contains("WinBlast0 2.2.0") || last.contains("no version"), "{last}");
+    }
+
+    /// Release check: `WINBLAST_SIGNED_EXE` with its manifest beside it passes every step an
+    /// installed WinBlast0 makes; only its version is not newer than this source.
+    #[test]
+    #[ignore = "needs a signed release: set WINBLAST_SIGNED_EXE"]
+    fn the_built_release_passes_as_an_update() {
+        let exe = PathBuf::from(std::env::var_os("WINBLAST_SIGNED_EXE").expect("WINBLAST_SIGNED_EXE"));
+        let manifest = std::fs::read_to_string(exe.with_file_name(MANIFEST_ASSET)).expect("manifest");
+        let tag = format!("v{}", env!("CARGO_PKG_VERSION"));
+        let refused = check_update(&exe, &tag, Some(&manifest), UPDATE_KEYS).unwrap_err();
+        assert!(refused.contains("not newer than this one"), "{refused}");
+        assert!(check_version(super::super::autostart::file_version(&exe.to_string_lossy()), &tag, "1.9.1").is_ok());
+        // 1.9.1 and older only know the certificate.
+        assert!(crate::core::signature::read(&exe).is_by(RELEASE_SIGNER_THUMBPRINT));
     }
 
     #[test]

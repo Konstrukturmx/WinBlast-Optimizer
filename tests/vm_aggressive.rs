@@ -1072,6 +1072,11 @@ fn vm_autostart_desktop_start_is_hidden() {
     eprintln!("icon {icon}, Explorer restarted {restarted} ({before} -> {}), icon again {icon_again}", explorer());
     ps(&format!("Stop-Process -Id {pid} -Force"));
     let _ = autostart::set_enabled(false);
+    let log = std::path::Path::new(r"C:\ProgramData\WinBlast0\logs\winblast0.log");
+    let text = std::fs::read_to_string(log).unwrap_or_default();
+    eprintln!("log:\n{text}");
+    assert!(text.contains("starting up"), "the program writes its log");
+    assert!(winblast0::core::trust::only_admins_can_change(log), "and nobody else can");
     assert_eq!(alive, "True", "WinBlast0 kept running after a hidden start");
     assert!(shown.is_empty(), "no visible window after a start at sign-in: {shown:?}");
     assert!(cmdline.contains("--startup"), "started with --startup: {cmdline}");

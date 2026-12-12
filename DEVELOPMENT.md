@@ -70,6 +70,17 @@ cargo clippy --all-targets --features vm-tests -- -D warnings
 
 ---
 
+## 📦 Making a release
+
+1. `cargo build --release`, then `scripts/sign_binary.ps1 -Thumbprint … -Target …`.
+2. After signing (it changes the file): `cargo run --example update_manifest -- sign <private key file> <winblast0.exe> <version> <output folder>`. From 1.9.2 on, WinBlast0 installs an update only with this `winblast0-update.json`.
+3. Check both together: `WINBLAST_SIGNED_EXE=<exe> cargo test --lib -- the_built_release_passes --ignored`.
+4. Attach exactly one `.exe` (1.9.1 and older install the first one they find), `winblast0-update.json`, the source zip and the `.sha256` files.
+
+The private keys belong to the public keys in `updater::UPDATE_KEYS`; they never go into the repository.
+
+---
+
 ## ➕ Adding a New Declarative Tweak
 
 All tweaks are defined declaratively in TOML files under `assets/rules/`. A tweak definition requires:
