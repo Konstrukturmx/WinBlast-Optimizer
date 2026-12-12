@@ -17,7 +17,7 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 - Updater: `src/core/signature.rs` (`WinVerifyTrust`). `UPDATE_KEYS` holds a main and a spare key (made 2026-12-12, private halves outside the repository); every release needs `winblast0-update.json`, see DEVELOPMENT.md.
 - VM run 2 (2026-12-12): everything passed, desktop part included. Run 1 had found that `signature::read` did not let Windows fetch a missing root certificate (PawnIO's on a clean Windows); fixed.
 - Catalog: 226 tweaks (4 retired; their texts stay for the history).
-- VirusTotal 1 / 67 (Gridinsoft, known false positive). Open: the first real update from 1.9.1 through the program.
+- VirusTotal 1 / 67 (Gridinsoft, known false positive). The first real update from 1.9.1 through the program worked (2026-12-12): start-up copy installed, undo history kept.
 
 ## 1.9.1 (released 2026-12-12, tag v1.9.1 on 3204c96)
 - Hardware-agnostic first: `HwProfile` + `SourcePlan` (step 1 of every sensor read), capability check per lever, 16 profile fixtures.
