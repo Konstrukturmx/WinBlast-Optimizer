@@ -4,7 +4,7 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
-## [v1.9.1] - 2026-12-11
+## [v1.9.1] - 2026-12-12
 
 ### Hardware-agnostic first
 - **Hardware check is step 1** (`src/hardware/profile.rs`, `sensor_engine.rs`). At start-up WinBlast0 reads the CPU maker and generation, base clock, thread count, hybrid cores, form (desktop, laptop, virtual machine) and the GPU makers. That decides which sensors are tried and in what order:

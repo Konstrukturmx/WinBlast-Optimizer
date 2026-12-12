@@ -7,12 +7,12 @@
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.0)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/93989ed2acea8cac73d5ab5c4e8b6cf5868e2da01c1bac2eefbe95399b025c6d)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.1)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/9de4ecc66bfd1f4c4ab68b36d6c631f6d3cf83d0937e1dbc7e5b7278aef8fec1)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v1.9.0**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-190) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
+[**⬇ Download v1.9.1**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-191) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
 
 <br/>
 
@@ -63,7 +63,7 @@ NVMe SMART log page and a vendor-unit table for SATA SSDs give real health %, li
 <td valign="top">
 
 ### 🌍 8 languages, 17 pages
-English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 and 日本語. Dark/light, 4 colour schemes, 5 styles, zoom and a Reduced motion switch.
+English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 and 日本語. 4 signature themes, 4 classic schemes with dark/light, 5 shape styles, zoom and a Reduced motion switch.
 
 </td>
 </tr>
@@ -89,6 +89,20 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 </table>
 
 ---
+
+## 🆕 What's new in 1.9.1
+
+- **Works out your hardware first**: at start-up WinBlast0 checks the processor, graphics cards and whether it runs on a desktop, laptop or virtual machine, then tries only the sensors that fit, with fallbacks. Controls your PC can't use say why instead of silently doing nothing.
+- **Clearer modes**: **Default** keeps your own settings and Automatic never picks it. The new **Balanced** sits between Cool and Performance. On a Ryzen 5 7600 at full load: Silent 48 °C, Cool 57 °C, Balanced 62 °C, Performance 70 °C, Maximum 95 °C.
+- **Calibrate** (Sensors → Temperatures) measures your own PC under load, picks the fastest clock limit that stays under each mode's temperature target, and puts every setting back.
+- **PawnIO in one click**: the official signed installer is built in and runs only when you click Install.
+- **More sensors**: AMD and Intel graphics cards next to NVIDIA, motherboard temperatures, fans and voltages, and laptop fan speeds (Lenovo, MSI, Acer and ThinkPad, next to ASUS, HP and Dell). All read-only. The new laptop fan readers have not been checked on a real laptop yet.
+- **One theme menu** in the top bar with the same list as Settings.
+- **Start-up and tray fixed**: the tray icon comes back when the taskbar was not ready or Explorer restarted, it shows the mode and CPU temperature, and the start-up task follows a newer WinBlast0.
+- **Automatic fixed**: it could stay in a busier mode for good when the load wobbled around a threshold. It now also starts again after a crash of its monitor.
+- More fixes are in the [changelog](CHANGELOG.md).
+
+**Download check (v1.9.1):** `winblast0.exe` (90,586,528 bytes) — SHA-256 `9DE4ECC66BFD1F4C4AB68B36D6C631F6D3CF83D0937E1DBC7E5B7278AEF8FEC1`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 1 / 67 engines flag it](https://www.virustotal.com/gui/file/9de4ecc66bfd1f4c4ab68b36d6c631f6d3cf83d0937e1dbc7e5b7278aef8fec1) (Gridinsoft, generic heuristic `Trojan.Heur!.00014023`, the same false positive as 1.9.0; the other 66 report it clean, 6 do not scan this file type; scanned 2026-12-12).
 
 ## 🆕 What's new in 1.9.0
 
@@ -167,7 +181,7 @@ The full list is in the [changelog](CHANGELOG.md).
 | 🛡️ | **Administrator account** | Needed to change system settings and to read SMART data. Without admin rights WinBlast0 opens in inspection mode and shows *Requires admin*. |
 | 🎨 | **Any GPU with DirectX 12 / Vulkan** *(optional)* | Used for smooth rendering. It also runs without a GPU (VMs, Remote Desktop) using software rendering. |
 | 🧩 | **Nothing else to install** | Single portable `.exe`; the C runtime is linked in. PowerShell 5.1, `powercfg`, `schtasks` and `curl` ship with Windows. |
-| 🌡️ | **[PawnIO](https://pawnio.eu)** *(optional, recommended)* | Signed driver for the exact CPU temperature (install `PawnIO_setup.exe` from pawnio.eu). Without it, a running HWiNFO, Core Temp, AIDA64 or LibreHardwareMonitor is used; with none, the CPU temperature shows "—" and the heat guard waits. |
+| 🌡️ | **[PawnIO](https://pawnio.eu)** *(optional, recommended)* | Signed driver for the exact CPU temperature and the motherboard sensors. The official installer is built in: click **Install** on the Sensors page. Without it, a running HWiNFO, Core Temp, AIDA64 or LibreHardwareMonitor is used; with none, the CPU temperature shows "—" and the heat guard waits. |
 | 🌐 | **Internet** *(optional)* | Only for the update check, DNS ping tests and the WinGet installer tab (needs [WinGet](https://learn.microsoft.com/windows/package-manager/winget/)). |
 
 > **About the signature.** `winblast0.exe` is Authenticode-signed with the project's own *self-signed* certificate (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`) and a DigiCert timestamp. Windows SmartScreen may say *"Windows protected your PC / Unknown publisher"* the first time; choose **More info → Run anyway**. Always check the SHA-256 against the release page.
@@ -197,7 +211,7 @@ WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update stag
 git clone https://github.com/Konstrukturmx/WinBlast-Optimizer.git
 cd WinBlast-Optimizer
 cargo build --release          # target\release\winblast0.exe
-cargo test --workspace --all-targets   # 532 tests, none of them change your system
+cargo test --workspace --all-targets   # 591 tests, none of them change your system
 ```
 
 - Tests run against `SandboxEnv`, an in-memory Windows model. Tests that change a real system are behind `--features vm-tests` and run only in a disposable VM.
@@ -217,6 +231,6 @@ cargo test --workspace --all-targets   # 532 tests, none of them change your sys
 ## 📜 License & credits
 
 WinBlast0 is released under the [MIT License](LICENSE).
-UI built with [Slint](https://slint.dev) under the Slint Royalty-Free Desktop License. Fonts: [Inter](https://rsms.me/inter/) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL OFL 1.1, see `ui/fonts/`). SATA wear-attribute units follow the [smartmontools](https://www.smartmontools.org/) drive database. CPU temperature through [PawnIO](https://pawnio.eu) (installed separately); its signed modules in `assets/pawnio/` are from [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.12 under LGPL-2.1 (`assets/pawnio/COPYING.LGPL-2.1`).
+UI built with [Slint](https://slint.dev) under the Slint Royalty-Free Desktop License. Fonts: [Inter](https://rsms.me/inter/) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL OFL 1.1, see `ui/fonts/`). SATA wear-attribute units follow the [smartmontools](https://www.smartmontools.org/) drive database. CPU temperature through [PawnIO](https://pawnio.eu) by namazso: its unmodified 2.2.0 installer ([driver source](https://github.com/namazso/PawnIO), [installer source](https://github.com/namazso/PawnIO.Setup)) is included under GPL-2.0 (`assets/pawnio/COPYING.GPL-2.0`) and runs only when you click Install; its signed modules in `assets/pawnio/` are from [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.12 under LGPL-2.1 (`assets/pawnio/COPYING.LGPL-2.1`).
 
 <div align="center"><sub>Use at your own risk: back up and create a restore point before making system changes.</sub></div>
