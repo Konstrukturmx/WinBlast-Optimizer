@@ -211,7 +211,7 @@ WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update stag
 git clone https://github.com/Konstrukturmx/WinBlast-Optimizer.git
 cd WinBlast-Optimizer
 cargo build --release          # target\release\winblast0.exe
-cargo test --workspace --all-targets   # 631 tests, none of them change your system
+cargo test --workspace --all-targets   # 632 tests, none of them change your system
 ```
 
 - Tests run against `SandboxEnv`, an in-memory Windows model. Tests that change a real system are behind `--features vm-tests` and run only in a disposable VM.

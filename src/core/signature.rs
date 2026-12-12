@@ -43,6 +43,7 @@ impl Signature {
             Verdict::UnknownRoot => "intact".to_string(),
             Verdict::Bad(0x800B_0100) => "not signed".to_string(),
             Verdict::Bad(0x8009_6010) => "changed after signing".to_string(),
+            Verdict::Bad(CERT_E_CHAINING) => "a certificate is missing and could not be downloaded".to_string(),
             Verdict::Bad(code) => format!("error 0x{code:08X}"),
         };
         let signer = if self.thumbprint.is_empty() { "none" } else { &self.thumbprint };
@@ -50,8 +51,29 @@ impl Signature {
     }
 }
 
-/// Read and check the signature of `path`. Nothing is downloaded for it.
+/// `CERT_E_CHAINING`: a certificate between the signer and its root is not on this PC.
+const CERT_E_CHAINING: u32 = 0x800B_010A;
+
+/// Read and check the signature of `path`.
+///
+/// Windows keeps few root certificates and fetches the others when they are first needed. So only
+/// when one is missing, the check is repeated with that allowed. WinBlast0's own certificate never
+/// needs it, and the start-up checks stay offline.
 pub fn read(path: &Path) -> Signature {
+    read_with(path, verify)
+}
+
+fn read_with(path: &Path, verify: impl Fn(&Path, bool) -> Signature) -> Signature {
+    let offline = verify(path, false);
+    if offline.verdict == Verdict::Bad(CERT_E_CHAINING) {
+        tracing::info!("{}: a certificate is missing on this PC; asking Windows to fetch it", path.display());
+        return verify(path, true);
+    }
+    offline
+}
+
+/// One check; `online` lets Windows fetch missing certificates.
+fn verify(path: &Path, online: bool) -> Signature {
     use windows::core::{HSTRING, PCWSTR};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Security::WinTrust::{
@@ -74,7 +96,7 @@ pub fn read(path: &Path) -> Signature {
         dwUnionChoice: WTD_CHOICE_FILE,
         Anonymous: WINTRUST_DATA_0 { pFile: &mut file },
         dwStateAction: WTD_STATEACTION_VERIFY,
-        dwProvFlags: WTD_CACHE_ONLY_URL_RETRIEVAL | WTD_DISABLE_MD2_MD4,
+        dwProvFlags: if online { WTD_DISABLE_MD2_MD4 } else { WTD_CACHE_ONLY_URL_RETRIEVAL | WTD_DISABLE_MD2_MD4 },
         ..Default::default()
     };
     let mut action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
@@ -135,6 +157,26 @@ mod tests {
         }
         assert!(!sig(Verdict::Trusted, "").is_by(""), "no certificate");
         assert!(!sig(Verdict::Trusted, &"0".repeat(40)).is_by(pin), "other signer");
+    }
+
+    /// A clean Windows lacks most roots (PawnIO's, for one) until something asks for them.
+    #[test]
+    fn only_a_missing_certificate_is_looked_up_online() {
+        let sig = |verdict| Signature { verdict, thumbprint: "AB".into() };
+        let run = |first: Verdict, then: Verdict| {
+            let calls = std::cell::RefCell::new(Vec::new());
+            let got = read_with(Path::new("x.exe"), |_, online| {
+                calls.borrow_mut().push(online);
+                sig(if online { then } else { first })
+            });
+            (got.verdict, calls.into_inner())
+        };
+        let missing = Verdict::Bad(CERT_E_CHAINING);
+        assert_eq!(run(missing, Verdict::Trusted), (Verdict::Trusted, vec![false, true]));
+        assert_eq!(run(missing, missing), (missing, vec![false, true]), "offline PC: still refused");
+        for other in [Verdict::Trusted, Verdict::UnknownRoot, Verdict::Bad(0x8009_6010)] {
+            assert_eq!(run(other, Verdict::Trusted), (other, vec![false]));
+        }
     }
 
     #[test]
