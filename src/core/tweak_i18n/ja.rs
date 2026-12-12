@@ -655,11 +655,9 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             ],
         }),
         "harden_windows_update_ux_and_store" => Some(LocalizedTweakText {
-            title: "WU のドライバ上書き・意図しない再起動・Store 自動DL を遮断",
-            description: "品質更新時の GPU/周辺機器ドライバ配信を除外し、サインイン中の強制再起動を防ぎ、最大 3650 日の更新一時停止を解放し、セキュリティ更新を維持したまま Store のサイレント自動ダウンロードを無効化します。",
-            broken_features: &[
-                "Microsoft Store アプリの更新は手動で確認する必要があります",
-            ],
+            title: "WU のドライバ上書きと意図しない再起動を遮断",
+            description: "品質更新時の GPU/周辺機器ドライバ配信を除外し、サインイン中の強制再起動を防ぎます。セキュリティ更新と Store の更新は届きます。",
+            broken_features: &["新しいグラフィックドライバとデバイスドライバは Windows Update から届かなくなります"],
         }),
         "power_settings_pcie_usb_nvme_epb" => Some(LocalizedTweakText {
             title: "現在の電源プランを超低遅延チューニング (PCIe ASPM, USB 休止, NVMe, EPP, 電力スロットリング)",

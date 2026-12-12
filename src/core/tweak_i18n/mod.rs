@@ -94,13 +94,16 @@ pub fn localize_tweak(lang: Language, tweak_id: &str) -> Option<LocalizedTweakTe
     }
 }
 
-/// Localized tweak title (English base catalog).
+/// Localized tweak title (English base catalog). Tweaks that were taken out of the catalog stay
+/// here and in the language files: the undo history still names them.
 #[allow(dead_code)]
 pub fn tweak_title(id: &str) -> Option<&'static str> {
     match id {
         "disable_driver_search_order_probing" => {
             Some("Disable Windows Update Driver Search Probing")
         }
+        // Retired in 1.9.2: the same value as increase_gpu_tdr_timeout.
+        "gpu_shader_cache_size" => Some("Extend GPU TDR Timeout & Prevent Driver Resets"),
         "disable_fast_user_switching" => Some("Disable Fast User Switching"),
         "disable_ip_source_routing" => Some("Disable IP Source Routing"),
         "disable_netsh_teredo_tunneling" => Some("Disable Teredo IPv6 Transition Tunneling"),
@@ -1352,9 +1355,9 @@ mod tests {
     ];
 
     #[test]
-    fn test_all_230_tweaks_localized_all_7_languages() {
+    fn test_all_tweaks_localized_all_7_languages() {
         let tweaks = load_embedded_rules();
-        assert_eq!(tweaks.len(), 230, "Expected 230 embedded catalog tweaks");
+        assert_eq!(tweaks.len(), 226, "Expected 226 embedded catalog tweaks");
 
         for tweak in &tweaks {
             assert!(
@@ -1561,14 +1564,14 @@ mod tests {
     }
 
     #[test]
-    fn test_all_32_deep_opt_tweaks_localized_all_7_languages() {
+    fn test_all_deep_opt_tweaks_localized_all_7_languages() {
         let deep_opt_toml = include_str!("../../../assets/rules/system_deep_opt.toml");
         let catalog = toml::from_str::<crate::core::risk::TweakCatalog>(deep_opt_toml)
             .expect("system_deep_opt.toml should parse cleanly");
         assert_eq!(
             catalog.tweaks.len(),
-            32,
-            "Expected 32 deep optimization tweaks"
+            29,
+            "Expected 29 deep optimization tweaks"
         );
 
         for tweak in &catalog.tweaks {

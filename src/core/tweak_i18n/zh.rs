@@ -655,11 +655,9 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             ],
         }),
         "harden_windows_update_ux_and_store" => Some(LocalizedTweakText {
-            title: "阻止 WU 覆盖驱动、意外更新重启及商店自动下载",
-            description: "在质量更新期间排除显卡/外设驱动推送，阻止已登录状态下强制重启，解锁长达 3650 天的更新暂停时长，并关闭商店后台静默下载（同时保留安全更新功能）。",
-            broken_features: &[
-                "Microsoft Store 应用更新需要手动检查",
-            ],
+            title: "阻止 WU 覆盖驱动及意外更新重启",
+            description: "在质量更新期间排除显卡/外设驱动推送，并阻止已登录状态下强制重启。安全更新和商店更新仍会照常到来。",
+            broken_features: &["新的显卡和设备驱动不再通过 Windows 更新到来"],
         }),
         "power_settings_pcie_usb_nvme_epb" => Some(LocalizedTweakText {
             title: "当前电源计划超低延迟调优 (PCIe ASPM、USB 挂起、NVMe、EPP、电源节流)",

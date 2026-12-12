@@ -31,7 +31,7 @@ graph TD
 | `src/backup/` | `state_ledger.rs` (SQLite ledger, schema v2, crash reconciliation) and restore points |
 | `src/hardware/` | CPU, GPU, thermal, disks (`disks.rs` SMART/NVMe, `tbw.rs` SATA unit table), drivers |
 | `src/tools/` | Cleaner, AppX, WinGet, startup, repair, network, benchmarks, automation, Windows Setup file |
-| `assets/rules/*.toml` | The tweak catalog (230 tweaks), built into the exe |
+| `assets/rules/*.toml` | The tweak catalog (226 tweaks), built into the exe |
 | `crates/winblast-text/` | The text engine: outlines and hinting (skrifa), exact-area rasterizer, contrast curve, pixel placement, atlas packer. `cargo test -p winblast-text` |
 | `vendor/i-slint-renderer-femtovg/` | Slint 1.19 GPU renderer, patched in via `[patch.crates-io]`; `winblast_glyphs.rs` routes text through the engine. See `vendor/README.md` before updating Slint |
 | `src/core/text_render.rs` | UI font catalog and text settings (Settings → Text); Chinese always uses the embedded Noto Sans SC |
@@ -49,7 +49,7 @@ graph TD
 All default tests run against `SandboxEnv` or read-only APIs; **none of them change the machine they run on.**
 
 ```powershell
-cargo test --workspace --all-targets          # 348 tests (app + text engine)
+cargo test --workspace --all-targets          # app + text engine
 cargo clippy --all-targets -- -D warnings     # must be clean
 cargo clippy --all-targets --features vm-tests -- -D warnings
 ```
@@ -57,7 +57,7 @@ cargo clippy --all-targets --features vm-tests -- -D warnings
 | Suite | Covers |
 |---|---|
 | `--lib` | Unit tests, including raw SMART hex-dump fixtures in `tests/fixtures/smart/` |
-| `tweak_sandbox_e2e` | Apply → scan → re-apply → undo for all 230 tweaks, checked byte-for-byte |
+| `tweak_sandbox_e2e` | Apply → scan → re-apply → undo for all 226 tweaks, checked byte-for-byte |
 | `fuzz_mutation_properties` | proptest reversibility and idempotence (`PROPTEST_CASES=400` for a deeper run) |
 | `edge_cases_unorthodox`, `selection_automation_e2e`, `topological_scheduler_test` | Edge cases, selection and automation flows |
 | `ui_views`, `ui_parity`, `ui_layout_collision`, `nav_labels`, `ui_render_preview` | Headless UI: every view renders, every callback is wired, labels and layout |
@@ -77,21 +77,29 @@ All tweaks are defined declaratively in TOML files under `assets/rules/`. A twea
 ```toml
 [[tweaks]]
 id = "custom_tweak_identifier"
-name = "Disable Unwanted Feature"
-description = "Disables background data indexing to reduce idle CPU cycles."
+title = "Disable Unwanted Feature"
 category = "OS Settings"
-sub_category = "Performance"
-risk = "Safe"
+description = "Disables background data indexing to reduce idle CPU cycles."
+easy_mode_included = false
+
+[tweaks.os_req]
 min_build = 19041
-max_build = 0
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[tweaks.valuation]
+stability_risk = "Safe"          # Safe, Low, Moderate, High, Extreme
+performance_gain = 1             # 0-5
+privacy_gain = 0
+reversibility = "Instant"        # Instant, RequiresLogoff, RequiresReboot
+broken_features = []
 
 [[tweaks.actions]]
 type = "RegistryDword"
-root = "HKLM"
+hive = "HKLM"
 path = "SOFTWARE\\Policies\\Microsoft\\Windows\\Example"
-value_name = "DisableFeature"
-target_data = 1
-default_data = 0
+name = "DisableFeature"
+optimized_value = 1
+default_value = 0
 ```
 
 ### Checklist for Adding Tweaks:

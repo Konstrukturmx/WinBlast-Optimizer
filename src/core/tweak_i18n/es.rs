@@ -515,9 +515,9 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             broken_features: &["Las VPN de túnel dividido (split-tunnel) deben configurar correctamente las métricas DNS del adaptador"],
         }),
         "harden_windows_update_ux_and_store" => Some(LocalizedTweakText {
-            title: "Bloquear sobrescritura de controladores en WU, reinicios inesperados y descargas de Store",
-            description: "Excluye envíos de controladores de GPU/periféricos en actualizaciones de calidad, impide reinicios forzados con sesión iniciada, desbloquea una pausa extendida (3650 días) y desactiva descargas silenciosas de Store manteniendo las actualizaciones de seguridad.",
-            broken_features: &["Las actualizaciones de aplicaciones de Microsoft Store deben buscarse manualmente"],
+            title: "Bloquear sobrescritura de controladores en WU y reinicios inesperados",
+            description: "Excluye envíos de controladores de GPU/periféricos en actualizaciones de calidad e impide reinicios forzados con sesión iniciada. Las actualizaciones de seguridad y de Store siguen llegando.",
+            broken_features: &["Los nuevos controladores gráficos y de dispositivos ya no llegan por Windows Update"],
         }),
         "power_settings_pcie_usb_nvme_epb" => Some(LocalizedTweakText {
             title: "Ajuste de latencia ultrabaja del plan de energía activo (PCIe ASPM, suspensión USB, NVMe, EPP, PowerThrottling)",

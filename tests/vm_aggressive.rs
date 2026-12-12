@@ -937,6 +937,24 @@ fn vm_data_folder_is_protected() {
     let acl = String::from_utf8_lossy(&acl.stdout).to_string();
     eprintln!("{acl}");
     assert!(!acl.contains("(WD") && !acl.contains("(M)"), "nobody else may write");
+    let open_up = |what: &std::path::Path, grant: &str| {
+        let set = std::process::Command::new("icacls").arg(what).args(["/inheritance:d", "/grant", grant]).status().unwrap();
+        assert!(set.success());
+        assert!(!winblast0::core::trust::only_admins_can_change(what));
+    };
+    // A file every user may change is set aside, the others stay.
+    std::fs::write(dir.join("open.db"), b"y").unwrap();
+    open_up(&dir.join("open.db"), "*S-1-5-11:F");
+    let aside = secure_data_dir(dir).expect("good folder");
+    assert_eq!(aside.len(), 1, "{aside:?}");
+    assert!(aside[0].is_file() && !dir.join("open.db").exists() && dir.join("kept.db").is_file());
+    // A folder prepared by another program (it may keep its access) is not closed but refused.
+    open_up(dir, "*S-1-5-11:(OI)(CI)F");
+    assert!(secure_data_dir(dir).is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+    // A new one is closed from the start.
+    assert!(secure_data_dir(dir).expect("created").is_empty());
+    assert!(winblast0::core::trust::only_admins_can_change(dir));
     std::fs::remove_dir_all(dir).unwrap();
     // A junction planted by a user.
     let target = std::env::temp_dir().join("wb0-junction-target");
@@ -967,9 +985,18 @@ fn vm_autostart_task_round_trip() {
     assert_eq!(autostart::state().unwrap(), AutostartState::Off);
     assert!(query_xml().is_none(), "no task before turning it on");
 
-    let exe = std::env::current_exe().unwrap().to_string_lossy().to_string();
+    // Never this file (everybody may change it) but a copy only administrators can change.
+    let installed = winblast0::core::install::installed_exe().expect("Program Files");
+    let exe = installed.to_string_lossy().to_string();
     let on = autostart::set_enabled(true).expect("turn on");
     assert_eq!(on, AutostartState::On { command: exe.clone() });
+    assert!(winblast0::core::trust::is_protected_program(&installed), "{exe}");
+    assert!(!winblast0::core::trust::is_protected_program(&std::env::current_exe().unwrap()));
+    assert_eq!(
+        std::fs::read(&installed).unwrap().len(),
+        std::fs::read(std::env::current_exe().unwrap()).unwrap().len(),
+        "a whole copy"
+    );
     let xml = query_xml().expect("task exists after turning it on");
     for part in ["<RunLevel>HighestAvailable</RunLevel>", "<LogonTrigger>", "<Arguments>--startup</Arguments>", "<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>"] {
         assert!(xml.contains(part), "task XML lacks {part}:\n{xml}");
@@ -987,6 +1014,7 @@ fn vm_autostart_task_round_trip() {
 
     assert_eq!(autostart::set_enabled(false).unwrap(), AutostartState::Off);
     assert!(query_xml().is_none(), "task deleted after turning it off");
+    let _ = std::fs::remove_dir_all(installed.parent().unwrap());
     // Turning off when already off is fine.
     assert_eq!(autostart::set_enabled(false).unwrap(), AutostartState::Off);
 }
@@ -1063,8 +1091,8 @@ fn wait_until(seconds: u64, ok: impl Fn() -> bool) -> bool {
     ok()
 }
 
-/// A start-up task that still runs an older WinBlast0 (winblast0_old.exe, 1.9.0) is taken over by
-/// the newer program when that is started.
+/// A start-up task that still runs an older WinBlast0 (winblast0_old.exe) from a folder everybody
+/// can write to is moved to a protected copy of the newer program when that is started.
 #[test]
 #[ignore = "VM desktop only: starts the real program and changes a real scheduled task"]
 fn vm_autostart_desktop_newer_copy_takes_the_task() {
@@ -1076,6 +1104,9 @@ fn vm_autostart_desktop_newer_copy_takes_the_task() {
     let (new, old) = (here.with_file_name("winblast0.exe"), here.with_file_name("winblast0_old.exe"));
     assert!(new.is_file() && old.is_file(), "winblast0.exe and winblast0_old.exe must be next to the test program");
     let (new, old) = (new.to_string_lossy().to_string(), old.to_string_lossy().to_string());
+    let installed = winblast0::core::install::installed_exe().expect("Program Files");
+    let _ = std::fs::remove_dir_all(installed.parent().unwrap());
+    let target = installed.to_string_lossy().to_string();
     let (v_new, v_old) = (autostart::file_version(&new), autostart::file_version(&old));
     eprintln!("new {v_new:?}, old {v_old:?}");
     assert!(v_old.is_some() && v_old < v_new, "the old copy is older");
@@ -1086,13 +1117,19 @@ fn vm_autostart_desktop_newer_copy_takes_the_task() {
     stop();
     assert_eq!(autostart::register_for(&old).expect("register"), AutostartState::On { command: old.clone() });
     let mut app = Command::new(&new).arg(autostart::STARTUP_ARG).spawn().expect("start the new copy");
-    let moved = wait_until(40, || autostart::state() == Ok(AutostartState::On { command: new.clone() }));
+    let moved = wait_until(60, || autostart::state() == Ok(AutostartState::On { command: target.clone() }));
     let state = autostart::state();
+    let protected = winblast0::core::trust::is_protected_program(&installed);
+    let by_release = winblast0::core::signature::read(&installed).is_by(winblast0::core::updater::RELEASE_SIGNER_THUMBPRINT);
+    let v_installed = autostart::file_version(&target);
     let _ = app.kill();
     let _ = app.wait();
     stop();
     let _ = autostart::set_enabled(false);
-    assert!(moved, "the task starts the newer copy: {state:?}");
+    let _ = std::fs::remove_dir_all(installed.parent().unwrap());
+    assert!(moved, "the task starts the protected copy: {state:?}");
+    assert!(protected && by_release, "protected {protected}, signed by the release certificate {by_release}");
+    assert_eq!(v_installed, v_new);
 }
 
 /// 1.9.1: the hardware check sees a VM, the sensor plan skips what a VM cannot have, CPU levers

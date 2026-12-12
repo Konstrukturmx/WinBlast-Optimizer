@@ -4,5 +4,8 @@
 export global AboutStore {
     in-out property <string> repo-name;
     in-out property <string> repo-url;
+    in-out property <string> diag-result;          // where the diagnostics file is, or why not
+    in-out property <bool> diag-failed;
     callback open-github();
+    callback export-diagnostics();
 }

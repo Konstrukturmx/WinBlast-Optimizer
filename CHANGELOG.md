@@ -4,6 +4,27 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+## [v1.9.2] - unreleased
+
+A security and correctness release. Update if you use "Run at start-up".
+
+### Security
+- **Run at start-up starts a protected copy.** The start-up task runs WinBlast0 with administrator rights and without a prompt. It used to start the file where you had put it; in a folder other programs can write to, one of them could have put another program there. WinBlast0 now copies itself to `C:\Program Files\WinBlast0`, checks the signature of that copy, and the task starts only a file that administrators alone can change. An existing task is moved at the next launch as administrator.
+- **The data folder is checked, not assumed.** The undo ledger is only used from a folder where administrators alone can write; permissions are read back after they are set. There is no fallback to open folders any more. A history that other programs could have changed is kept but not used, and WinBlast0 says so.
+- **WinGet and Chocolatey** are started only when the program really is the installed one.
+- **Updates**: the signature is checked with Windows' own `WinVerifyTrust` and only "intact, unknown root" is accepted next to "trusted". The new program is checked once more right before it starts, and cannot be replaced in between. Its own version must match the release and be newer than yours. Support for a signed release manifest is built in.
+
+### Fixed
+- **One-click profiles (Auto-Tune)** no longer remove apps, switch off updates or encryption. They ask before they start, make a restore point, change nothing when the undo history cannot be opened, and say which tweak failed and why.
+- Fixed "latency" and "RAM" gains that were invented are gone from the code; they were never shown.
+- **Four tweaks removed.** `gpu_shader_cache_size` set the same value as *Increase GPU Timeout Detection and Recovery Delay*; `enable_large_ntfs_frs` changed 8.3 names, not file records; `enable_hardware_task_offload` and `disable_page_file_encryption` set what Windows does anyway, and their reset wrote a wrong default. If you applied one of them, it can still be undone in Backup & Undo.
+- *Block WU Driver Overwrites* no longer allows a 10-year update pause and no longer stops Store updates.
+- Higher risk levels for switching off NTFS encryption (High) and automatic BitLocker encryption (Moderate).
+
+### Added
+- **Log file** (`C:\ProgramData\WinBlast0\logs`, 3 MB at most) with a record of crashes. Until now the log went nowhere.
+- **Save diagnostics** (Support & About): a text file for bug reports, without user, PC or account names. Nothing is sent.
+
 ## [v1.9.1] - 2026-12-12
 
 ### Hardware-agnostic first

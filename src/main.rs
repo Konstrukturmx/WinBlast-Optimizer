@@ -59,8 +59,7 @@ fn run_slint() {
 }
 
 fn main() {
-    // Initialize structured logging
-    tracing_subscriber::fmt::init();
+    winblast0::core::logging::init();
 
     tracing::info!("WinBlast0 v{} starting up", env!("CARGO_PKG_VERSION"));
 

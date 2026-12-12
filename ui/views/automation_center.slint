@@ -6,6 +6,7 @@ import { Scale, Theme, Tr } from "../theme.slint";
 import { AutomationStore } from "../stores/automation.slint";
 import { WbChip } from "../components/chip.slint";
 import { WbButton } from "../components/button.slint";
+import { WbConfirmButton } from "../components/confirm_button.slint";
 import { WbToggle, WbPill, WbPanel } from "../components/toggle.slint";
 import { WbSection } from "../components/kv.slint";
 import { WbShimmer } from "../components/fx.slint";
@@ -33,12 +34,12 @@ export component AutomationCenterView inherits Rectangle {
                         Text { text: Tr.s("AutomationTitle"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
                         Text { text: Tr.s("AutomationSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                     }
-                    WbButton {
+                    WbConfirmButton {
                         variant: "primary";
                         text: AutomationStore.running ? Tr.s("BusyWorking") : Tr.s("AutomationOneClick");
-                        enabled: !AutomationStore.running;
+                        enabled: !AutomationStore.running && AutomationStore.plan-count > 0;
                         loading: AutomationStore.running;
-                        clicked => { AutomationStore.run-auto-tune(); }
+                        confirmed => { AutomationStore.run-auto-tune(); }
                     }
                     WbButton { variant: "secondary"; text: Tr.s("AutoTrimMemoryBtn"); enabled: !AutomationStore.running; clicked => { AutomationStore.trim-memory(); } }
                 }
@@ -46,7 +47,7 @@ export component AutomationCenterView inherits Rectangle {
 
             if AutomationStore.has-result : WbSection {
                 title: Tr.s("AutoTuneResultsTitle");
-                Text { text: AutomationStore.result-message; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+                if AutomationStore.result-message != "" : Text { text: AutomationStore.result-message; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                 FlexboxLayout {
                     spacing: Scale.px(6px);
                     WbPill { text: AutomationStore.result-duration; tone: "accent"; }

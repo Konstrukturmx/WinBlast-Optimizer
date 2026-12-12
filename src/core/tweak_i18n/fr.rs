@@ -515,9 +515,9 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             broken_features: &["Les VPN en tunnel fractionné (split-tunnel) doivent configurer proprement leurs métriques DNS d'adaptateur"],
         }),
         "harden_windows_update_ux_and_store" => Some(LocalizedTweakText {
-            title: "Bloquer l'écrasement de pilotes par WU, les redémarrages imprévus et les téléchargements Store",
-            description: "Exclut l'envoi de pilotes GPU/périphériques lors des mises à jour qualité, empêche les redémarrages forcés en session active, débloque une pause étendue des mises à jour (3650 jours) et coupe les téléchargements silencieux du Store tout en gardant les correctifs de sécurité.",
-            broken_features: &["Les mises à jour des applications Microsoft Store doivent être vérifiées manuellement"],
+            title: "Bloquer l'écrasement de pilotes par WU et les redémarrages imprévus",
+            description: "Exclut l'envoi de pilotes GPU/périphériques lors des mises à jour qualité et empêche les redémarrages forcés en session active. Les mises à jour de sécurité et du Store continuent.",
+            broken_features: &["Les nouveaux pilotes graphiques et de périphériques n'arrivent plus par Windows Update"],
         }),
         "power_settings_pcie_usb_nvme_epb" => Some(LocalizedTweakText {
             title: "Réglage ultra-basse latence du mode d'alimentation actif (PCIe ASPM, veille USB, NVMe, EPP, PowerThrottling)",

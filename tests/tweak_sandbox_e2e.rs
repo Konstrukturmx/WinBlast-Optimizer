@@ -121,8 +121,8 @@ fn test_all_embedded_tweaks_full_sandbox_lifecycle() {
 
     let tweaks = load_embedded_rules();
     assert_eq!(
-        parsed_count, 230,
-        "Expected 230 total embedded tweaks across all catalogs, found {}",
+        parsed_count, 226,
+        "Expected 226 total embedded tweaks across all catalogs, found {}",
         parsed_count
     );
     assert_eq!(
@@ -438,8 +438,8 @@ fn test_catalog_integrity_audit() {
     let tweaks = load_embedded_rules();
     assert_eq!(
         tweaks.len(),
-        230,
-        "Expected 230 tweaks, found {}",
+        226,
+        "Expected 226 tweaks, found {}",
         tweaks.len()
     );
 
@@ -4404,7 +4404,6 @@ fn test_iso_29119_automation_engine_workflows() {
             .expect("Auto-tune plan must be generated");
         assert_eq!(plan.profile, profile);
         assert!(plan.total_tweaks_to_apply > 0);
-        assert!(plan.estimated_latency_improvement_pct > 0);
 
         // Verify risk constraints
         let max_risk = profile.target_risk_level();
@@ -4430,7 +4429,9 @@ fn test_iso_29119_automation_engine_workflows() {
             .as_ref()
             .expect("Auto-tune result must be populated");
         assert_eq!(result.profile, profile);
-        assert!(!result.message.is_empty());
+        assert!(result.tweaks_applied > 0);
+        // The message names what failed, one line each, and is empty when nothing did.
+        assert_eq!(result.message.lines().count(), result.tweaks_failed, "{}", result.message);
         assert!(!state.is_running_automation);
     }
 

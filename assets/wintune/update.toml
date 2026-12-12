@@ -667,7 +667,6 @@ group = "delivery"
 kind = "choice"
 default = "on"
 unattend_safe = true
-member_of = "harden_windows_update_ux_and_store"
 
 [[settings.options]]
 id = "on"

@@ -101,42 +101,6 @@ default_value = 15
 # -----------------------------------------------------------------------------
 
 [[tweaks]]
-id = "disable_page_file_encryption"
-title = "Disable Page File Encryption & Clear-on-Shutdown"
-category = "Kernel & Memory Optimization"
-description = "Prevents Windows from encrypting the page file contents and disables clearing the page file at shutdown. Page file encryption imposes CPU overhead on every page-out operation, and clearing adds seconds to shutdown time. Disabling both improves paging throughput and shutdown speed, but leaves paged-out memory readable on the raw disk."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "High"
-performance_gain = 2
-privacy_gain = 0
-reversibility = "RequiresReboot"
-broken_features = ["Paged-out memory contents remain on disk after shutdown", "Sensitive data may be recoverable from raw disk"]
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management"
-name = "ClearPageFileAtShutdown"
-optimized_value = 0
-default_value = 1
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management"
-name = "DisablePagingEncryption"
-optimized_value = 1
-default_value = 0
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
 id = "disable_memory_compression"
 title = "Disable Memory Compression Engine"
 category = "Kernel & Memory Optimization"
@@ -284,34 +248,6 @@ path = "SYSTEM\\CurrentControlSet\\Services\\Ndis\\Parameters"
 name = "RssBaseCpu"
 optimized_value = 1
 default_value = 0
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
-id = "enable_hardware_task_offload"
-title = "Enable TCP/IP Hardware Task Offloading"
-category = "Network Stack Optimization"
-description = "Sets DisableTaskOffload=0 in the TCP/IP parameters, ensuring the OS offloads checksum calculation, TCP segmentation, and large send operations to the NIC hardware. Modern NICs handle these operations faster than the CPU, reducing network processing overhead and freeing CPU cycles for application workloads."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Low"
-performance_gain = 2
-privacy_gain = 0
-reversibility = "Instant"
-broken_features = []
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters"
-name = "DisableTaskOffload"
-optimized_value = 0
-default_value = 1
 
 # -----------------------------------------------------------------------------
 
@@ -700,7 +636,7 @@ min_build = 19041
 editions = ["Home", "Pro", "Enterprise", "Education"]
 
 [tweaks.valuation]
-stability_risk = "Low"
+stability_risk = "High"
 performance_gain = 1
 privacy_gain = 0
 reversibility = "RequiresReboot"
@@ -713,34 +649,6 @@ path = "SYSTEM\\CurrentControlSet\\Control\\FileSystem"
 name = "NtfsDisableEncryption"
 optimized_value = 1
 default_value = 0
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
-id = "enable_large_ntfs_frs"
-title = "Enable Large NTFS File Record Segments"
-category = "Storage & IO Optimization"
-description = "Sets NtfsAllowExtendedCharacterIn8dot3Name=0, disabling extended character support in 8.3 short names and allowing the NTFS driver to allocate larger, more efficient File Record Segments. Combined with the existing 8.3 name disable, this further reduces MFT fragmentation and directory enumeration overhead on volumes with millions of files."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Low"
-performance_gain = 1
-privacy_gain = 0
-reversibility = "RequiresReboot"
-broken_features = ["Extended Unicode characters in auto-generated 8.3 short names will be stripped"]
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Control\\FileSystem"
-name = "NtfsAllowExtendedCharacterIn8dot3Name"
-optimized_value = 0
-default_value = 1
 
 # -----------------------------------------------------------------------------
 

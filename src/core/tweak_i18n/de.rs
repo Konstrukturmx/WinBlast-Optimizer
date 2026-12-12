@@ -515,9 +515,9 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             broken_features: &["Split-Tunnel-VPNs müssen Adapter-DNS-Metriken sauber konfigurieren"],
         }),
         "harden_windows_update_ux_and_store" => Some(LocalizedTweakText {
-            title: "WU-Treiberüberschreibungen, unerwartete Update-Neustarts & Store-Auto-Downloads blockieren",
-            description: "Schließt GPU-/Peripherietreiber bei Qualitätsupdates aus, verhindert erzwungene Neustarts während aktiver Anmeldung, schaltet eine erweiterte Update-Pause (3650 Tage) frei und deaktiviert stille Store-Hintergrunddownloads bei aktiv bleibenden Sicherheitsupdates.",
-            broken_features: &["Microsoft Store-App-Updates müssen manuell geprüft werden"],
+            title: "WU-Treiberüberschreibungen & unerwartete Update-Neustarts blockieren",
+            description: "Schließt GPU-/Peripherietreiber bei Qualitätsupdates aus und verhindert erzwungene Neustarts, solange jemand angemeldet ist. Sicherheits- und Store-Updates kommen weiter.",
+            broken_features: &["Neue Grafik- und Gerätetreiber kommen nicht mehr über Windows Update"],
         }),
         "power_settings_pcie_usb_nvme_epb" => Some(LocalizedTweakText {
             title: "Ultra-Low-Latency-Tuning für aktiven Energieplan (PCIe ASPM, USB-Energiesparen, NVMe, EPP, PowerThrottling)",

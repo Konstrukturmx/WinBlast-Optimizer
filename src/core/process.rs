@@ -20,7 +20,7 @@ impl SilentCommand {
     /// expires (D1 / F-9: one hung PowerShell, DISM or curl call used to freeze its feature).
     #[allow(clippy::new_ret_no_self)]
     pub fn new<S: AsRef<OsStr>>(program: S) -> TimedCommand {
-        let resolved = resolve_program(program.as_ref());
+        let (resolved, held) = resolve_held(program.as_ref());
         let name = resolved
             .file_stem()
             .map(|s| s.to_string_lossy().to_ascii_lowercase())
@@ -33,7 +33,7 @@ impl SilentCommand {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
-        TimedCommand { timeout: default_timeout(&name), cmd, program: name }
+        TimedCommand { timeout: default_timeout(&name), cmd, program: name, _held: held }
     }
 }
 
@@ -52,6 +52,8 @@ pub struct TimedCommand {
     cmd: Command,
     timeout: Duration,
     program: String,
+    /// Keeps a checked program link from being replaced before it was started.
+    _held: Option<std::fs::File>,
 }
 
 impl TimedCommand {
@@ -200,6 +202,30 @@ pub fn known_program_data_dir() -> Option<PathBuf> {
     }
 }
 
+/// The desktop folder of the account this process runs as.
+pub fn known_desktop_dir() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        known_folder(&windows::Win32::UI::Shell::FOLDERID_Desktop)
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// `C:\Program Files` from the shell's known-folder API.
+pub fn known_program_files_dir() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        known_folder(&windows::Win32::UI::Shell::FOLDERID_ProgramFiles)
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 /// Open an `https://` link in the user's default browser **without** admin rights (B7).
 /// `rundll32 url.dll` from this elevated process would start the browser elevated; handing the
 /// link to `explorer.exe` lets the already-running, non-elevated shell open it.
@@ -264,6 +290,18 @@ impl PipeReader {
     }
 }
 
+/// [`resolve_program`], with the handle that keeps a checked link unchanged.
+fn resolve_held(program: &OsStr) -> (PathBuf, Option<std::fs::File>) {
+    #[cfg(windows)]
+    if matches!(program.to_string_lossy().to_ascii_lowercase().as_str(), "winget" | "winget.exe") {
+        return match winget_alias() {
+            Some((path, link)) => (path, Some(link)),
+            None => (blocked("winget"), None),
+        };
+    }
+    (resolve_program(program), None)
+}
+
 /// Full path for a bare tool name. Paths (anything with a separator) and unknown names are
 /// returned unchanged.
 pub fn resolve_program(program: &OsStr) -> PathBuf {
@@ -288,24 +326,176 @@ pub fn resolve_program(program: &OsStr) -> PathBuf {
             }
         }
         #[cfg(windows)]
-        "winget" => known_folder(&windows::Win32::UI::Shell::FOLDERID_LocalAppData)
-            .map(|d| d.join("Microsoft").join("WindowsApps").join("winget.exe"))
-            .unwrap_or_else(|| PathBuf::from(program)),
+        "winget" => winget_alias().map_or_else(|| blocked(base), |(path, _)| path),
         #[cfg(windows)]
         "choco" => known_program_data_dir()
             .map(|d| d.join("chocolatey").join("bin").join("choco.exe"))
             // ProgramData is open to every user: only an administrator's Chocolatey is run.
-            .filter(|p| {
-                p.ancestors().take(3).all(crate::core::trust::is_admin_owned)
-            })
-            .unwrap_or_else(|| PathBuf::from(program)),
+            .filter(|p| crate::core::trust::is_protected_program(p))
+            .unwrap_or_else(|| blocked(base)),
         _ => PathBuf::from(program),
     }
+}
+
+/// A path that does not exist, for a tool that must not be started: the bare name would make
+/// Windows search folders that other programs can write to.
+fn blocked(tool: &str) -> PathBuf {
+    system32_dir().join(format!("{tool}-not-trusted")).join(format!("{tool}.exe"))
+}
+
+/// WinGet's start link in the user's own folder, once it is proven to lead to the WinGet that
+/// Windows installed (a folder only the system can write to). Other programs could replace the
+/// link, so the open handle that comes with it keeps it as it is until WinGet was started.
+#[cfg(windows)]
+fn winget_alias() -> Option<(PathBuf, std::fs::File)> {
+    let path = known_local_app_data_dir()?.join("Microsoft").join("WindowsApps").join("winget.exe");
+    let link = open_link(&path)?;
+    let parts = app_link_parts(&read_reparse(&link)?)?;
+    let trusted = is_winget_link(&parts) && crate::core::trust::is_protected_program(std::path::Path::new(&parts[2]));
+    if !trusted {
+        tracing::warn!("winget.exe does not lead to the installed WinGet; not started");
+    }
+    // By its real path: a folder on the way could be a junction that is turned elsewhere in the
+    // meantime, but the real folders cannot be moved while the link in them is open.
+    trusted.then(|| Some((final_path(&link)?, link))).flatten()
+}
+
+/// Where an open file really is, without links and junctions.
+#[cfg(windows)]
+fn final_path(file: &std::fs::File) -> Option<PathBuf> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Storage::FileSystem::{GetFinalPathNameByHandleW, FILE_NAME_NORMALIZED};
+    let mut buf = vec![0u16; 1024];
+    // SAFETY: the handle is open and the buffer carries its length.
+    let n = unsafe { GetFinalPathNameByHandleW(HANDLE(file.as_raw_handle()), &mut buf, FILE_NAME_NORMALIZED) } as usize;
+    let path = String::from_utf16(buf.get(..n).filter(|p| !p.is_empty())?).ok()?;
+    Some(PathBuf::from(crate::core::updater::clean_exe_path(&path)))
+}
+
+/// The link itself (not what it leads to), kept from being changed, replaced or removed.
+#[cfg(windows)]
+fn open_link(path: &std::path::Path) -> Option<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    const FILE_SHARE_READ: u32 = 1;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+        .open(path)
+        .ok()
+}
+
+#[cfg(windows)]
+fn read_reparse(file: &std::fs::File) -> Option<Vec<u8>> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::Ioctl::FSCTL_GET_REPARSE_POINT;
+    use windows::Win32::System::IO::DeviceIoControl;
+    let mut buf = vec![0u8; 16 * 1024];
+    let mut len = 0u32;
+    // SAFETY: the handle is open for the call and the buffer has the size passed along.
+    unsafe {
+        DeviceIoControl(
+            HANDLE(file.as_raw_handle()),
+            FSCTL_GET_REPARSE_POINT,
+            None,
+            0,
+            Some(buf.as_mut_ptr().cast()),
+            buf.len() as u32,
+            Some(&mut len),
+            None,
+        )
+    }
+    .ok()?;
+    buf.truncate(len as usize);
+    Some(buf)
+}
+
+/// Texts of an app execution link: package family, app id, program file, kind.
+fn app_link_parts(data: &[u8]) -> Option<Vec<String>> {
+    const IO_REPARSE_TAG_APPEXECLINK: u32 = 0x8000_001B;
+    // Tag (4), length (2), reserved (2), version (4), then UTF-16 texts that end with a zero.
+    let tag = u32::from_le_bytes(data.get(..4)?.try_into().ok()?);
+    if tag != IO_REPARSE_TAG_APPEXECLINK {
+        return None;
+    }
+    let wide: Vec<u16> = data.get(12..)?.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+    let parts: Vec<String> =
+        wide.split(|&c| c == 0).map(String::from_utf16_lossy).take(4).collect();
+    (parts.len() >= 3 && parts[..3].iter().all(|p| !p.is_empty())).then_some(parts)
+}
+
+/// Does the link name Microsoft's WinGet package and a program below `Program Files\WindowsApps`?
+fn is_winget_link(parts: &[String]) -> bool {
+    const FAMILY: &str = "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe";
+    let Some(apps) = known_program_files_dir().map(|d| d.join("WindowsApps")) else { return false };
+    let target = std::path::Path::new(&parts[2]);
+    let plain = target.components().all(|c| c != std::path::Component::ParentDir);
+    parts[0].eq_ignore_ascii_case(FAMILY)
+        && plain
+        && target.starts_with(apps)
+        && target.file_name().is_some_and(|n| n.eq_ignore_ascii_case("winget.exe"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn app_link(texts: &[&str]) -> Vec<u8> {
+        let mut data = 0x8000_001Bu32.to_le_bytes().to_vec();
+        data.extend([0; 4]);
+        data.extend(3u32.to_le_bytes());
+        for t in texts {
+            data.extend(t.encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+        }
+        data
+    }
+
+    #[test]
+    fn only_the_installed_winget_is_started() {
+        const FAMILY: &str = "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe";
+        let apps = known_program_files_dir().unwrap().join("WindowsApps");
+        let good = apps.join("Microsoft.DesktopAppInstaller_1.2.3.0_x64__8wekyb3d8bbwe").join("winget.exe");
+        let check = |family: &str, target: &str| {
+            app_link_parts(&app_link(&[family, "x!winget", target, "0"])).is_some_and(|p| is_winget_link(&p))
+        };
+        assert!(check(FAMILY, good.to_str().unwrap()));
+        assert!(!check("Other.App_8wekyb3d8bbwe", good.to_str().unwrap()), "another package");
+        assert!(!check(FAMILY, r"C:\Users\me\winget.exe"));
+        assert!(!check(FAMILY, apps.join("..").join("evil").join("winget.exe").to_str().unwrap()));
+        assert!(!check(FAMILY, apps.join("x").join("evil.exe").to_str().unwrap()));
+        assert!(app_link_parts(b"MZ an ordinary program").is_none(), "not a link");
+        assert!(app_link_parts(&[]).is_none());
+        assert!(!blocked("winget").exists(), "a refused tool is never found");
+        // This PC's own WinGet, where there is one.
+        if known_local_app_data_dir().unwrap().join(r"Microsoft\WindowsApps\winget.exe").symlink_metadata().is_ok() {
+            let out = SilentCommand::new("winget").arg("--version").output().expect("starts while the link is held");
+            assert!(out.status.success() && out.stdout.starts_with(b"v"), "{out:?}");
+        }
+    }
+
+    #[test]
+    fn a_held_link_is_started_where_it_really_is() {
+        let base = std::env::temp_dir().join(format!("wb0-held-{}", std::process::id()));
+        let (real, way) = (base.join("real"), base.join("way"));
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::write(real.join("tool.exe"), b"x").unwrap();
+        let made = Command::new(system32_dir().join("cmd.exe")).args(["/c", "mklink", "/J"]).arg(&way).arg(&real).output().unwrap();
+        assert!(made.status.success());
+        let held = open_link(&way.join("tool.exe")).unwrap();
+        let path = final_path(&held).unwrap();
+        assert!(path.ends_with(r"real\tool.exe"), "{}", path.display());
+        // Nothing in the real path can be exchanged while it is held.
+        assert!(std::fs::rename(&real, base.join("gone")).is_err());
+        assert!(std::fs::remove_file(real.join("tool.exe")).is_err());
+        assert!(std::fs::write(real.join("tool.exe"), b"y").is_err());
+        drop(held);
+        std::fs::remove_dir(&way).unwrap();
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 
     #[test]
     fn system_tools_resolve_to_system32() {

@@ -515,9 +515,9 @@ pub fn lookup(id: &str) -> Option<LocalizedTweakText> {
             broken_features: &["Bölünmüş tünelli (split-tunnel) VPN'lerde bağdaştırıcı DNS metrikleri temiz yapılandırılmalıdır"],
         }),
         "harden_windows_update_ux_and_store" => Some(LocalizedTweakText {
-            title: "WU Sürücü Üzerine Yazmalarını, Beklenmedik Yeniden Başlatmaları ve Store Otomatik İndirmeyi Engelle",
-            description: "Kalite güncellemeleri sırasında GPU/çevre birimi sürücü gönderimlerini hariç tutar, oturum açıkken zorunlu yeniden başlatmaları önler, uzun güncelleme duraklatma süresini (3650 gün) açar ve güvenlik güncellemelerini açık tutarken sessiz Store arka plan indirmelerini kapatır.",
-            broken_features: &["Microsoft Store uygulama güncellemeleri elle denetlenmelidir"],
+            title: "WU Sürücü Üzerine Yazmalarını ve Beklenmedik Yeniden Başlatmaları Engelle",
+            description: "Kalite güncellemeleri sırasında GPU/çevre birimi sürücü gönderimlerini hariç tutar ve oturum açıkken zorunlu yeniden başlatmaları önler. Güvenlik ve Store güncellemeleri gelmeye devam eder.",
+            broken_features: &["Yeni ekran kartı ve aygıt sürücüleri artık Windows Update ile gelmez"],
         }),
         "power_settings_pcie_usb_nvme_epb" => Some(LocalizedTweakText {
             title: "Etkin Güç Planı Çok Düşük Gecikme Ayarları (PCIe ASPM, USB Askıya Alma, NVMe, EPP, PowerThrottling)",

@@ -5,11 +5,16 @@ use std::path::Path;
 
 use windows::core::HSTRING;
 use windows::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
-use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
+use windows::Win32::Security::Authorization::{
+    ConvertStringSecurityDescriptorToSecurityDescriptorW, GetNamedSecurityInfoW, SetNamedSecurityInfoW,
+    SDDL_REVISION_1, SE_FILE_OBJECT,
+};
 use windows::Win32::Security::{
-    EqualSid, GetSecurityDescriptorControl, GetTokenInformation, IsWellKnownSid, TokenUser,
-    WinBuiltinAdministratorsSid, WinLocalSystemSid, DACL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION,
-    PSECURITY_DESCRIPTOR, PSID, SE_DACL_PROTECTED, TOKEN_QUERY, TOKEN_USER,
+    EqualSid, GetAce, GetSecurityDescriptorControl, GetSecurityDescriptorDacl, GetSecurityDescriptorOwner,
+    GetTokenInformation, IsWellKnownSid, TokenUser, WinBuiltinAdministratorsSid, WinLocalSystemSid,
+    ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, DACL_SECURITY_INFORMATION, OBJECT_SECURITY_INFORMATION,
+    OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
+    SE_DACL_PROTECTED, TOKEN_QUERY, TOKEN_USER, UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
@@ -96,57 +101,213 @@ pub fn is_link(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|m| m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0)
 }
 
-/// Owned by administrators, the system or the own account, and not a link.
-pub fn is_trusted(path: &Path) -> bool {
-    !is_link(path) && ownership(path).is_some_and(|o| o.admin || o.own)
-}
-
 /// Owned by administrators or the system only (programs to run elevated).
 pub fn is_admin_owned(path: &Path) -> bool {
     !is_link(path) && ownership(path).is_some_and(|o| o.admin)
 }
 
-/// Only administrators and the system may write; everybody may read.
-pub fn restrict_to_admins(dir: &Path) -> bool {
-    let dir = dir.to_string_lossy().to_string();
-    crate::core::process::SilentCommand::new("icacls.exe")
-        .args([
-            dir.as_str(),
-            "/inheritance:r",
-            "/grant:r",
-            "*S-1-5-32-544:(OI)(CI)F",
-            "/grant:r",
-            "*S-1-5-18:(OI)(CI)F",
-            "/grant:r",
-            "*S-1-5-32-545:(OI)(CI)RX",
-        ])
-        .output()
-        .is_ok_and(|o| o.status.success())
+// File and folder rights (winnt.h). The generic ones are normally mapped already when an entry is
+// stored, but a hand-written entry may keep them.
+const WRITE_DATA_OR_ADD_FILE: u32 = 0x2;
+const APPEND_DATA_OR_ADD_FOLDER: u32 = 0x4;
+const DELETE_CHILD: u32 = 0x40;
+const DELETE: u32 = 0x1_0000;
+const WRITE_DAC: u32 = 0x4_0000;
+const WRITE_OWNER: u32 = 0x8_0000;
+const GENERIC_ALL: u32 = 0x1000_0000;
+const GENERIC_WRITE: u32 = 0x4000_0000;
+
+/// Rights that let somebody change a file or put files into a folder.
+const CHANGE: u32 = WRITE_DATA_OR_ADD_FILE
+    | APPEND_DATA_OR_ADD_FOLDER
+    | DELETE_CHILD
+    | DELETE
+    | WRITE_DAC
+    | WRITE_OWNER
+    | GENERIC_ALL
+    | GENERIC_WRITE;
+/// Rights on a folder further up that let somebody swap what is below it. Adding new entries
+/// (which Windows allows everybody on `C:\`) does not.
+const SWAP_BELOW: u32 = DELETE_CHILD | DELETE | WRITE_DAC | WRITE_OWNER | GENERIC_ALL;
+
+/// Does any account other than administrators, SYSTEM and TrustedInstaller hold one of `rights`?
+/// `None` when the permissions cannot be read.
+fn others_have(path: &Path, rights: u32) -> Option<bool> {
+    const ACCESS_ALLOWED_ACE_TYPE: u8 = 0;
+    const INHERIT_ONLY_ACE: u8 = 0x8;
+    // Deny entries never give anything; mandatory-label and audit entries are not in a DACL.
+    const DENY_TYPES: [u8; 4] = [1, 6, 10, 12];
+    // SAFETY: the descriptor is freed after the last use of the DACL pointer into it, and every
+    // entry is read at the address Windows returned for it.
+    unsafe {
+        let mut dacl: *mut ACL = std::ptr::null_mut();
+        let mut sd = PSECURITY_DESCRIPTOR::default();
+        let rc = GetNamedSecurityInfoW(
+            &HSTRING::from(path.as_os_str()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            None,
+            None,
+            Some(&mut dacl),
+            None,
+            &mut sd,
+        );
+        if rc.is_err() {
+            return None;
+        }
+        // No DACL at all: everybody may do everything.
+        let mut found = dacl.is_null();
+        if !dacl.is_null() {
+            for i in 0..(*dacl).AceCount as u32 {
+                let mut ace = std::ptr::null_mut();
+                if GetAce(dacl, i, &mut ace).is_err() || ace.is_null() {
+                    found = true;
+                    break;
+                }
+                let header = *ace.cast::<ACE_HEADER>();
+                if header.AceFlags & INHERIT_ONLY_ACE != 0 || DENY_TYPES.contains(&header.AceType) {
+                    continue;
+                }
+                let entry = ace.cast::<ACCESS_ALLOWED_ACE>();
+                if (*entry).Mask & rights == 0 {
+                    continue;
+                }
+                // Conditional and object entries have another layout; nobody needs them here.
+                let sid = PSID(std::ptr::addr_of_mut!((*entry).SidStart).cast());
+                let trusted = header.AceType == ACCESS_ALLOWED_ACE_TYPE
+                    && (IsWellKnownSid(sid, WinBuiltinAdministratorsSid).as_bool()
+                        || IsWellKnownSid(sid, WinLocalSystemSid).as_bool()
+                        || is_trusted_installer(sid));
+                if !trusted {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        let _ = LocalFree(Some(HLOCAL(sd.0)));
+        Some(found)
+    }
 }
 
-/// Make a data folder safe for an elevated process: no link, a trusted owner, writable by
-/// administrators only. Files in it that another account created are set aside.
-pub fn secure_data_dir(dir: &Path) -> Result<(), String> {
+/// Owned by administrators or the system, not a link, and nobody else may change it.
+pub fn only_admins_can_change(path: &Path) -> bool {
+    is_admin_owned(path) && others_have(path, CHANGE) == Some(false)
+}
+
+/// A program file that only administrators can change or replace: the file, its folder, and
+/// every folder above. Such a program may be started elevated without asking.
+pub fn is_protected_program(file: &Path) -> bool {
+    if !file.is_absolute() || !file.is_file() || !only_admins_can_change(file) {
+        return false;
+    }
+    let mut above = file.ancestors().skip(1);
+    // Never directly in the root of a drive: anybody may add files beside it there.
+    let Some(folder) = above.next().filter(|f| f.parent().is_some()) else { return false };
+    only_admins_can_change(folder)
+        && above.all(|p| !is_link(p) && ownership(p).is_some_and(|o| o.admin) && others_have(p, SWAP_BELOW) == Some(false))
+}
+
+/// Set owner and permissions of `path` from an SDDL text.
+fn apply_sddl(path: &Path, sddl: &str, parts: OBJECT_SECURITY_INFORMATION) -> Result<(), String> {
+    // SAFETY: owner and DACL point into the descriptor, which is freed after the last use.
+    unsafe {
+        let mut sd = PSECURITY_DESCRIPTOR::default();
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(&HSTRING::from(sddl), SDDL_REVISION_1, &mut sd, None)
+            .map_err(|e| e.message())?;
+        let mut owner = PSID::default();
+        let mut dacl: *mut ACL = std::ptr::null_mut();
+        let (mut present, mut defaulted) = (Default::default(), Default::default());
+        let read = GetSecurityDescriptorOwner(sd, &mut owner, &mut defaulted)
+            .and_then(|()| GetSecurityDescriptorDacl(sd, &mut present, &mut dacl, &mut defaulted));
+        let name = HSTRING::from(path.as_os_str());
+        let result = read.map_err(|e| e.message()).and_then(|()| {
+            // Permissions first: the present owner may always change those, and they carry the
+            // right to change the owner.
+            let set = |what, o, d| {
+                SetNamedSecurityInfoW(&name, SE_FILE_OBJECT, what, o, None, d, None)
+                    .ok()
+                    .map_err(|e| format!("{}: {}", path.display(), e.message()))
+            };
+            set(parts | DACL_SECURITY_INFORMATION, None, Some(dacl as *const ACL))?;
+            set(OWNER_SECURITY_INFORMATION, Some(owner), None)
+        });
+        let _ = LocalFree(Some(HLOCAL(sd.0)));
+        result
+    }
+}
+
+/// Administrators own it; only they and the system may write, every user may read.
+const ADMINS_ONLY: &str = "O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)";
+
+/// Give an existing folder the permissions [`ADMINS_ONLY`].
+fn restrict_to_admins(dir: &Path) -> Result<(), String> {
+    apply_sddl(dir, ADMINS_ONLY, PROTECTED_DACL_SECURITY_INFORMATION)
+}
+
+/// Create a folder that only administrators can write to from its first moment. An error when
+/// there is something of that name already.
+pub fn create_protected_dir(dir: &Path) -> Result<(), String> {
+    use windows::Win32::Security::SECURITY_ATTRIBUTES;
+    use windows::Win32::Storage::FileSystem::CreateDirectoryW;
+    // SAFETY: the descriptor lives until the folder was created and is freed once.
+    unsafe {
+        let mut sd = PSECURITY_DESCRIPTOR::default();
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(&HSTRING::from(ADMINS_ONLY), SDDL_REVISION_1, &mut sd, None)
+            .map_err(|e| e.message())?;
+        let attributes = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: sd.0,
+            bInheritHandle: false.into(),
+        };
+        let made = CreateDirectoryW(&HSTRING::from(dir.as_os_str()), Some(&attributes));
+        let _ = LocalFree(Some(HLOCAL(sd.0)));
+        made.map_err(|e| format!("{}: {}", dir.display(), e.message()))
+    }
+}
+
+/// Administrators own it and it has the permissions of the folder it is in, no others.
+pub(crate) fn adopt(path: &Path) -> Result<(), String> {
+    apply_sddl(path, "O:BAD:", UNPROTECTED_DACL_SECURITY_INFORMATION)
+}
+
+/// Make a data folder safe for an elevated process and say which files in it were set aside.
+///
+/// The folder is created, or it must be one that nobody but administrators could ever have
+/// prepared. Closing one that belongs to a user is not enough: what is in it may be planted, and
+/// whoever opened it before keeps the access. Such a folder is an error, for the caller to move
+/// away. Files in a good folder that others own or can change are renamed to `*.untrusted`.
+pub fn secure_data_dir(dir: &Path) -> Result<Vec<std::path::PathBuf>, String> {
+    if std::fs::symlink_metadata(dir).is_err() {
+        create_protected_dir(dir)?;
+    }
     if is_link(dir) {
         return Err(format!("{} is a link", dir.display()));
     }
-    let before = ownership(dir).ok_or_else(|| format!("{}: owner unknown", dir.display()))?;
-    if !before.admin && !before.own {
-        return Err(format!("{} belongs to another account", dir.display()));
+    // Adding files is what Windows lets everybody do in a new ProgramData folder; those files are
+    // looked at below.
+    if !is_admin_owned(dir) || others_have(dir, SWAP_BELOW) != Some(false) {
+        return Err(format!("{} can be controlled by other programs", dir.display()));
     }
-    if !before.protected && !restrict_to_admins(dir) {
-        return Err(format!("{} could not be restricted to administrators", dir.display()));
+    if !ownership(dir).is_some_and(|o| o.protected) || !only_admins_can_change(dir) {
+        restrict_to_admins(dir)?;
     }
+    let mut aside = Vec::new();
     for e in std::fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
         let p = e.path();
-        if !is_trusted(&p) && p.extension().is_none_or(|x| x != "untrusted") {
-            let mut aside = p.clone().into_os_string();
-            aside.push(".untrusted");
-            tracing::warn!("{} was not created by an administrator; set aside", p.display());
-            std::fs::rename(&p, &aside).map_err(|e| format!("{}: {e}", p.display()))?;
+        if p.extension().is_some_and(|x| x == "untrusted") || only_admins_can_change(&p) {
+            continue;
         }
+        let mut name = p.clone().into_os_string();
+        name.push(format!("-{}.untrusted", chrono::Local::now().format("%Y%m%d%H%M%S")));
+        tracing::warn!("{} could have been changed by other programs; set aside", p.display());
+        std::fs::rename(&p, &name).map_err(|e| format!("{}: {e}", p.display()))?;
+        aside.push(name.into());
     }
-    Ok(())
+    if only_admins_can_change(dir) {
+        Ok(aside)
+    } else {
+        Err(format!("{} could not be restricted to administrators", dir.display()))
+    }
 }
 
 #[cfg(test)]
@@ -158,15 +319,68 @@ mod tests {
         let sys = crate::core::process::system32_dir().join("kernel32.dll");
         let o = ownership(&sys).expect("readable");
         assert!(o.admin, "{o:?}");
-        assert!(is_admin_owned(&sys) && is_trusted(&sys));
+        assert!(is_admin_owned(&sys));
         let p = std::env::temp_dir().join(format!("wb0-trust-{}", std::process::id()));
         std::fs::write(&p, b"x").unwrap();
         let o = ownership(&p).expect("readable");
         // An elevated test run creates files owned by Administrators.
         assert!(o.own || o.admin, "{o:?}");
-        assert!(is_trusted(&p));
         std::fs::remove_file(&p).unwrap();
         assert_eq!(ownership(&p), None);
-        assert!(!is_trusted(&p) && !is_admin_owned(&p));
+        assert!(!is_admin_owned(&p));
+    }
+
+    #[test]
+    fn protected_programs_are_those_only_administrators_can_replace() {
+        let sys = crate::core::process::system32_dir();
+        assert!(is_protected_program(&sys.join("cmd.exe")));
+        assert!(!is_protected_program(&sys), "a folder is no program");
+        assert!(!is_protected_program(Path::new("cmd.exe")), "relative");
+        assert!(!is_protected_program(&sys.join("no-such-file.exe")));
+        // The folder of this test program and the temp folder belong to the user.
+        assert!(!is_protected_program(&std::env::current_exe().unwrap()));
+        let p = std::env::temp_dir().join(format!("wb0-prog-{}.exe", std::process::id()));
+        std::fs::write(&p, b"x").unwrap();
+        assert!(!is_protected_program(&p));
+        std::fs::remove_file(&p).unwrap();
+    }
+
+    #[test]
+    fn a_folder_of_the_user_is_never_taken_over() {
+        let dir = std::env::temp_dir().join(format!("wb0-data-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("winblast0_ledger.db"), b"planted").unwrap();
+        assert!(secure_data_dir(&dir).unwrap_err().contains("other programs"));
+        assert!(dir.join("winblast0_ledger.db").is_file(), "left as it is");
+        assert!(create_protected_dir(&dir).is_err(), "there already");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn write_access_of_other_accounts_is_seen() {
+        let dir = std::env::temp_dir().join(format!("wb0-acl-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let set = |sddl: &str| {
+            let out = crate::core::process::SilentCommand::new("icacls.exe")
+                .args([dir.to_str().unwrap(), "/inheritance:r", "/grant:r", sddl])
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
+        };
+        set("*S-1-5-32-544:(OI)(CI)F");
+        assert_eq!(others_have(&dir, CHANGE), Some(false), "administrators only");
+        set("*S-1-5-32-545:(OI)(CI)RX");
+        assert_eq!(others_have(&dir, CHANGE), Some(false), "reading is fine");
+        set("*S-1-5-32-545:(OI)(CI)(IO)M");
+        assert_eq!(others_have(&dir, CHANGE), Some(false), "does not apply to the folder itself");
+        set("*S-1-5-11:(AD)");
+        assert_eq!(others_have(&dir, CHANGE), Some(true));
+        assert_eq!(others_have(&dir, SWAP_BELOW), Some(false), "adding folders replaces nothing");
+        set("*S-1-5-11:(OI)(CI)M");
+        assert_eq!(others_have(&dir, SWAP_BELOW), Some(true));
+        assert_eq!(others_have(&dir.join("gone"), CHANGE), None);
+        // The owner may always set the permissions back and delete.
+        let _ = crate::core::process::SilentCommand::new("icacls.exe").args([dir.to_str().unwrap(), "/reset"]).output();
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

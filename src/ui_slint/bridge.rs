@@ -350,7 +350,10 @@ impl SlintBridge {
         let store = self.window.global::<AppStore>();
         store.set_autostart_busy(true);
         let lang = self.ctx.state.try_borrow().map(|s| s.language).unwrap_or_default();
-        spawn_autostart(self.window.as_weak(), lang, crate::core::autostart::repair_path);
+        spawn_autostart(self.window.as_weak(), lang, || {
+            crate::core::updater::clean_staging();
+            crate::core::autostart::repair_path()
+        });
         let weak = Rc::downgrade(self);
         store.on_toggle_autostart(move || {
             let Some(b) = weak.upgrade() else { return };
@@ -533,22 +536,27 @@ fn spawn_autostart(
         if let Err(e) = &result {
             tracing::warn!("start-up task: {e}");
         }
+        // After a failure the switch shows what Task Scheduler has now, next to the error.
+        let (state, error) = match result {
+            Ok(state) => (Some(state), None),
+            Err(e) => (crate::core::autostart::state().ok(), Some(e)),
+        };
         let _ = window.upgrade_in_event_loop(move |w| {
             let store = w.global::<AppStore>();
             store.set_autostart_busy(false);
-            match result {
-                Ok(state) => {
+            {
+                if let Some(state) = state {
                     let path = match &state {
                         crate::core::autostart::AutostartState::On { command } => command.as_str(),
                         crate::core::autostart::AutostartState::Off => "",
                     };
                     store.set_autostart(!matches!(state, crate::core::autostart::AutostartState::Off));
                     store.set_autostart_path(path.into());
-                    store.set_autostart_error("".into());
                 }
-                Err(e) => store.set_autostart_error(
-                    crate::core::extra_i18n::trf(lang, "AutostartFailed", &[e.trim()]).into(),
-                ),
+                let text = error
+                    .map(|e| crate::core::extra_i18n::trf(lang, "AutostartFailed", &[e.trim()]))
+                    .unwrap_or_default();
+                store.set_autostart_error(text.into());
             }
         });
     });

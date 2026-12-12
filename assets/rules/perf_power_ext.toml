@@ -495,9 +495,9 @@ default_value = 0
 
 [[tweaks]]
 id = "harden_windows_update_ux_and_store"
-title = "Block WU Driver Overwrites, Unexpected Update Reboots & Store AutoDownloads"
+title = "Block WU Driver Overwrites & Unexpected Update Reboots"
 category = "OS Settings"
-description = "Excludes GPU/peripheral driver pushes during quality updates, prevents forced reboots while logged in, unlocks extended update pause duration (3650 days), and disables silent Store background downloads while keeping security updates functional."
+description = "Excludes GPU and peripheral driver pushes during quality updates and prevents forced reboots while somebody is signed in. Security updates and Store updates keep arriving."
 easy_mode_included = true
 unattend_safe = true
 
@@ -510,7 +510,7 @@ stability_risk = "Safe"
 performance_gain = 2
 privacy_gain = 1
 reversibility = "Instant"
-broken_features = ["Microsoft Store app updates must be checked manually"]
+broken_features = ["New graphics and device drivers no longer arrive through Windows Update"]
 
 [[tweaks.actions]]
 type = "RegistryDword"
@@ -527,22 +527,6 @@ path = "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU"
 name = "NoAutoRebootWithLoggedOnUsers"
 optimized_value = 1
 default_value = 0
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings"
-name = "FlightSettingsMaxPauseDays"
-optimized_value = 3650
-default_value = 35
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SOFTWARE\\Policies\\Microsoft\\WindowsStore"
-name = "AutoDownload"
-optimized_value = 2
-default_value = 4
 
 # -----------------------------------------------------------------------------
 

@@ -91,8 +91,6 @@ impl AutoTuneProfile {
 pub struct AutoTunePlan {
     pub profile: AutoTuneProfile,
     pub recommended_tweak_ids: Vec<String>,
-    pub estimated_latency_improvement_pct: u32,
-    pub estimated_ram_freed_mb: u32,
     pub total_tweaks_to_apply: usize,
 }
 
@@ -106,6 +104,28 @@ pub struct AutoTuneResult {
     pub message: String,
 }
 
+/// Tweaks that take protection or updates away. They are there for who looks for them, but no
+/// profile switches them on.
+const NOT_IN_PROFILES: &[&str] = &[
+    "disable_bitlocker_auto_encryption",
+    "disable_ntfs_encryption_driver",
+    "disable_edge_update",
+    "disable_chrome_update",
+    "disable_adobe_update_service",
+];
+
+/// A profile only changes settings. Removed apps and Windows features cannot be put back from the
+/// undo history, so they always take a choice of their own.
+fn fits_a_profile(tweak: &TweakDefinition) -> bool {
+    use crate::core::risk::TweakAction::{AppXPackage, WindowsFeature};
+    !NOT_IN_PROFILES.contains(&tweak.id.as_str())
+        && !tweak
+            .actions
+            .iter()
+            .chain(tweak.fallbacks.iter().flatten())
+            .any(|a| matches!(a, AppXPackage { .. } | WindowsFeature { .. }))
+}
+
 /// Evaluates the tweak catalog and creates a tailored auto-tune plan for the given profile.
 pub fn create_auto_tune_plan(
     catalog: &[TweakDefinition],
@@ -117,6 +137,10 @@ pub fn create_auto_tune_plan(
     for tweak in catalog {
         // Only include tweaks up to the profile's allowed risk level
         if tweak.valuation.stability_risk > max_risk {
+            continue;
+        }
+
+        if !fits_a_profile(tweak) {
             continue;
         }
 
@@ -162,18 +186,9 @@ pub fn create_auto_tune_plan(
     }
 
     let count = recommended.len();
-    let (latency_pct, ram_mb) = match profile {
-        AutoTuneProfile::GamingLowLatency => ((count as u32 * 2).min(35), 450),
-        AutoTuneProfile::ProAudioDpc => (28, 380),
-        AutoTuneProfile::WorkstationStability => (15, 850),
-        AutoTuneProfile::LaptopBatterySaving => (10, 250),
-    };
-
     AutoTunePlan {
         profile,
         recommended_tweak_ids: recommended,
-        estimated_latency_improvement_pct: latency_pct,
-        estimated_ram_freed_mb: ram_mb,
         total_tweaks_to_apply: count,
     }
 }
@@ -738,8 +753,8 @@ mod tests {
         let catalog = load_embedded_rules();
         assert_eq!(
             catalog.len(),
-            230,
-            "Catalog must contain exactly 230 tweaks"
+            226,
+            "Catalog must contain exactly 226 tweaks"
         );
 
         for &profile in AutoTuneProfile::all() {
@@ -751,8 +766,6 @@ mod tests {
                 profile
             );
             assert_eq!(plan.recommended_tweak_ids.len(), plan.total_tweaks_to_apply);
-            assert!(plan.estimated_latency_improvement_pct > 0);
-            assert!(plan.estimated_ram_freed_mb > 0);
 
             // Invariant: Verify risk level constraint for every recommended tweak
             let max_allowed = profile.target_risk_level();
@@ -773,6 +786,21 @@ mod tests {
                     tweak.valuation.stability_risk,
                     max_allowed
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn no_profile_removes_apps_or_protection() {
+        let catalog = load_embedded_rules();
+        for id in NOT_IN_PROFILES {
+            assert!(catalog.iter().any(|t| t.id == *id), "{id} is not in the catalog");
+        }
+        for &profile in AutoTuneProfile::all() {
+            for id in create_auto_tune_plan(&catalog, profile).recommended_tweak_ids {
+                let t = catalog.iter().find(|t| t.id == id).unwrap();
+                assert_ne!(t.category, "Bloatware", "{profile:?}: {id}");
+                assert!(fits_a_profile(t), "{profile:?}: {id}");
             }
         }
     }

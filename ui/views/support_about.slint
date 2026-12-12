@@ -51,6 +51,25 @@ export component SupportAboutView inherits Rectangle {
                 }
             }
 
+            WbPanel {
+                VerticalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(8px);
+                    Text { text: Tr.s("DiagTitle"); font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
+                    Note { text: Tr.s("DiagNote"); }
+                    HorizontalLayout {
+                        alignment: start;
+                        WbButton { variant: "secondary"; text: Tr.s("DiagSave"); clicked => { AboutStore.export-diagnostics(); } }
+                    }
+                    if AboutStore.diag-result != "" : Text {
+                        text: AboutStore.diag-result;
+                        font-size: Scale.font-xs;
+                        color: AboutStore.diag-failed ? Theme.danger : Theme.success;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
             // Slint Royalty-Free Desktop licence: attribution must be shown in the application.
             WbPanel {
                 HorizontalLayout {
@@ -64,6 +83,10 @@ export component SupportAboutView inherits Rectangle {
                 VerticalLayout {
                     padding: Scale.px(12px);
                     spacing: Scale.px(6px);
+                    Text { text: Tr.s("AboutWhatsNew192"); font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
+                    Note { text: Tr.s("AboutNew192a"); }
+                    Note { text: Tr.s("AboutNew192b"); }
+                    Note { text: Tr.s("AboutNew192c"); }
                     Text { text: Tr.s("AboutWhatsNew190"); font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
                     Note { text: Tr.s("AboutNew190a"); }
                     Note { text: Tr.s("AboutNew190b"); }

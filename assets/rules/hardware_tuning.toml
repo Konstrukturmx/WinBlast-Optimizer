@@ -133,34 +133,6 @@ unhide_attribute = true
 # -----------------------------------------------------------------------------
 
 [[tweaks]]
-id = "gpu_shader_cache_size"
-title = "Extend GPU TDR Timeout & Prevent Driver Resets"
-category = "Hardware Tuning"
-description = "Increases the WDDM Timeout Detection and Recovery (TdrDelay) interval from 2s to 10s, preventing false GPU driver resets and stutters during heavy DirectX shader compilation."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Safe"
-performance_gain = 2
-privacy_gain = 0
-reversibility = "Instant"
-broken_features = ["Display driver recovery waits up to 10s if a GPU hang genuinely occurs"]
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers"
-name = "TdrDelay"
-optimized_value = 10
-default_value = 2
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
 id = "enable_game_mode"
 title = "Enable Windows Game Mode"
 category = "Hardware Tuning"

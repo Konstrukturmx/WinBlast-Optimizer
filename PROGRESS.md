@@ -10,6 +10,14 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 | 1.8.1 | 2026-12-02 | Run at start-up (Task Scheduler logon task), UI pass (confirmations, keyboard, small windows), no guessed sensor values |
 | 1.8.0 | 2026-12-01 | Windows settings parity pass |
 
+## 1.9.2 (in work, not released)
+- Security and correctness release; content in the CHANGELOG. 631 tests pass, clippy clean (also with `vm-tests`).
+- Start-up: `src/core/install.rs` keeps the copy in `C:\Program Files\WinBlast0`; `trust::is_protected_program` decides what the task may start. Own builds need `WINBLAST_ALLOW_UNSIGNED_STARTUP=1` at compile time (debug builds allow it).
+- Data folder: `trust::secure_data_dir` refuses a folder others could have prepared; `backend.rs` sets it aside and the window names the old history.
+- Updater: `src/core/signature.rs` (`WinVerifyTrust`). `UPDATE_KEYS` is still empty: with keys in it, every release needs `winblast0-update.json` (made with `cargo run --example update_manifest`).
+- Catalog: 226 tweaks (4 retired; their texts stay for the history).
+- Open: update keys, signed build, VM run, README release block, VirusTotal, release.
+
 ## 1.9.1 (released 2026-12-12, tag v1.9.1 on 3204c96)
 - Hardware-agnostic first: `HwProfile` + `SourcePlan` (step 1 of every sensor read), capability check per lever, 16 profile fixtures.
 - Modes: Default (own settings) separate, Automatic never picks it; new Balanced between Cool and Performance; caps by base-clock tier; laptop on battery one step cooler; Calibrate.

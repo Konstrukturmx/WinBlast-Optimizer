@@ -878,6 +878,10 @@ pub struct AppState {
     pub ledger_path: PathBuf,
     /// Shown at startup when the ledger could not be opened or had interrupted changes (A7).
     pub ledger_notice: Option<String>,
+    /// Why there is no undo history (kept for the diagnostics file).
+    pub ledger_error: Option<String>,
+    /// Older undo histories that are not used; said once, in the user's language.
+    pub unused_history: Vec<std::path::PathBuf>,
     /// Active (not rolled back) changes in the whole ledger; `ledger_history` holds one page.
     pub ledger_active_count: usize,
     pub ledger_refresh_inflight: bool,
@@ -1146,6 +1150,8 @@ impl AppState {
                 )),
             ),
         };
+        let ledger_error = ledger.is_none().then(|| ledger_notice.clone()).flatten();
+        let unused_history = crate::core::backend::take_unused_history();
         let ledger_history = ledger
             .as_ref()
             .and_then(|l| l.history_page(LEDGER_PAGE, 0).ok())
@@ -1223,6 +1229,8 @@ impl AppState {
             ledger_history,
             ledger_path,
             ledger_notice,
+            ledger_error,
+            unused_history,
             ledger_active_count,
             ledger_refresh_inflight: false,
             ledger_refresh_again: false,
@@ -1541,6 +1549,12 @@ impl AppState {
         self.sync_search_state();
         if let Some(notice) = self.ledger_notice.take() {
             self.set_status(notice);
+        }
+        if !self.unused_history.is_empty() {
+            let paths: Vec<String> =
+                std::mem::take(&mut self.unused_history).iter().map(|p| p.display().to_string()).collect();
+            let text = self.tr_x("UnusedHistory", &[&paths.join(", ")]);
+            self.set_status(text);
         }
         self.thermal_view_open.store(
             self.active_view == ActiveView::ThermalMonitor && !self.background,
@@ -3482,27 +3496,13 @@ impl AppState {
             UpdateStatus::Available(info) => info.clone(),
             _ => return,
         };
-        let url = match &release.download_url {
-            Some(u) => u.clone(),
-            None => {
-                self.update_status = UpdateStatus::Failed(
-                    "No release asset binary available for download.".to_string(),
-                );
-                return;
-            }
-        };
-        let asset_name = release
-            .asset_name
-            .clone()
-            .unwrap_or_else(|| "WinBlast0.exe".to_string());
-
         self.update_status = UpdateStatus::Downloading { progress_pct: 10.0 };
         spawn_guarded_worker(
             self.tx_events.clone(),
             self.waker.clone(),
             |msg| WorkerEvent::UpdateDownloadCompleted(Err(format!("Download stopped: {msg}"))),
             move |tx| {
-                let res = crate::core::updater::download_release_asset(&url, &asset_name);
+                let res = crate::core::updater::download_release(&release);
                 let _ = tx.send(WorkerEvent::UpdateDownloadCompleted(res));
             },
         );
@@ -3517,6 +3517,39 @@ impl AppState {
         if let Err(e) = crate::core::updater::apply_and_restart(&path) {
             self.update_status = UpdateStatus::Failed(format!("Restart failed: {e}"));
         }
+    }
+
+    /// What a bug report needs to know about this PC and this WinBlast0. Only facts already read;
+    /// nothing is measured or looked up for it, and no names or serial numbers are in it.
+    pub fn diagnostic_facts(&self) -> String {
+        let or_none = |v: Option<String>| v.unwrap_or_else(|| "not read".to_string());
+        let exe = std::env::current_exe().ok();
+        let lines = [
+            ("WinBlast0", env!("CARGO_PKG_VERSION").to_string()),
+            ("Program file", or_none(exe.as_ref().map(|p| p.display().to_string()))),
+            (
+                "Only administrators can change it",
+                or_none(exe.as_ref().map(|p| crate::core::trust::is_protected_program(p).to_string())),
+            ),
+            ("Administrator", self.is_elevated.to_string()),
+            (
+                "Windows",
+                or_none(self.os_info.as_ref().map(|o| format!("{} {} build {}", o.edition, o.display_version, o.build_number))),
+            ),
+            (
+                "Processor",
+                or_none(self.cpu_info.as_ref().map(|c| format!("{} ({} cores, {} threads)", c.model_name, c.physical_cores, c.logical_cores))),
+            ),
+            ("Graphics", self.gpus.iter().map(|g| g.name.clone()).collect::<Vec<_>>().join(", ")),
+            ("Language", format!("{:?}", self.language)),
+            ("Apply mode", format!("{:?}", self.engine_mode)),
+            ("Cooling mode", format!("{:?}, automatic: {}", self.thermal_mode, self.thermal_auto)),
+            ("Tweaks in the catalog", self.tweaks.len().to_string()),
+            ("Changes that can be undone", self.ledger_active_count.to_string()),
+            ("Undo history", self.ledger_error.clone().unwrap_or_else(|| "open".to_string())),
+            ("PawnIO", crate::hardware::pawnio_setup::installed_version().unwrap_or_else(|| "not installed".to_string())),
+        ];
+        lines.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("\n")
     }
 
     /// Open GitHub new issue URL in default browser for bug reports.
@@ -6623,19 +6656,24 @@ impl AppState {
             move |tx| {
                 let start = std::time::Instant::now();
                 let mut applied = 0;
-                let mut failed = 0;
-                let ledger = crate::backup::state_ledger::StateLedger::new(&ledger_path).ok();
-                for id in &plan.recommended_tweak_ids {
-                    if let Some(tweak) = tweaks.iter().find(|t| &t.id == id) {
-                        if let Some(ref l) = ledger {
-                            match crate::executor::engine::apply_tweak_with(tweak, l, &*backend) {
+                let mut failures = Vec::new();
+                if let Err(e) = backend.ensure_preflight_restore_point("WinBlast Pre-Optimization Checkpoint") {
+                    tracing::warn!("restore point before Auto-Tune: {e}");
+                }
+                match crate::backup::state_ledger::StateLedger::new(&ledger_path) {
+                    Ok(ledger) => {
+                        for tweak in plan.recommended_tweak_ids.iter().filter_map(|id| tweaks.iter().find(|t| &t.id == id)) {
+                            match crate::executor::engine::apply_tweak_with(tweak, &ledger, &*backend) {
                                 Ok(_) => applied += 1,
-                                Err(_) => failed += 1,
+                                Err(e) => {
+                                    tracing::warn!("Auto-Tune: {}: {e}", tweak.id);
+                                    failures.push(format!("{}: {e}", tweak.title));
+                                }
                             }
-                        } else {
-                            failed += 1;
                         }
                     }
+                    // Without the undo history nothing is changed.
+                    Err(e) => failures.push(e.to_string()),
                 }
                 let changed: Vec<_> =
                     tweaks.iter().filter(|t| plan.recommended_tweak_ids.contains(&t.id)).collect();
@@ -6644,12 +6682,9 @@ impl AppState {
                 let res = crate::tools::automation::AutoTuneResult {
                     profile,
                     tweaks_applied: applied,
-                    tweaks_failed: failed,
+                    tweaks_failed: failures.len(),
                     duration_ms,
-                    message: format!(
-                        "Successfully applied {} optimizations in {} ms ({} failed/skipped).",
-                        applied, duration_ms, failed
-                    ),
+                    message: failures.join("\n"),
                 };
                 let _ = tx.send(WorkerEvent::AutoTuneCompleted(Ok(res)));
                 let _ = tx.send(WorkerEvent::LiveRefreshed {

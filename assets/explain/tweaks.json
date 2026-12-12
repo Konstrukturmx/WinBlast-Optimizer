@@ -818,19 +818,6 @@
   "zh": "不让电脑大脑进入深度小睡。反应更快，但会一直发热，风扇更吵，也更费电。",
   "ja": "パソコンの頭脳が深い眠りに入らないようにします。反応は速くなりますが、熱くなり、ファンがうるさくなり、電力も増えます。"
  },
- "gpu_shader_cache_size": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 1,
-  "en": "Gives the graphics card more time (10 seconds instead of 2) before Windows thinks it is stuck. Stops needless screen resets while games get ready.",
-  "tr": "Windows ekran kartının takıldığını düşünmeden önce ona daha çok süre (2 yerine 10 saniye) verir. Oyun hazırlanırken gereksiz ekran sıfırlamalarını önler.",
-  "de": "Gibt der Grafikkarte mehr Zeit (10 statt 2 Sekunden), bevor Windows denkt, sie hänge. Verhindert unnötige Bildschirm-Neustarts beim Spielstart.",
-  "fr": "Donne plus de temps à la carte graphique (10 secondes au lieu de 2) avant que Windows la croie bloquée. Évite des réinitialisations inutiles de l'écran.",
-  "es": "Da más tiempo a la tarjeta gráfica (10 segundos en vez de 2) antes de que Windows crea que se atascó. Evita reinicios de pantalla innecesarios.",
-  "ru": "Дает видеокарте больше времени (10 секунд вместо 2), прежде чем Windows решит, что она зависла. Убирает лишние сбросы экрана при подготовке игры.",
-  "zh": "在 Windows 认为显卡卡住之前，多给它一些时间（10 秒而不是 2 秒）。避免游戏准备时不必要的画面重置。",
-  "ja": "Windowsが固まったと判断する前に、グラフィックカードにより長い時間（2秒でなく10秒）を与えます。ゲーム準備中の不要な画面リセットを防ぎます。"
- },
  "enable_game_mode": {
   "temp": 0,
   "fan": 0,
@@ -1420,14 +1407,14 @@
   "temp": 0,
   "fan": 0,
   "perf": 0,
-  "en": "Stops Windows Update from replacing your graphics drivers, restarting your computer while you work, and downloading store apps quietly. Security updates still arrive.",
-  "tr": "Windows Update'in ekran kartı sürücülerinizi değiştirmesini, siz çalışırken yeniden başlatmasını ve Mağaza uygulamalarını sessizce indirmesini durdurur. Güvenlik güncellemeleri gelir.",
-  "de": "Windows Update ersetzt deine Grafiktreiber nicht mehr, startet den Computer nicht mehr mitten in der Arbeit neu und lädt keine Store-Apps heimlich. Sicherheitsupdates kommen weiter.",
-  "fr": "Windows Update ne remplace plus tes pilotes graphiques, ne redémarre plus l'ordinateur pendant que tu travailles et ne télécharge plus d'applis en cachette. Les mises à jour de sécurité continuent.",
-  "es": "Windows Update ya no cambia tus controladores gráficos, no reinicia el equipo mientras trabajas y no descarga apps de la tienda en secreto. Las actualizaciones de seguridad siguen llegando.",
-  "ru": "Windows Update больше не заменяет драйверы видеокарты, не перезагружает компьютер, пока вы работаете, и не скачивает приложения тайком. Обновления безопасности продолжают приходить.",
-  "zh": "不让 Windows 更新替换你的显卡驱动、不在你工作时重启电脑、也不偷偷下载商店应用。安全更新仍会照常到来。",
-  "ja": "Windows Updateがグラフィックドライバーを入れ替えたり、作業中に再起動したり、ストアアプリを黙ってダウンロードしたりしないようにします。セキュリティ更新は届きます。"
+  "en": "Stops Windows Update from replacing your graphics drivers and from restarting your computer while you work. Security updates still arrive.",
+  "tr": "Windows Update'in ekran kartı sürücülerinizi değiştirmesini ve siz çalışırken yeniden başlatmasını durdurur. Güvenlik güncellemeleri gelir.",
+  "de": "Windows Update ersetzt deine Grafiktreiber nicht mehr und startet den Computer nicht mehr mitten in der Arbeit neu. Sicherheitsupdates kommen weiter.",
+  "fr": "Windows Update ne remplace plus tes pilotes graphiques et ne redémarre plus l'ordinateur pendant que tu travailles. Les mises à jour de sécurité continuent.",
+  "es": "Windows Update ya no cambia tus controladores gráficos ni reinicia el equipo mientras trabajas. Las actualizaciones de seguridad siguen llegando.",
+  "ru": "Windows Update больше не заменяет драйверы видеокарты и не перезагружает компьютер, пока вы работаете. Обновления безопасности продолжают приходить.",
+  "zh": "不让 Windows 更新替换你的显卡驱动，也不在你工作时重启电脑。安全更新仍会照常到来。",
+  "ja": "Windows Updateがグラフィックドライバーを入れ替えたり、作業中に再起動したりしないようにします。セキュリティ更新は届きます。"
  },
  "power_settings_pcie_usb_nvme_epb": {
   "temp": 2,
@@ -2053,19 +2040,6 @@
   "zh": "给系统更多空间,在磁盘和网络之间传递任务。可能避免一些奇怪的资源不足错误,但你未必感觉到。",
   "ja": "ディスクとネットの間で仕事を受け渡す余地を増やします。変な資源不足エラーを防げることがありますが、違いはあまり感じません。"
  },
- "disable_page_file_encryption": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 1,
-  "en": "Stops Windows from locking and wiping its spare disk memory file. Shutdown is faster, but someone with the disk could read leftovers. Risky for private data.",
-  "tr": "Windows'un yedek bellek dosyasını şifrelemesini ve silmesini durdurur. Kapanma hızlanır ama diski alan biri kalıntıları okuyabilir. Özel veriler için riskli.",
-  "de": "Windows verschlüsselt und löscht seine Auslagerungsdatei nicht mehr. Herunterfahren geht schneller, aber wer die Platte hat, könnte Reste lesen. Riskant für private Daten.",
-  "fr": "Windows ne chiffre plus et n'efface plus son fichier de mémoire de secours. L'arrêt est plus rapide, mais quelqu'un avec le disque pourrait lire des restes. Risque pour les données privées.",
-  "es": "Windows deja de cifrar y borrar su archivo de memoria de reserva. Apagar es más rápido, pero quien tenga el disco podría leer restos. Riesgoso para datos privados.",
-  "ru": "Windows перестает шифровать и стирать свой файл подкачки. Выключение быстрее, но тот, у кого окажется диск, сможет прочитать остатки. Рискованно для личных данных.",
-  "zh": "不再加密和清除Windows的备用内存文件。关机更快,但拿到磁盘的人可能读到残留内容。对隐私数据有风险。",
-  "ja": "予備のメモリファイルの暗号化と消去をやめます。終了が速くなりますが、ディスクを手にした人が残りを読めるかもしれません。大事なデータには危険です。"
- },
  "disable_memory_compression": {
   "temp": 1,
   "fan": 0,
@@ -2130,19 +2104,6 @@
   "ru": "Переносит сетевую работу с первого ядра процессора, чтобы его могли использовать игры. Может уменьшить мелкие подвисания в играх.",
   "zh": "把网络工作从处理器第一个核心挪开,让游戏使用它。可能减少游戏中的轻微卡顿。",
   "ja": "ネットの処理をCPUの最初のコアから離し、ゲームが使えるようにします。ゲームの小さなカクつきが減ることがあります。"
- },
- "enable_hardware_task_offload": {
-  "temp": -1,
-  "fan": 0,
-  "perf": 0,
-  "en": "Lets the network card do some of the network math instead of the processor. The processor gets a little more free time. This is usually already on.",
-  "tr": "Ağ kartının bazı ağ hesaplarını işlemci yerine yapmasını sağlar. İşlemci biraz boş kalır. Genelde zaten açıktır.",
-  "de": "Die Netzwerkkarte übernimmt etwas Netzwerk-Rechnen vom Prozessor. Der Prozessor hat etwas mehr Luft. Meist ist es schon an.",
-  "fr": "La carte réseau fait une partie des calculs réseau à la place du processeur, qui a un peu plus de temps libre. C'est souvent déjà actif.",
-  "es": "La tarjeta de red hace parte de los cálculos de red en lugar del procesador, que queda algo más libre. Suele estar ya activado.",
-  "ru": "Сетевая карта берет на себя часть сетевых расчетов вместо процессора, и он немного разгружается. Обычно это уже включено.",
-  "zh": "让网卡替处理器做一部分网络计算,处理器能稍微轻松些。通常已经是开启的。",
-  "ja": "ネットワークカードがCPUの代わりに通信の計算の一部をやります。CPUに少し余裕ができます。たいてい最初から有効です。"
  },
  "optimize_default_ttl": {
   "temp": 0,
@@ -2312,19 +2273,6 @@
   "ru": "Отключает часть Windows, которая закрывает отдельные файлы секретным ключом. Если вы этим не пользуетесь, ничего не изменится. Если пользуетесь, такие файлы перестанут открываться.",
   "zh": "关闭 Windows 中用密钥给单个文件加锁的功能。如果你不用这个功能，就没有变化；如果用了，这些文件将无法打开。",
   "ja": "ファイルを秘密のかぎでロックするWindowsの機能を止めます。使っていなければ変化はありません。使っていると、そのファイルは開けなくなります。"
- },
- "enable_large_ntfs_frs": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 0,
-  "en": "Changes how the disk writes down file names so it can keep its file list tidier. You will likely not notice anything, except maybe a small speedup with huge numbers of files.",
-  "tr": "Diskin dosya adlarını yazma şeklini değiştirerek dosya listesini daha düzenli tutar. Muhtemelen bir şey fark etmezsin, çok fazla dosyada küçük bir hızlanma olabilir.",
-  "de": "Ändert, wie die Festplatte Dateinamen notiert, damit ihre Dateiliste ordentlicher bleibt. Du merkst wahrscheinlich nichts, nur bei sehr vielen Dateien kann es etwas schneller sein.",
-  "fr": "Change la façon dont le disque note les noms de fichiers pour garder sa liste plus propre. Vous ne verrez sans doute rien, sauf peut-être un petit gain avec énormément de fichiers.",
-  "es": "Cambia cómo el disco anota los nombres de archivo para mantener su lista más ordenada. Probablemente no notes nada, salvo una pequeña mejora con muchísimos archivos.",
-  "ru": "Меняет способ записи имён файлов на диске, чтобы список файлов оставался аккуратнее. Скорее всего вы ничего не заметите, разве что небольшое ускорение при огромном числе файлов.",
-  "zh": "改变磁盘记录文件名的方式，让文件列表更整齐。你大概感觉不到变化，只有文件特别多时可能略快一点。",
-  "ja": "ディスクがファイル名を書き留める方法を変えて、ファイル一覧を整理しやすくします。ほとんど気づきませんが、ファイルが非常に多いと少し速くなるかもしれません。"
  },
  "optimize_object_manager_quota": {
   "temp": 0,

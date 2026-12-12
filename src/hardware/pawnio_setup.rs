@@ -79,10 +79,10 @@ fn stage() -> Result<PathBuf, String> {
     let dir = crate::core::updater::admin_only_dir("pawnio")?;
     let exe = dir.join("PawnIO_setup.exe");
     std::fs::write(&exe, SETUP).map_err(|e| format!("Could not write {}: {e}", exe.display()))?;
-    let sig = crate::core::updater::read_signature(&exe)?;
-    if sig.status != "Valid" {
+    let sig = crate::core::signature::read(&exe);
+    if sig.verdict != crate::core::signature::Verdict::Trusted {
         let _ = std::fs::remove_file(&exe);
-        return Err(format!("The PawnIO setup signature is not valid ({})", sig.status));
+        return Err(format!("The PawnIO setup signature is not valid ({})", sig.describe()));
     }
     Ok(exe)
 }

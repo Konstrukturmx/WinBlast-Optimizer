@@ -7,7 +7,10 @@
 //! * it is staged in an admin-only folder (`%ProgramData%\WinBlast0\update`, Administrators and
 //!   SYSTEM only), so a standard user cannot swap it between download and install;
 //! * its Authenticode signature is intact and was made with the pinned release certificate
-//!   ([`RELEASE_SIGNER_THUMBPRINT`]) — checked after download and again right before the swap;
+//!   ([`RELEASE_SIGNER_THUMBPRINT`]). Once [`UPDATE_KEYS`] holds keys, a release manifest signed
+//!   with one of them has to name exactly this file instead, whoever signed the program;
+//! * it carries the version of the release and is newer than the running program;
+//! * both are checked after download and again right before the swap;
 //! * the user clicks Restart; nothing is installed automatically.
 
 use crate::core::process::SilentCommand;
@@ -25,6 +28,9 @@ pub struct ReleaseInfo {
     pub download_url: Option<String>,
     pub asset_name: Option<String>,
     pub download_size_mb: Option<f64>,
+    /// Signed release manifest ([`MANIFEST_ASSET`]).
+    #[serde(default)]
+    pub manifest_url: Option<String>,
 }
 
 /// State of the updater engine.
@@ -46,6 +52,13 @@ pub const GITHUB_REPO: &str = "Konstrukturmx/WinBlast-Optimizer";
 /// 2031-11-23). When the certificate is renewed, ship one release signed with the old
 /// certificate that carries the new thumbprint here.
 pub const RELEASE_SIGNER_THUMBPRINT: &str = "070A70E017B5BB8F7A345688C82D8A578DAC404D";
+
+/// Ed25519 public keys (hex) that may sign a release manifest. The second one is a spare whose
+/// private half is kept offline. Empty: the pinned certificate alone decides.
+pub const UPDATE_KEYS: &[&str] = &[];
+
+/// Name of the manifest asset of a release.
+pub const MANIFEST_ASSET: &str = "winblast0-update.json";
 
 /// Release assets must be downloaded from below this URL.
 pub const DOWNLOAD_URL_PREFIX: &str = "https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/download/";
@@ -133,9 +146,13 @@ pub fn check_latest_release() -> Result<Option<ReleaseInfo>, String> {
     if rel.tag_name.trim().is_empty() || !is_version_newer(&rel.tag_name, env!("CARGO_PKG_VERSION")) {
         return Ok(None);
     }
-    let asset = rel
-        .assets
-        .unwrap_or_default()
+    let assets = rel.assets.unwrap_or_default();
+    let manifest_url = assets
+        .iter()
+        .map(|a| &a.browser_download_url)
+        .find(|u| is_manifest_url(u))
+        .cloned();
+    let asset = assets
         .into_iter()
         .find(|a| is_acceptable_asset(&a.name, &a.browser_download_url));
     Ok(Some(ReleaseInfo {
@@ -146,6 +163,7 @@ pub fn check_latest_release() -> Result<Option<ReleaseInfo>, String> {
         published_at: rel.published_at.unwrap_or_default(),
         download_url: asset.as_ref().map(|a| a.browser_download_url.clone()),
         asset_name: asset.as_ref().map(|a| a.name.clone()),
+        manifest_url,
         download_size_mb: asset.as_ref().map(|a| a.size as f64 / (1024.0 * 1024.0)),
     }))
 }
@@ -158,6 +176,17 @@ fn secure_staging_dir() -> Result<PathBuf, String> {
     admin_only_dir("update")
 }
 
+/// Remove what an installed update left in the staging folder.
+pub fn clean_staging() {
+    if crate::core::elevation::is_elevated() {
+        if let Some(dir) = crate::core::process::known_program_data_dir().map(|d| d.join("WinBlast0").join("update")) {
+            if !crate::core::trust::is_link(&dir) {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+        }
+    }
+}
+
 /// `%ProgramData%\WinBlast0\<name>`, emptied and restricted to Administrators and SYSTEM, for
 /// programs an elevated WinBlast0 runs (no other account can swap them in between).
 pub(crate) fn admin_only_dir(name: &str) -> Result<PathBuf, String> {
@@ -165,7 +194,6 @@ pub(crate) fn admin_only_dir(name: &str) -> Result<PathBuf, String> {
         .ok_or_else(|| "The ProgramData folder could not be located".to_string())?;
     // The folder above decides who may replace this one.
     let parent = program_data.join("WinBlast0");
-    std::fs::create_dir_all(&parent).map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
     crate::core::trust::secure_data_dir(&parent)?;
     let dir = parent.join(name);
     if dir.exists() {
@@ -194,85 +222,199 @@ pub(crate) fn admin_only_dir(name: &str) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// Outcome of an Authenticode check.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SignatureCheck {
-    /// `Get-AuthenticodeSignature` status name (Valid, UnknownError, NotSigned, HashMismatch …).
-    pub status: String,
-    /// Upper-case SHA-1 thumbprint of the signing certificate, empty when unsigned.
-    pub signer_thumbprint: String,
+/// What a release manifest says about the program file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateManifest {
+    pub version: String,
+    /// SHA-256 of the program file, hex.
+    pub sha256: String,
+    pub size: u64,
 }
 
-impl SignatureCheck {
-    /// Intact signature by the pinned release certificate. A self-signed certificate reports
-    /// `UnknownError`/`NotTrusted` (untrusted root) — accepted only together with the pinned
-    /// thumbprint; `HashMismatch` (tampered file) and `NotSigned` never are.
-    pub fn is_trusted_release(&self, pinned: &str) -> bool {
-        matches!(self.status.as_str(), "Valid" | "UnknownError" | "NotTrusted")
-            && !self.signer_thumbprint.is_empty()
-            && self.signer_thumbprint.eq_ignore_ascii_case(pinned)
+/// The manifest asset: the manifest as text, and signatures (hex) over exactly that text.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignedManifest {
+    pub manifest: String,
+    pub signatures: Vec<String>,
+}
+
+/// Put in front of the signed text, so a signature made for something else never fits.
+const MANIFEST_CONTEXT: &str = "WinBlast0 update manifest v1\n";
+
+fn unhex<const N: usize>(s: &str) -> Option<[u8; N]> {
+    let s = s.trim();
+    if s.len() != 2 * N || !s.is_ascii() {
+        return None;
+    }
+    let mut out = [0u8; N];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
+/// Lower-case hex text.
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Sign a manifest (release tool).
+pub fn sign_manifest(manifest: &UpdateManifest, key: &ed25519_dalek::SigningKey) -> Result<SignedManifest, String> {
+    use ed25519_dalek::Signer;
+    let text = serde_json::to_string(manifest).map_err(|e| e.to_string())?;
+    let signature = key.sign(format!("{MANIFEST_CONTEXT}{text}").as_bytes());
+    Ok(SignedManifest { manifest: text, signatures: vec![hex(&signature.to_bytes())] })
+}
+
+/// The manifest in `json` if one of `keys` signed it.
+pub fn open_manifest(json: &str, keys: &[&str]) -> Result<UpdateManifest, String> {
+    use ed25519_dalek::{Signature, VerifyingKey};
+    let signed: SignedManifest = serde_json::from_str(json).map_err(|e| format!("Bad update manifest: {e}"))?;
+    let message = format!("{MANIFEST_CONTEXT}{}", signed.manifest);
+    let by_release_key = keys
+        .iter()
+        .filter_map(|k| VerifyingKey::from_bytes(&unhex::<32>(k)?).ok())
+        .any(|key| {
+            let fits = |s: &String| {
+                unhex::<64>(s).is_some_and(|s| key.verify_strict(message.as_bytes(), &Signature::from_bytes(&s)).is_ok())
+            };
+            signed.signatures.iter().any(fits)
+        });
+    if !by_release_key {
+        return Err("The update manifest is not signed by a WinBlast0 release key".to_string());
+    }
+    serde_json::from_str(&signed.manifest).map_err(|e| format!("Bad update manifest: {e}"))
+}
+
+/// SHA-256 (hex) and size of a file.
+pub fn file_digest(path: &Path) -> Result<(String, u64), String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let (mut sha, mut size, mut buf) = (Sha256::new(), 0u64, vec![0u8; 1 << 20]);
+    loop {
+        let n = file.read(&mut buf).map_err(|e| format!("{}: {e}", path.display()))?;
+        if n == 0 {
+            return Ok((hex(&sha.finalize()), size));
+        }
+        sha.update(&buf[..n]);
+        size += n as u64;
     }
 }
 
-/// Read the Authenticode status and signer thumbprint of `path`.
-pub fn read_signature(path: &Path) -> Result<SignatureCheck, String> {
-    let p = path.to_string_lossy().replace('\'', "''");
-    let script = format!(
-        "$s = Get-AuthenticodeSignature -LiteralPath '{p}'; $t = ''; if ($s.SignerCertificate) {{ $t = $s.SignerCertificate.Thumbprint }}; Write-Output (\"{{0}}|{{1}}\" -f $s.Status, $t)"
-    );
-    let out = SilentCommand::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .output()
-        .map_err(|e| format!("PowerShell could not be started: {e}"))?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    let line = text.lines().map(str::trim).rfind(|l| l.contains('|')).unwrap_or("");
-    let (status, thumb) = line
-        .split_once('|')
-        .ok_or_else(|| "The signature of the downloaded file could not be read".to_string())?;
-    Ok(SignatureCheck {
-        status: status.trim().to_string(),
-        signer_thumbprint: thumb.trim().to_ascii_uppercase(),
-    })
+/// The program's own version has to be that of the release, and newer than the running one: an
+/// old signed WinBlast0 under a new release name is refused.
+fn check_version(found: Option<[u16; 4]>, announced: &str, running: &str) -> Result<(), String> {
+    let found = found.ok_or("The downloaded file has no version")?;
+    let text = format!("{}.{}.{}", found[0], found[1], found[2]);
+    let numbers = announced.trim().trim_start_matches(['v', 'V']).split(['-', '+']).next().unwrap_or("");
+    if !is_version_newer(&text, running) {
+        return Err(format!("The downloaded file is WinBlast0 {text}, not newer than this one ({running}); it was not installed."));
+    }
+    if is_version_newer(&text, numbers) || is_version_newer(numbers, &text) {
+        return Err(format!("The downloaded file is WinBlast0 {text}, but the release is {announced}; it was not installed."));
+    }
+    Ok(())
 }
 
-/// Reject anything not signed by the release certificate.
-pub fn verify_release_signature(path: &Path) -> Result<(), String> {
-    let check = read_signature(path)?;
-    if check.is_trusted_release(RELEASE_SIGNER_THUMBPRINT) {
-        Ok(())
+/// May `file` be installed as release `tag`? `manifest` is the content of the manifest asset.
+fn check_update(file: &Path, tag: &str, manifest: Option<&str>, keys: &[&str]) -> Result<(), String> {
+    let sig = crate::core::signature::read(file);
+    if keys.is_empty() {
+        if !sig.is_by(RELEASE_SIGNER_THUMBPRINT) {
+            return Err(format!("The downloaded file is not signed by the WinBlast0 release certificate ({}).", sig.describe()));
+        }
     } else {
-        Err(format!(
-            "The downloaded file is not signed by the WinBlast0 release certificate (status {}, signer {}); it was deleted.",
-            check.status,
-            if check.signer_thumbprint.is_empty() { "none" } else { &check.signer_thumbprint }
-        ))
+        let manifest = open_manifest(manifest.ok_or("This release has no update manifest")?, keys)?;
+        let (sha256, size) = file_digest(file)?;
+        if !manifest.sha256.eq_ignore_ascii_case(&sha256) || manifest.size != size {
+            return Err("The downloaded file is not the one named in the update manifest.".to_string());
+        }
+        let numbers = |v: &str| v.trim().trim_start_matches(['v', 'V']).to_string();
+        if numbers(&manifest.version) != numbers(tag) {
+            return Err(format!("The update manifest is for {}, not {tag}.", manifest.version));
+        }
+        if !sig.is_intact() {
+            return Err(format!("The downloaded file has no intact signature ({}).", sig.describe()));
+        }
     }
+    let version = super::autostart::file_version(&file.to_string_lossy());
+    check_version(version, tag, env!("CARGO_PKG_VERSION"))
 }
 
-/// Download a release asset into the admin-only staging folder and verify its signature.
-pub fn download_release_asset(download_url: &str, asset_name: &str) -> Result<PathBuf, String> {
-    if !is_acceptable_asset(asset_name, download_url) {
-        return Err(format!("Refusing to download {asset_name} from {download_url}"));
-    }
-    let dir = secure_staging_dir()?;
-    let target_file = dir.join(asset_name);
-    let target = target_file.to_string_lossy().to_string();
+/// Only the release's own manifest, from the same place as the program.
+fn is_manifest_url(url: &str) -> bool {
+    url.strip_prefix(DOWNLOAD_URL_PREFIX)
+        .and_then(|rest| rest.split_once('/'))
+        .is_some_and(|(tag, name)| !tag.is_empty() && name == MANIFEST_ASSET)
+}
+
+fn fetch_file(url: &str, to: &Path, seconds: &str, max_bytes: &str) -> Result<(), String> {
     let out = SilentCommand::new("curl.exe")
         .args(CURL_HTTPS_ONLY)
-        .args(["-L", "-s", "-f", "--max-time", "900", "-H", "User-Agent: WinBlast0-Updater", "-o"])
-        .arg(&target)
-        .arg(download_url)
+        .args(["-L", "-s", "-f", "--max-time", seconds, "--max-filesize", max_bytes])
+        .args(["-H", "User-Agent: WinBlast0-Updater", "-o"])
+        .arg(to)
+        .arg(url)
         .output()
         .map_err(|e| format!("curl.exe could not be started: {e}"))?;
-    if !out.status.success() || !target_file.is_file() {
-        let _ = std::fs::remove_file(&target_file);
+    if !out.status.success() || !to.is_file() {
         return Err(format!("Download failed (curl exit {:?})", out.status.code()));
     }
-    if let Err(e) = verify_release_signature(&target_file) {
-        let _ = std::fs::remove_file(&target_file);
+    Ok(())
+}
+
+/// Files that describe the staged program for the second check (same admin-only folder).
+const STAGED_TAG: &str = "release.txt";
+
+/// Download a release into the admin-only staging folder and check it.
+pub fn download_release(release: &ReleaseInfo) -> Result<PathBuf, String> {
+    let (Some(url), Some(name)) = (&release.download_url, &release.asset_name) else {
+        return Err("No release asset binary available for download.".to_string());
+    };
+    if !is_acceptable_asset(name, url) {
+        return Err(format!("Refusing to download {name} from {url}"));
+    }
+    let dir = secure_staging_dir()?;
+    let target = dir.join(name);
+    let staged = (|| {
+        if let Some(manifest) = release.manifest_url.as_ref().filter(|u| is_manifest_url(u)) {
+            fetch_file(manifest, &dir.join(MANIFEST_ASSET), "60", "65536")?;
+        }
+        std::fs::write(dir.join(STAGED_TAG), &release.tag_name).map_err(|e| e.to_string())?;
+        fetch_file(url, &target, "900", "536870912")?;
+        check_staged(&target)
+    })();
+    if let Err(e) = staged {
+        let _ = std::fs::remove_file(&target);
         return Err(e);
     }
-    Ok(target_file)
+    Ok(target)
+}
+
+/// Release name and manifest that were downloaded with a staged program.
+fn staged_facts(file: &Path) -> Result<(String, Option<String>), String> {
+    let dir = file.parent().ok_or("no folder")?;
+    let tag = std::fs::read_to_string(dir.join(STAGED_TAG)).map_err(|e| format!("{STAGED_TAG}: {e}"))?;
+    Ok((tag, std::fs::read_to_string(dir.join(MANIFEST_ASSET)).ok()))
+}
+
+/// Check a staged program against what was downloaded with it.
+fn check_staged(file: &Path) -> Result<(), String> {
+    let (tag, manifest) = staged_facts(file)?;
+    check_update(file, &tag, manifest.as_deref(), UPDATE_KEYS)
+}
+
+/// Open a file so that nobody can write, rename or delete it while the handle lives.
+fn open_unchangeable(file: &Path) -> Result<std::fs::File, String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 1;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(file)
+        .map_err(|e| format!("{}: {e}", file.display()))
 }
 
 /// Apply update by atomically replacing the running binary.
@@ -303,16 +445,8 @@ pub fn clean_exe_path(path_str: &str) -> String {
 pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
     // Verified at download; checked again so nothing swapped in since then gets installed. Held
     // open until it is copied, so it cannot be replaced between the check and the copy.
-    let _held = {
-        use std::os::windows::fs::OpenOptionsExt;
-        const FILE_SHARE_READ: u32 = 1;
-        std::fs::OpenOptions::new()
-            .read(true)
-            .share_mode(FILE_SHARE_READ)
-            .open(new_binary)
-            .map_err(|e| format!("{}: {e}", new_binary.display()))?
-    };
-    verify_release_signature(new_binary)?;
+    let _held = open_unchangeable(new_binary)?;
+    check_staged(new_binary)?;
     let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let backup_exe = current_exe.with_extension("exe.old");
 
@@ -348,6 +482,25 @@ pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
     if let Ok(file) = std::fs::File::open(&current_exe) {
         let _ = file.sync_all();
     }
+
+    // A portable copy lies where other programs can write, and it is started elevated without a
+    // prompt: check what is there now and keep it from being replaced until it was started.
+    let installed = open_unchangeable(&current_exe).and_then(|held| {
+        let (tag, manifest) = staged_facts(new_binary)?;
+        check_update(&current_exe, &tag, manifest.as_deref(), UPDATE_KEYS)?;
+        Ok(held)
+    });
+    let _installed = match installed {
+        Ok(held) => held,
+        Err(e) => {
+            let _ = std::fs::remove_file(&current_exe);
+            let back = std::fs::rename(&backup_exe, &current_exe);
+            return Err(match back {
+                Ok(()) => format!("The new program file did not pass the check: {e}"),
+                Err(b) => format!("{e}; the previous program is kept at {} ({b})", backup_exe.display()),
+            });
+        }
+    };
 
     // 3. Normalize executable path
     let raw_exe_str = current_exe.to_string_lossy();
@@ -443,22 +596,82 @@ mod tests {
     }
 
     #[test]
-    fn signature_policy() {
-        let pin = RELEASE_SIGNER_THUMBPRINT;
-        let check = |status: &str, thumb: &str| SignatureCheck { status: status.into(), signer_thumbprint: thumb.into() };
-        assert!(check("Valid", pin).is_trusted_release(pin));
-        assert!(check("UnknownError", &pin.to_ascii_lowercase()).is_trusted_release(pin));
-        assert!(!check("HashMismatch", pin).is_trusted_release(pin), "tampered file");
-        assert!(!check("NotSigned", "").is_trusted_release(pin));
-        assert!(!check("Valid", "0000000000000000000000000000000000000000").is_trusted_release(pin), "other signer");
+    fn a_held_program_starts_but_cannot_be_replaced() {
+        let dir = std::env::temp_dir().join(format!("wb0-start-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("where.exe");
+        std::fs::copy(crate::core::process::system32_dir().join("where.exe"), &exe).unwrap();
+        let held = open_unchangeable(&exe).unwrap();
+        assert!(std::fs::write(&exe, b"other").is_err());
+        assert!(std::fs::rename(&exe, dir.join("x.exe")).is_err());
+        assert!(std::process::Command::new(&exe).arg("cmd").output().unwrap().status.success());
+        drop(held);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
     fn unsigned_file_is_rejected() {
         let p = std::env::temp_dir().join(format!("wb_unsigned_{}.exe", std::process::id()));
         std::fs::write(&p, b"MZ not a real program").expect("write");
-        assert!(verify_release_signature(&p).is_err());
+        let refused = check_update(&p, "v99.0.0", None, &[]).unwrap_err();
+        assert!(refused.contains("not signed by the WinBlast0 release certificate"), "{refused}");
         let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn an_old_version_under_a_new_name_is_rejected() {
+        assert!(check_version(Some([1, 9, 3, 0]), "v1.9.3", "1.9.2").is_ok());
+        assert!(check_version(Some([2, 0, 0, 0]), "v2.0.0-beta.1", "1.9.2").is_ok());
+        assert!(check_version(Some([1, 9, 1, 0]), "v1.9.3", "1.9.2").unwrap_err().contains("not newer"));
+        assert!(check_version(Some([1, 9, 2, 0]), "v1.9.3", "1.9.2").is_err(), "the same version again");
+        assert!(check_version(Some([1, 9, 3, 0]), "v1.9.4", "1.9.2").unwrap_err().contains("release is"));
+        assert!(check_version(None, "v1.9.3", "1.9.2").is_err());
+    }
+
+    #[test]
+    fn manifest_needs_a_release_key_and_the_exact_file() {
+        use ed25519_dalek::SigningKey;
+        let key = |n: u8| SigningKey::from_bytes(&[n; 32]);
+        let public = |n: u8| hex(key(n).verifying_key().as_bytes());
+        let (main, spare) = (public(1), public(2));
+        let keys = [main.as_str(), spare.as_str()];
+        // A real, intact, signed program of somebody else: the manifest decides, not the signer.
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/pawnio/PawnIO_setup.exe");
+        let (sha256, size) = file_digest(&file).unwrap();
+        let manifest = UpdateManifest { version: "9.0.0".into(), sha256, size };
+        let json = |m: &UpdateManifest, n: u8| serde_json::to_string(&sign_manifest(m, &key(n)).unwrap()).unwrap();
+
+        assert_eq!(open_manifest(&json(&manifest, 1), &keys).unwrap(), manifest);
+        assert_eq!(open_manifest(&json(&manifest, 2), &keys).unwrap(), manifest, "the spare key counts too");
+        assert!(open_manifest(&json(&manifest, 3), &keys).is_err(), "an unknown key");
+        assert!(open_manifest(&json(&manifest, 1), &[]).is_err());
+        assert!(open_manifest(&json(&manifest, 1).replace("9.0.0", "9.0.1"), &keys).is_err(), "changed text");
+        assert!(open_manifest("{}", &keys).is_err());
+
+        let refused = |json: Option<&str>, tag: &str| check_update(&file, tag, json, &keys).unwrap_err();
+        assert!(refused(None, "v9.0.0").contains("no update manifest"));
+        assert!(refused(Some(&json(&manifest, 1)), "v9.0.1").contains("not v9.0.1"));
+        let other = UpdateManifest { sha256: "0".repeat(64), ..manifest.clone() };
+        assert!(refused(Some(&json(&other, 1)), "v9.0.0").contains("not the one named"));
+        // Everything about the manifest fits; only the program's own version is wrong.
+        let last = refused(Some(&json(&manifest, 1)), "v9.0.0");
+        assert!(last.contains("WinBlast0 2.2.0") || last.contains("no version"), "{last}");
+    }
+
+    #[test]
+    fn manifest_comes_from_the_release_only() {
+        assert!(is_manifest_url(&format!("{DOWNLOAD_URL_PREFIX}v2.0.0/{MANIFEST_ASSET}")));
+        assert!(!is_manifest_url(&format!("{DOWNLOAD_URL_PREFIX}v2.0.0/other.json")));
+        assert!(!is_manifest_url(&format!("https://example.com/v2.0.0/{MANIFEST_ASSET}")));
+        assert!(!is_acceptable_asset(MANIFEST_ASSET, &format!("{DOWNLOAD_URL_PREFIX}v2.0.0/{MANIFEST_ASSET}")));
+    }
+
+    #[test]
+    fn built_in_update_keys_are_usable() {
+        for k in UPDATE_KEYS {
+            let bytes = unhex::<32>(k).expect("64 hex digits");
+            assert!(ed25519_dalek::VerifyingKey::from_bytes(&bytes).is_ok(), "{k}");
+        }
     }
 
     #[test]

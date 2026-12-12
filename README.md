@@ -42,7 +42,7 @@ Temperatures, disk wear, TBW, latency and benchmarks come from the hardware and 
 </td>
 <td width="33%" valign="top">
 
-### 🎛️ 230 audited tweaks
+### 🎛️ 226 audited tweaks
 Privacy, telemetry, gaming, latency, power, network, storage and UI tweaks. Each one shows its risk level, what it breaks and its current state before you apply it.
 
 </td>
@@ -75,7 +75,7 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/tweaks.png" alt="Advanced Matrix with 230 tweaks, categories, risk filter and per-tweak status" /><p align="center"><b>Tweaks</b>: 230 tweaks with risk levels, live status and Inspect</p></td>
+<td width="50%"><img src="docs/screenshots/tweaks.png" alt="Advanced Matrix with 226 tweaks, categories, risk filter and per-tweak status" /><p align="center"><b>Tweaks</b>: 226 tweaks with risk levels, live status and Inspect</p></td>
 <td width="50%"><img src="docs/screenshots/hardware.png" alt="Hardware page with CPU topology, timers, power plans and firmware security" /><p align="center"><b>Hardware</b>: CPU topology, timers, power plans, firmware and security</p></td>
 </tr>
 <tr>
@@ -200,7 +200,7 @@ The full list is in the [changelog](CHANGELOG.md).
 4. Press **Scan System**. Nothing changes until you apply something; in *Normal* mode switches are staged until you press **Apply**.
 5. Before larger changes, use **Backup & Undo → Create Restore Point**. Every applied tweak can be undone there or from its own row.
 
-WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update staging) and your settings in `%APPDATA%`. Delete the exe and those folders to remove it; undo your changes first if you want them reverted.
+WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update staging) and your settings in `%LOCALAPPDATA%\WinBlast0`. "Run at start-up" adds a copy in `C:\Program Files\WinBlast0`. To remove WinBlast0, turn "Run at start-up" off and delete the exe and those folders; undo your changes first if you want them reverted.
 
 ---
 
@@ -211,7 +211,7 @@ WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update stag
 git clone https://github.com/Konstrukturmx/WinBlast-Optimizer.git
 cd WinBlast-Optimizer
 cargo build --release          # target\release\winblast0.exe
-cargo test --workspace --all-targets   # 591 tests, none of them change your system
+cargo test --workspace --all-targets   # 631 tests, none of them change your system
 ```
 
 - Tests run against `SandboxEnv`, an in-memory Windows model. Tests that change a real system are behind `--features vm-tests` and run only in a disposable VM.

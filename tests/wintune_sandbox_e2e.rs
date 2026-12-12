@@ -699,7 +699,7 @@ fn settings_and_the_tweaks_that_bundle_them_share_values() {
     let s = SandboxEnv::new();
     let l = ledger();
     apply_tweak_with(t, &l, &s).unwrap();
-    for id in ["wu_drivers", "wu_auto_restart", "wu_store_updates"] {
+    for id in ["wu_drivers", "wu_auto_restart"] {
         assert_eq!(scan_setting(wu(id), &s).state, SettingState::Option("off".into()), "{id}");
     }
     apply_setting(wu("wu_drivers"), &opt("on"), &l, &s).unwrap();

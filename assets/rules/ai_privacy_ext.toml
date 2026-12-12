@@ -1128,7 +1128,7 @@ min_build = 19041
 editions = ["Home", "Pro", "Enterprise", "Education"]
 
 [tweaks.valuation]
-stability_risk = "Low"
+stability_risk = "Moderate"
 performance_gain = 1
 privacy_gain = 1
 reversibility = "Instant"

@@ -3,8 +3,9 @@
 //! WinBlast0 asks for administrator rights (`highestAvailable`), and Windows skips such programs
 //! in the `Run` registry keys at sign-in. A logon task with "run with highest privileges" starts
 //! it elevated without a UAC prompt. The task is registered through COM with its XML text, so no
-//! file that another process could swap is involved. Its state is always read from Task
-//! Scheduler, never from a stored flag.
+//! file that another process could swap is involved. The program it starts is one that only
+//! administrators can change ([`super::install`]). Its state is always read from Task Scheduler,
+//! never from a stored flag.
 
 /// Argument the task passes: start hidden in the tray.
 pub const STARTUP_ARG: &str = "--startup";
@@ -277,7 +278,7 @@ pub fn set_enabled(on: bool) -> Result<AutostartState, String> {
         if crate::core::elevation::is_session_user() == Some(false) {
             return Err("WinBlast0 runs with another account than the one signed in".to_string());
         }
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let exe = super::install::protected_exe()?;
         sys::enable(&exe.to_string_lossy())?;
     } else {
         sys::disable()?;
@@ -293,25 +294,35 @@ pub fn register_for(exe: &str) -> Result<AutostartState, String> {
     sys::state()
 }
 
-/// At launch: a task that points to a program file that is gone, or to an older WinBlast0, is
-/// moved to this one.
+/// At launch: a task that points to a program file that is gone, to an older WinBlast0, or to a
+/// file other programs could replace is moved to a protected copy of this one. If that is not
+/// possible, a task that starts a replaceable file elevated is removed rather than left.
 #[cfg(windows)]
 pub fn repair_path() -> Result<AutostartState, String> {
     let state = sys::state()?;
-    let older = match (&state, std::env::current_exe()) {
-        // Debug builds never take the task over.
-        (AutostartState::On { command }, Ok(exe)) if !cfg!(debug_assertions) => starts_older_copy(
+    let AutostartState::On { command } = &state else { return Ok(state) };
+    if !crate::core::elevation::is_elevated() {
+        return Ok(state);
+    }
+    let replaceable = !crate::core::trust::is_protected_program(std::path::Path::new(command));
+    let older = std::env::current_exe().is_ok_and(|exe| {
+        starts_older_copy(
             command,
             file_version(command),
             &exe.to_string_lossy(),
             parse_version(env!("CARGO_PKG_VERSION")),
-        ),
-        _ => false,
-    };
-    if (needs_new_path(&state) || older) && crate::core::elevation::is_elevated() {
-        return set_enabled(true);
+        )
+    });
+    // Debug builds only take over a task that leads nowhere.
+    let take_over = needs_new_path(&state) || (!cfg!(debug_assertions) && (older || replaceable));
+    if !take_over {
+        return Ok(state);
     }
-    Ok(state)
+    set_enabled(true).inspect_err(|_| {
+        if replaceable {
+            let _ = sys::disable();
+        }
+    })
 }
 
 #[cfg(not(windows))]
