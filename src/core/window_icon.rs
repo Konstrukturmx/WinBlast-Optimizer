@@ -43,6 +43,25 @@ pub fn main_window() -> Option<windows::Win32::Foundation::HWND> {
 
 #[cfg(windows)]
 pub fn attach_window_icon() {
+    unsafe {
+        if let Some(target_hwnd) = main_window() {
+            // Ensure window is cleanly maximized to full desktop work area (retaining standard frame & taskbar)
+            let _ = windows::Win32::UI::WindowsAndMessaging::ShowWindow(
+                target_hwnd,
+                windows::Win32::UI::WindowsAndMessaging::SW_MAXIMIZE,
+            );
+        }
+    }
+    set_window_icon();
+}
+
+/// Window that has its icon already (the handles would leak if they were loaded again).
+#[cfg(windows)]
+static ICON_SET_FOR: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// Give the window its icon, without touching its size. `false` = no window yet.
+#[cfg(windows)]
+pub fn set_window_icon() -> bool {
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -52,13 +71,9 @@ pub fn attach_window_icon() {
     };
 
     unsafe {
-        if let Some(target_hwnd) = main_window() {
-            // Ensure window is cleanly maximized to full desktop work area (retaining standard frame & taskbar)
-            let _ = windows::Win32::UI::WindowsAndMessaging::ShowWindow(
-                target_hwnd,
-                windows::Win32::UI::WindowsAndMessaging::SW_MAXIMIZE,
-            );
-
+        let Some(target_hwnd) = main_window() else { return false };
+        let id = target_hwnd.0 as isize;
+        if ICON_SET_FOR.swap(id, std::sync::atomic::Ordering::AcqRel) != id {
             let hinstance = GetModuleHandleW(None).unwrap_or_default();
 
             // 1. Primary: load from embedded PE resource ID 1 (placed by winres)
@@ -139,7 +154,13 @@ pub fn attach_window_icon() {
             }
         }
     }
+    true
 }
 
 #[cfg(not(windows))]
 pub fn attach_window_icon() {}
+
+#[cfg(not(windows))]
+pub fn set_window_icon() -> bool {
+    true
+}

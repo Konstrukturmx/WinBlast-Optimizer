@@ -1214,6 +1214,43 @@ fn about_shows_real_version_and_style_studio_switches_style() {
     assert!(app.get_theme_styles().row_data(target).unwrap().selected);
 }
 
+#[test]
+fn the_theme_menu_and_the_settings_gallery_are_one_list() {
+    use winblast0::core::theme::SignatureTheme;
+    let h = Harness::scanned();
+    let app = h.window.global::<AppStore>();
+    let rows = || app.get_theme_menu().iter().collect::<Vec<_>>();
+    let picked = |prefix: &str| rows().into_iter().filter(|r| r.selected && r.id.starts_with(prefix) && !r.id.is_empty()).count();
+    // Three headers, five signature looks, four classic looks, five shapes.
+    assert_eq!(rows().iter().filter(|r| r.header).count(), 3);
+    assert_eq!(rows().len(), 3 + 5 + 4 + 5);
+    // Every look of the menu selects its card in Settings, and only that one.
+    for row in rows().into_iter().filter(|r| r.sample) {
+        app.invoke_select_theme(row.id.clone());
+        h.bridge.sync();
+        let now: Vec<_> = rows().into_iter().filter(|r| r.sample && r.selected).collect();
+        assert_eq!(now.len(), 1, "{}", row.id);
+        assert_eq!(now[0].id, row.id);
+        assert_eq!(app.get_theme_label(), row.label, "the top bar names the look");
+        let cards: Vec<_> = app.get_signature_cards().iter().chain(app.get_classic_cards().iter()).filter(|c| c.selected).collect();
+        assert_eq!(cards.len(), 1, "{}", row.id);
+        let family = if row.id.starts_with("phosphor") { "phosphor" } else { row.id.as_str() };
+        assert_eq!(cards[0].id, family);
+    }
+    // Shapes belong to classic themes.
+    app.invoke_select_theme("shape-3".into());
+    h.bridge.sync();
+    assert_eq!(h.state.borrow().theme_style, winblast0::ui_slint::shell::THEME_STYLES[3].0);
+    assert_eq!(picked("shape-"), 1);
+    app.invoke_select_theme("paper".into());
+    h.bridge.sync();
+    assert_eq!(h.state.borrow().signature_theme, Some(SignatureTheme::PaperInk));
+    assert!(rows().iter().filter(|r| r.id.starts_with("shape-")).all(|r| !r.enabled && !r.selected));
+    // Unknown ids change nothing.
+    app.invoke_select_theme("shape-99".into());
+    app.invoke_select_theme("nope".into());
+    assert_eq!(h.state.borrow().signature_theme, Some(SignatureTheme::PaperInk));
+}
 
 // ───────────────────────────── In-progress HUD ─────────────────────────────
 

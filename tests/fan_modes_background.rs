@@ -54,8 +54,8 @@ fn a_mode_reaches_the_system_without_restart_steps() {
     s.select_thermal_mode(ThermalMode::Silent);
     wait(&mut s, "silent", |s| !s.thermal_busy && s.thermal_mode == ThermalMode::Silent);
     assert_eq!(max_state(&sbx), 85);
-    s.select_thermal_mode(ThermalMode::Balanced);
-    wait(&mut s, "balanced", |s| !s.thermal_busy && s.thermal_mode == ThermalMode::Balanced);
+    s.select_thermal_mode(ThermalMode::Default);
+    wait(&mut s, "balanced", |s| !s.thermal_busy && s.thermal_mode == ThermalMode::Default);
     assert_eq!(max_state(&sbx), before);
 }
 
@@ -220,7 +220,7 @@ fn background_mode_draws_nothing_and_catches_up_when_shown() {
     let modes = u.window.global::<ThermalModeStore>();
     u.window.global::<AppStore>().invoke_navigate(ActiveView::ThermalMonitor.name().into());
     u.bridge.tick();
-    assert_eq!(modes.get_current(), ThermalMode::Balanced.index() as i32);
+    assert_eq!(modes.get_current(), ThermalMode::Default.index() as i32);
     u.bridge.set_background(true);
     assert!(u.bridge.is_background() && u.state.borrow().background);
     u.state.borrow_mut().select_thermal_mode(ThermalMode::Silent);
@@ -230,7 +230,7 @@ fn background_mode_draws_nothing_and_catches_up_when_shown() {
         assert!(start.elapsed() < Duration::from_secs(20));
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert_eq!(modes.get_current(), ThermalMode::Balanced.index() as i32, "stores rest in the background");
+    assert_eq!(modes.get_current(), ThermalMode::Default.index() as i32, "stores rest in the background");
     u.bridge.set_background(false);
     assert!(!u.state.borrow().background);
     assert_eq!(modes.get_current(), ThermalMode::Silent.index() as i32);

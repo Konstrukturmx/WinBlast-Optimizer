@@ -631,7 +631,9 @@ pub fn verify_driver_signature(file_path: &Path) -> bool {
             "-NoProfile",
             "-NonInteractive",
             "-Command",
-            &format!("(Get-AuthenticodeSignature '{}').Status", path_str),
+            // -LiteralPath with doubled quotes: a ' in the path can neither break nor extend the
+            // command, and [ ] are not wildcards.
+            &format!("(Get-AuthenticodeSignature -LiteralPath '{}').Status", path_str.replace('\'', "''")),
         ])
         .output();
 

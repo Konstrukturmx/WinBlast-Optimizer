@@ -44,10 +44,13 @@ fn run_slint() {
         attach.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(300), || {
             winblast0::core::window_icon::attach_window_icon();
         });
-        if let Err(e) = bridge.run() {
-            tracing::error!("Slint event loop failed: {e}");
-        }
+        let result = bridge.run();
         drop(attach);
+        if let Err(e) = result {
+            tracing::error!("Slint event loop failed: {e}");
+            // Not 0: Task Scheduler shows this as the last result of the start-up task.
+            std::process::exit(1);
+        }
     }
     #[cfg(not(windows))]
     if let Err(e) = bridge.run() {

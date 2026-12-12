@@ -69,6 +69,22 @@ export struct ThemeCard {
     radius: float,
 }
 
+// One line of the top bar's theme menu. The same looks, names and colours as the Settings
+// gallery, then the shape options (src/ui_slint/shell.rs, `theme_menu_for`).
+export struct ThemeMenuRow {
+    header: bool,
+    // "aurora", "phosphor-amber", "classic-2", "shape-1"; empty for a header.
+    id: string,
+    label: string,
+    selected: bool,
+    enabled: bool,
+    // Colour sample of a look (shape rows have none).
+    sample: bool,
+    bg: color,
+    accent: color,
+    accent2: color,
+}
+
 export global AppStore {
     // ---- Identity / environment ----
     in-out property <string> app-version: "";
@@ -87,15 +103,15 @@ export global AppStore {
     in-out property <int> fault-count: 0;
 
     // ---- Top-bar selectors ----
-    in-out property <string> dropdown: "";          // "" | "language" | "style" | "scheme"
+    in-out property <string> dropdown: "";          // "" | "language" | "theme"
     in-out property <string> language-label: "English";
     in-out property <string> language-code: "en";
     in-out property <[ChoiceItem]> languages: [];
     in-out property <bool> theme-dark: true;
-    in-out property <string> theme-style-label: "";
+    // Name of the current look (top bar chip).
+    in-out property <string> theme-label: "";
+    in-out property <[ThemeMenuRow]> theme-menu: [];
     in-out property <[ChoiceItem]> theme-styles: [];
-    in-out property <string> color-scheme-label: "";
-    in-out property <[ChoiceItem]> color-schemes: [];
     // Settings → Theme gallery (signature looks first, then the classic schemes).
     in-out property <[ThemeCard]> signature-cards: [];
     in-out property <[ThemeCard]> classic-cards: [];
@@ -152,9 +168,6 @@ export global AppStore {
     callback set-language(int);
     callback toggle-theme-mode();
     callback set-theme-style(int);
-    callback set-color-scheme(int);
-    callback cycle-color-scheme();
-    callback cycle-theme-style();
     // Gallery: pick a card; switch its Dark/Light or Green/Amber variant ("a" or "b").
     callback select-theme(string);
     callback set-theme-variant(string, string);
@@ -179,6 +192,8 @@ export global AppStore {
     in-out property <bool> autostart;
     in-out property <bool> autostart-busy;
     in-out property <string> autostart-error;
+    // Program file the start-up task runs.
+    in-out property <string> autostart-path;
     callback toggle-autostart();
     callback set-ui-font(int);
     callback set-text-mode(string);

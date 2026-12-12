@@ -50,9 +50,10 @@ use crate::tools::startup::{
 /// Stateful sampler trait for 1-second Task Manager telemetry updates.
 pub trait MetricsSampler: Send {
     fn sample(&mut self) -> SystemMetrics;
-    /// Total CPU load only, for the time the window is not visible.
-    fn sample_cpu(&mut self) -> f32 {
-        self.sample().cpu_usage
+    /// Total CPU load only, for the time the window is not visible; `None` until measured.
+    fn sample_cpu(&mut self) -> Option<f32> {
+        let m = self.sample();
+        (!m.core_usages.is_empty()).then_some(m.cpu_usage)
     }
 }
 
@@ -61,7 +62,7 @@ impl MetricsSampler for SystemMonitor {
         SystemMonitor::sample(self)
     }
 
-    fn sample_cpu(&mut self) -> f32 {
+    fn sample_cpu(&mut self) -> Option<f32> {
         SystemMonitor::sample_cpu(self)
     }
 }

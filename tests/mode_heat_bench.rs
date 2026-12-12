@@ -181,7 +181,8 @@ fn mode_heat_bench() {
     let load_s = env_u64("WINBLAST_HEAT_LOAD_S", 90);
     let modes: Vec<ThermalMode> = match std::env::var("WINBLAST_HEAT_MODES") {
         Ok(v) => v.split(',').filter_map(|s| ThermalMode::from_index(s.trim().parse().ok()?)).collect(),
-        Err(_) => ThermalMode::ALL.to_vec(),
+        // The cooling ladder, then Default (Windows' own settings) for comparison.
+        Err(_) => ThermalMode::ALL.iter().copied().chain([ThermalMode::Default]).collect(),
     };
 
     let backend = RealBackend;
@@ -263,7 +264,7 @@ fn mode_heat_bench() {
     }));
 
     // Always put the user's settings back.
-    let restored = apply_levers(&backend, &ledger, ThermalMode::Balanced, true);
+    let restored = apply_levers(&backend, &ledger, ThermalMode::Default, true);
     println!("== restore: {}", restored.iter().map(|s| format!("{}={:?}", s.what, s.status)).collect::<Vec<_>>().join(", "));
 
     let mut summary = std::fs::File::create(out.join("heat_bench_summary.txt")).unwrap();
@@ -284,4 +285,20 @@ fn mode_heat_bench() {
     }
     println!("{}", std::fs::read_to_string(out.join("heat_bench_summary.txt")).unwrap());
     assert!(run.is_ok(), "benchmark panicked (settings were restored)");
+}
+
+/// Calibrate on this PC (1.9.1): measures the caps, prints them, restores the original settings.
+#[test]
+#[ignore]
+fn calibrate_this_pc() {
+    if std::env::var("WINBLAST_HEAT_BENCH").as_deref() != Ok("1") {
+        eprintln!("set WINBLAST_HEAT_BENCH=1 to run (loads the CPU for about 2 minutes)");
+        return;
+    }
+    let p = winblast0::hardware::profile::HwProfile::get();
+    println!("== profile: {} ({:?})", p.summary(), p);
+    let cancel = AtomicBool::new(false);
+    let res = winblast0::hardware::calibrate::run(&RealBackend, p, |i, n| println!("== calibrate step {i}/{n}"), &cancel);
+    println!("== calibrate: {res:?}");
+    assert!(res.is_ok(), "{res:?}");
 }

@@ -37,7 +37,8 @@ pub struct UserSettings {
     pub text_rendering: String,
     /// Text contrast 0-100.
     pub text_contrast: u8,
-    /// Thermal & fan mode (0 Silent … 4 Max); 2 = Balanced (your own settings).
+    /// Thermal & fan mode index (see `ThermalMode::from_index`): 0 Silent, 1 Cool, 2 Default (your
+    /// own Windows settings), 3 Performance, 4 Max, 5 Balanced.
     pub thermal_mode: u8,
     /// Automatic thermal mode switching.
     pub thermal_auto: bool,
@@ -45,6 +46,10 @@ pub struct UserSettings {
     pub thermal_auto_ceiling: u8,
     /// Catalog tweaks a cooling mode switched off; switched back on when leaving it.
     pub thermal_reverted_tweaks: Vec<String>,
+    /// Boost caps measured by Calibrate on this PC (used while the processor still matches).
+    pub freq_calibration: Option<crate::hardware::thermal_modes::FreqCalibration>,
+    /// "Not now" on the PawnIO card.
+    pub pawnio_dismissed: bool,
 }
 
 impl Default for UserSettings {
@@ -67,6 +72,8 @@ impl Default for UserSettings {
             thermal_auto: false,
             thermal_auto_ceiling: 3,
             thermal_reverted_tweaks: Vec::new(),
+            freq_calibration: None,
+            pawnio_dismissed: false,
         }
     }
 }
@@ -77,8 +84,8 @@ impl UserSettings {
         self.ui_font = crate::core::text_render::resolve_font(&self.ui_font).to_string();
         self.text_rendering = crate::core::text_render::resolve_mode(&self.text_rendering).id().to_string();
         self.text_contrast = self.text_contrast.min(100);
-        self.thermal_mode = self.thermal_mode.min(4);
-        self.thermal_auto_ceiling = self.thermal_auto_ceiling.min(4);
+        self.thermal_mode = self.thermal_mode.min(5);
+        self.thermal_auto_ceiling = self.thermal_auto_ceiling.min(5);
         self.thermal_reverted_tweaks.sort();
         self.thermal_reverted_tweaks.dedup();
         self.ui_zoom = if self.ui_zoom.is_finite() {
@@ -149,9 +156,19 @@ impl UserSettings {
         }
         let json = serde_json::to_vec_pretty(&self.clone().sanitized())
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, json)?;
-        std::fs::rename(&tmp, &path)?;
+        // A temp name per process and thread: two saves never write into the same temp file, and
+        // the data is on disk before the rename replaces the old file.
+        let tmp = path.with_extension(format!("json.{}.{:?}.tmp", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
+        {
+            use std::io::Write;
+            let mut f = std::fs::File::create(&tmp)?;
+            f.write_all(&json)?;
+            f.sync_all()?;
+        }
+        if let Err(e) = std::fs::rename(&tmp, &path) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
         Ok(path)
     }
 }

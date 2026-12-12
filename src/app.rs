@@ -530,7 +530,7 @@ pub fn run_thermal_mode(
         let levers = tm::apply_levers(backend, &ledger, mode, true);
         out.steps.extend(levers);
         revert(&small, &mut out);
-    } else if mode == ThermalMode::Balanced {
+    } else if mode == ThermalMode::Default {
         out.steps = tm::apply_levers(backend, &ledger, mode, true);
         reapply(&mut out);
     } else {
@@ -685,6 +685,14 @@ pub enum WorkerEvent {
     UpdateCheckCompleted(Result<Option<crate::core::updater::ReleaseInfo>, String>),
     UpdateDownloadCompleted(Result<std::path::PathBuf, String>),
     ThermalSnapshot(crate::hardware::thermal::SystemThermalSnapshot),
+    /// Lever capabilities of this PC and the PawnIO offer (checked once after start).
+    ThermalCaps(
+        Vec<(crate::hardware::thermal_modes::Lever, crate::hardware::thermal_modes::Capability)>,
+        crate::hardware::pawnio_setup::Offer,
+    ),
+    CalibrateProgress(usize, usize),
+    CalibrateDone(Result<crate::hardware::thermal_modes::FreqCalibration, String>),
+    PawnioDone(Result<(), String>),
     /// The live-telemetry thread stopped (panic); the message says why (D2).
     MonitorStopped(String),
     /// CPU topology detected after startup (D7).
@@ -764,6 +772,24 @@ fn panic_payload_to_string(payload: Box<dyn std::any::Any + Send>) -> String {
         s.clone()
     } else {
         "Unknown worker panic".to_string()
+    }
+}
+
+/// Run `work` until it returns, starting it again after a crash: one bad reading must not end
+/// Automatic in a program that runs for days. After the fourth crash without ten good minutes in
+/// between it gives up and returns the message.
+fn run_restarting(pause: std::time::Duration, mut work: impl FnMut()) -> Option<String> {
+    let mut crashes = 0u32;
+    loop {
+        let started = std::time::Instant::now();
+        let payload = std::panic::catch_unwind(std::panic::AssertUnwindSafe(&mut work)).err()?;
+        let msg = panic_payload_to_string(payload);
+        crashes = if started.elapsed().as_secs() >= 600 { 1 } else { crashes + 1 };
+        if crashes > 3 {
+            return Some(msg);
+        }
+        tracing::warn!("monitor crashed ({msg}), starting it again");
+        std::thread::sleep(pause * crashes);
     }
 }
 
@@ -889,6 +915,18 @@ pub struct AppState {
     pub thermal_last_eval: std::time::Instant,
     /// Mode clicked while another change was running; applied as soon as that is done.
     pub thermal_pending: Option<crate::hardware::thermal_modes::ThermalMode>,
+    /// What each lever can do on this PC (checked once after start).
+    pub thermal_caps: Vec<(crate::hardware::thermal_modes::Lever, crate::hardware::thermal_modes::Capability)>,
+    /// Calibrate is running / its last result text key and arguments.
+    pub calibrating: bool,
+    pub calibrate_progress: Option<(usize, usize)>,
+    pub calibrate_result: Option<Result<crate::hardware::thermal_modes::FreqCalibration, String>>,
+    calibrate_cancel: Arc<std::sync::atomic::AtomicBool>,
+    /// PawnIO card: what to offer, whether the setup runs, its last result, and "Not now".
+    pub pawnio_offer: crate::hardware::pawnio_setup::Offer,
+    pub pawnio_busy: bool,
+    pub pawnio_result: Option<Result<(), String>>,
+    pub pawnio_dismissed: bool,
     /// The window is hidden in the tray or minimized: only what Automatic needs keeps running.
     pub background: bool,
     background_flag: Arc<std::sync::atomic::AtomicBool>,
@@ -1203,7 +1241,7 @@ impl AppState {
             gpu_msi_inflight: HashSet::new(),
             core_parking_inflight: false,
             core_parking_action_inflight: false,
-            thermal_mode: crate::hardware::thermal_modes::ThermalMode::Balanced,
+            thermal_mode: crate::hardware::thermal_modes::ThermalMode::Default,
             thermal_auto: false,
             thermal_auto_ceiling: crate::hardware::thermal_modes::ThermalMode::Performance,
             thermal_busy: false,
@@ -1216,6 +1254,15 @@ impl AppState {
             thermal_last_switch: std::time::Instant::now(),
             thermal_last_eval: std::time::Instant::now(),
             thermal_pending: None,
+            thermal_caps: Vec::new(),
+            calibrating: false,
+            calibrate_progress: None,
+            calibrate_result: None,
+            calibrate_cancel: Arc::default(),
+            pawnio_offer: crate::hardware::pawnio_setup::Offer::Installed,
+            pawnio_busy: false,
+            pawnio_result: None,
+            pawnio_dismissed: false,
             background: false,
             background_flag: Arc::default(),
             thermal_auto_flag: Arc::default(),
@@ -1370,6 +1417,7 @@ impl AppState {
         self.refresh_restore_points();
         self.refresh_maintenance_tasks();
         self.scan_fault_report_async();
+        self.check_thermal_caps_async();
         self.refresh_game_profiles();
         self.refresh_game_overlay();
         self.refresh_latency();
@@ -1399,7 +1447,7 @@ impl AppState {
         let Some(kicked) = self.monitor_kicked.take() else { return };
         let tx_stopped = self.tx_events.clone();
         std::thread::spawn(move || {
-            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let crashed = run_restarting(std::time::Duration::from_secs(1), || {
                 let mut monitor = backend.create_metrics_sampler(35);
                 use crossbeam_channel::RecvTimeoutError;
                 use std::sync::atomic::Ordering;
@@ -1419,13 +1467,14 @@ impl AppState {
                         monitor.sample_cpu()
                     } else {
                         let metrics = monitor.sample();
-                        let cpu = metrics.cpu_usage;
+                        // No per-core values yet = not measured (never a made-up 0 %).
+                        let cpu = (!metrics.core_usages.is_empty()).then_some(metrics.cpu_usage);
                         if tx_monitor.send(WorkerEvent::MetricsSnapshot(metrics)).is_err() {
                             break;
                         }
                         cpu
                     };
-                    if auto {
+                    if let (true, Some(cpu)) = (auto, cpu) {
                         let (temp, gpu) = backend.auto_mode_probe();
                         if tx_monitor.send(WorkerEvent::ThermalAutoSample { cpu, temp, gpu }).is_err() {
                             break;
@@ -1460,9 +1509,9 @@ impl AppState {
                         break;
                     }
                 }
-            }));
-            if let Err(payload) = outcome {
-                let _ = tx_stopped.send(WorkerEvent::MonitorStopped(panic_payload_to_string(payload)));
+            });
+            if let Some(msg) = crashed {
+                let _ = tx_stopped.send(WorkerEvent::MonitorStopped(msg));
             }
         });
 
@@ -2428,6 +2477,33 @@ impl AppState {
                 self.thermal_snapshot = Some(snapshot);
                 self.is_thermal_scanning = false;
             }
+            WorkerEvent::ThermalCaps(caps, offer) => {
+                self.thermal_caps = caps;
+                self.pawnio_offer = offer;
+            }
+            WorkerEvent::CalibrateProgress(i, n) => self.calibrate_progress = Some((i, n)),
+            WorkerEvent::CalibrateDone(res) => {
+                self.calibrating = false;
+                self.calibrate_progress = None;
+                if let Ok(c) = &res {
+                    // Saved with the next settings sync (the snapshot reads it back).
+                    crate::hardware::thermal_modes::set_calibration(Some(c.clone()));
+                    // The current mode takes its new cap at once (the calibration put the old one back).
+                    let mode = self.thermal_mode;
+                    if mode != crate::hardware::thermal_modes::ThermalMode::Default {
+                        self.start_thermal_mode(mode, false);
+                    }
+                }
+                self.calibrate_result = Some(res);
+            }
+            WorkerEvent::PawnioDone(res) => {
+                self.pawnio_busy = false;
+                if res.is_ok() {
+                    self.pawnio_offer = crate::hardware::pawnio_setup::Offer::Installed;
+                    self.scan_thermal_snapshot_async();
+                }
+                self.pawnio_result = Some(res);
+            }
             WorkerEvent::LedgerLoaded(res) => {
                 self.ledger_refresh_inflight = false;
                 match res {
@@ -3124,6 +3200,87 @@ impl AppState {
     }
 
     /// Probe system thermals and fan speed telemetry asynchronously.
+    /// Once after start: what each lever can do here, and whether to offer PawnIO.
+    pub fn check_thermal_caps_async(&mut self) {
+        let tx = self.tx_events.clone();
+        let waker = self.waker.clone();
+        let backend = Arc::clone(&self.backend);
+        spawn_guarded_worker(
+            tx,
+            waker,
+            |_err| WorkerEvent::ThermalCaps(Vec::new(), crate::hardware::pawnio_setup::Offer::Installed),
+            move |tx| {
+                let p = crate::hardware::profile::HwProfile::get();
+                tracing::info!("hardware profile: {}", p.summary());
+                let caps = crate::hardware::thermal_modes::capabilities(backend.as_ref(), p);
+                let offer = if p.form == crate::hardware::profile::FormFactor::VirtualMachine || !p.x86 {
+                    // No CPU sensor to reach in a virtual machine or on ARM.
+                    crate::hardware::pawnio_setup::Offer::Installed
+                } else {
+                    crate::hardware::pawnio_setup::offer()
+                };
+                let _ = tx.send(WorkerEvent::ThermalCaps(caps, offer));
+            },
+        );
+    }
+
+    /// Calibrate this PC's clock caps (user's click; needs a real CPU sensor).
+    pub fn start_calibration(&mut self) {
+        if self.calibrating || self.thermal_busy {
+            return;
+        }
+        self.calibrating = true;
+        self.calibrate_result = None;
+        self.calibrate_progress = Some((0, crate::hardware::calibrate::steps_for(crate::hardware::profile::HwProfile::get().base_mhz.unwrap_or(0)).len()));
+        self.calibrate_cancel.store(false, std::sync::atomic::Ordering::Relaxed);
+        let cancel = Arc::clone(&self.calibrate_cancel);
+        let tx = self.tx_events.clone();
+        let waker = self.waker.clone();
+        let backend = Arc::clone(&self.backend);
+        spawn_guarded_worker(
+            tx,
+            waker,
+            |err| WorkerEvent::CalibrateDone(Err(err)),
+            move |tx| {
+                let p = crate::hardware::profile::HwProfile::get();
+                let progress_tx = tx.clone();
+                let res = crate::hardware::calibrate::run(
+                    backend.as_ref(),
+                    p,
+                    |i, n| {
+                        let _ = progress_tx.send(WorkerEvent::CalibrateProgress(i, n));
+                    },
+                    &cancel,
+                );
+                let _ = tx.send(WorkerEvent::CalibrateDone(res));
+            },
+        );
+    }
+
+    /// Install or update PawnIO with the shipped setup (user's click).
+    pub fn install_pawnio(&mut self) {
+        if self.pawnio_busy {
+            return;
+        }
+        self.pawnio_busy = true;
+        self.pawnio_result = None;
+        let tx = self.tx_events.clone();
+        let waker = self.waker.clone();
+        spawn_guarded_worker(
+            tx,
+            waker,
+            |err| WorkerEvent::PawnioDone(Err(err)),
+            move |tx| {
+                let _ = tx.send(WorkerEvent::PawnioDone(crate::hardware::pawnio_setup::install()));
+            },
+        );
+    }
+
+    /// "Not now" on the PawnIO card (remembered).
+    pub fn dismiss_pawnio(&mut self) {
+        self.pawnio_dismissed = true;
+    }
+
     pub fn scan_thermal_snapshot_async(&mut self) {
         if self.is_thermal_scanning {
             return;
@@ -3513,7 +3670,7 @@ impl AppState {
 
     /// Restore every setting a thermal mode changed, then switch reverted tweaks back on.
     pub fn restore_thermal_originals(&mut self) {
-        self.select_thermal_mode(crate::hardware::thermal_modes::ThermalMode::Balanced);
+        self.select_thermal_mode(crate::hardware::thermal_modes::ThermalMode::Default);
     }
 
     /// Returns false (and changes nothing) while another change is running.
@@ -3573,12 +3730,12 @@ impl AppState {
             .map(|h| h.iter().any(|e| e.tweak_id == crate::hardware::thermal_modes::LEDGER_ID && !e.rolled_back));
         if let Ok(false) = open {
             use crate::hardware::thermal_modes::ThermalMode;
-            self.thermal_mode = ThermalMode::Balanced;
+            self.thermal_mode = ThermalMode::Default;
             self.thermal_auto = false;
             self.thermal_reapply_pending = false;
             // Tweaks the mode had switched off come back now, not with some later mode.
             if !self.thermal_reverted_tweaks.is_empty() && self.thermal_pending.is_none() {
-                self.thermal_pending = Some(ThermalMode::Balanced);
+                self.thermal_pending = Some(ThermalMode::Default);
             }
         }
     }
@@ -3590,6 +3747,21 @@ impl AppState {
             if self.start_thermal_mode(mode, false) {
                 self.thermal_reapply_pending = false;
             }
+        }
+    }
+
+    /// Latest CPU temperature from the readings that also run in the tray (`None` = not read).
+    pub fn live_cpu_temp(&self) -> Option<f32> {
+        if !self.thermal_auto_flag.load(std::sync::atomic::Ordering::Relaxed) {
+            return None; // nothing samples now, an old value would be shown forever
+        }
+        if self.thermal_auto {
+            match self.thermal_auto_input {
+                Some(crate::hardware::thermal_modes::AutoInput::Temperature { cpu_c, .. }) => Some(cpu_c),
+                _ => None,
+            }
+        } else {
+            self.thermal_guard_temp
         }
     }
 
@@ -6515,5 +6687,26 @@ impl AppState {
                 let _ = tx.send(WorkerEvent::MemoryTrimmed(backend.trim_memory()));
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod monitor_restart_tests {
+    use super::run_restarting;
+
+    #[test]
+    fn a_crashed_monitor_starts_again_and_gives_up_after_the_fourth_crash() {
+        let mut runs = 0;
+        let end = run_restarting(std::time::Duration::ZERO, || {
+            runs += 1;
+            assert!(runs > 2, "sensor hiccup");
+        });
+        assert_eq!((runs, end), (3, None), "two crashes, then a normal end");
+        let mut runs = 0;
+        let end = run_restarting(std::time::Duration::ZERO, || {
+            runs += 1;
+            panic!("broken {runs}");
+        });
+        assert_eq!((runs, end.as_deref()), (4, Some("broken 4")));
     }
 }

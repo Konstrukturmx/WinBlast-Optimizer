@@ -16,7 +16,7 @@ use crate::scanner::TweakState;
 
 use super::ctx::Ctx;
 use super::models::{new_model, sync_vec};
-use super::{i18n, palette, theme, AppStore, ChangelogEntry, ChoiceItem, DiffRowData, Fx, MainWindow, PaletteItem, Scale, ThemeCard, ToastItem, Typo};
+use super::{i18n, palette, theme, AppStore, ChangelogEntry, ChoiceItem, DiffRowData, Fx, MainWindow, PaletteItem, Scale, ThemeCard, ThemeMenuRow, ToastItem, Typo};
 
 /// Most toasts kept on screen at once (oldest is dropped first).
 pub const MAX_TOASTS: usize = 3;
@@ -174,6 +174,66 @@ pub fn theme_cards_for(
     (out, classic)
 }
 
+/// Id prefix of the shape rows in the theme menu.
+const SHAPE_PREFIX: &str = "shape-";
+
+/// The top bar's theme menu: the gallery's looks in the same order (Phosphor as two rows), then
+/// the shape options, which only classic themes use.
+pub fn theme_menu_for(
+    signature: Option<SignatureTheme>,
+    mode: ThemeMode,
+    scheme: ColorScheme,
+    style: UiThemeStyle,
+    tr: impl Fn(&str) -> String,
+) -> Vec<ThemeMenuRow> {
+    let c = theme::to_slint;
+    let header = |key: &str| ThemeMenuRow { header: true, enabled: true, label: tr(key).into(), ..Default::default() };
+    let look = |p: &ThemePalette, id: String, label: String, selected: bool| ThemeMenuRow {
+        header: false,
+        id: id.into(),
+        label: label.into(),
+        selected,
+        enabled: true,
+        sample: true,
+        bg: c(p.canvas_top),
+        accent: c(p.accent),
+        accent2: c(p.accent2),
+    };
+    let mut out = vec![header("ThemeSignatureRow")];
+    for sig in SignatureTheme::ALL {
+        out.push(look(&ThemePalette::signature(sig), sig.id().to_string(), look_name(Some(sig), scheme, &tr), signature == Some(sig)));
+    }
+    out.push(header("ThemeClassicRow"));
+    for (i, cs) in COLOR_SCHEMES.iter().enumerate() {
+        let selected = signature.is_none() && scheme == *cs;
+        out.push(look(&ThemePalette::new(mode, *cs, style), classic_card_id(i), look_name(None, *cs, &tr), selected));
+    }
+    out.push(header("ThemeShape"));
+    for (i, (st, label)) in THEME_STYLES.iter().enumerate() {
+        out.push(ThemeMenuRow {
+            id: format!("{SHAPE_PREFIX}{i}").into(),
+            label: (*label).into(),
+            selected: signature.is_none() && *st == style,
+            enabled: signature.is_none(),
+            ..Default::default()
+        });
+    }
+    out
+}
+
+/// Name of a look as the gallery shows it (Phosphor with its colour).
+fn look_name(signature: Option<SignatureTheme>, scheme: ColorScheme, tr: &impl Fn(&str) -> String) -> String {
+    match signature {
+        Some(SignatureTheme::PhosphorGreen) => format!("{} · {}", tr("ThemePhosphor"), tr("ThemeGreen")),
+        Some(SignatureTheme::PhosphorAmber) => format!("{} · {}", tr("ThemePhosphor"), tr("ThemeAmber")),
+        Some(sig) => tr(sig.name_key()),
+        None => {
+            let i = COLOR_SCHEMES.iter().position(|x| *x == scheme).unwrap_or(0);
+            tr(CLASSIC_CARD_KEYS[i].0)
+        }
+    }
+}
+
 const LANGUAGE_EN_NAMES: [&str; 8] = [
     "English", "Turkish", "German", "French", "Spanish", "Russian", "Simplified Chinese", "Japanese",
 ];
@@ -191,7 +251,7 @@ pub struct Shell {
     styles: Rc<VecModel<ChoiceItem>>,
     signature_cards: Rc<VecModel<ThemeCard>>,
     classic_cards: Rc<VecModel<ThemeCard>>,
-    schemes: Rc<VecModel<ChoiceItem>>,
+    theme_menu: Rc<VecModel<ThemeMenuRow>>,
     hud_since: Cell<Option<Instant>>,
     applied_theme: Cell<Option<AppliedTheme>>,
     zoom: Rc<Cell<f32>>,
@@ -216,7 +276,7 @@ impl Shell {
         let (styles, s_rc) = new_model();
         let (signature_cards, sig_rc) = new_model();
         let (classic_cards, cl_rc) = new_model();
-        let (schemes, sc_rc) = new_model();
+        let (theme_menu, tm_rc) = new_model();
         let (palette, p_rc) = new_model();
         let (toasts, t_rc) = new_model();
         let (ui_fonts, uf_rc) = new_model();
@@ -231,7 +291,7 @@ impl Shell {
         store.set_theme_styles(s_rc);
         store.set_signature_cards(sig_rc);
         store.set_classic_cards(cl_rc);
-        store.set_color_schemes(sc_rc);
+        store.set_theme_menu(tm_rc);
         store.set_app_version(env!("CARGO_PKG_VERSION").into());
         let zoom = settings.ui_zoom;
         window.global::<Scale>().set_factor(zoom);
@@ -243,7 +303,7 @@ impl Shell {
             styles,
             signature_cards,
             classic_cards,
-            schemes,
+            theme_menu,
             hud_since: Cell::new(None),
             applied_theme: Cell::new(None),
             zoom: Rc::new(Cell::new(zoom)),
@@ -311,18 +371,16 @@ impl Shell {
             }
         });
         let c = ctx.clone();
-        store.on_set_color_scheme(move |idx| {
-            if let Some(cs) = usize::try_from(idx).ok().and_then(|i| COLOR_SCHEMES.get(i).copied()) {
-                c.act(|s| s.set_color_scheme(cs));
-            }
-        });
-        let c = ctx.clone();
         store.on_select_theme(move |id| {
             let id = id.as_str();
             if let Some(sig) = SignatureTheme::from_id(id) {
                 c.act(|s| s.set_signature_theme(Some(sig)));
             } else if let Some(cs) = classic_card_scheme(id) {
                 c.act(|s| s.set_color_scheme(cs));
+            } else if let Some((style, _)) =
+                id.strip_prefix(SHAPE_PREFIX).and_then(|i| i.parse::<usize>().ok()).and_then(|i| THEME_STYLES.get(i).copied())
+            {
+                c.act(|s| s.set_theme_style(style));
             }
         });
         let c = ctx.clone();
@@ -338,20 +396,6 @@ impl Shell {
                     s.set_theme_mode(if b { ThemeMode::Light } else { ThemeMode::Dark });
                 });
             }
-        });
-        let c = ctx.clone();
-        store.on_cycle_color_scheme(move || {
-            c.act(|s| {
-                let i = COLOR_SCHEMES.iter().position(|x| *x == s.color_scheme).unwrap_or(0);
-                s.set_color_scheme(COLOR_SCHEMES[(i + 1) % COLOR_SCHEMES.len()]);
-            });
-        });
-        let c = ctx.clone();
-        store.on_cycle_theme_style(move || {
-            c.act(|s| {
-                let i = THEME_STYLES.iter().position(|(x, _)| *x == s.theme_style).unwrap_or(0);
-                s.set_theme_style(THEME_STYLES[(i + 1) % THEME_STYLES.len()].0);
-            });
         });
         let (c, zoom, w) = (ctx.clone(), self.zoom.clone(), window.as_weak());
         store.on_set_zoom(move |z| {
@@ -520,10 +564,12 @@ impl Shell {
             text_rendering: self.text.mode.get().id().to_string(),
             text_contrast: self.text.contrast.get(),
             // While the heat guard holds a cooler mode, the user's own mode is the one kept.
-            thermal_mode: s.thermal_guard.base().unwrap_or(s.thermal_mode) as u8,
+            thermal_mode: s.thermal_guard.base().unwrap_or(s.thermal_mode).index() as u8,
             thermal_auto: s.thermal_auto,
-            thermal_auto_ceiling: s.thermal_auto_ceiling as u8,
+            thermal_auto_ceiling: s.thermal_auto_ceiling.index() as u8,
             thermal_reverted_tweaks: s.thermal_reverted_tweaks.clone(),
+            freq_calibration: crate::hardware::thermal_modes::calibration(),
+            pawnio_dismissed: s.pawnio_dismissed,
         }
         .sanitized()
     }
@@ -610,7 +656,6 @@ impl Shell {
         store.set_text_mode(self.text.mode.get().id().into());
         store.set_text_contrast(i32::from(self.text.contrast.get()));
         store.set_theme_dark(s.theme_mode == ThemeMode::Dark);
-        store.set_theme_style_label(s.theme_style.short_label().into());
         sync_vec(
             &self.styles,
             THEME_STYLES
@@ -627,19 +672,9 @@ impl Shell {
         let (sig_cards, classic) = theme_cards(s);
         sync_vec(&self.signature_cards, sig_cards);
         sync_vec(&self.classic_cards, classic);
-        store.set_color_scheme_label(s.tr(s.color_scheme.text_key()).into());
-        sync_vec(
-            &self.schemes,
-            COLOR_SCHEMES
-                .iter()
-                .map(|cs| ChoiceItem {
-                    label: s.tr(cs.text_key()).into(),
-                    detail: SharedString::new(),
-                    selected: *cs == s.color_scheme,
-                    cjk: false,
-                })
-                .collect(),
-        );
+        let tr = |key: &str| s.tr_x(key, &[]);
+        store.set_theme_label(look_name(s.signature_theme, s.color_scheme, &tr).into());
+        sync_vec(&self.theme_menu, theme_menu_for(s.signature_theme, s.theme_mode, s.color_scheme, s.theme_style, tr));
 
         // Scan / staging
         store.set_is_scanning(s.is_scanning);

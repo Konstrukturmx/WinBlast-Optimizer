@@ -24,15 +24,17 @@ pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
     s.set_telemetry_interval_ms(cfg.telemetry_interval_ms);
     s.sidebar_open = cfg.sidebar_open;
     use crate::hardware::thermal_modes::ThermalMode;
-    s.thermal_mode = ThermalMode::from_index(cfg.thermal_mode as i32).unwrap_or(ThermalMode::Balanced);
+    s.thermal_mode = ThermalMode::from_index(cfg.thermal_mode as i32).unwrap_or(ThermalMode::Default);
     s.thermal_auto = cfg.thermal_auto;
     s.thermal_auto_ceiling =
         ThermalMode::from_index(cfg.thermal_auto_ceiling as i32).unwrap_or(ThermalMode::Performance);
     s.thermal_reverted_tweaks = cfg.thermal_reverted_tweaks.clone();
+    crate::hardware::thermal_modes::set_calibration(cfg.freq_calibration.clone());
+    s.pawnio_dismissed = cfg.pawnio_dismissed;
     // Windows resets the GPU power limit on restart, and the user's chosen mode should hold
     // after a reboot: re-apply the levers of a non-default mode once at launch (no tweak
     // changes; recorded originals stay as they are).
-    s.thermal_reapply_pending = s.thermal_mode != ThermalMode::Balanced;
+    s.thermal_reapply_pending = s.thermal_mode != ThermalMode::Default;
 }
 
 pub struct SlintBridge {
@@ -45,6 +47,12 @@ pub struct SlintBridge {
     tray: RefCell<Option<AppTray>>,
     /// What the tray shows now: language, mode, Automatic, visible.
     tray_shows: Cell<Option<TrayKey>>,
+    /// Tooltip the tray icon has now, when the icon was last looked for, and whether it was there.
+    tray_tip: RefCell<String>,
+    tray_checked: Cell<std::time::Instant>,
+    tray_seen: Cell<bool>,
+    /// The window was just opened and may still need its icon.
+    icon_pending: Cell<bool>,
     timer: slint::Timer,
     /// Nobody can see the window: minimized or hidden in the tray.
     background: Cell<bool>,
@@ -60,6 +68,9 @@ const SAVE_RETRY: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Show the window after a hidden start when the tray icon could not be added for this long.
 const HIDDEN_START_FALLBACK: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// The tray icon is looked for this often; a missing one is added again.
+const TRAY_CHECK: std::time::Duration = std::time::Duration::from_secs(3);
 
 type TrayKey = (crate::core::i18n::Language, crate::hardware::thermal_modes::ThermalMode, bool, bool);
 
@@ -92,6 +103,10 @@ impl SlintBridge {
             persist,
             tray: RefCell::new(None),
             tray_shows: Cell::new(None),
+            tray_tip: RefCell::new(String::new()),
+            tray_checked: Cell::new(std::time::Instant::now()),
+            tray_seen: Cell::new(false),
+            icon_pending: Cell::new(false),
             timer: slint::Timer::default(),
             background: Cell::new(false),
             efficient: Cell::new(false),
@@ -163,7 +178,7 @@ impl SlintBridge {
     }
 
     /// Window state changes: to the tray, back, minimized.
-    fn watch_window(&self) {
+    fn watch_window(self: &Rc<Self>) {
         let w = self.window.window();
         if crate::core::background::take_show_request() {
             self.show_window();
@@ -171,12 +186,12 @@ impl SlintBridge {
             self.set_background(false);
             return;
         }
-        // A tray icon that could not be added (taskbar not ready yet) is tried again.
-        if self.tray_shows.get().is_none() && self.tray.borrow().is_some() {
-            self.sync_tray();
+        if self.icon_pending.get() && w.is_visible() && crate::core::window_icon::set_window_icon() {
+            self.icon_pending.set(false);
         }
+        self.watch_tray();
         if let Some(since) = self.hidden_start.get() {
-            if self.tray_shows.get().is_some() || w.is_visible() {
+            if self.tray_seen.get() || w.is_visible() {
                 self.hidden_start.set(None);
             } else if since.elapsed() >= HIDDEN_START_FALLBACK {
                 // Without an icon nobody could reach the program.
@@ -184,10 +199,38 @@ impl SlintBridge {
                 self.show_window();
             }
         }
-        if self.shell.tray_enabled() && self.tray.borrow().is_some() && w.is_visible() && w.is_minimized() {
+        // Only with an icon to come back with; otherwise the window stays on the taskbar.
+        if self.shell.tray_enabled() && self.tray_seen.get() && w.is_visible() && w.is_minimized() {
             let _ = self.window.hide();
         }
         self.set_background(!w.is_visible() || w.is_minimized());
+    }
+
+    /// Ask Windows whether the icon is there and add it again when it is not: the taskbar was not
+    /// up yet at sign-in, or Explorer was restarted.
+    fn watch_tray(self: &Rc<Self>) {
+        if self.tray.borrow().is_none() || !self.shell.tray_enabled() {
+            self.tray_seen.set(false);
+            return;
+        }
+        // Until the icon is seen for the first time it is looked for with every tick.
+        let seen = self.tray_seen.get();
+        if seen && self.tray_checked.get().elapsed() < TRAY_CHECK {
+            return;
+        }
+        if crate::core::background::tray_icon_registered() {
+            self.tray_seen.set(true);
+            self.tray_checked.set(std::time::Instant::now());
+        } else if seen || self.tray_checked.get().elapsed() >= TRAY_CHECK {
+            tracing::warn!("the tray icon is missing, adding it again");
+            self.tray_seen.set(false);
+            self.start_tray();
+        }
+    }
+
+    /// Windows has the tray icon (last check).
+    pub fn tray_icon_seen(&self) -> bool {
+        self.tray_seen.get()
     }
 
     /// Switch between the full and the resting mode.
@@ -214,6 +257,7 @@ impl SlintBridge {
         if w.is_minimized() {
             w.set_minimized(false);
         }
+        self.icon_pending.set(true);
         #[cfg(windows)]
         crate::core::background::focus_window();
     }
@@ -224,6 +268,15 @@ impl SlintBridge {
         let mut slot = self.tray.borrow_mut();
         let Some(tray) = slot.as_mut() else { return };
         let Ok(s) = self.ctx.state.try_borrow() else { return };
+        let mode = s.tr_x(&format!("ThermalMode{}", s.thermal_mode.key()), &[]);
+        let tip = match s.live_cpu_temp() {
+            Some(t) => format!("WinBlast0 · {mode} · CPU {t:.0} °C"),
+            None => format!("WinBlast0 · {mode}"),
+        };
+        if *self.tray_tip.borrow() != tip {
+            tray.set_tip(tip.as_str().into());
+            *self.tray_tip.borrow_mut() = tip;
+        }
         let key = (s.language, s.thermal_mode, s.thermal_auto, on);
         if self.tray_shows.get() == Some(key) {
             return;
@@ -248,7 +301,19 @@ impl SlintBridge {
         self.tray_shows.set(done.is_ok().then_some(key));
     }
 
+    /// Text at the tray icon (mode and CPU temperature).
+    pub fn tray_tip(&self) -> String {
+        self.tray_tip.borrow().clone()
+    }
+
+    /// Make the tray icon, replacing one that Windows lost.
     fn start_tray(self: &Rc<Self>) {
+        // The old icon goes first: both would use the same window class and id.
+        let old = self.tray.borrow_mut().take();
+        drop(old);
+        self.tray_shows.set(None);
+        self.tray_tip.borrow_mut().clear();
+        self.tray_checked.set(std::time::Instant::now());
         let tray = match AppTray::new() {
             Ok(t) => t,
             Err(e) => {
@@ -473,7 +538,12 @@ fn spawn_autostart(
             store.set_autostart_busy(false);
             match result {
                 Ok(state) => {
-                    store.set_autostart(matches!(state, crate::core::autostart::AutostartState::On { .. }));
+                    let path = match &state {
+                        crate::core::autostart::AutostartState::On { command } => command.as_str(),
+                        crate::core::autostart::AutostartState::Off => "",
+                    };
+                    store.set_autostart(!matches!(state, crate::core::autostart::AutostartState::Off));
+                    store.set_autostart_path(path.into());
                     store.set_autostart_error("".into());
                 }
                 Err(e) => store.set_autostart_error(

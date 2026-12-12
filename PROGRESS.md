@@ -9,6 +9,24 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 | 1.8.1 | 2026-12-02 | Run at start-up (Task Scheduler logon task), UI pass (confirmations, keyboard, small windows), no guessed sensor values |
 | 1.8.0 | 2026-12-01 | Windows settings parity pass |
 
+## 1.9.1 (not released; committed locally on main 2026-12-12, not pushed)
+- Hardware-agnostic first: `HwProfile` + `SourcePlan` (step 1 of every sensor read), capability check per lever, 16 profile fixtures.
+- Modes: Default (own settings) separate, Automatic never picks it; new Balanced between Cool and Performance; caps by base-clock tier; laptop on battery one step cooler; Calibrate.
+- Engine: PawnIO 2.2.0 installer embedded (one click, consent), AMD ADL / Intel IGCL GPU sensors, read-only Super I/O board sensors (LpcIO).
+- Host checks (Ryzen 5 7600, RTX 5070, IT8689E): all probes read; Calibrate gave 4000/4300/4700 MHz; heat bench Silent 48.1, Cool 56.9, Balanced 62.4, Performance 70.4, Max 94.9 °C; all settings restored.
+- VM (Hyper-V, 2026-12-11, run 2): all suites pass (fan modes 10, lib 151, vm_aggressive 15, vm_wintune 6, desktop 1). The PawnIO setup installs (registry says 2.2.0.0) and uninstalls; the CPU levers report no effect in a VM; Balanced applies and Default restores exactly. The start-up test saw only winit's invisible helper window ("Winit Thread Event Target"); the test now ignores it (not re-run).
+- Signed build (2026-12-12, laptop fans + themes + tray fixes): `target/signed-1.9.1/winblast0.exe`, 90,586,528 bytes, SHA-256 `9DE4ECC6…F8FEC1`. Not VM-tested. The VM-tested build is in `previous/` (`894BFA04…AE6C70`).
+- Real Automatic while hidden (host, 2026-12-12, the build before the timer fix): 2 s from load to Performance, 21 s back to Silent.
+- Laptop fans (2026-12-12): `src/hardware/laptop_fans.rs`. Order after the sensor tools and ASUS/HP/Dell: Lenovo Other Mode (`GetFeatureValue` 0x0403000N, gated by `LENOVO_CAPABILITY_DATA_00`) or `LENOVO_FAN_METHOD`, MSI `MSI_ACPI.Get_Fan` (480000/reading), Acer `GetGamingSysInfo`, then ThinkPad EC 0x84/0x85 via `LpcACPIEC.bin` (PawnIO.Modules 0.2.12) under `Global\Access_EC`. `SourcePlan.laptop_ec` = laptop + PawnIO only. `wmi_lite` got `invoke` (byte-package, u64 and unnamed arguments). ACPI `_FST` left out: no user-mode path. Unit tests only, no real laptop.
+- Themes, start-up, tray (2026-12-12):
+  - One theme menu in the top bar (`theme_menu_for` in `shell.rs`, `ui/shell/dropdown.slint`), same list as the Settings gallery.
+  - Tray watchdog in `bridge.rs` (`watch_tray`): `Shell_NotifyIconW(NIM_MODIFY)` tells whether the icon exists; Slint's own icon window is message-only and never gets `TaskbarCreated`.
+  - `autostart::repair_path` moves the task to a newer copy (release builds, elevated).
+  - Automatic: the step-down wait counts for the direction, not for one mode.
+  - Desktop test on the sandbox backend: `cargo test --test tray_background -- --startup` (7 steps, passed on the host). Debug builds need `WGPU_VALIDATION=0` there: the D3D12 debug layer ends the process (0x87D) on window teardown; the test sets it.
+- VM run 3 prepared (not run): new desktop tests `vm_autostart_desktop_*` (tray icon after a hidden start and after a real Explorer restart; the task moves from 1.9.0 to the newer copy) and `tray_background.exe --startup`.
+- 591 tests pass, clippy clean. Still to do: VM run 3, VirusTotal, README, push/release (on request).
+
 ## Details of 1.8.2 and 1.9.0 (released together as 1.9.0)
 - **1.8.2** (commit `52aed6a`): header status pill instead of the blocking overlay, layout and animation fixes. The CHANGELOG lists a signed exe hash (`3EE80E75…`) that differs from `target/release/winblast0.exe.sha256` (`F0017E2D…`); check before releasing.
 - **1.9.0** (themes):
@@ -38,11 +56,10 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
       - 4.5 GHz: 59 °C
       - 4.8 GHz: 88 °C
       - no cap: 95 °C
-    - Final 5-mode run with the new ladder still to do: the admin prompts timed out. Run `scratchpad\heat_bench2.ps1` elevated.
+    - Final 5-mode run with the new ladder (2026-12-09, 90 s full load, avg / max °C, work vs Balanced): Silent 46.9 / 47.1 (62 %), Cool 55.0 / 55.5 (82 %), Performance 68.2 / 69.0 (88 %), Balanced 94.3 / 95.4 (100 %, Windows' own settings), Max 94.4 / 95.4 (99 %). The bench does not run the heat guard; in the app it steps Balanced/Max down at 88 °C. All settings restored.
   - **Checks:** 552 passed, 0 failed, 40 ignored after the ladder; clippy `--all-targets --all-features -D warnings` clean.
   - **Benches:** `tests/mode_heat_bench.rs` (ignored; `WINBLAST_HEAT_BENCH=1`, `WINBLAST_HEAT_OUT`), tests `mode_heat_bench` and `freq_cap_sweep`. Old modes on the host: Silent/Cool/Balanced about 47 °C, Performance/Max about 94 °C (boost on/off cliff).
   - **Signed build (2026-12-08):** `target/signed-1.9.0/winblast0.exe`, 85,929,888 bytes, SHA-256 `93989ED2…025C6D`, cert 070A70E0…, DigiCert timestamp; standalone (static CRT, system DLLs only). Includes the fix for a minimized start stuck in the tray.
-  - **Not done:** final 5-mode heat bench with the new ladder (needs UAC).
   - **Unfixed low-severity scan findings:** power_governor dead code, disks 0 instead of N/A, wmi_lite RPC_E_CHANGED_MODE, monitor stale sample, cpu.rs unaligned cast, AutoGovernor first flag, net_latency DPC.
   - **VM:** PawnIO installs and opens, and gives no reading in Hyper-V (correct).
   - **Host/VM probe:** `cargo test --lib cpu_temp::tests::probe -- --ignored --nocapture`, run elevated. PawnIO needs admin.

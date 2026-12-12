@@ -1,8 +1,8 @@
 {
   "Cargo.toml": {
-    "mtime": 1796488874.9114416,
-    "seen": 1796489736.0776937,
-    "ast_hash": "538feb1faedc9c0f9be5058cf483abf2",
+    "mtime": 1797065460.9449797,
+    "seen": 1797067762.174901,
+    "ast_hash": "18d7a93b76f9027b5a1ba322cfd85530",
     "semantic_hash": ""
   },
   "build.rs": {
@@ -12,9 +12,9 @@
     "semantic_hash": "dcda9e910f48451df25d95d9d55909b0"
   },
   "src/app.rs": {
-    "mtime": 1796715308.5473442,
-    "seen": 1796717632.0915082,
-    "ast_hash": "99de6c4c9a9a00946d58c47537f79f93",
+    "mtime": 1797066523.2981293,
+    "seen": 1797067762.1749578,
+    "ast_hash": "5189e7b9b0bdf6fd895a7f998acb01f0",
     "semantic_hash": ""
   },
   "src/backup/mod.rs": {
@@ -42,10 +42,10 @@
     "semantic_hash": "15268e36fe38a5ade7142c62b26e486e"
   },
   "src/core/backend.rs": {
-    "mtime": 1796208929.4010057,
-    "seen": 1796457600.0310717,
-    "ast_hash": "188d9169832d692b4cca9f2adb084e61",
-    "semantic_hash": "188d9169832d692b4cca9f2adb084e61"
+    "mtime": 1796804674.1721587,
+    "seen": 1797010238.0970666,
+    "ast_hash": "221168f71dc18f0044d63751284ddf9f",
+    "semantic_hash": ""
   },
   "src/core/elevation.rs": {
     "mtime": 1796205227.55662,
@@ -156,10 +156,10 @@
     "semantic_hash": "b2cc4fab43a8e1c5b7c4fe4a799fa76d"
   },
   "src/executor/mod.rs": {
-    "mtime": 1796138824.2001657,
-    "seen": 1796457600.0311275,
-    "ast_hash": "24ba154302289c1b083c2b22dc1bb2d2",
-    "semantic_hash": "24ba154302289c1b083c2b22dc1bb2d2"
+    "mtime": 1796803789.7366621,
+    "seen": 1797010238.0971286,
+    "ast_hash": "dfd0e38715df94abf00e5339f0a288fb",
+    "semantic_hash": ""
   },
   "src/executor/ps_runner.rs": {
     "mtime": 1795610523.485237,
@@ -180,9 +180,9 @@
     "semantic_hash": "f0f7fd2bd99a9f63edb7e99b7c85fc2e"
   },
   "src/hardware/cpu.rs": {
-    "mtime": 1796724420.0349,
-    "seen": 1796725055.4277346,
-    "ast_hash": "38213887d0ce2fc8422b18bc1732da0e",
+    "mtime": 1796803623.5976112,
+    "seen": 1797010238.0971646,
+    "ast_hash": "8aa0cddd06a1374e5b2c719fd8d29555",
     "semantic_hash": ""
   },
   "src/hardware/gpu.rs": {
@@ -198,16 +198,16 @@
     "semantic_hash": "ceb774fc6f72f67f36a141cc2cd1bbf4"
   },
   "src/hardware/mod.rs": {
-    "mtime": 1796714950.7166035,
-    "seen": 1796717632.091631,
-    "ast_hash": "239894d951696737e2dda822ae299962",
+    "mtime": 1797062067.2877185,
+    "seen": 1797064184.3079917,
+    "ast_hash": "80b77dd9695973808dd7b98aef66a1b8",
     "semantic_hash": ""
   },
   "src/hardware/monitor.rs": {
-    "mtime": 1796206470.340599,
-    "seen": 1796457600.031158,
-    "ast_hash": "08c0471e4f93186f7d816e3e4940f46f",
-    "semantic_hash": "08c0471e4f93186f7d816e3e4940f46f"
+    "mtime": 1796803609.6823766,
+    "seen": 1797010238.0971859,
+    "ast_hash": "f5ef4e5c0cfe907715a2091c9035ab82",
+    "semantic_hash": ""
   },
   "src/hardware/net_latency.rs": {
     "mtime": 1795610523.4912393,
@@ -240,10 +240,10 @@
     "semantic_hash": "3db0e41ef9ea03f1f19f4cdcab8bf67e"
   },
   "src/main.rs": {
-    "mtime": 1796145276.643428,
-    "seen": 1796457600.0311787,
-    "ast_hash": "ab67ce530ce4eefc1fa9bbee3ba228bd",
-    "semantic_hash": "ab67ce530ce4eefc1fa9bbee3ba228bd"
+    "mtime": 1797067742.7810762,
+    "seen": 1797067762.175114,
+    "ast_hash": "c75466e089d9c5d55400f9da575a17b8",
+    "semantic_hash": ""
   },
   "src/scanner/appx_scanner.rs": {
     "mtime": 1795610523.4942431,
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1796749465.928022,
-    "seen": 1796749479.1837585,
-    "ast_hash": "bf159d80cdc2d73b24f26be078bcb41e",
+    "mtime": 1797067751.8009253,
+    "seen": 1797067762.1752877,
+    "ast_hash": "90df654e265bd58f8024d1094b20d4f9",
     "semantic_hash": ""
   },
   "DEVELOPMENT.md": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796716563.3756173,
-    "seen": 1796717632.091821,
-    "ast_hash": "8bbf65d2f2b852d861f3a2bac7afc5e6",
+    "mtime": 1796749795.2346299,
+    "seen": 1797010238.0973718,
+    "ast_hash": "e1bd00dda1c9ac70af665d8f0d38acca",
     "semantic_hash": ""
   },
   "src/graph/astar.rs": {
@@ -402,15 +402,15 @@
     "semantic_hash": "aff787dcfbb14e4f5c127a82a381cb6c"
   },
   "src/hardware/driver_update.rs": {
-    "mtime": 1796146818.279305,
-    "seen": 1796457600.03115,
-    "ast_hash": "a0c510f588cbe841237e25a9e59f1102",
-    "semantic_hash": "a0c510f588cbe841237e25a9e59f1102"
+    "mtime": 1796803720.7472098,
+    "seen": 1797010238.0971751,
+    "ast_hash": "25c16de5972b6f32b6f1fc37cda8fe1a",
+    "semantic_hash": ""
   },
   "src/hardware/thermal.rs": {
-    "mtime": 1796715451.4198377,
-    "seen": 1796717632.0916545,
-    "ast_hash": "932cadcf0542e2bd7b03a9c0b635c54d",
+    "mtime": 1797066507.081076,
+    "seen": 1797067762.1751072,
+    "ast_hash": "39305250f85e2e8a7fa387089b2aa4ab",
     "semantic_hash": ""
   },
   "src/tools/diagnostics.rs": {
@@ -462,10 +462,10 @@
     "semantic_hash": ""
   },
   "src/core/updater.rs": {
-    "mtime": 1796145750.9552948,
-    "seen": 1796457600.031114,
-    "ast_hash": "8b3aacdeaa831809042880e529c4c721",
-    "semantic_hash": "8b3aacdeaa831809042880e529c4c721"
+    "mtime": 1796802647.475872,
+    "seen": 1797010238.0971158,
+    "ast_hash": "c46f6c5844a379df2b8cf4de6ccf7a99",
+    "semantic_hash": ""
   },
   "src/tools/automation.rs": {
     "mtime": 1796145750.9638574,
@@ -503,12 +503,6 @@
     "ast_hash": "d0a03284c6e38f6aef6cd0a71f6048b7",
     "semantic_hash": "d0a03284c6e38f6aef6cd0a71f6048b7"
   },
-  "src/hardware/lazy_loader.rs": {
-    "mtime": 1796144592.5639977,
-    "seen": 1796457600.0311553,
-    "ast_hash": "78bc03f15cbeb8946dc48cd9dc798532",
-    "semantic_hash": "78bc03f15cbeb8946dc48cd9dc798532"
-  },
   "SECURITY.md": {
     "mtime": 1796155572.1398985,
     "seen": 1796477071.4067473,
@@ -521,23 +515,11 @@
     "ast_hash": "f16cf1f9b16280f8f5e7cb5b8d84d840",
     "semantic_hash": "f16cf1f9b16280f8f5e7cb5b8d84d840"
   },
-  "src/executor/adaptive_tuning.rs": {
-    "mtime": 1795610523.4837353,
-    "seen": 1795625156.1508758,
-    "ast_hash": "ef804b25a901a76691f376abe6a69d5a",
-    "semantic_hash": "ef804b25a901a76691f376abe6a69d5a"
-  },
   "src/executor/sysprep_engine.rs": {
-    "mtime": 1795610523.4857392,
-    "seen": 1795625156.150883,
-    "ast_hash": "c33449448ec646f45642e32c8e87e033",
-    "semantic_hash": "c33449448ec646f45642e32c8e87e033"
-  },
-  "src/hardware/power_governor.rs": {
-    "mtime": 1795610523.4922392,
-    "seen": 1795625156.150906,
-    "ast_hash": "6be95997aff551f9221483028876c482",
-    "semantic_hash": "6be95997aff551f9221483028876c482"
+    "mtime": 1796803747.6332235,
+    "seen": 1797010238.0971367,
+    "ast_hash": "3ace2c9dcf3e43d4632ef3d57259f63a",
+    "semantic_hash": ""
   },
   "src/hardware/storage.rs": {
     "mtime": 1795610523.4922392,
@@ -588,9 +570,9 @@
     "semantic_hash": "846317317b21a60c90cb816f5048dad8"
   },
   "src/ui_slint/bridge.rs": {
-    "mtime": 1796748917.7604678,
-    "seen": 1796749479.1836748,
-    "ast_hash": "d354bf8c2e176978c0f856f00b700f41",
+    "mtime": 1797066322.7409806,
+    "seen": 1797067762.1751573,
+    "ast_hash": "9b2c177f3d763748d314873c5f594816",
     "semantic_hash": ""
   },
   "src/ui_slint/mod.rs": {
@@ -642,9 +624,9 @@
     "semantic_hash": "50a18731ee5dd66fd8266cff0a65ca8f"
   },
   "src/core/settings.rs": {
-    "mtime": 1796486026.477167,
-    "seen": 1796489736.0777855,
-    "ast_hash": "a61253feec7fb84c16e6b2c06bc25a3b",
+    "mtime": 1796804159.4452233,
+    "seen": 1797010238.0970926,
+    "ast_hash": "edb751040a010e32e178272b9f1812d4",
     "semantic_hash": ""
   },
   "src/core/theme.rs": {
@@ -654,10 +636,10 @@
     "semantic_hash": ""
   },
   "src/core/window_icon.rs": {
-    "mtime": 1796143891.0664413,
-    "seen": 1796457600.0311172,
-    "ast_hash": "0435f84ea0ffb2939786215862b19cb1",
-    "semantic_hash": "0435f84ea0ffb2939786215862b19cb1"
+    "mtime": 1797065159.535965,
+    "seen": 1797067762.17503,
+    "ast_hash": "aa2f3dbca64c09a14bccfc51315a958e",
+    "semantic_hash": ""
   },
   "src/ui_slint/ctx.rs": {
     "mtime": 1795610523.504255,
@@ -684,9 +666,9 @@
     "semantic_hash": "8a49eb1197e38385f8297a09c108d487"
   },
   "src/ui_slint/shell.rs": {
-    "mtime": 1796715308.5522556,
-    "seen": 1796717632.0917141,
-    "ast_hash": "7f5623d69dcb84a3d8d582b8d9fc7630",
+    "mtime": 1797065221.770223,
+    "seen": 1797067762.175183,
+    "ast_hash": "17af913de2e3eed8b4e1be40029014e9",
     "semantic_hash": ""
   },
   "src/ui_slint/theme.rs": {
@@ -714,10 +696,10 @@
     "semantic_hash": "0d72ffeaffa90282f05e1bc4eefc458d"
   },
   "src/ui_slint/views/dashboard.rs": {
-    "mtime": 1796454065.080005,
-    "seen": 1796457600.0312338,
-    "ast_hash": "a2aaa7423a8b1be72c7c0ad17b612ff4",
-    "semantic_hash": "a2aaa7423a8b1be72c7c0ad17b612ff4"
+    "mtime": 1796803763.1267574,
+    "seen": 1797010238.0972798,
+    "ast_hash": "0def3389deef93e47ecfd6ce9ec40c0a",
+    "semantic_hash": ""
   },
   "src/ui_slint/views/diagnostics.rs": {
     "mtime": 1795610523.509259,
@@ -750,10 +732,10 @@
     "semantic_hash": "cb584d1bdfa91fc60579c9a9e979d7d7"
   },
   "src/ui_slint/views/latency.rs": {
-    "mtime": 1796205950.5243416,
-    "seen": 1796457600.0312417,
-    "ast_hash": "22ad891e5fde5dc4e75bc6b9fb74d1e6",
-    "semantic_hash": "22ad891e5fde5dc4e75bc6b9fb74d1e6"
+    "mtime": 1796803682.0102315,
+    "seen": 1797010238.0972888,
+    "ast_hash": "ca63eaedff10757dec07830d08a8e8a2",
+    "semantic_hash": ""
   },
   "src/ui_slint/views/matrix.rs": {
     "mtime": 1796144092.305986,
@@ -780,9 +762,9 @@
     "semantic_hash": "ae84a73ecc924a3c84fc462f545efc70"
   },
   "src/ui_slint/views/sensors.rs": {
-    "mtime": 1796715451.423889,
-    "seen": 1796717632.0917401,
-    "ast_hash": "3662bae5e1bbd2e764821fc3adbeb230",
+    "mtime": 1796804205.721759,
+    "seen": 1797010238.097297,
+    "ast_hash": "9c0f4fb9c78770613f921bce682fb0ea",
     "semantic_hash": ""
   },
   "src/ui_slint/views/startup.rs": {
@@ -792,10 +774,10 @@
     "semantic_hash": "91ecf36ebd70c0e8a5fe5bd437ed0938"
   },
   "tests/ui_views.rs": {
-    "mtime": 1796474513.842661,
-    "seen": 1796475642.336697,
-    "ast_hash": "32550b3eb229a7f61ba5621d5066d737",
-    "semantic_hash": "32550b3eb229a7f61ba5621d5066d737"
+    "mtime": 1797066523.301644,
+    "seen": 1797067762.1752644,
+    "ast_hash": "9aa4fed107f71f457a07d8b96358ae88",
+    "semantic_hash": ""
   },
   "docs/v1.7.0-bugfixes.md": {
     "mtime": 1795610523.1940017,
@@ -816,9 +798,9 @@
     "semantic_hash": "7a7b91a08664c7071fd5fef3a2032452"
   },
   "tests/ui_render_preview.rs": {
-    "mtime": 1796487028.7074783,
-    "seen": 1796489736.0779824,
-    "ast_hash": "8d5fff23733c335e5bdee616d2938798",
+    "mtime": 1797066523.3061724,
+    "seen": 1797067762.1752627,
+    "ast_hash": "9a76cf30d9d080c4edb64b71b4020626",
     "semantic_hash": ""
   },
   "ui/fonts/LICENSE-Inter.txt": {
@@ -906,9 +888,9 @@
     "semantic_hash": "a752c679297c9b83f2c91de53f2f9213"
   },
   "tests/vm_aggressive.rs": {
-    "mtime": 1796725542.158361,
-    "seen": 1796742167.9101398,
-    "ast_hash": "22e2eba10f10172475640fad60f0ddff",
+    "mtime": 1797071558.8202608,
+    "seen": 1797074161.7214248,
+    "ast_hash": "1fa2a5d99ba3ab01230ce478d21bfaa2",
     "semantic_hash": ""
   },
   "docs/IMPROVEMENT_OPTIONS.md": {
@@ -1218,9 +1200,9 @@
     "semantic_hash": "d7c43356f6ff6e6ecd38755cf2634edc"
   },
   "src/core/extra_i18n.rs": {
-    "mtime": 1796724209.847856,
-    "seen": 1796725055.4276671,
-    "ast_hash": "70422ed70fec93b081bcf342b0cd2b35",
+    "mtime": 1797065221.77273,
+    "seen": 1797067762.1749861,
+    "ast_hash": "e04040c77fd47de98c86f0119d15f541",
     "semantic_hash": ""
   },
   "src/core/tweak_explain.rs": {
@@ -1230,9 +1212,9 @@
     "semantic_hash": "a38d505a39974e811f04531f8902ecaa"
   },
   "src/hardware/thermal_modes.rs": {
-    "mtime": 1796724420.0313942,
-    "seen": 1796725055.4277678,
-    "ast_hash": "9c567e3a0607d13ee7b9b0a14f1e425c",
+    "mtime": 1797066507.0760334,
+    "seen": 1797067762.175109,
+    "ast_hash": "71e0b1f78fc8aa0b3635046e472fdf01",
     "semantic_hash": ""
   },
   "docs/winhance-gap-list.md": {
@@ -1302,10 +1284,10 @@
     "semantic_hash": "97613a7e62fc99951861bc83e0cc230e"
   },
   "scripts/run_vm_wintune.ps1": {
-    "mtime": 1796215037.432376,
-    "seen": 1796457600.0310516,
-    "ast_hash": "c6ef19e73fc2549172bbbf0183a71c78",
-    "semantic_hash": "c6ef19e73fc2549172bbbf0183a71c78"
+    "mtime": 1797071558.8232727,
+    "seen": 1797074161.7211595,
+    "ast_hash": "5441bdeaefbde120dc6aec80d5beeef1",
+    "semantic_hash": ""
   },
   "tests/vm_wintune.rs": {
     "mtime": 1796149907.508498,
@@ -1368,9 +1350,9 @@
     "semantic_hash": "3881ead409d94479d8fc1999662ed99c"
   },
   "src/core/background.rs": {
-    "mtime": 1796748930.379733,
-    "seen": 1796749479.1835449,
-    "ast_hash": "d5615d8598024d63dbd31daffb4e16e4",
+    "mtime": 1797071558.8107433,
+    "seen": 1797074161.7211835,
+    "ast_hash": "e764c2b89ecf12a58d2d3f2d2e335878",
     "semantic_hash": ""
   },
   "src/core/trust.rs": {
@@ -1386,10 +1368,10 @@
     "semantic_hash": "02ed57df8bd8c284f372427c8c7862be"
   },
   "src/hardware/fans.rs": {
-    "mtime": 1796143332.6232197,
-    "seen": 1796457600.0311515,
-    "ast_hash": "ad94537f57e1b500f5ccc7ab62e39204",
-    "semantic_hash": "ad94537f57e1b500f5ccc7ab62e39204"
+    "mtime": 1797062067.2872188,
+    "seen": 1797064184.3079815,
+    "ast_hash": "182968165186355420c86487ddf5492e",
+    "semantic_hash": ""
   },
   "src/hardware/nvml.rs": {
     "mtime": 1796143220.3658562,
@@ -1404,10 +1386,10 @@
     "semantic_hash": ""
   },
   "src/hardware/wmi_lite.rs": {
-    "mtime": 1796143659.9657974,
-    "seen": 1796457600.0311759,
-    "ast_hash": "0cad8e547502f2b0a1d0eb8d5db326c4",
-    "semantic_hash": "0cad8e547502f2b0a1d0eb8d5db326c4"
+    "mtime": 1797063478.7491302,
+    "seen": 1797064184.3080206,
+    "ast_hash": "27c30cdf9e7b99a38156346d11b5a0d0",
+    "semantic_hash": ""
   },
   "tests/bugfix_regressions.rs": {
     "mtime": 1796147069.7312694,
@@ -1416,16 +1398,16 @@
     "semantic_hash": "2c3f0b650fe9c80ba3b4a1e245ff8a69"
   },
   "tests/fan_modes_background.rs": {
-    "mtime": 1796725299.9176948,
-    "seen": 1796742167.9100933,
-    "ast_hash": "3560fc4f00049c70ad04e4a647f550eb",
+    "mtime": 1796802952.8127751,
+    "seen": 1797010238.097317,
+    "ast_hash": "defc73fcd9e8abdc597ab549ef9fc17e",
     "semantic_hash": ""
   },
   "src/core/autostart.rs": {
-    "mtime": 1796208643.293845,
-    "seen": 1796457600.0310702,
-    "ast_hash": "966fdacc9b3ba4bb4d3ce6502aaabf5e",
-    "semantic_hash": "966fdacc9b3ba4bb4d3ce6502aaabf5e"
+    "mtime": 1797065159.5374699,
+    "seen": 1797067762.1749732,
+    "ast_hash": "76c01193b37bd265c001b051fb1547e6",
+    "semantic_hash": ""
   },
   "tests/topological_scheduler_test.rs": {
     "mtime": 1796478136.656148,
@@ -1494,21 +1476,75 @@
     "semantic_hash": ""
   },
   "src/hardware/cpu_temp.rs": {
-    "mtime": 1796716514.4694123,
-    "seen": 1796717632.091617,
-    "ast_hash": "793482c2e6a8a47480941fcb2db9ecaf",
+    "mtime": 1796803831.3016336,
+    "seen": 1797010238.0971682,
+    "ast_hash": "f1d6926605e3ede53cc64c4d37151189",
     "semantic_hash": ""
   },
   "PROGRESS.md": {
-    "mtime": 1796749468.196821,
-    "seen": 1796749479.183761,
-    "ast_hash": "1bfa5786867e05a64520e2bceef16af7",
+    "mtime": 1797074152.8138063,
+    "seen": 1797074161.721447,
+    "ast_hash": "59ac1eb9ec9b63e9a17aba23cc4410ee",
     "semantic_hash": ""
   },
   "tests/mode_heat_bench.rs": {
-    "mtime": 1796721829.8765054,
-    "seen": 1796725055.4279416,
-    "ast_hash": "7dc2255fd62086a71d702f795a60aa25",
+    "mtime": 1796807546.0564728,
+    "seen": 1797010238.097325,
+    "ast_hash": "7f5dbcbde84aef17deafe7f0e38749d1",
+    "semantic_hash": ""
+  },
+  "src/hardware/calibrate.rs": {
+    "mtime": 1796806108.7113473,
+    "seen": 1797010238.0971506,
+    "ast_hash": "e07d9776738d6644d2640619f97ecd17",
+    "semantic_hash": ""
+  },
+  "src/hardware/gpu_sensors.rs": {
+    "mtime": 1796803608.2172232,
+    "seen": 1797010238.0971804,
+    "ast_hash": "2a7e1a62d569826593f5fc8636e60f5f",
+    "semantic_hash": ""
+  },
+  "src/hardware/pawnio.rs": {
+    "mtime": 1797062000.2293465,
+    "seen": 1797064184.3080006,
+    "ast_hash": "a6ad57f9bb8e336984f7a8c450b03c6c",
+    "semantic_hash": ""
+  },
+  "src/hardware/pawnio_setup.rs": {
+    "mtime": 1797018640.3651936,
+    "seen": 1797064184.3080022,
+    "ast_hash": "718caf56cc123eafc6cabddf8bd0e48c",
+    "semantic_hash": ""
+  },
+  "src/hardware/profile.rs": {
+    "mtime": 1796805638.559848,
+    "seen": 1797010238.0971997,
+    "ast_hash": "29f95438a5ab063fa25631874d78f460",
+    "semantic_hash": ""
+  },
+  "src/hardware/sensor_engine.rs": {
+    "mtime": 1797062072.0745797,
+    "seen": 1797064184.308009,
+    "ast_hash": "1018de2487446be8adc90e19c9a111af",
+    "semantic_hash": ""
+  },
+  "src/hardware/superio.rs": {
+    "mtime": 1796803499.1247551,
+    "seen": 1797010238.097204,
+    "ast_hash": "8033b190a5f0397137525878d8984e21",
+    "semantic_hash": ""
+  },
+  "src/hardware/laptop_fans.rs": {
+    "mtime": 1797062053.5656555,
+    "seen": 1797064184.3079877,
+    "ast_hash": "019c31d8c0585f32e6b24ab1fd3d897c",
+    "semantic_hash": ""
+  },
+  "tests/tray_background.rs": {
+    "mtime": 1797066488.0811772,
+    "seen": 1797067762.175255,
+    "ast_hash": "fc3a525c2d1d667fd11b217646cda98c",
     "semantic_hash": ""
   }
 }

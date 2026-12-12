@@ -1,6 +1,6 @@
 [package]
 name = "winblast0"
-version = "1.9.0"
+version = "1.9.1"
 edition = "2021"
 description = "WinBlast0 – Windows System Optimizer & Debloater"
 
@@ -108,6 +108,11 @@ ttf-parser = "0.25"
 embed-manifest = "1.4"
 winres = "0.1"
 slint-build = "1.19.0"
+
+# Needs the main thread and the real event loop (see the file).
+[[test]]
+name = "tray_background"
+harness = false
 
 [profile.release]
 opt-level = 3

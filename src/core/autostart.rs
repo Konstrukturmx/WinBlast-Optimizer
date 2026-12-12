@@ -118,6 +118,52 @@ pub fn needs_new_path(state: &AutostartState) -> bool {
     matches!(state, AutostartState::On { command } if !std::path::Path::new(command).is_file())
 }
 
+/// The task starts an older WinBlast0 than `ours` from another file: signing in would bring the
+/// old version back.
+pub fn starts_older_copy(command: &str, its_version: Option<[u16; 4]>, our_exe: &str, ours: [u16; 4]) -> bool {
+    !command.eq_ignore_ascii_case(our_exe) && its_version.is_some_and(|v| v < ours)
+}
+
+/// "1.9.1" as a file version.
+pub fn parse_version(s: &str) -> [u16; 4] {
+    let mut out = [0u16; 4];
+    for (slot, part) in out.iter_mut().zip(s.split('.')) {
+        *slot = part.parse().unwrap_or(0);
+    }
+    out
+}
+
+/// File version from a program's version resource.
+#[cfg(windows)]
+pub fn file_version(path: &str) -> Option<[u16; 4]> {
+    use windows::core::{w, HSTRING};
+    use windows::Win32::Storage::FileSystem::{
+        GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO,
+    };
+    let path = HSTRING::from(path);
+    // SAFETY: the buffer has the size Windows asked for, and the returned pointer lies inside it
+    // and is read (unaligned) only when Windows says the whole structure is there.
+    unsafe {
+        let size = GetFileVersionInfoSizeW(&path, None);
+        if size == 0 {
+            return None;
+        }
+        let mut data = vec![0u8; size as usize];
+        GetFileVersionInfoW(&path, None, size, data.as_mut_ptr().cast()).ok()?;
+        let (mut info, mut len) = (std::ptr::null_mut(), 0u32);
+        if !VerQueryValueW(data.as_ptr().cast(), w!("\\"), &mut info, &mut len).as_bool()
+            || info.is_null()
+            || (len as usize) < std::mem::size_of::<VS_FIXEDFILEINFO>()
+        {
+            return None;
+        }
+        let v = std::ptr::read_unaligned(info.cast::<VS_FIXEDFILEINFO>());
+        let word = |x: u32| [(x >> 16) as u16, x as u16];
+        let ([a, b], [c, d]) = (word(v.dwFileVersionMS), word(v.dwFileVersionLS));
+        Some([a, b, c, d])
+    }
+}
+
 #[cfg(windows)]
 mod sys {
     use super::{command_from_xml, task_name, task_xml, AutostartState};
@@ -247,11 +293,22 @@ pub fn register_for(exe: &str) -> Result<AutostartState, String> {
     sys::state()
 }
 
-/// At launch: a task that points to a program file that is gone is moved to this one.
+/// At launch: a task that points to a program file that is gone, or to an older WinBlast0, is
+/// moved to this one.
 #[cfg(windows)]
 pub fn repair_path() -> Result<AutostartState, String> {
     let state = sys::state()?;
-    if needs_new_path(&state) && crate::core::elevation::is_elevated() {
+    let older = match (&state, std::env::current_exe()) {
+        // Debug builds never take the task over.
+        (AutostartState::On { command }, Ok(exe)) if !cfg!(debug_assertions) => starts_older_copy(
+            command,
+            file_version(command),
+            &exe.to_string_lossy(),
+            parse_version(env!("CARGO_PKG_VERSION")),
+        ),
+        _ => false,
+    };
+    if (needs_new_path(&state) || older) && crate::core::elevation::is_elevated() {
         return set_enabled(true);
     }
     Ok(state)
@@ -303,6 +360,26 @@ mod tests {
         let here = std::env::current_exe().unwrap().to_string_lossy().to_string();
         assert!(!needs_new_path(&AutostartState::On { command: here }));
         assert!(needs_new_path(&AutostartState::On { command: r"C:\no\such\dir\winblast0.exe".into() }));
+    }
+
+    #[test]
+    fn the_task_follows_only_a_newer_copy_in_another_file() {
+        let ours = parse_version("1.9.1");
+        assert_eq!(ours, [1, 9, 1, 0]);
+        let (old, new) = (r"D:\Programs\winblast0.exe", r"D:\New\winblast0.exe");
+        assert!(starts_older_copy(old, Some([1, 9, 0, 0]), new, ours));
+        assert!(!starts_older_copy(old, Some([1, 9, 1, 0]), new, ours), "same version stays");
+        assert!(!starts_older_copy(old, Some([1, 10, 0, 0]), new, ours), "newer version stays");
+        assert!(!starts_older_copy(old, None, new, ours), "unknown version stays");
+        assert!(!starts_older_copy(r"d:\new\WINBLAST0.exe", Some([1, 9, 0, 0]), new, ours), "this file");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn file_versions_are_read() {
+        let v = file_version(r"C:\Windows\System32\kernel32.dll").expect("kernel32 has a version");
+        assert!(v[0] >= 6, "{v:?}");
+        assert_eq!(file_version(r"C:\no\such\file.exe"), None);
     }
 
     #[test]

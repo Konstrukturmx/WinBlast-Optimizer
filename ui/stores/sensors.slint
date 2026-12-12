@@ -49,8 +49,18 @@ export struct ModeStep {
 }
 
 export global ThermalModeStore {
+    // Default (Windows' own settings) is shown apart from the ladder Automatic uses.
+    in-out property <ModeCard> default-mode;
     in-out property <[ModeCard]> modes: [];
     in-out property <int> current: 2;
+    // "AMD Zen 4 · desktop · 12 threads" and the controls this PC cannot use, with the reason.
+    in-out property <string> hw-summary;
+    in-out property <string> caps-note;
+    // Calibrate: measures this PC's clock caps (idle, running, done text).
+    in-out property <bool> can-calibrate;
+    in-out property <bool> calibrating;
+    in-out property <string> calibrate-status;
+    callback calibrate();
     in-out property <bool> auto;
     in-out property <int> ceiling: 3;
     in-out property <string> auto-input;
@@ -64,6 +74,13 @@ export global ThermalModeStore {
 }
 
 export global ThermalStore {
+    // PawnIO card: "" (installed or hidden), "install", "update" or "admin".
+    in-out property <string> pawnio-offer;
+    in-out property <bool> pawnio-busy;
+    in-out property <string> pawnio-status;
+    callback pawnio-install();
+    callback pawnio-dismiss();
+    callback restart-admin();
     in-out property <bool> sensors-available;
     in-out property <string> cpu-temp;
     in-out property <string> cpu-detail;

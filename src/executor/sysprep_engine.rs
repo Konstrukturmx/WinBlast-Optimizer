@@ -58,6 +58,7 @@ fn acquire_registry_mount_privileges() -> bool {
     let _guard = HandleGuard(token_handle);
 
     let privs = [w!("SeRestorePrivilege"), w!("SeBackupPrivilege")];
+    let mut all = true;
     for priv_name in privs {
         let mut luid = windows::Win32::Foundation::LUID::default();
         let luid_ok = unsafe { LookupPrivilegeValueW(PCWSTR::null(), priv_name, &mut luid) };
@@ -69,7 +70,7 @@ fn acquire_registry_mount_privileges() -> bool {
                     Attributes: SE_PRIVILEGE_ENABLED,
                 }],
             };
-            let _ = unsafe {
+            let ok = unsafe {
                 AdjustTokenPrivileges(
                     token_handle,
                     false,
@@ -79,10 +80,17 @@ fn acquire_registry_mount_privileges() -> bool {
                     None,
                 )
             };
+            // Success with ERROR_NOT_ALL_ASSIGNED means the account does not hold the privilege.
+            let last = unsafe { windows::Win32::Foundation::GetLastError() };
+            if ok.is_err() || last == windows::Win32::Foundation::ERROR_NOT_ALL_ASSIGNED {
+                all = false;
+            }
+        } else {
+            all = false;
         }
     }
 
-    true
+    all
 }
 
 #[cfg(not(windows))]
@@ -132,7 +140,9 @@ pub fn propagate_hkcu_dword<B: SystemBackend>(
         use windows::core::PCWSTR;
         use windows::Win32::System::Registry::{RegLoadKeyW, HKEY_USERS};
 
-        let _ = acquire_registry_mount_privileges();
+        if !acquire_registry_mount_privileges() {
+            tracing::warn!("Backup/Restore privileges not held; loading the default user hive will fail (run as administrator)");
+        }
 
         let default_hive_path: Vec<u16> = "C:\\Users\\Default\\NTUSER.DAT"
             .encode_utf16()

@@ -87,6 +87,44 @@ export component ThermalMonitorView inherits Rectangle {
                 }
             }
 
+            // ---- PawnIO offer: exact CPU temperature, installed only on a click ----
+            if ThermalStore.pawnio-offer != "" : WbPanel {
+                VerticalLayout {
+                    padding: Scale.px(Theme.card-padding);
+                    spacing: Scale.px(8px);
+                    Text {
+                        text: ThermalStore.pawnio-offer == "update" ? Tr.s("PawnioUpdateTitle") : Tr.s("PawnioInstallTitle");
+                        font-size: Scale.font-md; font-weight: 800; color: Theme.text-primary; wrap: word-wrap;
+                    }
+                    if ThermalStore.pawnio-offer != "done" : Text {
+                        text: ThermalStore.pawnio-offer == "admin" ? Tr.s("PawnioNeedsAdmin") : Tr.s("PawnioInstallBody");
+                        font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap;
+                    }
+                    if ThermalStore.pawnio-status != "" : Text { text: ThermalStore.pawnio-status; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                    FlexboxLayout {
+                        spacing: Scale.px(8px);
+                        if ThermalStore.pawnio-offer == "admin" : WbButton {
+                            variant: "primary";
+                            text: Tr.s("PawnioRestartAdmin");
+                            clicked => { ThermalStore.restart-admin(); }
+                        }
+                        if ThermalStore.pawnio-offer == "install" || ThermalStore.pawnio-offer == "update" : WbButton {
+                            variant: "primary";
+                            text: ThermalStore.pawnio-offer == "update" ? Tr.s("PawnioUpdateBtn") : Tr.s("PawnioInstallBtn");
+                            loading: ThermalStore.pawnio-busy;
+                            enabled: !ThermalStore.pawnio-busy;
+                            clicked => { ThermalStore.pawnio-install(); }
+                        }
+                        WbButton {
+                            variant: "ghost";
+                            text: Tr.s("PawnioNotNow");
+                            enabled: !ThermalStore.pawnio-busy;
+                            clicked => { ThermalStore.pawnio-dismiss(); }
+                        }
+                    }
+                }
+            }
+
             // ---- Cooling & fan modes (v1.7.2) ----
             WbPanel {
                 VerticalLayout {
@@ -94,8 +132,19 @@ export component ThermalMonitorView inherits Rectangle {
                     spacing: Scale.px(8px);
                     Text { text: Tr.s("ThermalModesTitle"); font-size: Scale.font-lg; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
                     Text { text: Tr.s("ThermalModesSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                    if ThermalModeStore.hw-summary != "" : Text { text: ThermalModeStore.hw-summary; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                     FlexboxLayout {
                         spacing: Scale.px(6px);
+                        cross-axis-alignment: center;
+                        // Default: Windows' own settings, apart from the cooling ladder.
+                        WbButton {
+                            variant: ThermalModeStore.default-mode.active ? "primary" : "secondary";
+                            text: ThermalModeStore.default-mode.name;
+                            tooltip: ThermalModeStore.default-mode.tip;
+                            loading: ThermalModeStore.busy && ThermalModeStore.default-mode.active;
+                            clicked => { ThermalModeStore.select(ThermalModeStore.default-mode.index); }
+                        }
+                        Rectangle { width: Scale.px(1px); height: Scale.px(24px); background: Theme.border-subtle; }
                         for m in ThermalModeStore.modes : WbButton {
                             variant: m.active ? "primary" : "secondary";
                             text: m.name;
@@ -103,6 +152,21 @@ export component ThermalMonitorView inherits Rectangle {
                             loading: ThermalModeStore.busy && m.active;
                             clicked => { ThermalModeStore.select(m.index); }
                         }
+                    }
+                    if ThermalModeStore.caps-note != "" : Text { text: ThermalModeStore.caps-note; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                    // Calibrate: measure this PC's clock caps once (needs a real CPU sensor).
+                    if ThermalModeStore.can-calibrate || ThermalModeStore.calibrate-status != "" : FlexboxLayout {
+                        spacing: Scale.px(8px);
+                        cross-axis-alignment: center;
+                        if ThermalModeStore.can-calibrate : WbButton {
+                            variant: "secondary";
+                            text: Tr.s("ThermalCalibrateBtn");
+                            tooltip: Tr.s("ThermalCalibrateTip");
+                            loading: ThermalModeStore.calibrating;
+                            enabled: !ThermalModeStore.calibrating && !ThermalModeStore.busy;
+                            clicked => { ThermalModeStore.calibrate(); }
+                        }
+                        if ThermalModeStore.calibrate-status != "" : Text { text: ThermalModeStore.calibrate-status; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; vertical-alignment: center; }
                     }
                     // Live fan speeds next to the modes that change them.
                     FlexboxLayout {

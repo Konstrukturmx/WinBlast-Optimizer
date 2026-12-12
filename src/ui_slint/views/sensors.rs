@@ -106,6 +106,23 @@ impl SensorsView {
         tm.on_restore(move || {
             c.act(|s| s.restore_thermal_originals());
         });
+        let c = ctx.clone();
+        tm.on_calibrate(move || {
+            c.act(|s| s.start_calibration());
+        });
+        let ts = window.global::<ThermalStore>();
+        let c = ctx.clone();
+        ts.on_pawnio_install(move || {
+            c.act(|s| s.install_pawnio());
+        });
+        let c = ctx.clone();
+        ts.on_pawnio_dismiss(move || {
+            c.act(|s| s.dismiss_pawnio());
+        });
+        let c = ctx.clone();
+        ts.on_restart_admin(move || {
+            c.act(|s| s.relaunch_as_admin());
+        });
         let d = window.global::<DiskStore>();
         let c = ctx.clone();
         d.on_refresh(move || {
@@ -214,17 +231,78 @@ impl SensorsView {
             }
             .into(),
         );
-        sync_vec(
-            &self.modes,
-            ThermalMode::ALL
-                .iter()
-                .map(|m| ModeCard {
-                    index: m.index() as i32,
-                    name: s.tr_x(&format!("ThermalMode{}", m.key()), &[]).into(),
-                    tip: s.tr_x(&format!("ThermalMode{}Tip", m.key()), &[]).into(),
-                    active: *m == s.thermal_mode,
-                })
-                .collect(),
+        let card = |m: ThermalMode| ModeCard {
+            index: m.index() as i32,
+            name: s.tr_x(&format!("ThermalMode{}", m.key()), &[]).into(),
+            tip: s.tr_x(&format!("ThermalMode{}Tip", m.key()), &[]).into(),
+            active: m == s.thermal_mode,
+        };
+        st.set_default_mode(card(ThermalMode::Default));
+        sync_vec(&self.modes, ThermalMode::ALL.iter().map(|m| card(*m)).collect());
+
+        // This PC: what it is, and which controls it cannot use (and why).
+        let p = crate::hardware::profile::HwProfile::get();
+        st.set_hw_summary(p.summary().into());
+        let missing: Vec<String> = s
+            .thermal_caps
+            .iter()
+            .filter_map(|(l, c)| c.reason().map(|r| format!("{} ({})", s.tr_x(&format!("Lever{}", l.key()), &[]), s.tr_x(r, &[]))))
+            .collect();
+        st.set_caps_note(if missing.is_empty() { String::new() } else { s.tr_x("ThermalCapsNote", &[&missing.join(", ")]) }.into());
+
+        // Calibrate: only with a real CPU sensor and a usable clock cap.
+        let real_sensor = s.thermal_snapshot.as_ref().is_some_and(|t| {
+            !t.cpu_temp_source.is_empty() && t.cpu_temp_source != crate::hardware::cpu_temp::CpuTempSource::AcpiZone.label()
+        });
+        let cap_ok = s
+            .thermal_caps
+            .iter()
+            .any(|(l, c)| *l == crate::hardware::thermal_modes::Lever::FreqCap && *c == crate::hardware::thermal_modes::Capability::Works);
+        st.set_can_calibrate(real_sensor && cap_ok);
+        st.set_calibrating(s.calibrating);
+        let mhz = |v: u32| format!("{:.1} GHz", v as f32 / 1000.0);
+        st.set_calibrate_status(
+            if let Some((i, n)) = s.calibrate_progress.filter(|_| s.calibrating) {
+                s.tr_x("ThermalCalibrateRunning", &[&(i + 1).min(n).to_string(), &n.to_string()])
+            } else {
+                match (&s.calibrate_result, crate::hardware::thermal_modes::calibration().filter(|c| c.fits(p))) {
+                    (Some(Err(e)), _) => s.tr_x("ThermalCalibrateFailed", &[e]),
+                    (_, Some(c)) => s.tr_x("ThermalCalibrateDone", &[&mhz(c.cool), &mhz(c.balanced), &mhz(c.performance)]),
+                    _ if cap_ok && !real_sensor && s.thermal_snapshot.is_some() => s.tr_x("ThermalCalibrateNeedsSensor", &[]),
+                    _ => String::new(),
+                }
+            }
+            .into(),
+        );
+
+        // PawnIO card (never in a VM; hidden after "Not now" until something fails).
+        let ts = window.global::<ThermalStore>();
+        use crate::hardware::pawnio_setup::Offer;
+        let base = match s.pawnio_offer {
+            Offer::Installed => "",
+            Offer::Install => "install",
+            Offer::Update => "update",
+            Offer::NeedsAdmin => "admin",
+        };
+        let offer = match &s.pawnio_result {
+            // Card stays up with the result until "Not now"/close.
+            _ if s.pawnio_dismissed => "",
+            Some(Ok(())) => "done",
+            _ => base,
+        };
+        ts.set_pawnio_offer(offer.into());
+        ts.set_pawnio_busy(s.pawnio_busy);
+        ts.set_pawnio_status(
+            if s.pawnio_busy {
+                s.tr_x("PawnioInstalling", &[])
+            } else {
+                match &s.pawnio_result {
+                    Some(Ok(())) => s.tr_x("PawnioInstalled", &[]),
+                    Some(Err(e)) => s.tr_x("PawnioFailed", &[e]),
+                    None => String::new(),
+                }
+            }
+            .into(),
         );
         sync_vec(
             &self.steps,
@@ -396,7 +474,12 @@ impl SensorsView {
                 .iter()
                 .map(|d| DriveCard {
                     title: format!("Disk {}: {}", d.index, d.model).into(),
-                    sub: format!("{} • {:.1} GB", d.interface_type, d.total_size_gb).into(),
+                    sub: if d.total_size_gb > 0.0 {
+                        format!("{} • {:.1} GB", d.interface_type, d.total_size_gb)
+                    } else {
+                        format!("{} • —", d.interface_type)
+                    }
+                    .into(),
                     health: d.health_percentage.map_or(-1, |h| h as i32),
                     health_text: match d.health_percentage {
                         Some(h) => format!("{}: {}%", s.tr_v(ViewTextKey::DiskHealthStatus), h).into(),

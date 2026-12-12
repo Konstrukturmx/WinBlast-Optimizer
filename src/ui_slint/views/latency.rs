@@ -142,14 +142,24 @@ impl LatencyView {
                     bench
                         .targets
                         .iter()
-                        .map(|t| PingRow {
-                            name: t.name.as_str().into(),
-                            loss: format!("{}: {:.0}%", s.tr(TextKey::LossLabel), t.packet_loss_pct).into(),
-                            loss_ok: t.packet_loss_pct <= 0.0,
-                            min: format!("{:.1} ms", t.rtt_min_ms).into(),
-                            avg: format!("{:.1} ms", t.rtt_avg_ms).into(),
-                            max: format!("{:.1} ms", t.rtt_max_ms).into(),
-                            jitter: format!("{:.2} ms", t.jitter_ms).into(),
+                        .map(|t| {
+                            // Every probe lost: no round trip was measured, so no times are shown.
+                            let ms = |v: f64, d: usize| {
+                                if t.packet_loss_pct >= 100.0 || !v.is_finite() {
+                                    "—".to_string()
+                                } else {
+                                    format!("{v:.d$} ms")
+                                }
+                            };
+                            PingRow {
+                                name: t.name.as_str().into(),
+                                loss: format!("{}: {:.0}%", s.tr(TextKey::LossLabel), t.packet_loss_pct).into(),
+                                loss_ok: t.packet_loss_pct <= 0.0,
+                                min: ms(t.rtt_min_ms, 1).into(),
+                                avg: ms(t.rtt_avg_ms, 1).into(),
+                                max: ms(t.rtt_max_ms, 1).into(),
+                                jitter: ms(t.jitter_ms, 2).into(),
+                            }
                         })
                         .collect(),
                 );

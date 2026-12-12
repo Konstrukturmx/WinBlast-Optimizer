@@ -796,7 +796,7 @@ fn vm_core_parking_unpark_undo_restore_is_exact() {
     let _ = std::fs::remove_file(path);
 }
 
-/// H. Silent → Max → Balanced with real levers; automatic cycling adds no ledger rows;
+/// H. Silent → Max → Default with real levers; automatic cycling adds no ledger rows;
 /// GPU / vendor / overlay are "not available" in a VM, never failures.
 #[test]
 #[cfg_attr(not(feature = "vm-tests"), ignore = "mutates the real host; VM only")]
@@ -830,18 +830,26 @@ fn vm_thermal_modes_restore_exact_and_never_flood_ledger() {
     let max = run_thermal_mode(&b, &path, &tweaks, ThermalMode::Max, true, &[], &[]);
     assert!(max.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{:?}", max.steps);
     assert_eq!(powercfg_q(&scheme, tm::PERFEPP), Some((0, 0)));
+    // The first time a lever leaves its original (here the Cool..Performance clock caps, which
+    // Silent and Max leave at "no cap"), its original is recorded once. After one warm-up round
+    // repeated automatic switching must add nothing.
+    let auto = [ThermalMode::Balanced, ThermalMode::Cool, ThermalMode::Performance, ThermalMode::Silent];
+    for m in auto {
+        let o = run_thermal_mode(&b, &path, &tweaks, m, false, &[], &[]);
+        assert!(o.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "auto {m:?}: {:?}", o.steps);
+    }
     let rows = ledger.get_history().unwrap().len();
 
     for i in 0..20 {
-        let m = [ThermalMode::Balanced, ThermalMode::Cool, ThermalMode::Performance, ThermalMode::Silent][i % 4];
+        let m = auto[i % 4];
         let o = run_thermal_mode(&b, &path, &tweaks, m, false, &[], &[]);
         assert!(o.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "auto {m:?}: {:?}", o.steps);
     }
     assert_eq!(ledger.get_history().unwrap().len(), rows, "automatic switching must not add ledger rows");
 
-    let bal = run_thermal_mode(&b, &path, &tweaks, ThermalMode::Balanced, true, &[], &[]);
+    let bal = run_thermal_mode(&b, &path, &tweaks, ThermalMode::Default, true, &[], &[]);
     assert!(bal.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{:?}", bal.steps);
-    assert_eq!(read_set(&scheme, &settings), before, "Balanced must restore every lever exactly");
+    assert_eq!(read_set(&scheme, &settings), before, "Default must restore every lever exactly");
     assert!(ledger.get_history().unwrap().iter().all(|e| e.rolled_back));
     drop(ledger);
     let _ = std::fs::remove_file(path);
@@ -864,7 +872,7 @@ fn vm_automatic_fan_mode_follows_real_load_at_once() {
     let (path, ledger) = temp_ledger("auto_load");
     let mut s = AppState::new_with_backend(std::sync::Arc::new(RealBackend));
     s.ledger_path = path.clone();
-    s.thermal_mode = ThermalMode::Balanced;
+    s.thermal_mode = ThermalMode::Default;
     s.setup_slint();
     s.background = true; // as in the tray
     s.set_thermal_auto(true);
@@ -901,8 +909,8 @@ fn vm_automatic_fan_mode_follows_real_load_at_once() {
     let down = until(&mut s, "calm again", 300, &|s| !s.thermal_busy && s.thermal_mode <= ThermalMode::Cool);
     eprintln!("up in {up:?}, down in {down:?}");
     assert!(up < Duration::from_secs(8), "{up:?}");
-    s.select_thermal_mode(ThermalMode::Balanced);
-    until(&mut s, "balanced", 60, &|s| !s.thermal_busy && s.thermal_mode == ThermalMode::Balanced);
+    s.select_thermal_mode(ThermalMode::Default);
+    until(&mut s, "balanced", 60, &|s| !s.thermal_busy && s.thermal_mode == ThermalMode::Default);
     assert_eq!(read_set(&scheme, &[tm::PROCTHROTTLEMAX, tm::PERFBOOSTMODE, tm::PERFEPP]), before);
     drop(s);
     drop(ledger);
@@ -1017,11 +1025,169 @@ fn vm_autostart_desktop_start_is_hidden() {
     // Give it time to come up, then check: still running, no visible main window, elevated.
     std::thread::sleep(Duration::from_secs(8));
     let alive = ps(&format!("[bool](Get-Process -Id {pid} -ErrorAction SilentlyContinue)"));
-    let window = ps(&format!("(Get-Process -Id {pid}).MainWindowHandle"));
+    // winit keeps a "visible" 0x0 transparent tool window for its own messages (seen in the VM);
+    // nobody can see it, so only the other windows count.
+    let shown: Vec<_> = visible_windows(pid.parse().unwrap_or(0))
+        .into_iter()
+        .filter(|(class, _)| class != "Winit Thread Event Target")
+        .collect();
+    eprintln!("visible windows of {pid}: {shown:?}");
     let cmdline = ps(&format!("(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine"));
+    // The icon is the only way back to a hidden program; it also has to survive a new Explorer.
+    let id: u32 = pid.parse().unwrap_or(0);
+    let icon = wait_until(30, || winblast0::core::background::tray_icon_registered_for(id));
+    let explorer = || ps("(Get-Process explorer -ErrorAction SilentlyContinue | Sort-Object Id | ForEach-Object Id) -join ','");
+    let before = explorer();
+    ps("Stop-Process -Name explorer -Force");
+    let restarted = wait_until(30, || !explorer().is_empty() && explorer() != before);
+    let icon_again = wait_until(60, || winblast0::core::background::tray_icon_registered_for(id));
+    eprintln!("icon {icon}, Explorer restarted {restarted} ({before} -> {}), icon again {icon_again}", explorer());
     ps(&format!("Stop-Process -Id {pid} -Force"));
     let _ = autostart::set_enabled(false);
     assert_eq!(alive, "True", "WinBlast0 kept running after a hidden start");
-    assert_eq!(window, "0", "no visible window after a start at sign-in");
+    assert!(shown.is_empty(), "no visible window after a start at sign-in: {shown:?}");
     assert!(cmdline.contains("--startup"), "started with --startup: {cmdline}");
+    assert!(icon, "the tray icon is there after a hidden start");
+    assert!(restarted, "Explorer came back");
+    assert!(icon_again, "the tray icon is there again after an Explorer restart");
+}
+
+fn wait_until(seconds: u64, ok: impl Fn() -> bool) -> bool {
+    let start = std::time::Instant::now();
+    while start.elapsed() < Duration::from_secs(seconds) {
+        if ok() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    ok()
+}
+
+/// A start-up task that still runs an older WinBlast0 (winblast0_old.exe, 1.9.0) is taken over by
+/// the newer program when that is started.
+#[test]
+#[ignore = "VM desktop only: starts the real program and changes a real scheduled task"]
+fn vm_autostart_desktop_newer_copy_takes_the_task() {
+    use winblast0::core::autostart::{self, AutostartState};
+    if !guard() {
+        return;
+    }
+    let here = std::env::current_exe().unwrap();
+    let (new, old) = (here.with_file_name("winblast0.exe"), here.with_file_name("winblast0_old.exe"));
+    assert!(new.is_file() && old.is_file(), "winblast0.exe and winblast0_old.exe must be next to the test program");
+    let (new, old) = (new.to_string_lossy().to_string(), old.to_string_lossy().to_string());
+    let (v_new, v_old) = (autostart::file_version(&new), autostart::file_version(&old));
+    eprintln!("new {v_new:?}, old {v_old:?}");
+    assert!(v_old.is_some() && v_old < v_new, "the old copy is older");
+    let stop = || {
+        let _ = Command::new("taskkill").args(["/F", "/IM", "winblast0.exe"]).output();
+        std::thread::sleep(Duration::from_secs(1));
+    };
+    stop();
+    assert_eq!(autostart::register_for(&old).expect("register"), AutostartState::On { command: old.clone() });
+    let mut app = Command::new(&new).arg(autostart::STARTUP_ARG).spawn().expect("start the new copy");
+    let moved = wait_until(40, || autostart::state() == Ok(AutostartState::On { command: new.clone() }));
+    let state = autostart::state();
+    let _ = app.kill();
+    let _ = app.wait();
+    stop();
+    let _ = autostart::set_enabled(false);
+    assert!(moved, "the task starts the newer copy: {state:?}");
+}
+
+/// 1.9.1: the hardware check sees a VM, the sensor plan skips what a VM cannot have, CPU levers
+/// say "no effect", and Balanced (between Cool and Performance) applies and restores.
+#[test]
+#[cfg_attr(not(feature = "vm-tests"), ignore = "mutates the real host; VM only")]
+fn vm_hardware_check_and_balanced_mode() {
+    if !guard() {
+        return;
+    }
+    use winblast0::app::run_thermal_mode;
+    use winblast0::hardware::cpu_temp::CpuTempSource;
+    use winblast0::hardware::profile::{FormFactor, HwProfile};
+    use winblast0::hardware::sensor_engine;
+    use winblast0::hardware::thermal_modes::{self as tm, Capability, Lever, StepStatus, ThermalMode};
+    let p = HwProfile::get();
+    eprintln!("profile: {}", p.summary());
+    assert_eq!(p.form, FormFactor::VirtualMachine, "{p:?}");
+    let plan = sensor_engine::plan();
+    eprintln!("plan: {plan:?}");
+    assert!(!plan.cpu.contains(&CpuTempSource::PawnIo) && !plan.cpu.contains(&CpuTempSource::AcpiZone));
+    assert!(!plan.board && !plan.drives);
+    let b = RealBackend;
+    for (lever, cap) in tm::capabilities(&b, p) {
+        eprintln!("{lever:?}: {cap:?}");
+        if matches!(lever, Lever::Boost | Lever::MaxState | Lever::FreqCap | Lever::Epp) {
+            assert_eq!(cap, Capability::NoEffect("CapVirtualMachine"), "{lever:?}");
+        }
+    }
+    let scheme = b.get_active_power_scheme().expect("active scheme");
+    let settings = [tm::PERFBOOSTMODE, tm::PROCTHROTTLEMAX, tm::PERFEPP, tm::SYSCOOLPOL];
+    let before = read_set(&scheme, &settings);
+    let (path, ledger) = temp_ledger("balanced");
+    let tweaks = load_embedded_rules();
+    let bal = run_thermal_mode(&b, &path, &tweaks, ThermalMode::Balanced, true, &[], &[]);
+    eprintln!("balanced: {:?}", bal.steps);
+    assert!(bal.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{:?}", bal.steps);
+    assert_eq!(powercfg_q(&scheme, tm::PERFBOOSTMODE), Some((2, 2)));
+    assert_eq!(powercfg_q(&scheme, tm::PROCTHROTTLEMAX), Some((100, 100)));
+    let def = run_thermal_mode(&b, &path, &tweaks, ThermalMode::Default, true, &[], &[]);
+    assert!(def.steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{:?}", def.steps);
+    assert_eq!(read_set(&scheme, &settings), before, "Default must restore every lever exactly");
+    drop(ledger);
+    let _ = std::fs::remove_file(path);
+}
+
+/// 1.9.1: the bundled, signed PawnIO setup installs and uninstalls silently.
+#[test]
+#[cfg_attr(not(feature = "vm-tests"), ignore = "installs a kernel driver; VM only")]
+fn vm_pawnio_install_round_trip() {
+    if !guard() {
+        return;
+    }
+    use winblast0::hardware::pawnio_setup;
+    let was = pawnio_setup::installed_version();
+    eprintln!("before: {was:?}");
+    pawnio_setup::install().expect("install");
+    let v = pawnio_setup::installed_version();
+    eprintln!("installed: {v:?}");
+    // The registry says "2.2.0.0" for 2.2.0.
+    let v_str = v.as_deref().expect("PawnIO installed");
+    assert!(!pawnio_setup::is_older(v_str, pawnio_setup::BUNDLED_VERSION), "{v_str}");
+    assert_eq!(pawnio_setup::offer_for(v.as_deref(), true), pawnio_setup::Offer::Installed);
+    if was.is_none() {
+        pawnio_setup::uninstall().expect("uninstall");
+        assert_eq!(pawnio_setup::installed_version(), None, "uninstall must remove PawnIO");
+    }
+}
+
+/// Visible top-level windows of a process: (class, title), for the start-up test's message.
+fn visible_windows(pid: u32) -> Vec<(String, String)> {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetClassNameW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
+    };
+    struct Acc {
+        pid: u32,
+        out: Vec<(String, String)>,
+    }
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+        // SAFETY: `l` is the `&mut Acc` passed below, alive for the whole EnumWindows call.
+        let acc = unsafe { &mut *(l.0 as *mut Acc) };
+        let mut owner = 0u32;
+        unsafe { GetWindowThreadProcessId(h, Some(&mut owner)) };
+        if owner == acc.pid && unsafe { IsWindowVisible(h) }.as_bool() {
+            let mut class = [0u16; 128];
+            let mut title = [0u16; 256];
+            let c = unsafe { GetClassNameW(h, &mut class) } as usize;
+            let t = unsafe { GetWindowTextW(h, &mut title) } as usize;
+            acc.out.push((String::from_utf16_lossy(&class[..c]), String::from_utf16_lossy(&title[..t])));
+        }
+        BOOL(1)
+    }
+    let mut acc = Acc { pid, out: Vec::new() };
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&mut acc as *mut Acc as isize)) };
+    acc.out
 }

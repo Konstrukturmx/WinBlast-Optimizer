@@ -4,6 +4,62 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+## [v1.9.1] - 2026-12-11
+
+### Hardware-agnostic first
+- **Hardware check is step 1** (`src/hardware/profile.rs`, `sensor_engine.rs`). At start-up WinBlast0 reads the CPU maker and generation, base clock, thread count, hybrid cores, form (desktop, laptop, virtual machine) and the GPU makers. That decides which sensors are tried and in what order:
+  - CPU: PawnIO (real AMD/Intel x86 only, never in a VM), then HWiNFO, Core Temp, AIDA64, LHM WMI, and the ACPI zone (not in a VM).
+  - GPU: the maker's own library (NVIDIA NVML, AMD ADL, Intel IGCL), then the kernel counters.
+  - Motherboard: only with PawnIO, not on laptops. Drives: not in a VM.
+- **Capability check per PC.** Controls this PC cannot use are listed with the reason instead of silently doing nothing (for example "no effect in a virtual machine").
+- **16 hardware test profiles** (Ryzen 2000–9000, Intel 8th gen to Core Ultra 200, laptops, a Hyper-V guest, a CPU with no base clock).
+
+### Modes
+- **Default (your settings)** is its own button, separate from the ladder. Automatic never picks it. Old saved "Balanced (own settings)" opens as Default.
+- **Balanced** is new: between Cool and Performance, same levers. Ryzen 5 7600 at full load (stock cooler):
+
+  | Mode | Load avg °C | Work/s |
+  |---|---|---|
+  | Silent | 48.1 | 2385 |
+  | Cool | 56.9 | 4379 |
+  | Balanced | 62.4 | 5125 |
+  | Performance | 70.4 | 5231 |
+  | Max | 94.9 | 5734 |
+
+- **Clock caps from each PC's own base clock**, by tier; on a laptop on battery each mode runs one step cooler.
+- **Calibrate** (Temperatures page) measures this PC's caps under load, picks the highest cap under each mode's temperature target, and restores every setting it changed. Shown only with a real CPU sensor. On the 7600: Cool 4000, Balanced 4300, Performance 4700 MHz.
+
+### Temperature engine
+- **PawnIO one-click install**: the official signed PawnIO 2.2.0 installer is built into the exe. A card offers Install / Update / Not now; nothing installs without the click, and the signature is checked before it runs.
+- **AMD and Intel GPUs** read natively (ADL, IGCL) beside NVIDIA, including hotspot and memory temperature where the card reports them.
+- **Motherboard sensors** (read-only Super I/O through PawnIO's LpcIO module): about 60 ITE, Nuvoton, Fintek and Winbond chips; temperatures, fans and voltages. Tested on IT8689E.
+- **Laptop fan speeds** (read-only). After the sensor tools, WinBlast0 asks the laptop's own firmware: Lenovo (Legion, LOQ and other models with the Other Mode or fan-table interface), MSI and Acer over WMI, next to the existing ASUS, HP and Dell readers. ThinkPads fall back to the embedded controller's fan register through PawnIO's signed `LpcACPIEC` module. Any other laptop shows "—"; Windows gives normal programs no way to read the standard ACPI fan speed. Built from the documented interfaces; not yet checked on a real laptop.
+
+### Themes
+- **One theme menu.** The top bar had separate menus for style and colour scheme and neither listed the signature looks. One menu now holds the same looks as Settings (signature, then classic) plus the shape options, with colour samples, and the button names the current look. The second style picker in Settings and the two cycling buttons in the side bar are gone.
+
+### Start-up and tray
+- **The tray icon comes back.** WinBlast0 asks Windows every few seconds whether its icon is there and adds it again if it is not: the taskbar was not ready at sign-in, or Explorer was restarted. Before, it could keep running hidden with no icon.
+- **The start-up task follows a newer WinBlast0.** If the task still starts an older copy in another folder, the newer one takes it over when it runs as administrator. Settings shows which file starts.
+- **The tray icon shows the mode and CPU temperature**, so you can see that the sensors are read while the window is hidden.
+- A window opened after a hidden start gets its program icon.
+
+### Fixed
+- Automatic could stay in a busier mode for good when the load wobbled around a threshold: the 10-second wait started again every time the wanted mode flipped between two calmer modes.
+- The monitor behind Automatic starts again after a crash instead of stopping until the next launch.
+- Windows counters that are missing right after sign-in (graphics load, thermal zone) are looked for again after a minute.
+- Automatic mode no longer reacts to 0 % load samples taken before the CPU counter is ready.
+- Values that were never read show "—" instead of 0 (disk size, RAM, 100 %-loss latency rows).
+- WMI queries no longer fail when COM was already started in another mode.
+- Disk probe no longer holds its lock while probing, and is cached longer when not elevated.
+- CPU topology buffer alignment and size on PCs with many processor groups.
+- Driver signature check quotes paths safely.
+- Settings are saved atomically (temp file, flush, rename), so two saves at once cannot corrupt them.
+- A missing privilege is now detected and logged instead of assumed.
+- The saved mode number was the enum position, not the stable index.
+- Removed three unused modules (power governor, lazy loader, adaptive tuning).
+
+---
 ## [v1.9.0] - 2026-12-08
 
 ### Fixed (critical): CPU temperature and overheating

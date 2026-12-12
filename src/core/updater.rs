@@ -155,13 +155,19 @@ fn secure_staging_dir() -> Result<PathBuf, String> {
     if !crate::core::elevation::is_elevated() {
         return Err("Installing updates needs administrator rights; restart WinBlast0 as administrator.".to_string());
     }
+    admin_only_dir("update")
+}
+
+/// `%ProgramData%\WinBlast0\<name>`, emptied and restricted to Administrators and SYSTEM, for
+/// programs an elevated WinBlast0 runs (no other account can swap them in between).
+pub(crate) fn admin_only_dir(name: &str) -> Result<PathBuf, String> {
     let program_data = crate::core::process::known_program_data_dir()
         .ok_or_else(|| "The ProgramData folder could not be located".to_string())?;
     // The folder above decides who may replace this one.
     let parent = program_data.join("WinBlast0");
     std::fs::create_dir_all(&parent).map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
     crate::core::trust::secure_data_dir(&parent)?;
-    let dir = parent.join("update");
+    let dir = parent.join(name);
     if dir.exists() {
         let meta = std::fs::symlink_metadata(&dir).map_err(|e| e.to_string())?;
         if meta.file_type().is_symlink() || crate::core::trust::is_link(&dir) {

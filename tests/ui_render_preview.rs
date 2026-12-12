@@ -260,7 +260,7 @@ fn render_wintune_page() {
 #[test]
 #[ignore = "manual visual check; writes images to WINBLAST_PREVIEW_DIR"]
 fn render_themes() {
-    use winblast0::ui_slint::{shell::theme_cards_for, Fx};
+    use winblast0::ui_slint::{shell::{theme_cards_for, theme_menu_for}, Fx};
     let Some(dir) = std::env::var_os("WINBLAST_PREVIEW_DIR").map(std::path::PathBuf::from) else {
         eprintln!("WINBLAST_PREVIEW_DIR not set; nothing rendered");
         return;
@@ -307,5 +307,10 @@ fn render_themes() {
         settle_and_save(&window, &dir, &format!("t{i:02}-{name}-dashboard"), 900);
         app.set_active_view("settings".into());
         settle_and_save(&window, &dir, &format!("t{i:02}-{name}-settings"), 700);
+        let tr = |key: &str| winblast0::ui_slint::i18n::lookup(Language::English, key).to_string();
+        app.set_theme_menu(ModelRc::new(VecModel::from(theme_menu_for(sig, mode, scheme, style, tr))));
+        app.set_dropdown("theme".into());
+        settle_and_save(&window, &dir, &format!("t{i:02}-{name}-menu"), 700);
+        app.set_dropdown("".into());
     }
 }

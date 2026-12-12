@@ -234,11 +234,6 @@ export component AppSidebar inherits Rectangle {
                     right-clicked => { AppStore.set-engine-instant(false); }
                 }
             }
-            HorizontalLayout {
-                spacing: Scale.px(4px);
-                WbChip { text: AppStore.color-scheme-label; tone: "accent"; clicked => { AppStore.cycle-color-scheme(); } }
-                WbChip { text: AppStore.theme-style-label; tone: "accent"; clicked => { AppStore.cycle-theme-style(); } }
-            }
         }
 
         HorizontalLayout {

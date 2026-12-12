@@ -85,7 +85,10 @@ pub(crate) fn query_win32_core_topology(total_logical_hint: usize) -> Option<Win
         return None;
     }
 
-    let mut buf = vec![0u8; len as usize];
+    // u64 storage: the records hold pointer-sized fields and must be 8-byte aligned.
+    let mut words = vec![0u64; (len as usize).div_ceil(8)];
+    // SAFETY: the u64 buffer viewed as bytes, same length, lives as long as `words`.
+    let buf: &mut [u8] = unsafe { std::slice::from_raw_parts_mut(words.as_mut_ptr().cast::<u8>(), words.len() * 8) };
     if unsafe {
         GetLogicalProcessorInformationEx(
             RelationProcessorCore,
@@ -243,7 +246,10 @@ pub fn base_mhz() -> Option<u32> {
             max_idle_state: u32,
             current_idle_state: u32,
         }
-        let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).clamp(1, 1024);
+        // One entry per logical processor of every group (the process affinity does not count).
+        // SAFETY: plain query; 0xFFFF = ALL_PROCESSOR_GROUPS.
+        let all = unsafe { windows::Win32::System::Threading::GetActiveProcessorCount(0xFFFF) } as usize;
+        let n = all.max(std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)).clamp(1, 4096);
         let mut buf = vec![Ppi::default(); n];
         let bytes = (buf.len() * std::mem::size_of::<Ppi>()) as u32;
         // SAFETY: the output buffer is `bytes` long and holds plain integers.

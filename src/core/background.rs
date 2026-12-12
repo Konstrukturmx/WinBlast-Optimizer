@@ -82,6 +82,68 @@ pub fn set_efficiency(on: bool) {
     }
 }
 
+/// Window class of Slint's tray icon (`i-slint-core`, `system_tray/windows.rs`) and its icon id.
+#[cfg(windows)]
+const TRAY_CLASS: windows::core::PCWSTR = windows::core::w!("SlintSystemTrayWindow");
+#[cfg(windows)]
+const TRAY_UID: u32 = 1;
+
+/// The message-only window behind a process's tray icon.
+#[cfg(windows)]
+fn tray_window(of: u32) -> Option<windows::Win32::Foundation::HWND> {
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId, HWND_MESSAGE};
+    let mut after = None;
+    // Bounded: other Slint programs may have such a window too.
+    for _ in 0..256 {
+        let h = unsafe { FindWindowExW(Some(HWND_MESSAGE), after, TRAY_CLASS, None) }.ok()?;
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+        if pid == of {
+            return Some(h);
+        }
+        after = Some(h);
+    }
+    None
+}
+
+#[cfg(windows)]
+fn tray_icon_data(hwnd: windows::Win32::Foundation::HWND) -> windows::Win32::UI::Shell::NOTIFYICONDATAW {
+    windows::Win32::UI::Shell::NOTIFYICONDATAW {
+        cbSize: std::mem::size_of::<windows::Win32::UI::Shell::NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd,
+        uID: TRAY_UID,
+        ..Default::default()
+    }
+}
+
+/// Windows really has our tray icon. Slint tries to add it once and does not report a failure
+/// (taskbar not up yet at sign-in), and its message-only window never hears that Explorer was
+/// restarted, so the shell itself is asked: changing nothing succeeds only for a known icon.
+#[cfg(windows)]
+pub fn tray_icon_registered() -> bool {
+    tray_icon_registered_for(std::process::id())
+}
+
+/// The same for another running WinBlast0 (the VM tests look at the real program).
+#[cfg(windows)]
+pub fn tray_icon_registered_for(pid: u32) -> bool {
+    use windows::Win32::UI::Shell::{Shell_NotifyIconW, NIM_MODIFY};
+    tray_window(pid).is_some_and(|h| unsafe { Shell_NotifyIconW(NIM_MODIFY, &tray_icon_data(h)) }.as_bool())
+}
+
+#[cfg(not(windows))]
+pub fn tray_icon_registered() -> bool {
+    true
+}
+
+/// Take the icon away behind Slint's back, as an Explorer restart does (tests only).
+#[cfg(windows)]
+#[doc(hidden)]
+pub fn drop_tray_icon_for_test() -> bool {
+    use windows::Win32::UI::Shell::{Shell_NotifyIconW, NIM_DELETE};
+    tray_window(std::process::id()).is_some_and(|h| unsafe { Shell_NotifyIconW(NIM_DELETE, &tray_icon_data(h)) }.as_bool())
+}
+
 /// Bring the own top-level window to the front.
 #[cfg(windows)]
 pub fn focus_window() {

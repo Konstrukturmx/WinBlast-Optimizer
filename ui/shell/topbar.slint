@@ -1,6 +1,6 @@
 // ui/shell/topbar.slint
 // Responsive header bar (port of v1.6.1 top bar): sidebar drawer toggle, brand, language,
-// display mode, theme style, color scheme, Easy/Advanced mode, Instant/Normal engine mode,
+// display mode, theme, Easy/Advanced mode, Instant/Normal engine mode,
 // live CPU/RAM pill, OS edition and elevation badge (click to relaunch as Administrator).
 import { Scale, Theme, Tr, Typo } from "../theme.slint";
 import { AppStore } from "../stores/app.slint";
@@ -16,7 +16,6 @@ export component AppTopBar inherits Rectangle {
     // used switches move to the sidebar / palette) so nothing ever overlaps the brand.
     in property <float> avail: 1280;
     private property <bool> show-engine: root.tier != 0 && root.avail >= 1240;
-    private property <bool> show-scheme: root.tier != 0 && root.avail >= 940;
     private property <bool> show-mode: root.tier != 0 && root.avail >= 760;
     private property <bool> short-labels: root.avail < 1500;
     // Window x of the chip that opened the current dropdown (AppDropdown anchors under it).
@@ -83,8 +82,8 @@ export component AppTopBar inherits Rectangle {
         HorizontalLayout {
             spacing: Scale.px(6px);
             alignment: end;
-            // Compact tier: the search and style chips are left out (the sidebar drawer has its
-            // search box and style switch; Ctrl+K still opens the palette).
+            // Compact tier: the search chip is left out (the sidebar drawer has its search box;
+            // Ctrl+K still opens the palette).
             if root.tier != 0 : WbChip {
                 text: root.avail < 1100 ? "🔍" : "🔍 Ctrl+K";
                 tooltip: Tr.s("PaletteOpenTip");
@@ -102,16 +101,13 @@ export component AppTopBar inherits Rectangle {
                 tooltip: AppStore.theme-dark ? Tr.s("ThemeDark") : Tr.s("ThemeLight");
                 clicked => { AppStore.dropdown = ""; AppStore.toggle-theme-mode(); }
             }
-            if root.tier != 0 : WbChip {
-                text: root.avail < 1100 ? "🎨 ⌄" : "🎨 " + AppStore.theme-style-label + " ⌄";
+            // One menu for every look: signature themes, classic themes and the shape options.
+            WbChip {
+                text: root.avail < 1100 ? "🎨 ⌄" : "🎨 " + AppStore.theme-label + " ⌄";
+                tooltip: Tr.s("ThemeGallery") + ": " + AppStore.theme-label;
                 tone: "accent";
-                active: AppStore.dropdown == "style";
-                clicked => { root.menu-x = self.absolute-position.x; AppStore.dropdown = AppStore.dropdown == "style" ? "" : "style"; }
-            }
-            if root.show-scheme : WbChip {
-                text: AppStore.color-scheme-label + " ⌄";
-                active: AppStore.dropdown == "scheme";
-                clicked => { root.menu-x = self.absolute-position.x; AppStore.dropdown = AppStore.dropdown == "scheme" ? "" : "scheme"; }
+                active: AppStore.dropdown == "theme";
+                clicked => { root.menu-x = self.absolute-position.x; AppStore.dropdown = AppStore.dropdown == "theme" ? "" : "theme"; }
             }
             if root.show-mode : WbSegmented {
                 left-text: root.short-labels ? Tr.s("TopbarDashboardShort") : Tr.s("EasyMode");

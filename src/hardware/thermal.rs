@@ -63,6 +63,11 @@ pub struct SystemThermalSnapshot {
     /// Graphics card and chassis fans; empty = this PC offers no reading.
     #[serde(default)]
     pub fans: Vec<FanReading>,
+    /// Motherboard sensor chip ("" = none read) and its voltages.
+    #[serde(default)]
+    pub board_chip: String,
+    #[serde(default)]
+    pub board_volts: Vec<(String, f32)>,
 }
 
 fn health(t: f32, hot: f32, warm: f32, optimal: f32) -> ThermalHealth {
@@ -88,7 +93,9 @@ impl SystemThermalSnapshot {
         // 1. CPU: the CPU's own sensor (PawnIO driver, or a running sensor tool), otherwise the
         // ACPI thermal zone. A zone can be any sensor of the board, so it only counts as the CPU
         // when the value can be one (a constant 17 °C cannot).
-        let zone = cpu_zone();
+        // Step 1: this PC's source plan (a virtual machine has no ACPI zone worth reading).
+        let plan = crate::hardware::sensor_engine::plan();
+        let zone = if plan.cpu.contains(&cpu_temp::CpuTempSource::AcpiZone) { cpu_zone() } else { None };
         let real_cpu = cpu_temp::read();
         let mut cpu_label = "";
         if let Some(r) = &real_cpu {
@@ -147,15 +154,38 @@ impl SystemThermalSnapshot {
         // 2. Graphics cards: NVIDIA driver library, otherwise the graphics kernel (every vendor).
         let nvidia = nvml::gpus();
         let adapters = d3dkmt::adapters();
-        let nvidia_rows: Vec<GpuReading> = nvidia
+        // Each vendor's own library first (NVIDIA NVML, AMD ADL, Intel IGCL), then the kernel.
+        let vendor = crate::hardware::gpu_sensors::read();
+        let nvidia_rows: Vec<GpuReading> = vendor
             .iter()
-            .map(|g| GpuReading {
-                name: g.name.clone(),
-                temp_c: g.temp_c,
-                throttling: g.thermal_throttling,
-                fan_pct: g.fans.iter().filter_map(|f| f.pct).max().map(|p| p as f32),
+            .map(|g| {
+                let nv = nvidia.iter().find(|n| normalized_gpu_name(&n.name) == normalized_gpu_name(&g.name));
+                GpuReading {
+                    name: g.name.clone(),
+                    temp_c: g.edge_c,
+                    throttling: nv.and_then(|n| n.thermal_throttling),
+                    fan_pct: g.fan_pct.or_else(|| nv.and_then(|n| n.fans.iter().filter_map(|f| f.pct).max().map(|p| p as f32))),
+                }
             })
             .collect();
+        // Hotspot and memory temperatures where the driver reports them.
+        for g in &vendor {
+            for (what, t) in [("Hotspot", g.hotspot_c), ("Memory", g.memory_c)] {
+                if let Some(t) = t {
+                    if snapshot.gpu_hotspot_temp_c == 0.0 && what == "Hotspot" {
+                        snapshot.gpu_hotspot_temp_c = t;
+                    }
+                    snapshot.components.push(ComponentThermal {
+                        name: format!("{} · {what}", g.name),
+                        current_temp_c: t,
+                        max_temp_c: 105.0,
+                        throttling: false,
+                        fan_speed_pct: None,
+                        status: health(t, 95.0, 85.0, 65.0),
+                    });
+                }
+            }
+        }
         let adapter_rows: Vec<GpuReading> = adapters
             .iter()
             .map(|a| GpuReading { name: a.name.clone(), temp_c: a.temp_c, throttling: None, fan_pct: None })
@@ -177,12 +207,40 @@ impl SystemThermalSnapshot {
             });
         }
 
-        // 3. Fans
-        snapshot.fans = fans::gpu_fans(&nvidia, &adapters);
-        snapshot.fans.extend(fans::chassis_fans());
+        // 3. Motherboard sensor chip (desktop boards, through PawnIO, read-only).
+        let board = if plan.board { crate::hardware::superio::read() } else { None };
+        if let Some(b) = &board {
+            snapshot.sensors_available = true;
+            snapshot.board_chip = b.chip.clone();
+            snapshot.board_volts = b.volts.clone();
+            for (label, t) in &b.temps {
+                snapshot.components.push(ComponentThermal {
+                    name: format!("{} · {label}", b.chip),
+                    current_temp_c: *t,
+                    max_temp_c: 100.0,
+                    throttling: false,
+                    fan_speed_pct: None,
+                    status: health(*t, 85.0, 70.0, 50.0),
+                });
+            }
+        }
 
-        // 4. Physical Storage SMART thermal sensors (probe cached for 60 s: it opens every disk)
-        for drive in cached_disk_report().drives {
+        // 4. Fans: the board chip reads chassis fans directly; otherwise the sensor tools / WMI.
+        snapshot.fans = fans::gpu_fans(&nvidia, &adapters);
+        match board.as_ref().filter(|b| !b.fans.is_empty()) {
+            Some(b) => snapshot.fans.extend(b.fans.iter().map(|(label, rpm)| fans::FanReading {
+                kind: fans::FanKind::Chassis,
+                name: label.clone(),
+                rpm: Some(*rpm),
+                pct: None,
+                source: b.chip.clone(),
+            })),
+            None => snapshot.fans.extend(fans::chassis_fans()),
+        }
+
+        // 5. Physical Storage SMART thermal sensors (probe cached for 60 s: it opens every disk)
+        let drives = if plan.drives { cached_disk_report().drives } else { Vec::new() };
+        for drive in drives {
             if drive.temperature_c > 0.0 {
                 snapshot.components.push(ComponentThermal {
                     name: format!("Disk {}: {} (SMART)", drive.index, drive.model),
@@ -258,12 +316,28 @@ fn merge_gpu_readings(
         .collect()
 }
 
-/// Counter that is opened once and kept; `Some(None)` = this PC does not have it.
-type Kept<T> = Mutex<Option<Option<T>>>;
+/// Counter that is opened once and kept, with the time of the last try.
+type Kept<T> = Mutex<Option<(Option<T>, std::time::Instant)>>;
 
-fn kept<T, R>(slot: &Kept<T>, open: fn() -> Option<T>, read: impl FnOnce(&mut T) -> Option<R>) -> Option<R> {
+/// A missing counter is looked for again after this time: right after sign-in Windows may not
+/// offer it yet, and WinBlast0 then runs for days.
+const KEPT_RETRY: std::time::Duration = std::time::Duration::from_secs(60);
+
+fn kept<T, R>(slot: &Kept<T>, open: impl Fn() -> Option<T>, read: impl FnOnce(&mut T) -> Option<R>) -> Option<R> {
+    kept_within(slot, KEPT_RETRY, open, read)
+}
+
+fn kept_within<T, R>(
+    slot: &Kept<T>,
+    retry: std::time::Duration,
+    open: impl Fn() -> Option<T>,
+    read: impl FnOnce(&mut T) -> Option<R>,
+) -> Option<R> {
     let mut guard = slot.lock().unwrap_or_else(|p| p.into_inner());
-    read(guard.get_or_insert_with(open).as_mut()?)
+    if guard.as_ref().is_none_or(|(c, at)| c.is_none() && at.elapsed() >= retry) {
+        *guard = Some((open(), std::time::Instant::now()));
+    }
+    read(guard.as_mut()?.0.as_mut()?)
 }
 
 /// Hottest ACPI zone and whether Windows reports throttling.
@@ -276,7 +350,8 @@ fn cpu_zone() -> Option<(f32, Option<bool>)> {
 /// Returns the raw reading; callers decide whether it is trustworthy
 /// ([`crate::hardware::thermal_modes::trusted_cpu_temp`]).
 pub fn read_cpu_temp() -> Option<f32> {
-    cpu_temp::read().map(|r| r.celsius).or_else(|| cpu_zone().map(|(c, _)| c))
+    let acpi = crate::hardware::sensor_engine::plan().cpu.contains(&cpu_temp::CpuTempSource::AcpiZone);
+    cpu_temp::read().map(|r| r.celsius).or_else(|| if acpi { cpu_zone().map(|(c, _)| c) } else { None })
 }
 
 /// Load of the busiest graphics engine (%); the first reading has no earlier one to compare with.
@@ -288,14 +363,16 @@ pub fn read_gpu_load() -> Option<f32> {
 /// The disk report used for drive temperatures, re-probed at most once a minute (D4).
 fn cached_disk_report() -> crate::hardware::disks::DiskSubsystemReport {
     static CACHE: Mutex<Option<(std::time::Instant, crate::hardware::disks::DiskSubsystemReport)>> = Mutex::new(None);
-    let mut guard = CACHE.lock().unwrap_or_else(|p| p.into_inner());
-    if let Some((at, report)) = guard.as_ref() {
-        if at.elapsed() < std::time::Duration::from_secs(60) {
+    // Without administrator rights each drive costs a PowerShell start: probe less often.
+    let max_age = std::time::Duration::from_secs(if crate::core::elevation::is_elevated() { 60 } else { 300 });
+    if let Some((at, report)) = CACHE.lock().unwrap_or_else(|p| p.into_inner()).as_ref() {
+        if at.elapsed() < max_age {
             return report.clone();
         }
     }
+    // Probed without the lock held: a slow disk never blocks another reader of the cache.
     let report = crate::hardware::disks::DiskSubsystemReport::probe();
-    *guard = Some((std::time::Instant::now(), report.clone()));
+    *CACHE.lock().unwrap_or_else(|p| p.into_inner()) = Some((std::time::Instant::now(), report.clone()));
     report
 }
 
@@ -345,6 +422,24 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_counter_missing_at_sign_in_is_looked_for_again() {
+        let slot: Kept<u32> = Mutex::new(None);
+        let tries = std::cell::Cell::new(0);
+        let open = || {
+            tries.set(tries.get() + 1);
+            (tries.get() >= 2).then_some(7)
+        };
+        let long = std::time::Duration::from_secs(60);
+        assert_eq!(kept_within(&slot, long, open, |v| Some(*v)), None);
+        assert_eq!(kept_within(&slot, long, open, |v| Some(*v)), None, "not asked again at once");
+        assert_eq!(tries.get(), 1);
+        assert_eq!(kept_within(&slot, std::time::Duration::ZERO, open, |v| Some(*v)), Some(7));
+        assert_eq!(kept_within(&slot, std::time::Duration::ZERO, open, |v| Some(*v)), Some(7));
+        assert_eq!(tries.get(), 2, "found once, then kept");
+    }
+
 
     #[test]
     fn test_thermal_snapshot_read_no_panic() {

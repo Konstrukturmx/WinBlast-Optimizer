@@ -207,6 +207,8 @@ struct NtCpuSampler {
     last_sample_at: Option<Instant>,
     last_global: f32,
     last_cores: Vec<f32>,
+    /// The last sample could not be measured (core count changed, no time passed).
+    unmeasured: bool,
 }
 
 impl NtCpuSampler {
@@ -219,6 +221,7 @@ impl NtCpuSampler {
             last_sample_at: Some(Instant::now()),
             last_global: 0.0,
             last_cores: vec![0.0; n],
+            unmeasured: true,
         }
     }
 
@@ -237,9 +240,14 @@ impl NtCpuSampler {
             std::mem::swap(&mut self.prev, &mut self.cur);
             self.last_sample_at = Some(Instant::now());
             self.last_cores.resize(self.prev.len().max(1), 0.0);
+            self.unmeasured = true;
             return None;
         }
-        let global = compute_nt_cpu_deltas_into(&self.prev, &self.cur, &mut self.last_cores)?;
+        let Some(global) = compute_nt_cpu_deltas_into(&self.prev, &self.cur, &mut self.last_cores) else {
+            self.unmeasured = true;
+            return None;
+        };
+        self.unmeasured = false;
         std::mem::swap(&mut self.prev, &mut self.cur);
         self.last_sample_at = Some(Instant::now());
         self.last_global = global;
@@ -605,16 +613,14 @@ impl SystemMonitor {
         }
     }
 
-    /// Total CPU load since the previous sample; no parking, memory or history work.
-    pub fn sample_cpu(&mut self) -> f32 {
+    /// Total CPU load since the previous sample; no parking, memory or history work. `None`
+    /// until two samples exist (the first has nothing to compare with).
+    pub fn sample_cpu(&mut self) -> Option<f32> {
         if self.cpu_sampler.sample().is_some() {
             self.cpu_warmed = true;
         }
-        if self.cpu_sampler.last_global.is_finite() {
-            self.cpu_sampler.last_global.clamp(0.0, 100.0)
-        } else {
-            0.0
-        }
+        let g = self.cpu_sampler.last_global;
+        (self.cpu_warmed && !self.cpu_sampler.unmeasured && g.is_finite()).then(|| g.clamp(0.0, 100.0))
     }
 
     /// Sample current metrics and update rolling history buffers.
@@ -641,7 +647,7 @@ impl SystemMonitor {
         }
 
         let core_count = self.cpu_sampler.core_count().max(1);
-        let cpu_measured = self.cpu_warmed;
+        let cpu_measured = self.cpu_warmed && !self.cpu_sampler.unmeasured;
         // Unwarmed: no core values at all (not zeros), which marks the CPU as not measured.
         let (cpu_usage, core_usages) = if cpu_measured {
             (

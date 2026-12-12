@@ -1,17 +1,18 @@
 // ui/shell/dropdown.slint
-// Floating selector for Language / Theme Style / Color Scheme (port of v1.6.1 dropdown overlay).
-// A full-window scrim closes it on outside click.
+// Floating selector for Language and Theme. The theme menu lists the same looks as the Settings
+// gallery plus the shape options. A full-window scrim closes it on outside click.
+import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr, Typo } from "../theme.slint";
-import { AppStore, ChoiceItem } from "../stores/app.slint";
+import { AppStore } from "../stores/app.slint";
 
 export component AppDropdown inherits Rectangle {
     in property <length> anchor-x;
     in property <length> anchor-y;
 
-    property <string> title: AppStore.dropdown == "language" ? Tr.s("DropdownLanguageTitle")
-        : AppStore.dropdown == "style" ? Tr.s("DropdownStyleTitle") : Tr.s("DropdownSchemeTitle");
-    property <[ChoiceItem]> items: AppStore.dropdown == "language" ? AppStore.languages
-        : AppStore.dropdown == "style" ? AppStore.theme-styles : AppStore.color-schemes;
+    private property <bool> themes: AppStore.dropdown == "theme";
+    private property <length> head-h: Scale.px(30px);
+    private property <length> row-h: Scale.px(32px);
+    private property <length> rows-h: root.row-h * (root.themes ? AppStore.theme-menu.length : AppStore.languages.length);
 
     // Scrim (closes on outside click)
     TouchArea { clicked => { AppStore.dropdown = ""; } }
@@ -20,9 +21,11 @@ export component AppDropdown inherits Rectangle {
         x: min(max(0px, root.anchor-x), root.width - self.width - Scale.px(8px));
         y: root.anchor-y;
         width: Scale.px(290px);
-        height: list.preferred-height;
+        // Scrolls when the window is lower than the menu.
+        height: min(root.rows-h + root.head-h + Scale.px(16px), max(Scale.px(120px), root.height - root.anchor-y - Scale.px(8px)));
         border-radius: Scale.px(Theme.card-radius);
-        background: Theme.bg-card;
+        // Opaque: glass card colours would let the page behind show between the rows.
+        background: Theme.bg-card.with-alpha(1.0);
         border-width: Theme.border-width;
         border-color: Theme.border-accent;
         drop-shadow-blur: 18px;
@@ -30,64 +33,123 @@ export component AppDropdown inherits Rectangle {
 
         TouchArea {} // swallow clicks inside the panel
 
-        list := VerticalLayout {
-            padding: Scale.px(8px);
-            spacing: Scale.px(2px);
-            HorizontalLayout {
-                padding-bottom: Scale.px(6px);
-                Text {
-                    text: root.title;
-                    font-size: Scale.font-xs;
-                    color: Theme.text-muted;
-                    horizontal-stretch: 1;
-                    vertical-alignment: center;
-                }
-                close := TouchArea {
-                    width: Scale.px(24px);
-                    mouse-cursor: pointer;
-                    clicked => { AppStore.dropdown = ""; }
-                    Text { text: "×"; font-size: Scale.font-lg; color: close.has-hover ? Theme.text-primary : Theme.text-muted; }
-                }
-            }
-            for item[i] in root.items : Rectangle {
-                height: Scale.px(32px);
-                border-radius: Scale.px(Theme.btn-radius);
-                background: row-touch.has-hover ? Theme.bg-card-hover : transparent;
-                accessible-role: button;
-                accessible-label: item.label;
-                accessible-checked: item.selected;
-                row-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        if AppStore.dropdown == "language" { AppStore.set-language(i); }
-                        else if AppStore.dropdown == "style" { AppStore.set-theme-style(i); }
-                        else { AppStore.set-color-scheme(i); }
-                        AppStore.dropdown = "";
+        Text {
+            x: Scale.px(10px);
+            y: Scale.px(8px);
+            width: parent.width - Scale.px(48px);
+            height: root.head-h;
+            text: root.themes ? Tr.s("ThemeGallery") : Tr.s("DropdownLanguageTitle");
+            font-size: Scale.font-xs;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        close := TouchArea {
+            x: parent.width - Scale.px(34px);
+            y: Scale.px(8px);
+            width: Scale.px(24px);
+            height: root.head-h;
+            mouse-cursor: pointer;
+            clicked => { AppStore.dropdown = ""; }
+            Text { text: "×"; font-size: Scale.font-lg; color: close.has-hover ? Theme.text-primary : Theme.text-muted; }
+        }
+
+        ScrollView {
+            x: Scale.px(8px);
+            y: Scale.px(8px) + root.head-h;
+            width: parent.width - Scale.px(16px);
+            height: parent.height - Scale.px(16px) - root.head-h;
+            VerticalLayout {
+                alignment: start;
+                if !root.themes : VerticalLayout {
+                    for item[i] in AppStore.languages : Rectangle {
+                        height: root.row-h;
+                        border-radius: Scale.px(Theme.btn-radius);
+                        background: lang-touch.has-hover ? Theme.bg-card-hover : transparent;
+                        accessible-role: button;
+                        accessible-label: item.label;
+                        accessible-checked: item.selected;
+                        accessible-action-default => { lang-touch.clicked(); }
+                        lang-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { AppStore.set-language(i); AppStore.dropdown = ""; }
+                        }
+                        HorizontalLayout {
+                            padding-left: Scale.px(10px);
+                            padding-right: Scale.px(10px);
+                            spacing: Scale.px(6px);
+                            Text {
+                                text: item.label;
+                                font-family: item.cjk ? Typo.cjk : Typo.ui;
+                                font-size: Scale.font-sm;
+                                color: item.selected ? Theme.accent : Theme.text-primary;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: item.detail == "" ? "" : "(" + item.detail + ")";
+                                font-size: Scale.font-2xs;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: item.selected ? "✓" : "";
+                                font-size: Scale.font-md;
+                                color: Theme.accent;
+                                vertical-alignment: center;
+                            }
+                        }
                     }
                 }
-                HorizontalLayout {
-                    padding-left: Scale.px(10px);
-                    padding-right: Scale.px(10px);
-                    spacing: Scale.px(6px);
-                    Text {
-                        text: item.label;
-                        font-family: item.cjk ? Typo.cjk : Typo.ui;
-                        font-size: Scale.font-sm;
-                        color: item.selected ? Theme.accent : Theme.text-primary;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        text: item.detail == "" ? "" : "(" + item.detail + ")";
-                        font-size: Scale.font-2xs;
-                        color: Theme.text-muted;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                    }
-                    Text {
-                        text: item.selected ? "✓" : "";
-                        font-size: Scale.font-md;
-                        color: Theme.accent;
-                        vertical-alignment: center;
+                if root.themes : VerticalLayout {
+                    for row in AppStore.theme-menu : Rectangle {
+                        height: root.row-h;
+                        border-radius: Scale.px(Theme.btn-radius);
+                        background: !row.header && row.enabled && theme-touch.has-hover ? Theme.bg-card-hover : transparent;
+                        accessible-role: button;
+                        accessible-label: row.label;
+                        accessible-checked: row.selected;
+                        accessible-enabled: row.enabled && !row.header;
+                        accessible-action-default => { if !row.header && row.enabled { theme-touch.clicked(); } }
+                        theme-touch := TouchArea {
+                            enabled: !row.header && row.enabled;
+                            mouse-cursor: self.enabled ? pointer : default;
+                            clicked => { AppStore.select-theme(row.id); AppStore.dropdown = ""; }
+                        }
+                        HorizontalLayout {
+                            padding-left: Scale.px(10px);
+                            padding-right: Scale.px(10px);
+                            spacing: Scale.px(8px);
+                            if row.sample : VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: Scale.px(30px);
+                                    height: Scale.px(16px);
+                                    border-radius: Scale.px(4px);
+                                    border-width: 1px;
+                                    border-color: Theme.border-hover;
+                                    background: row.bg;
+                                    Rectangle { x: Scale.px(5px); width: Scale.px(8px); height: self.width; border-radius: self.width / 2; background: row.accent; }
+                                    Rectangle { x: Scale.px(17px); width: Scale.px(8px); height: self.width; border-radius: self.width / 2; background: row.accent2; }
+                                }
+                            }
+                            Text {
+                                text: row.label;
+                                font-size: row.header ? Scale.font-2xs : Scale.font-sm;
+                                font-weight: row.header ? 700 : 400;
+                                color: row.header || !row.enabled ? Theme.text-muted : row.selected ? Theme.accent : Theme.text-primary;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                min-width: 0;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: row.selected ? "✓" : "";
+                                font-size: Scale.font-md;
+                                color: Theme.accent;
+                                vertical-alignment: center;
+                            }
+                        }
                     }
                 }
             }

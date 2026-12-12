@@ -3,7 +3,8 @@
 //!
 //! Chassis fans hang on the mainboard's monitoring chip, which Windows itself does not read. The
 //! sources below are the ones that work from user mode: HWiNFO (shared memory), LibreHardwareMonitor
-//! and OpenHardwareMonitor (WMI), and the vendor interfaces of ASUS, HP and Dell. Nothing is
+//! and OpenHardwareMonitor (WMI), the vendor interfaces of ASUS, HP and Dell, then the laptop
+//! firmware of Lenovo, MSI and Acer and the ThinkPad embedded controller (`laptop_fans`). Nothing is
 //! estimated: without a source the list is empty. Raw port access through firmware interfaces
 //! (e.g. Gigabyte GSA1) is not used on purpose, a wrong write there can stop a fan.
 
@@ -88,15 +89,25 @@ enum Source {
     Asus,
     Hp,
     Dell,
+    /// Laptop firmware (see `laptop_fans`).
+    Lenovo,
+    Msi,
+    Acer,
+    /// Laptop embedded controller through PawnIO (ThinkPad).
+    Ec,
 }
 
-const SOURCES: [Source; 6] = [
+const SOURCES: [Source; 10] = [
     Source::Hwinfo,
     Source::Monitor(r"root\LibreHardwareMonitor", "LibreHardwareMonitor"),
     Source::Monitor(r"root\OpenHardwareMonitor", "OpenHardwareMonitor"),
     Source::Asus,
     Source::Hp,
     Source::Dell,
+    Source::Lenovo,
+    Source::Msi,
+    Source::Acer,
+    Source::Ec,
 ];
 
 /// A missing source is looked for again after this time (the user may start a monitor program).
@@ -184,7 +195,16 @@ fn read_source(s: Source) -> Vec<FanReading> {
                 .unwrap_or_default(),
             "Dell",
         ),
+        Source::Lenovo => laptop(super::laptop_fans::lenovo(), "Lenovo"),
+        Source::Msi => laptop(super::laptop_fans::msi(), "MSI"),
+        Source::Acer => laptop(super::laptop_fans::acer(), "Acer"),
+        Source::Ec if super::sensor_engine::plan().laptop_ec => laptop(super::laptop_fans::thinkpad_ec(), "ThinkPad EC"),
+        Source::Ec => Vec::new(),
     }
+}
+
+fn laptop(fans: Vec<super::laptop_fans::Fan>, source: &str) -> Vec<FanReading> {
+    fans.into_iter().map(|(name, rpm)| chassis(name, rpm, source)).collect()
 }
 
 /// Graphics cards are left out: their fans come from the driver.

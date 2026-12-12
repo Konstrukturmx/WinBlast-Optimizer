@@ -7,7 +7,7 @@
 //!
 //! Levers run in order of their effect on CPU temperature, biggest first. The value each lever had
 //! before WinBlast first touched it is written to the change ledger once (\`thermal_mode\`), so
-//! "Balanced (your settings)" and Undo always restore the user's real originals.
+//! "Default (your Windows settings)" and Undo always restore the user's real originals.
 
 use serde::{Deserialize, Serialize};
 
@@ -42,17 +42,21 @@ pub const OVERLAY_BALANCED: &str = "00000000-0000-0000-0000-000000000000";
 pub const OVERLAY_BETTER_PERF: &str = "3af9b8d9-7c97-431d-ad78-34a8bfea439f";
 pub const OVERLAY_BEST_PERF: &str = "ded574b5-45a0-4f42-8737-46345c09c238";
 
-/// The five modes, coolest first.
+/// The modes in order of the heat they allow (the derived order). Default is Windows' own
+/// settings: it sits outside the ladder that Automatic and the heat guard step along, and ranks
+/// next to Max because Windows lets the CPU boost without a limit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum ThermalMode {
-    Silent = 0,
-    Cool = 1,
-    Balanced = 2,
-    Performance = 3,
-    Max = 4,
+    Silent,
+    Cool,
+    Balanced,
+    Performance,
+    Default,
+    Max,
 }
 
 impl ThermalMode {
+    /// The ladder Automatic chooses from, coolest first (Default is not on it).
     pub const ALL: [ThermalMode; 5] = [
         ThermalMode::Silent,
         ThermalMode::Cool,
@@ -61,12 +65,40 @@ impl ThermalMode {
         ThermalMode::Max,
     ];
 
+    /// Stable number stored in the settings file. 0–4 keep their 1.9.0 meaning (2 was
+    /// "Balanced = your own settings", which is Default now); the new capped Balanced is 5.
     pub fn from_index(i: i32) -> Option<Self> {
-        Self::ALL.get(usize::try_from(i).ok()?).copied()
+        Some(match i {
+            0 => ThermalMode::Silent,
+            1 => ThermalMode::Cool,
+            2 => ThermalMode::Default,
+            3 => ThermalMode::Performance,
+            4 => ThermalMode::Max,
+            5 => ThermalMode::Balanced,
+            _ => return None,
+        })
     }
 
     pub fn index(self) -> usize {
-        self as usize
+        match self {
+            ThermalMode::Silent => 0,
+            ThermalMode::Cool => 1,
+            ThermalMode::Default => 2,
+            ThermalMode::Performance => 3,
+            ThermalMode::Max => 4,
+            ThermalMode::Balanced => 5,
+        }
+    }
+
+    /// Position on the ladder; Default counts as Performance's neighbour above.
+    fn rung(self) -> usize {
+        match self {
+            ThermalMode::Silent => 0,
+            ThermalMode::Cool => 1,
+            ThermalMode::Balanced => 2,
+            ThermalMode::Performance => 3,
+            ThermalMode::Default | ThermalMode::Max => 4,
+        }
     }
 
     /// i18n key stem (\`ThermalMode<Key>\` / \`ThermalMode<Key>Tip\`).
@@ -76,16 +108,31 @@ impl ThermalMode {
             ThermalMode::Cool => "Cool",
             ThermalMode::Balanced => "Balanced",
             ThermalMode::Performance => "Performance",
+            ThermalMode::Default => "Default",
             ThermalMode::Max => "Max",
         }
     }
 
+    /// One step cooler on the ladder (Default steps to Performance).
     pub fn cooler(self) -> Self {
-        Self::ALL[self.index().saturating_sub(1)]
+        Self::ALL[self.rung().saturating_sub(1)]
     }
 
+    /// One step hotter on the ladder (never Default; Default and Max stay).
     pub fn hotter(self) -> Self {
-        Self::ALL[(self.index() + 1).min(4)]
+        match self {
+            ThermalMode::Default => ThermalMode::Default,
+            _ => Self::ALL[(self.rung() + 1).min(4)],
+        }
+    }
+
+    /// The highest mode Automatic may use: Default is not on the ladder, its nearest is Balanced.
+    pub fn as_ceiling(self) -> Self {
+        if self == ThermalMode::Default {
+            ThermalMode::Balanced
+        } else {
+            self
+        }
     }
 
     /// Catalog tweaks whose estimated heat impact is at least this get reverted (manual modes).
@@ -190,28 +237,114 @@ impl Lever {
     }
 }
 
-/// Target (AC, DC) value of a plan-based lever in a mode; \`None\` = Balanced (restore original).
+/// Target (AC, DC) value of a plan-based lever in a mode on this PC; \`None\` = Default (restore
+/// original).
 pub fn power_target(lever: Lever, mode: ThermalMode) -> Option<(u32, u32)> {
-    power_target_for(lever, mode, crate::hardware::cpu::base_mhz())
+    power_target_hw(lever, mode, crate::hardware::profile::HwProfile::get(), calibration().as_ref())
+}
+
+/// Boost caps measured on this PC by Calibrate (MHz). Used only while the processor and its
+/// base clock still match; otherwise the formula applies.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct FreqCalibration {
+    pub cpu: String,
+    pub base_mhz: u32,
+    pub cool: u32,
+    pub balanced: u32,
+    pub performance: u32,
+}
+
+impl FreqCalibration {
+    /// Usable on this profile: same processor and base clock, and the caps rise with the mode.
+    pub fn fits(&self, p: &crate::hardware::profile::HwProfile) -> bool {
+        self.cpu == p.brand
+            && p.base_mhz == Some(self.base_mhz)
+            && self.base_mhz <= self.cool
+            && self.cool <= self.balanced
+            && self.balanced <= self.performance
+    }
+
+    pub fn cap(&self, mode: ThermalMode) -> Option<u32> {
+        match mode {
+            ThermalMode::Cool => Some(self.cool),
+            ThermalMode::Balanced => Some(self.balanced),
+            ThermalMode::Performance => Some(self.performance),
+            _ => None,
+        }
+    }
+}
+
+static CALIBRATION: std::sync::RwLock<Option<FreqCalibration>> = std::sync::RwLock::new(None);
+
+/// The calibration in use (set from the settings file at start and after Calibrate).
+pub fn calibration() -> Option<FreqCalibration> {
+    CALIBRATION.read().unwrap_or_else(|p| p.into_inner()).clone()
+}
+
+pub fn set_calibration(c: Option<FreqCalibration>) {
+    *CALIBRATION.write().unwrap_or_else(|p| p.into_inner()) = c;
+}
+
+/// Boost cap of a mode on a given PC: the calibrated value when it fits, else the formula.
+pub fn freq_cap_hw(mode: ThermalMode, p: &crate::hardware::profile::HwProfile, cal: Option<&FreqCalibration>) -> Option<u32> {
+    if let Some(c) = cal.filter(|c| c.fits(p)) {
+        if let Some(v) = c.cap(mode) {
+            return Some(v);
+        }
+    }
+    freq_cap_mhz(mode, p.base_mhz)
+}
+
+/// [`power_target`] for a given PC. On a laptop the battery (DC) value is one mode cooler, so
+/// unplugging runs cooler and longer without the user switching modes.
+pub fn power_target_hw(
+    lever: Lever,
+    mode: ThermalMode,
+    p: &crate::hardware::profile::HwProfile,
+    cal: Option<&FreqCalibration>,
+) -> Option<(u32, u32)> {
+    let one = |m: ThermalMode| -> Option<u32> {
+        if lever == Lever::FreqCap {
+            freq_cap_hw(m, p, cal)
+        } else {
+            power_target_for(lever, m, p.base_mhz).map(|v| v.0)
+        }
+    };
+    let ac = one(mode)?;
+    let dc = if p.form == crate::hardware::profile::FormFactor::Laptop && mode != ThermalMode::Default {
+        one(mode.cooler()).unwrap_or(ac)
+    } else {
+        ac
+    };
+    Some((ac, dc))
 }
 
 /// Boost cap (MHz) of a mode, from the processor's base clock.
 ///
 /// Measured on a Ryzen 5 7600 (base 3.8 GHz, boost 5.1 GHz) under full load on CPUs 2–11:
 /// no cap 94.5 °C / 100 % work, 4.8 GHz 87.6 °C / 99.6 %, 4.5 GHz 59.4 °C / 94 %,
-/// 4.2 GHz 52.8 °C / 85 %, boost off 47 °C / 67 %. The last few hundred MHz cost 35 °C, so Cool and
-/// Performance stop before that knee. Desktop parts boost to about 1.35× base, mobile parts with a
-/// low base clock much further, so the steps scale with the base.
+/// 4.2 GHz 52.8 °C / 85 %, boost off 47 °C / 67 %. The last few hundred MHz cost 35 °C, so Cool,
+/// Balanced and Performance stop before that knee (1.9.0 modes measured: Cool 55 °C / 82 %,
+/// Performance 68 °C / 88 %); Balanced sits halfway. Desktop parts boost to about 1.35× base,
+/// mobile parts with a low base clock much further (Core Ultra H: base 1.4 GHz, boost 4.8 GHz),
+/// so the steps scale with how low the base is. Calibrate replaces these with measured values.
 pub fn freq_cap_mhz(mode: ThermalMode, base_mhz: Option<u32>) -> Option<u32> {
     let b = base_mhz.filter(|b| (800..=7000).contains(b))? as f32;
-    let (cool, perf) = if b >= 2800.0 { (1.105, 1.21) } else { (1.35, 1.7) };
+    let (cool, balanced, perf) = if b >= 2800.0 {
+        (1.105, 1.155, 1.21)
+    } else if b >= 2000.0 {
+        (1.35, 1.5, 1.7)
+    } else {
+        (1.6, 1.9, 2.3)
+    };
     let round = |v: f32| ((v / 100.0).round() * 100.0) as u32;
     match mode {
         ThermalMode::Cool => Some(round(b * cool)),
+        ThermalMode::Balanced => Some(round(b * balanced)),
         ThermalMode::Performance => Some(round(b * perf)),
         // Silent has boost off anyway; Max runs without a limit.
         ThermalMode::Silent | ThermalMode::Max => Some(0),
-        ThermalMode::Balanced => None,
+        ThermalMode::Default => None,
     }
 }
 
@@ -222,29 +355,31 @@ pub fn power_target_for(lever: Lever, mode: ThermalMode, base_mhz: Option<u32>) 
         return freq_cap_mhz(mode, base_mhz).map(|v| (v, v));
     }
     let v = match (lever, mode) {
-        (_, Balanced) => return None,
+        (_, Default) => return None,
         // 0 = boost off, 3 = efficient boost, 2 = aggressive boost.
         (Lever::Boost, Silent) => 0,
         (Lever::Boost, Cool) => 3,
-        (Lever::Boost, Performance | Max) => 2,
+        (Lever::Boost, Balanced | Performance | Max) => 2,
         // Below 100 % boost is off: Silent runs at base clock, the other modes boost up to their cap.
         (Lever::MaxState, Silent) => 85,
-        (Lever::MaxState, Cool | Performance | Max) => 100,
+        (Lever::MaxState, Cool | Balanced | Performance | Max) => 100,
         // EPP: 0 = all-out performance, 100 = maximum efficiency.
         (Lever::Epp, Silent) => 85,
         (Lever::Epp, Cool) => 60,
+        (Lever::Epp, Balanced) => 35,
         (Lever::Epp, Performance) => 15,
         (Lever::Epp, Max) => 0,
         (Lever::Parking, Silent) => 0,
         (Lever::Parking, Cool) => 10,
+        (Lever::Parking, Balanced) => 25,
         (Lever::Parking, Performance) => 50,
         (Lever::Parking, Max) => 100,
         // Clocks may drop when idle in every mode: a CPU held at full clock makes heat for
         // nothing (boost still reacts in microseconds).
-        (Lever::MinState, Silent | Cool | Performance | Max) => 5,
+        (Lever::MinState, Silent | Cool | Balanced | Performance | Max) => 5,
         // 0 = passive (slow the CPU before spinning fans up), 1 = active (fans first).
         (Lever::CoolingPolicy, Silent | Cool) => 0,
-        (Lever::CoolingPolicy, Performance | Max) => 1,
+        (Lever::CoolingPolicy, Balanced | Performance | Max) => 1,
         _ => return None,
     };
     Some((v, v))
@@ -253,7 +388,8 @@ pub fn power_target_for(lever: Lever, mode: ThermalMode, base_mhz: Option<u32>) 
 pub fn overlay_target(mode: ThermalMode) -> Option<&'static str> {
     match mode {
         ThermalMode::Silent | ThermalMode::Cool => Some(OVERLAY_BEST_EFFICIENCY),
-        ThermalMode::Balanced => None,
+        ThermalMode::Balanced => Some(OVERLAY_BALANCED),
+        ThermalMode::Default => None,
         ThermalMode::Performance => Some(OVERLAY_BETTER_PERF),
         ThermalMode::Max => Some(OVERLAY_BEST_PERF),
     }
@@ -272,7 +408,8 @@ pub fn gpu_target_watts(l: &GpuPowerLimits, mode: ThermalMode) -> Option<u32> {
     let w = match mode {
         ThermalMode::Silent => l.default_w * 0.70,
         ThermalMode::Cool => l.default_w * 0.85,
-        ThermalMode::Balanced => return None,
+        ThermalMode::Balanced => l.default_w * 0.92,
+        ThermalMode::Default => return None,
         ThermalMode::Performance => l.default_w,
         ThermalMode::Max => l.max_w,
     };
@@ -299,12 +436,12 @@ pub struct VendorFan {
 
 pub fn vendor_target(kind: VendorKind, mode: ThermalMode) -> Option<u32> {
     match (kind, mode) {
-        (_, ThermalMode::Balanced) => None,
+        (_, ThermalMode::Default) => None,
         (VendorKind::Asus, ThermalMode::Silent | ThermalMode::Cool) => Some(2),
-        (VendorKind::Asus, ThermalMode::Performance) => Some(0),
+        (VendorKind::Asus, ThermalMode::Balanced | ThermalMode::Performance) => Some(0),
         (VendorKind::Asus, ThermalMode::Max) => Some(1),
         (VendorKind::LenovoLegion, ThermalMode::Silent | ThermalMode::Cool) => Some(1),
-        (VendorKind::LenovoLegion, ThermalMode::Performance) => Some(2),
+        (VendorKind::LenovoLegion, ThermalMode::Balanced | ThermalMode::Performance) => Some(2),
         (VendorKind::LenovoLegion, ThermalMode::Max) => Some(3),
     }
 }
@@ -432,7 +569,7 @@ fn change_lever(
     }
 }
 
-/// Apply one lever for `mode` on the plan `scheme` (the active plan). Balanced is handled by
+/// Apply one lever for `mode` on the plan `scheme` (the active plan). Default is handled by
 /// [`restore_originals`].
 pub fn apply_lever(
     backend: &dyn SystemBackend,
@@ -452,7 +589,7 @@ fn apply_lever_with(
     lever: Lever,
     scheme: Option<&str>,
 ) -> StepStatus {
-    if mode == ThermalMode::Balanced {
+    if mode == ThermalMode::Default {
         return StepStatus::AlreadyOriginal;
     }
     let simple = format!("{ACTION_KIND}:{}", lever.key());
@@ -560,7 +697,78 @@ fn apply_lever_with(
     }
 }
 
-/// Apply every lever for a mode, biggest CPU-heat effect first. Balanced puts the recorded
+/// Whether a lever does something on this PC. Checked once at start-up (reads only), so the UI
+/// can grey out what this hardware cannot do and say why, instead of failing on a click.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Capability {
+    Works,
+    /// Accepted by Windows but without effect here (i18n key of the reason).
+    NoEffect(&'static str),
+    /// Not available here (i18n key of the reason).
+    Unsupported(&'static str),
+}
+
+impl Capability {
+    pub fn reason(self) -> Option<&'static str> {
+        match self {
+            Capability::Works => None,
+            Capability::NoEffect(r) | Capability::Unsupported(r) => Some(r),
+        }
+    }
+}
+
+/// The capability of one lever on a PC (pure apart from the backend reads).
+pub fn lever_capability(backend: &dyn SystemBackend, lever: Lever, p: &crate::hardware::profile::HwProfile) -> Capability {
+    use crate::hardware::profile::FormFactor;
+    match lever {
+        Lever::PowerMode => match backend.get_active_power_scheme() {
+            Ok(s) if s.eq_ignore_ascii_case(parking::BALANCED_SCHEME) => Capability::Works,
+            Ok(_) => Capability::Unsupported("CapNeedsBalancedPlan"),
+            Err(_) => Capability::Unsupported("CapNoPlan"),
+        },
+        Lever::GpuPower => match backend.gpu_power_limits() {
+            Ok(l) if gpu_target_watts(&l, ThermalMode::Silent).is_some() => Capability::Works,
+            _ => Capability::Unsupported("CapNoGpuLimit"),
+        },
+        Lever::VendorFan => match backend.vendor_fan_control() {
+            Some(_) => Capability::Works,
+            None => Capability::Unsupported("CapNoVendorFan"),
+        },
+        Lever::GpuFan => match backend.gpu_fan_control() {
+            Some(_) => Capability::Works,
+            None => Capability::Unsupported("CapNoGpuFan"),
+        },
+        _ => {
+            if !p.x86 {
+                return Capability::Unsupported("CapNotX86");
+            }
+            if p.form == FormFactor::VirtualMachine && lever != Lever::CoolingPolicy {
+                // The host decides the clocks of a virtual processor.
+                return Capability::NoEffect("CapVirtualMachine");
+            }
+            if lever == Lever::FreqCap && freq_cap_hw(ThermalMode::Cool, p, calibration().as_ref()).is_none() {
+                return Capability::Unsupported("CapNoBaseClock");
+            }
+            let Ok(scheme) = backend.get_active_power_scheme() else {
+                return Capability::Unsupported("CapNoPlan");
+            };
+            let Some(main) = lever.power_settings().first() else {
+                return Capability::Unsupported("CapSettingMissing");
+            };
+            if backend.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, main).is_err() {
+                return Capability::Unsupported("CapSettingMissing");
+            }
+            Capability::Works
+        }
+    }
+}
+
+/// Every lever's capability on this PC, in [`Lever::ALL`] order.
+pub fn capabilities(backend: &dyn SystemBackend, p: &crate::hardware::profile::HwProfile) -> Vec<(Lever, Capability)> {
+    Lever::ALL.iter().map(|&l| (l, lever_capability(backend, l, p))).collect()
+}
+
+/// Apply every lever for a mode, biggest CPU-heat effect first. Default puts the recorded
 /// originals back: `close` = also close the ledger entries (manual), otherwise they stay open so
 /// automatic switching never adds new ledger rows.
 pub fn apply_levers(
@@ -569,7 +777,7 @@ pub fn apply_levers(
     mode: ThermalMode,
     close: bool,
 ) -> Vec<Step> {
-    if mode == ThermalMode::Balanced {
+    if mode == ThermalMode::Default {
         return if close { restore_originals(backend, ledger) } else { write_originals(backend, ledger) };
     }
     let scheme = backend.get_active_power_scheme().ok();
@@ -590,7 +798,8 @@ fn lever_of(action_type: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Write every recorded original back without closing its ledger entry (automatic Balanced).
+/// Write every recorded original back without closing its ledger entry (Default chosen by the
+/// heat guard or at launch).
 pub fn write_originals(backend: &dyn SystemBackend, ledger: &StateLedger) -> Vec<Step> {
     let mut entries = open_entries(ledger);
     entries.sort_by_key(|e| std::cmp::Reverse(e.id));
@@ -698,7 +907,7 @@ pub fn decide(current: ThermalMode, input: AutoInput, ceiling: ThermalMode) -> T
     } else {
         ThermalMode::Silent
     };
-    let mut target = by_load.min(ceiling);
+    let mut target = by_load.min(ceiling.as_ceiling());
     if let AutoInput::Temperature { cpu_c, .. } = input {
         if cpu_c >= 90.0 {
             target = target.min(current.cooler());
@@ -760,9 +969,14 @@ impl AutoGovernor {
             self.pending = None;
             return None;
         }
-        let held = match self.pending {
-            Some((m, t)) if m == want => t + elapsed_s.max(0.0),
-            _ => 0.0,
+        // The time counts for the direction, not for one mode: a load wobbling around a threshold
+        // (Cool, Balanced, Cool ...) would otherwise keep a busier mode forever. Going down, the
+        // busiest mode wanted meanwhile is taken.
+        let (want, held) = match self.pending {
+            Some((m, t)) if (m < current) == (want < current) => {
+                (if want < current { want.max(m) } else { want }, t + elapsed_s.max(0.0))
+            }
+            _ => (want, 0.0),
         };
         self.pending = Some((want, held));
         let hot = matches!(input, AutoInput::Temperature { cpu_c, .. } if cpu_c >= 90.0) && want < current;
@@ -1064,6 +1278,20 @@ mod tests {
         assert_eq!(ThermalMode::from_index(3), Some(ThermalMode::Performance));
         assert_eq!(ThermalMode::from_index(9), None);
         assert_eq!(ThermalMode::from_index(-1), None);
+        // Settings written by 1.9.0 keep their meaning: 2 was "your own settings".
+        assert_eq!(ThermalMode::from_index(2), Some(ThermalMode::Default));
+        assert_eq!(ThermalMode::from_index(5), Some(ThermalMode::Balanced));
+        for m in [ThermalMode::Default, ThermalMode::Silent, ThermalMode::Cool, ThermalMode::Balanced, ThermalMode::Performance, ThermalMode::Max] {
+            assert_eq!(ThermalMode::from_index(m.index() as i32), Some(m));
+        }
+        // Default is off the ladder: Automatic never reaches it, the heat guard steps it down.
+        assert!(!ThermalMode::ALL.contains(&ThermalMode::Default));
+        assert_eq!(ThermalMode::Default.cooler(), ThermalMode::Performance);
+        assert_eq!(ThermalMode::Performance.hotter(), ThermalMode::Max);
+        assert_eq!(ThermalMode::Cool.hotter(), ThermalMode::Balanced);
+        assert_eq!(ThermalMode::Balanced.hotter(), ThermalMode::Performance);
+        assert_eq!(ThermalMode::Default.as_ceiling(), ThermalMode::Balanced);
+        assert!(ThermalMode::Performance < ThermalMode::Default && ThermalMode::Default < ThermalMode::Max);
     }
 
     #[test]
@@ -1083,8 +1311,12 @@ mod tests {
         let epp = |m| power_target(Lever::Epp, m).unwrap().0;
         assert!(epp(ThermalMode::Silent) > epp(ThermalMode::Cool));
         assert!(epp(ThermalMode::Performance) > epp(ThermalMode::Max));
+        // Balanced sits between Cool and Performance.
+        assert!(epp(ThermalMode::Cool) > epp(ThermalMode::Balanced) && epp(ThermalMode::Balanced) > epp(ThermalMode::Performance));
+        let park = |m| power_target(Lever::Parking, m).unwrap().0;
+        assert!(park(ThermalMode::Cool) < park(ThermalMode::Balanced) && park(ThermalMode::Balanced) < park(ThermalMode::Performance));
         for l in Lever::ALL {
-            assert!(power_target(l, ThermalMode::Balanced).is_none());
+            assert!(power_target(l, ThermalMode::Default).is_none());
         }
     }
 
@@ -1094,12 +1326,14 @@ mod tests {
         assert_eq!(freq_cap_mhz(ThermalMode::Cool, r7600), Some(4200));
         assert_eq!(freq_cap_mhz(ThermalMode::Performance, r7600), Some(4600));
         assert_eq!(freq_cap_mhz(ThermalMode::Max, r7600), Some(0));
-        assert_eq!(freq_cap_mhz(ThermalMode::Balanced, r7600), None);
+        assert_eq!(freq_cap_mhz(ThermalMode::Balanced, r7600), Some(4400));
+        assert_eq!(freq_cap_mhz(ThermalMode::Default, r7600), None);
         // Low-base mobile part: steps still above base and below its boost.
         let lap = Some(1800);
         let cool = freq_cap_mhz(ThermalMode::Cool, lap).unwrap();
+        let bal = freq_cap_mhz(ThermalMode::Balanced, lap).unwrap();
         let perf = freq_cap_mhz(ThermalMode::Performance, lap).unwrap();
-        assert!(1800 < cool && cool < perf && perf <= 3200, "{cool} {perf}");
+        assert!(1800 < cool && cool < bal && bal < perf && perf <= 4500, "{cool} {bal} {perf}");
         // Unknown or nonsense base clock: the cap is left alone.
         assert_eq!(freq_cap_mhz(ThermalMode::Cool, None), None);
         assert_eq!(freq_cap_mhz(ThermalMode::Cool, Some(1)), None);
@@ -1113,7 +1347,8 @@ mod tests {
         let l = GpuPowerLimits { min_w: 100.0, default_w: 200.0, max_w: 250.0, current_w: 200.0 };
         assert_eq!(gpu_target_watts(&l, ThermalMode::Silent), Some(140));
         assert_eq!(gpu_target_watts(&l, ThermalMode::Max), Some(250));
-        assert_eq!(gpu_target_watts(&l, ThermalMode::Balanced), None);
+        assert_eq!(gpu_target_watts(&l, ThermalMode::Balanced), Some(184));
+        assert_eq!(gpu_target_watts(&l, ThermalMode::Default), None);
         let tight = GpuPowerLimits { min_w: 180.0, ..l };
         assert_eq!(gpu_target_watts(&tight, ThermalMode::Silent), Some(180));
         assert!(parse_gpu_power_limits("[N/A], [N/A], [N/A], [N/A]").is_none());
@@ -1171,6 +1406,26 @@ mod tests {
             assert_eq!(g.evaluate(Silent, busy, Max, 0.0, 0.25), None);
         }
         assert_eq!(g.evaluate(Silent, busy, Max, 0.0, 0.25), Some(Performance));
+    }
+
+    #[test]
+    fn governor_steps_down_when_the_load_wobbles_around_a_threshold() {
+        use ThermalMode::*;
+        let mut g = AutoGovernor::default();
+        let at = |load_pct| AutoInput::Temperature { cpu_c: 55.0, load_pct };
+        assert_eq!(g.evaluate(Performance, at(90.0), Max, 99.0, 1.0), None);
+        // 30 % wants Cool, 40 % wants Balanced: both are calmer than Performance.
+        let mut seconds = 0;
+        let got = loop {
+            let load = if seconds % 2 == 0 { 30.0 } else { 40.0 };
+            if let Some(m) = g.evaluate(Performance, at(load), Max, 99.0, 1.0) {
+                break m;
+            }
+            seconds += 1;
+            assert!(seconds < 20, "stuck in Performance");
+        };
+        assert_eq!(got, Balanced, "the busier of the two");
+        assert!(seconds as f32 >= AutoGovernor::DOWN_S);
     }
 
     #[test]
@@ -1286,7 +1541,7 @@ mod tests {
         // 7 levers + the Class 1 parking variant (the sandbox CPU is hybrid), each recorded once.
         assert_eq!(open, 8, "one original per setting, recorded once");
 
-        let restored = apply_levers(&sbx, &ledger, ThermalMode::Balanced, true);
+        let restored = apply_levers(&sbx, &ledger, ThermalMode::Default, true);
         assert!(restored.iter().all(|s| s.status == StepStatus::Restored), "{restored:?}");
         let after: Vec<_> = [PERFBOOSTMODE, PROCTHROTTLEMAX, PERFEPP, SYSCOOLPOL, parking::CPMINCORES]
             .iter()
@@ -1307,14 +1562,14 @@ mod tests {
         apply_levers(&sbx, &ledger, ThermalMode::Cool, false);
         let rows = ledger.get_history().unwrap().len();
         assert!(rows > 0);
-        let cycle = [ThermalMode::Balanced, ThermalMode::Performance, ThermalMode::Silent, ThermalMode::Balanced, ThermalMode::Max];
+        let cycle = [ThermalMode::Balanced, ThermalMode::Performance, ThermalMode::Silent, ThermalMode::Default, ThermalMode::Max];
         for i in 0..50 {
             let steps = apply_levers(&sbx, &ledger, cycle[i % cycle.len()], false);
             assert!(steps.iter().all(|s| !matches!(s.status, StepStatus::Failed(_))), "{steps:?}");
         }
         assert_eq!(ledger.get_history().unwrap().len(), rows, "automatic switching must not add ledger rows");
-        // Automatic Balanced writes the originals back but keeps them recorded.
-        apply_levers(&sbx, &ledger, ThermalMode::Balanced, false);
+        // Default chosen automatically writes the originals back but keeps them recorded.
+        apply_levers(&sbx, &ledger, ThermalMode::Default, false);
         assert_eq!(sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, parking::CPMINCORES).unwrap(), orig);
         assert!(ledger.get_history().unwrap().iter().all(|e| !e.rolled_back));
         // Manual restore closes them.
@@ -1397,6 +1652,26 @@ mod tests {
     }
 
     #[test]
+    fn heat_guard_steps_default_down_and_back() {
+        let mut g = HeatGuard::default();
+        let m = ThermalMode::Default;
+        assert_eq!(g.evaluate(m, Some(93.0), 1.0, 100.0), None);
+        assert_eq!(g.evaluate(m, Some(93.0), 1.0, 100.0), Some(ThermalMode::Performance));
+        assert_eq!(g.base(), Some(ThermalMode::Default));
+        let mut cur = ThermalMode::Performance;
+        let mut steps = Vec::new();
+        for i in 0..200 {
+            if let Some(n) = g.evaluate(cur, Some(60.0), 1.0, if i % 31 == 0 { 0.0 } else { 100.0 }) {
+                steps.push(n);
+                cur = n;
+            }
+        }
+        // Straight back to the user's Default, never through Max.
+        assert_eq!(steps, vec![ThermalMode::Default]);
+        assert_eq!(g.base(), None);
+    }
+
+    #[test]
     fn heat_guard_never_goes_below_silent_and_reset_forgets() {
         let mut g = HeatGuard::default();
         assert_eq!(g.evaluate(ThermalMode::Silent, Some(99.0), 3.0, 100.0), None);
@@ -1417,5 +1692,80 @@ mod tests {
         let v = LeverValue::Power { scheme: "s".into(), setting: PERFEPP.into(), ac: 1, dc: 2 };
         assert_eq!(LeverValue::from_json(&v.to_json()), Some(v));
         assert!(LeverValue::from_json("garbage").is_none());
+    }
+}
+
+#[cfg(test)]
+mod hw_tests {
+    use super::*;
+    use crate::hardware::profile::{fixtures, FormFactor};
+
+    #[test]
+    fn every_profile_gets_rising_caps_above_base() {
+        for (label, p) in fixtures::all() {
+            let cap = |m| freq_cap_hw(m, &p, None);
+            assert_eq!(cap(ThermalMode::Default), None, "{label}");
+            let Some(base) = p.base_mhz else {
+                assert_eq!(cap(ThermalMode::Cool), None, "{label}: no base clock, no cap");
+                continue;
+            };
+            let (c, b, f) = (cap(ThermalMode::Cool).unwrap(), cap(ThermalMode::Balanced).unwrap(), cap(ThermalMode::Performance).unwrap());
+            assert!(base < c && c < b && b < f, "{label}: {base} {c} {b} {f}");
+            assert_eq!(cap(ThermalMode::Max), Some(0), "{label}");
+        }
+    }
+
+    #[test]
+    fn laptops_run_one_mode_cooler_on_battery() {
+        for (label, p) in fixtures::all() {
+            for m in [ThermalMode::Cool, ThermalMode::Balanced, ThermalMode::Performance, ThermalMode::Max] {
+                let (ac, dc) = power_target_hw(Lever::Epp, m, &p, None).unwrap();
+                if p.form == FormFactor::Laptop {
+                    assert!(dc > ac, "{label} {m:?}: battery EPP {dc} should be more efficient than {ac}");
+                } else {
+                    assert_eq!(ac, dc, "{label} {m:?}");
+                }
+            }
+            assert_eq!(power_target_hw(Lever::Epp, ThermalMode::Default, &p, None), None);
+        }
+    }
+
+    #[test]
+    fn calibration_used_only_on_the_same_processor() {
+        let p = fixtures::all()[3].1.clone();
+        let cal = FreqCalibration { cpu: p.brand.clone(), base_mhz: 3800, cool: 4300, balanced: 4500, performance: 4700 };
+        assert_eq!(freq_cap_hw(ThermalMode::Balanced, &p, Some(&cal)), Some(4500));
+        assert_eq!(freq_cap_hw(ThermalMode::Max, &p, Some(&cal)), Some(0));
+        let other = FreqCalibration { cpu: "AMD Ryzen 7 7700X".into(), ..cal.clone() };
+        assert_eq!(freq_cap_hw(ThermalMode::Balanced, &p, Some(&other)), freq_cap_mhz(ThermalMode::Balanced, Some(3800)));
+        let broken = FreqCalibration { balanced: 4800, ..cal };
+        assert!(!broken.fits(&p));
+    }
+}
+
+#[cfg(test)]
+mod capability_tests {
+    use super::*;
+    use crate::hardware::profile::{fixtures, FormFactor};
+
+    #[test]
+    fn capabilities_follow_the_hardware() {
+        let sbx = crate::core::backend::SandboxEnv::new();
+        for (label, p) in fixtures::all() {
+            let caps = capabilities(&sbx, &p);
+            assert_eq!(caps.len(), Lever::ALL.len(), "{label}");
+            let cap = |l: Lever| caps.iter().find(|c| c.0 == l).unwrap().1;
+            if p.form == FormFactor::VirtualMachine {
+                assert_eq!(cap(Lever::Boost), Capability::NoEffect("CapVirtualMachine"), "{label}");
+            }
+            if p.base_mhz.is_none() {
+                assert_eq!(cap(Lever::FreqCap), Capability::Unsupported("CapNoBaseClock"), "{label}");
+            }
+            for (_, c) in &caps {
+                assert!(c.reason().is_none_or(|r| r.starts_with("Cap")), "{label}: {c:?}");
+            }
+        }
+        let arm = crate::hardware::profile::HwProfile { x86: false, ..fixtures::all()[3].1.clone() };
+        assert_eq!(lever_capability(&sbx, Lever::Epp, &arm), Capability::Unsupported("CapNotX86"));
     }
 }

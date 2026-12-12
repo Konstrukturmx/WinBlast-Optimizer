@@ -195,12 +195,17 @@ impl DashboardView {
                 st.set_cpu_text(cpu_load_text(m.measured_cpu_usage(), m.measured_thread_count(), s.tr(TextKey::ThreadsLabel)).into());
                 st.set_ram_title(s.tr(TextKey::RamSparklineTitle).into());
                 st.set_ram_text(
-                    format!(
-                        "{:.1} / {:.1} GB ({:.1}%)",
-                        m.used_ram_mb as f64 / 1024.0,
-                        m.total_ram_mb as f64 / 1024.0,
-                        m.ram_percentage
-                    )
+                    if m.total_ram_mb == 0 {
+                        // Windows did not report memory: no numbers rather than zeros.
+                        "—".to_string()
+                    } else {
+                        format!(
+                            "{:.1} / {:.1} GB ({:.1}%)",
+                            m.used_ram_mb as f64 / 1024.0,
+                            m.total_ram_mb as f64 / 1024.0,
+                            m.ram_percentage
+                        )
+                    }
                     .into(),
                 );
                 let tail = |v: &[f32]| v.iter().rev().take(30).rev().map(|x| if x.is_finite() { *x } else { 0.0 }).collect::<Vec<f32>>();
