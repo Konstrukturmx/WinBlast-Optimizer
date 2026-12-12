@@ -7,12 +7,12 @@
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.1)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/9de4ecc66bfd1f4c4ab68b36d6c631f6d3cf83d0937e1dbc7e5b7278aef8fec1)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.2)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/ed115e5e909f183a92042d5be3849f691b062530bb4401b49a9b186b3dc6286c)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v1.9.1**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-191) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
+[**⬇ Download v1.9.2**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-192) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
 
 <br/>
 
@@ -89,6 +89,18 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 </table>
 
 ---
+
+## 🆕 What's new in 1.9.2
+
+- **Safer start-up**: "Run at start-up" now runs a signature-checked copy in `C:\Program Files\WinBlast0` that other programs cannot replace. An existing start-up task moves there the next time you open WinBlast0 as administrator. **If you use "Run at start-up", please update.**
+- **Protected undo history**: it is only used from a folder that administrators alone can change. If an older history could have been changed by other programs, the file is kept, a new history starts and WinBlast0 tells you.
+- **Stricter updates**: the signature is checked with Windows' own `WinVerifyTrust`, again right before the new program starts, and an old version cannot pass as a new one. From 1.9.2 on, an update also needs a signed release manifest (`winblast0-update.json`).
+- **Auto-Tune asks first**: one-click profiles no longer remove apps or switch off updates or encryption. They make a restore point and name every tweak that failed.
+- **226 tweaks instead of 230**: four that did nothing useful or repeated another one are gone; if you applied one, you can still undo it. *Block WU Driver Overwrites* no longer allows a 10-year update pause or stops Store updates.
+- **Easier bug reports**: a log file, and **Save diagnostics** in Support & About. User, PC and account names are taken out and nothing is sent.
+- More in the [changelog](CHANGELOG.md).
+
+**Download check (v1.9.2):** `winblast0.exe` (91,060,128 bytes) — SHA-256 `ED115E5E909F183A92042D5BE3849F691B062530BB4401B49A9B186B3DC6286C`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 1 / 67 engines flag it](https://www.virustotal.com/gui/file/ed115e5e909f183a92042d5be3849f691b062530bb4401b49a9b186b3dc6286c) (Gridinsoft, generic heuristic `Trojan.Heur!.00014023`, the same false positive as 1.9.1; the other 66 report it clean, 6 do not scan this file type; scanned 2026-12-12).
 
 ## 🆕 What's new in 1.9.1
 

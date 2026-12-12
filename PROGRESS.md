@@ -15,9 +15,9 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 - Start-up: `src/core/install.rs` keeps the copy in `C:\Program Files\WinBlast0`; `trust::is_protected_program` decides what the task may start. Own builds need `WINBLAST_ALLOW_UNSIGNED_STARTUP=1` at compile time (debug builds allow it).
 - Data folder: `trust::secure_data_dir` refuses a folder others could have prepared; `backend.rs` sets it aside and the window names the old history.
 - Updater: `src/core/signature.rs` (`WinVerifyTrust`). `UPDATE_KEYS` holds a main and a spare key (made 2026-12-12, private halves outside the repository); every release needs `winblast0-update.json`, see DEVELOPMENT.md.
-- VM run 1 (2026-12-12): all passed but the PawnIO setup. `signature::read` did not let Windows fetch a missing root certificate (a clean Windows lacks PawnIO's); it now asks for it when one is missing. Needs VM run 2.
+- VM run 2 (2026-12-12): everything passed, desktop part included. Run 1 had found that `signature::read` did not let Windows fetch a missing root certificate (PawnIO's on a clean Windows); fixed.
 - Catalog: 226 tweaks (4 retired; their texts stay for the history).
-- Open: VM run, README release block, VirusTotal, release.
+- Open: VirusTotal, release.
 
 ## 1.9.1 (released 2026-12-12, tag v1.9.1 on 3204c96)
 - Hardware-agnostic first: `HwProfile` + `SourcePlan` (step 1 of every sensor read), capability check per lever, 16 profile fixtures.
