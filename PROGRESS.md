@@ -5,11 +5,12 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 ## Released
 | Version | Date | Highlights |
 |---|---|---|
+| 1.9.1 | 2026-12-12 | Hardware-agnostic sensor engine, Default/Balanced modes, Calibrate, one-click PawnIO, laptop fans, one theme menu, tray and start-up fixes; VirusTotal 1/67 (Gridinsoft heuristic) |
 | 1.9.0 | 2026-12-08 | Real CPU temperature (PawnIO + fallbacks), heat guard, boost-cap mode ladder, signature themes, 1.8.2 changes; VirusTotal 1/67 (Gridinsoft heuristic) |
 | 1.8.1 | 2026-12-02 | Run at start-up (Task Scheduler logon task), UI pass (confirmations, keyboard, small windows), no guessed sensor values |
 | 1.8.0 | 2026-12-01 | Windows settings parity pass |
 
-## 1.9.1 (ready to release; committed locally on main 2026-12-12, not pushed)
+## 1.9.1 (released 2026-12-12, tag v1.9.1 on 3204c96)
 - Hardware-agnostic first: `HwProfile` + `SourcePlan` (step 1 of every sensor read), capability check per lever, 16 profile fixtures.
 - Modes: Default (own settings) separate, Automatic never picks it; new Balanced between Cool and Performance; caps by base-clock tier; laptop on battery one step cooler; Calibrate.
 - Engine: PawnIO 2.2.0 installer embedded (one click, consent), AMD ADL / Intel IGCL GPU sensors, read-only Super I/O board sensors (LpcIO).
@@ -25,7 +26,7 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
   - Automatic: the step-down wait counts for the direction, not for one mode.
   - Desktop test on the sandbox backend: `cargo test --test tray_background -- --startup` (7 steps, passed on the host). Debug builds need `WGPU_VALIDATION=0` there: the D3D12 debug layer ends the process (0x87D) on window teardown; the test sets it.
 - VM run 3 passed 2026-12-12 (signed build 9DE4ECC6): 194 tests plus the 7 tray steps, 0 failed; VM restored. New desktop tests `vm_autostart_desktop_*` (tray icon after a hidden start and after a real Explorer restart; the task moves from 1.9.0 to the newer copy) and `tray_background.exe --startup`.
-- 591 tests pass, clippy clean. README, licence texts and release notes are done. Still to do: push, tag and GitHub release (on request). README screenshots are still from 1.7.0.
+- 591 tests pass, clippy clean. Still open: no check on a real laptop; README screenshots are still from 1.7.0.
 
 ## Details of 1.8.2 and 1.9.0 (released together as 1.9.0)
 - **1.8.2** (commit `52aed6a`): header status pill instead of the blocking overlay, layout and animation fixes. The CHANGELOG lists a signed exe hash (`3EE80E75…`) that differs from `target/release/winblast0.exe.sha256` (`F0017E2D…`); check before releasing.
