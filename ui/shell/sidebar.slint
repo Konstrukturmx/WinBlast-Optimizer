@@ -3,7 +3,7 @@
 // localized groups, active indicator bar, fault badge / hardware status dots, compact-tier
 // mode + theme controls, Prev/Next view cycling, Scan System button and staged-tweak counter.
 import { ScrollView } from "std-widgets.slint";
-import { Scale, Theme, Tr } from "../theme.slint";
+import { Scale, Theme, Tr, Fx } from "../theme.slint";
 import { AppStore } from "../stores/app.slint";
 import { Nav } from "../stores/nav.slint";
 import { WbChip, WbSegmented } from "../components/chip.slint";
@@ -45,10 +45,30 @@ component NavButton inherits Rectangle {
     accessible-role: button;
     accessible-label: Tr.s(def.key);
     accessible-checked: active;
+    accessible-action-default => { AppStore.navigate(def.view); }
+
+    nav-focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                AppStore.navigate(def.view);
+                return accept;
+            }
+            reject
+        }
+    }
 
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { AppStore.navigate(def.view); }
+    }
+
+    // Keyboard focus ring
+    Rectangle {
+        visible: nav-focus.has-focus;
+        border-radius: root.border-radius;
+        border-width: 2px;
+        border-color: Theme.border-focus;
+        background: transparent;
     }
 
     HorizontalLayout {
@@ -171,7 +191,7 @@ export component AppSidebar inherits Rectangle {
                 background: @linear-gradient(90deg, Theme.accent.with-alpha(0.28) 0%, Theme.accent.with-alpha(0.12) 100%);
                 border-width: 1px;
                 border-color: Theme.accent.with-alpha(0.25);
-                drop-shadow-blur: 10px;
+                drop-shadow-blur: Fx.gpu ? Scale.px(10px) : 0px;
                 drop-shadow-color: Theme.accent.with-alpha(0.18);
                 animate y, height { duration: root.pill-ready ? Theme.anim-enter : 0ms; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
                 Rectangle {
@@ -253,6 +273,8 @@ export component AppSidebar inherits Rectangle {
             font-size: Scale.font-2xs;
             color: Theme.text-muted;
             horizontal-alignment: center;
+            overflow: elide;
+            min-width: 0;
         }
     }
 }

@@ -4,6 +4,26 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+## [v1.9.3] - unreleased
+
+A compatibility and correctness release for Windows 10 and older PCs.
+
+### Fixed
+- **The window opens on older graphics hardware.** On some PCs, mostly Windows 10 with an older GPU, WinBlast0 started and then closed without showing its window. The GPU renderer needs a Direct3D 12 driver with resource binding tier 2. GPUs without one (for example Intel HD 2000–5500), PCs that only have Microsoft's display driver, and VMs now get the software renderer from the start. If the GPU renderer fails before the window has been drawn, WinBlast0 starts once more with the software renderer, and later starts of the same version use the software renderer too.
+- **Undo after a change that only partly worked.** A change that failed half-way (for example on one USB hub of eight) used to leave the parts that were already changed out of the undo history. They are now in it.
+- **Undo is recorded before it changes anything**, for registry deletions, services, scheduled tasks, Windows features, power settings and composite values, so an undo that stops half-way can be finished or rolled back.
+- **No guessed "before" values.** When the current state of a GPU interrupt setting, USB power saving, a scheduled task, a Windows feature or the power plan can't be read, WinBlast0 now says so and changes nothing. It used to store a guess and could later "restore" the wrong value.
+- Changes read their "before" value under the same lock as the change, so two jobs can't record each other's values. Cleanup and app removal now take that lock too.
+- Removing an app that isn't installed is no longer counted and recorded as removed.
+- Resetting the baseline can no longer lose the old baseline if writing the new one fails.
+
+### Changed
+- **Faster on PCs without a GPU renderer:** shadows are not drawn, and busy animations update 12 times a second instead of every frame.
+- "Restart PC now" (Fault diagnostics) asks for a second click, and the first click expires after 4 seconds.
+- The sidebar, the language and theme menus, and their close button can be used with the keyboard (Tab, Enter, Space, Esc).
+- The menu and the command palette fit small windows; the palette list scrolls. Long texts in the status bar, sidebar, privacy page, tweak matrix and fan list are shortened or wrapped instead of overlapping. Long messages are shortened to 160 characters in pop-up notices; the status bar keeps the full text.
+- The smallest text is never drawn smaller than 9 px at low zoom.
+
 ## [v1.9.2] - 2026-12-12
 
 A security and correctness release. Update if you use "Run at start-up".

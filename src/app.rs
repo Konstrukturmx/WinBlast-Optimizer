@@ -422,6 +422,7 @@ pub fn run_parking_action(
             "Failed to restore core parking",
         ),
     };
+    let _g = crate::executor::engine::mutation_guard();
     let prev = backend.capture_parking_snapshot().map_err(|e| {
         format!("{err_prefix}: the current settings could not be read, so nothing was changed ({e})")
     })?;
@@ -439,6 +440,33 @@ pub fn run_parking_action(
     )
     .map(|_| ok_msg.to_string())
     .map_err(|e| format!("{err_prefix}: {e}"))
+}
+
+/// Write a history-only row (clean-up, AppX batch: nothing to undo). A failure is logged, never
+/// dropped silently; it returns whether the row was written.
+pub fn record_history_row(
+    ledger_path: &std::path::Path,
+    write: impl FnOnce(&StateLedger) -> crate::core::error::Result<i64>,
+) -> bool {
+    match StateLedger::new(ledger_path).and_then(|l| write(&l)) {
+        Ok(_) => true,
+        Err(e) => {
+            tracing::warn!("could not write the change history row: {e}");
+            false
+        }
+    }
+}
+
+/// The active power scheme to record as the prior of a plan switch. An unreadable or empty
+/// value is an error: recording "" would make the change impossible to undo.
+pub fn read_active_scheme_prior(backend: &dyn SystemBackend) -> Result<String, String> {
+    match backend.get_active_power_scheme() {
+        Ok(g) if !g.trim().is_empty() => Ok(g),
+        Ok(_) => Err("the active power plan could not be read, so nothing was changed".to_string()),
+        Err(e) => Err(format!(
+            "the active power plan could not be read, so nothing was changed ({e})"
+        )),
+    }
 }
 
 /// Result of applying a thermal mode.
@@ -4561,12 +4589,23 @@ impl AppState {
                 gpus: None,
             },
             move |tx| {
-                let (prev_msi, prev_prio) = backend
+                let _g = crate::executor::engine::mutation_guard();
+                let Some((prev_msi, prev_prio)) = backend
                     .detect_gpus()
                     .into_iter()
                     .find(|g| g.pnp_instance_id == pnp_id)
                     .map(|g| (g.msi_enabled, g.interrupt_priority))
-                    .unwrap_or((!enable, 2));
+                else {
+                    let _ = tx.send(WorkerEvent::GpuMsiUpdated {
+                        pnp_id,
+                        result: Err(
+                            "MSI configuration error: the GPU's current MSI setting could not be read, so nothing was changed"
+                                .to_string(),
+                        ),
+                        gpus: None,
+                    });
+                    return;
+                };
                 let res = crate::executor::engine::record_then_change(
                     StateLedger::new(&ledger_path).ok().as_ref(),
                     "gpu_msi_mode",
@@ -4619,6 +4658,7 @@ impl AppState {
                 result: Err(format!("HAGS worker panic: {}", msg)),
             },
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let prev = backend.is_hags_enabled();
                 let res = crate::executor::engine::record_then_change(
                     StateLedger::new(&ledger_path).ok().as_ref(),
@@ -4657,6 +4697,7 @@ impl AppState {
                 result: Err(format!("MPO worker panic: {}", msg)),
             },
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let prev = backend.is_mpo_disabled();
                 let res = crate::executor::engine::record_then_change(
                     StateLedger::new(&ledger_path).ok().as_ref(),
@@ -4755,6 +4796,7 @@ impl AppState {
             self.waker.clone(),
             |msg| WorkerEvent::TelemetryHostsBlocked(Err(format!("Hosts block panic: {}", msg))),
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let res = crate::executor::engine::record_then_change(
                     StateLedger::new(&ledger_path).ok().as_ref(),
                     "privacy_hosts_block",
@@ -4793,6 +4835,7 @@ impl AppState {
                 )))
             },
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let mut disabled_count = 0usize;
                 let ledger = StateLedger::new(&ledger_path).ok();
                 for (svc, _) in KNOWN_TELEMETRY_SERVICES {
@@ -5293,15 +5336,17 @@ impl AppState {
                 msg: Err(format!("Power plan panic: {}", msg)),
             },
             move |tx| {
-                let prev = backend.get_active_power_scheme().unwrap_or_default();
-                let msg = match crate::executor::engine::record_then_change(
-                    StateLedger::new(&ledger_path).ok().as_ref(),
-                    "power_active_scheme",
-                    "PowerCfg:ActiveScheme",
-                    &prev,
-                    &guid,
-                    || backend.set_active_power_scheme(&guid),
-                ) {
+                let _g = crate::executor::engine::mutation_guard();
+                let msg = match read_active_scheme_prior(&*backend).and_then(|prev| {
+                    crate::executor::engine::record_then_change(
+                        StateLedger::new(&ledger_path).ok().as_ref(),
+                        "power_active_scheme",
+                        "PowerCfg:ActiveScheme",
+                        &prev,
+                        &guid,
+                        || backend.set_active_power_scheme(&guid),
+                    )
+                }) {
                     Ok(()) => {
                         Ok(format!("Activated power scheme {}.", guid))
                     }
@@ -5338,15 +5383,17 @@ impl AppState {
                 msg: Err(format!("Ultimate power plan panic: {}", msg)),
             },
             move |tx| {
-                let prev = backend.get_active_power_scheme().unwrap_or_default();
-                let msg = match crate::executor::engine::record_then_change(
-                    StateLedger::new(&ledger_path).ok().as_ref(),
-                    "power_ultimate_plan",
-                    "PowerCfg:UltimateScheme",
-                    &prev,
-                    "WinBlast0 Ultimate Performance",
-                    || backend.create_and_activate_performance_plan(),
-                ) {
+                let _g = crate::executor::engine::mutation_guard();
+                let msg = match read_active_scheme_prior(&*backend).and_then(|prev| {
+                    crate::executor::engine::record_then_change(
+                        StateLedger::new(&ledger_path).ok().as_ref(),
+                        "power_ultimate_plan",
+                        "PowerCfg:UltimateScheme",
+                        &prev,
+                        "WinBlast0 Ultimate Performance",
+                        || backend.create_and_activate_performance_plan(),
+                    )
+                }) {
                     Ok(guid) => {
                         Ok(format!("WinBlast0 Ultimate Performance active ({}).", guid))
                     }
@@ -5383,6 +5430,7 @@ impl AppState {
                 msg: Err(format!("Hibernation panic: {}", msg)),
             },
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let prev = backend.query_hibernation_status().hibernation_enabled;
                 let (hib, msg) = match crate::executor::engine::record_then_change(
                     StateLedger::new(&ledger_path).ok().as_ref(),
@@ -5451,10 +5499,21 @@ impl AppState {
             move |tx| {
                 const USB_SUB: &str = "2a737441-1930-4402-8d77-b2bebba308a3";
                 const USB_SET: &str = "48e6b7a6-50f5-4782-a5d4-53bb8f07e226";
-                let prev_enabled = backend
-                    .read_power_setting_index(None, USB_SUB, USB_SET)
-                    .map(|(ac, _)| ac != 0)
-                    .unwrap_or(disable_power_saving);
+                let _g = crate::executor::engine::mutation_guard();
+                let prev_enabled = match backend.read_power_setting_index(None, USB_SUB, USB_SET) {
+                    Ok((ac, _)) => ac != 0,
+                    Err(e) => {
+                        let _ = tx.send(WorkerEvent::PowerActionCompleted {
+                            kind: PowerActionKind::UsbPower,
+                            schemes: backend.list_power_schemes(),
+                            hib: backend.query_hibernation_status(),
+                            msg: Err(format!(
+                                "USB power update failed: the current setting could not be read, so nothing was changed ({e})"
+                            )),
+                        });
+                        return;
+                    }
+                };
                 let hubs: Vec<(&str, String, &str)> = backend
                     .usb_hub_power_keys()
                     .into_iter()
@@ -5583,12 +5642,13 @@ impl AppState {
             self.waker.clone(),
             |msg| WorkerEvent::CleanExecuted(Err(format!("Cleanup worker panic: {}", msg))),
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let res = backend
                     .execute_clean_targets(&kinds)
                     .map_err(|e| e.to_string());
                 if let Ok(ref rep) = res {
-                    if let Ok(l) = StateLedger::new(&ledger_path) {
-                        let _ = l.record_change(
+                    record_history_row(&ledger_path, |l| {
+                        l.record_change(
                             "disk_cleanup",
                             "CleanTargets:Execute",
                             &format!("{} targets", kinds.len()),
@@ -5597,8 +5657,8 @@ impl AppState {
                                 rep.total_freed_bytes as f64 / (1024.0 * 1024.0),
                                 rep.total_deleted_files
                             ),
-                        );
-                    }
+                        )
+                    });
                 }
                 let _ = tx.send(WorkerEvent::CleanExecuted(res));
             },
@@ -5699,18 +5759,19 @@ impl AppState {
             self.waker.clone(),
             |msg| WorkerEvent::AppxBatchRemoved(Err(format!("AppX worker panic: {}", msg))),
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let res = backend
                     .remove_appx_batch(&fams, true)
                     .map_err(|e| e.to_string());
                 if let Ok(n) = res {
-                    if let Ok(l) = StateLedger::new(&ledger_path) {
-                        let _ = l.record_change(
+                    record_history_row(&ledger_path, |l| {
+                        l.record_change(
                             "appx_batch_remove",
                             "AppXBatch:RemoveAllUsers",
                             &format!("{} selected", fams.len()),
                             &format!("{} removed", n),
-                        );
-                    }
+                        )
+                    });
                 }
                 let _ = tx.send(WorkerEvent::AppxBatchRemoved(res));
             },
@@ -5730,24 +5791,6 @@ impl AppState {
         self.clean_apps_mutating = true;
         self.clean_apps_inflight += 1;
         self.sync_clean_apps_busy();
-        let req_prefix = name.split_once("~~~~").map(|(p, _)| p).unwrap_or(&name);
-        let prev_enabled_opt = self
-            .optional_features
-            .iter()
-            .find(|f| {
-                f.name.eq_ignore_ascii_case(&name)
-                    || f.name
-                        .split_once("~~~~")
-                        .map(|(p, _)| p)
-                        .unwrap_or(&f.name)
-                        .eq_ignore_ascii_case(req_prefix)
-            })
-            .map(|f| {
-                matches!(
-                    f.state,
-                    FeatureInstallState::Enabled | FeatureInstallState::EnablePending
-                )
-            });
         let backend = Arc::clone(&self.backend);
         let ledger_path = self.ledger_path.clone();
         let panic_name = name.clone();
@@ -5759,8 +5802,9 @@ impl AppState {
                 result: Err(format!("Feature worker panic: {}", msg)),
             },
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let pfx = name.split_once("~~~~").map(|(p, _)| p).unwrap_or(&name);
-                let prev_enabled = backend
+                let Some(prev_enabled) = backend
                     .list_optional_features()
                     .ok()
                     .and_then(|feats| {
@@ -5779,8 +5823,13 @@ impl AppState {
                             FeatureInstallState::Enabled | FeatureInstallState::EnablePending
                         )
                     })
-                    .or(prev_enabled_opt)
-                    .unwrap_or(!enable);
+                else {
+                    let result = Err(format!(
+                        "The current state of {name} could not be read, so it was not changed."
+                    ));
+                    let _ = tx.send(WorkerEvent::FeatureToggled { name, result });
+                    return;
+                };
                 let result = crate::executor::engine::record_then_change(
                     StateLedger::new(&ledger_path).ok().as_ref(),
                     &format!("feature_{}", name),
@@ -5951,6 +6000,7 @@ impl AppState {
             self.waker.clone(),
             |msg| WorkerEvent::StartupEntryToggled(Err(format!("Startup worker panic: {}", msg))),
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let live_entry = backend
                     .list_startup_entries()
                     .ok()
@@ -5997,15 +6047,17 @@ impl AppState {
             self.waker.clone(),
             |msg| WorkerEvent::ScheduledTaskRunResult(Err(format!("Task worker panic: {}", msg))),
             move |tx| {
-                let prev_enabled = backend.get_task_enabled(&task_path).unwrap_or(!enable);
-                let res = match crate::executor::engine::record_then_change(
+                let _g = crate::executor::engine::mutation_guard();
+                let res = match backend.get_task_enabled(&task_path).ok_or_else(|| {
+                    "its current state could not be read, so it was not changed".to_string()
+                }).and_then(|prev_enabled| crate::executor::engine::record_then_change(
                     StateLedger::new(&ledger_path).ok().as_ref(),
                     "scheduled_task_toggle",
                     &format!("ScheduledTask:{}", task_path),
                     &prev_enabled.to_string(),
                     &enable.to_string(),
                     || backend.set_scheduled_task_enabled(&task_path, enable),
-                ) {
+                )) {
                     Ok(()) => {
                         Ok(format!(
                             "Task '{}' {}.",
@@ -6107,6 +6159,7 @@ impl AppState {
                 )))
             },
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let mut updated = 0;
                 let ledger = StateLedger::new(&ledger_path).ok();
                 for id in &ids {
@@ -6189,10 +6242,15 @@ impl AppState {
             self.waker.clone(),
             |msg| WorkerEvent::TasksBatchToggled(Err(format!("Batch tasks worker panic: {}", msg))),
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let mut updated = 0;
                 let ledger = StateLedger::new(&ledger_path).ok();
                 for task_path in &paths {
-                    let prev_enabled = backend.get_task_enabled(task_path).unwrap_or(!enable);
+                    let Some(prev_enabled) = backend.get_task_enabled(task_path) else {
+                        // Unreadable: no known prior to record, so it is left unchanged.
+                        tracing::warn!("task {task_path}: state unreadable, not changed");
+                        continue;
+                    };
                     if crate::executor::engine::record_then_change(
                     ledger.as_ref(),
                     "scheduled_task_batch_toggle",
@@ -6230,6 +6288,7 @@ impl AppState {
             self.waker.clone(),
             |msg| WorkerEvent::ServiceLiveUpdated(Err(format!("Service worker panic: {}", msg))),
             move |tx| {
+                let _g = crate::executor::engine::mutation_guard();
                 let res = match backend.get_service_start_type(&service_name) {
                     None => Err(format!(
                         "Service '{}' not found or inaccessible.",

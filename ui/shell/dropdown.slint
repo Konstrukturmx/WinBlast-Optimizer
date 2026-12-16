@@ -18,9 +18,9 @@ export component AppDropdown inherits Rectangle {
     TouchArea { clicked => { AppStore.dropdown = ""; } }
 
     panel := Rectangle {
-        x: min(max(0px, root.anchor-x), root.width - self.width - Scale.px(8px));
+        x: max(Scale.px(8px), min(root.anchor-x, root.width - self.width - Scale.px(8px)));
         y: root.anchor-y;
-        width: Scale.px(290px);
+        width: min(Scale.px(290px), root.width - Scale.px(16px));
         // Scrolls when the window is lower than the menu.
         height: min(root.rows-h + root.head-h + Scale.px(16px), max(Scale.px(120px), root.height - root.anchor-y - Scale.px(8px)));
         border-radius: Scale.px(Theme.card-radius);
@@ -50,8 +50,21 @@ export component AppDropdown inherits Rectangle {
             width: Scale.px(24px);
             height: root.head-h;
             mouse-cursor: pointer;
+            accessible-role: button;
+            accessible-label: Tr.s("CloseBtn");
+            accessible-action-default => { AppStore.dropdown = ""; }
             clicked => { AppStore.dropdown = ""; }
-            Text { text: "×"; font-size: Scale.font-lg; color: close.has-hover ? Theme.text-primary : Theme.text-muted; }
+            close-focus := FocusScope {
+                key-pressed(event) => {
+                    if (event.text == Key.Return || event.text == " " || event.text == Key.Escape) {
+                        AppStore.dropdown = "";
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            Text { text: "×"; font-size: Scale.font-lg; color: close.has-hover || close-focus.has-focus ? Theme.text-primary : Theme.text-muted; }
+            Rectangle { visible: close-focus.has-focus; border-width: 2px; border-color: Theme.border-focus; border-radius: Scale.px(4px); background: transparent; }
         }
 
         ScrollView {
@@ -70,6 +83,13 @@ export component AppDropdown inherits Rectangle {
                         accessible-label: item.label;
                         accessible-checked: item.selected;
                         accessible-action-default => { lang-touch.clicked(); }
+                        lang-focus := FocusScope {
+                            key-pressed(event) => {
+                                if (event.text == Key.Return || event.text == " ") { lang-touch.clicked(); return accept; }
+                                if (event.text == Key.Escape) { AppStore.dropdown = ""; return accept; }
+                                reject
+                            }
+                        }
                         lang-touch := TouchArea {
                             mouse-cursor: pointer;
                             clicked => { AppStore.set-language(i); AppStore.dropdown = ""; }
@@ -84,6 +104,7 @@ export component AppDropdown inherits Rectangle {
                                 font-size: Scale.font-sm;
                                 color: item.selected ? Theme.accent : Theme.text-primary;
                                 vertical-alignment: center;
+                                overflow: elide;
                             }
                             Text {
                                 text: item.detail == "" ? "" : "(" + item.detail + ")";
@@ -99,6 +120,7 @@ export component AppDropdown inherits Rectangle {
                                 vertical-alignment: center;
                             }
                         }
+                        Rectangle { visible: lang-focus.has-focus; border-width: 2px; border-color: Theme.border-focus; border-radius: parent.border-radius; background: transparent; }
                     }
                 }
                 if root.themes : VerticalLayout {
@@ -111,6 +133,14 @@ export component AppDropdown inherits Rectangle {
                         accessible-checked: row.selected;
                         accessible-enabled: row.enabled && !row.header;
                         accessible-action-default => { if !row.header && row.enabled { theme-touch.clicked(); } }
+                        theme-focus := FocusScope {
+                            enabled: !row.header && row.enabled;
+                            key-pressed(event) => {
+                                if (event.text == Key.Return || event.text == " ") { theme-touch.clicked(); return accept; }
+                                if (event.text == Key.Escape) { AppStore.dropdown = ""; return accept; }
+                                reject
+                            }
+                        }
                         theme-touch := TouchArea {
                             enabled: !row.header && row.enabled;
                             mouse-cursor: self.enabled ? pointer : default;
@@ -150,6 +180,7 @@ export component AppDropdown inherits Rectangle {
                                 vertical-alignment: center;
                             }
                         }
+                        Rectangle { visible: theme-focus.has-focus; border-width: 2px; border-color: Theme.border-focus; border-radius: parent.border-radius; background: transparent; }
                     }
                 }
             }

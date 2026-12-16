@@ -3,12 +3,12 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use winblast0::app::{AppState, EngineMode, StagedTransition};
+use winblast0::app::{read_active_scheme_prior, record_history_row, AppState, EngineMode, StagedTransition};
 use winblast0::backup::state_ledger::StateLedger;
 use winblast0::core::backend::{SandboxEnv, SystemBackend};
 use winblast0::core::risk::load_embedded_rules;
 use winblast0::executor::engine::{
-    apply_tweak_with, plain_original, record_then_change, rollback_entry_with, undo_tweak_with, with_exact_priors,
+    apply_tweak_with, mutation_guard, plain_original, record_then_change, rollback_entry_with, undo_tweak_with, with_exact_priors,
 };
 use winblast0::scanner::TweakState;
 
@@ -190,4 +190,97 @@ fn a_program_that_leaves_a_child_behind_does_not_hang_the_caller() {
         .unwrap();
     assert!(start.elapsed() < Duration::from_secs(20), "{:?}", start.elapsed());
     assert!(String::from_utf8_lossy(&out.stdout).contains("started"));
+}
+
+// ---- 2026-12-16 review: ledger write-ahead and unreadable priors ----
+
+/// A change that fails half-way keeps its row, so what it already changed can be undone.
+#[test]
+fn failed_partial_change_keeps_its_undo_row() {
+    let sbx = SandboxEnv::new();
+    let l = StateLedger::in_memory().unwrap();
+    sbx.reg_set_dword("HKCU", "Software\\WbTest", "A", 1).unwrap();
+    let res = record_then_change(Some(&l), "usb_like", "RegistryDword:HKCU\\Software\\WbTest|A", "1", "0", || {
+        sbx.reg_set_dword("HKCU", "Software\\WbTest", "A", 0).map_err(|e| e.to_string())?;
+        Err::<(), String>("hub 5 of 8 failed".into())
+    });
+    assert!(res.is_err());
+    assert_eq!(l.pending_count().unwrap(), 0, "the row is confirmed, not left pending");
+    let h = l.get_history().unwrap();
+    assert_eq!(h.len(), 1, "{h:?}");
+    assert_eq!(undo_tweak_with("usb_like", &l, &sbx).unwrap(), Some(1));
+    assert_eq!(sbx.reg_get_dword("HKCU", "Software\\WbTest", "A"), Some(1));
+
+    // Irreversible kinds have nothing to restore: a failed one is not shown as done.
+    assert!(record_then_change(Some(&l), "clean", "CleanTargets:x", "", "", || Err::<(), String>("no".into())).is_err());
+    assert_eq!(l.count_history().unwrap(), 1);
+}
+
+/// The mutation lock is re-entrant on one thread: a worker may hold it while it reads the prior
+/// and then call `record_then_change`, which takes it again.
+#[test]
+fn mutation_guard_is_reentrant_for_prior_reads() {
+    let l = StateLedger::in_memory().unwrap();
+    let _g = mutation_guard();
+    let _g2 = mutation_guard();
+    record_then_change(Some(&l), "t", "RegistryDword:HKCU\\Software\\WbTest|R", "1", "0", || Ok::<(), String>(())).unwrap();
+    assert_eq!(l.count_history().unwrap(), 1);
+}
+
+fn rows_for(s: &AppState, tweak_id: &str) -> usize {
+    StateLedger::new(&s.ledger_path)
+        .unwrap()
+        .get_history()
+        .unwrap()
+        .iter()
+        .filter(|e| e.tweak_id == tweak_id)
+        .count()
+}
+
+/// An unreadable active power plan is an error, not "" recorded as the prior.
+#[test]
+fn power_plan_switch_refuses_unreadable_prior() {
+    let sbx = SandboxEnv::new();
+    sbx.inner.write().unwrap().active_power_scheme = String::new();
+    assert!(read_active_scheme_prior(&sbx).is_err());
+    sbx.inner.write().unwrap().active_power_scheme = "381b4222-f694-41f0-9685-ff5bb260df2e".into();
+    assert_eq!(read_active_scheme_prior(&sbx).unwrap(), "381b4222-f694-41f0-9685-ff5bb260df2e");
+
+    sbx.inner.write().unwrap().active_power_scheme = String::new();
+    let sbx = Arc::new(sbx);
+    let mut s = AppState::new_with_backend(sbx.clone());
+    s.set_active_power_plan("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c".into());
+    wait(&mut s, "plan", |s| !s.power_scheme_inflight);
+    assert_eq!(rows_for(&s, "power_active_scheme"), 0);
+    assert_eq!(sbx.inner.read().unwrap().active_power_scheme, "");
+    s.activate_winblast_ultimate_power_plan();
+    wait(&mut s, "ultimate", |s| !s.power_scheme_inflight);
+    assert_eq!(rows_for(&s, "power_ultimate_plan"), 0);
+}
+
+/// An unknown GPU or an unreadable USB setting changes nothing and records nothing.
+#[test]
+fn msi_and_usb_refuse_guessed_priors() {
+    let sbx = Arc::new(SandboxEnv::new());
+    let mut s = AppState::new_with_backend(sbx.clone());
+    s.toggle_gpu_msi("PCI\\VEN_FFFF&DEV_0000\\0".into(), true, 2);
+    wait(&mut s, "msi", |s| s.gpu_msi_inflight.is_empty());
+    assert_eq!(rows_for(&s, "gpu_msi_mode"), 0);
+
+    s.toggle_usb_power_saving(true);
+    wait(&mut s, "usb", |s| !s.usb_power_inflight);
+    assert_eq!(rows_for(&s, "power_usb_hub_idle"), 0);
+}
+
+/// History-only rows (clean-up, AppX batch) report a ledger that cannot be written.
+#[test]
+fn history_row_failure_is_reported() {
+    let dir = std::env::temp_dir().join(format!("wb_hist_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    // A directory is not a database file: opening it fails.
+    assert!(!record_history_row(&dir, |l| l.record_change("c", "CleanTargets:Execute", "1", "2")));
+    let db = dir.join("ledger.db");
+    assert!(record_history_row(&db, |l| l.record_change("c", "CleanTargets:Execute", "1", "2")));
+    assert_eq!(StateLedger::new(&db).unwrap().count_history().unwrap(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
 }

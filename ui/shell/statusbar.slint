@@ -67,14 +67,14 @@ component ChangelogRow inherits Rectangle {
         padding-top: Scale.px(4px);
         padding-bottom: Scale.px(4px);
         spacing: Scale.px(8px);
-        Text { text: entry.timestamp; font-size: Scale.font-2xs; color: Theme.text-muted; vertical-alignment: center; }
+        Text { text: entry.timestamp; font-size: Scale.font-2xs; color: Theme.text-muted; vertical-alignment: center; overflow: elide; min-width: 0; Tooltip { WbTip { text: entry.timestamp; } } }
         Rectangle {
             border-radius: Scale.px(Theme.badge-radius);
             background: Theme.accent.with-alpha(0.15);
             HorizontalLayout {
                 padding-left: Scale.px(5px);
                 padding-right: Scale.px(5px);
-                Text { text: entry.action; font-size: Scale.font-2xs; color: Theme.accent; vertical-alignment: center; }
+                Text { text: entry.action; font-size: Scale.font-2xs; color: Theme.accent; vertical-alignment: center; overflow: elide; min-width: 0; Tooltip { WbTip { text: entry.action; } } }
             }
         }
         Text {
@@ -98,6 +98,9 @@ component ChangelogRow inherits Rectangle {
                     font-size: Scale.font-2xs;
                     color: badge.tone;
                     vertical-alignment: center;
+                    overflow: elide;
+                    min-width: 0;
+                    Tooltip { WbTip { text: entry.rolled-back ? Tr.s("RolledBackBadge") : !entry.reversible ? Tr.s("NonReversibleBadge") : Tr.s("AppliedBadge"); } }
                 }
             }
         }

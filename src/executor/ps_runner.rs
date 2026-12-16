@@ -7,7 +7,9 @@ use std::io::Write;
 pub fn remove_appx_package(package_family: &str) -> crate::core::error::Result<()> {
     let clean = package_family.trim();
     if clean.is_empty() {
-        return Ok(());
+        return Err(crate::core::error::WinBlastError::NotInstalled(
+            "empty AppX package name".to_string(),
+        ));
     }
     if crate::tools::features_apps::classify_appx_package(clean)
         == crate::tools::features_apps::AppxSafetyTier::ProtectedCore
@@ -17,18 +19,7 @@ pub fn remove_appx_package(package_family: &str) -> crate::core::error::Result<(
             clean
         )));
     }
-    let escaped = clean.replace('\'', "''");
-    // Match exact PackageFamilyName cleanly and propagate removal failures instead of swallowing errors
-    let script = format!(
-        "$pf = '{}'; $errs = @(); \
-         foreach ($p in (Get-AppxPackage -AllUsers | Where-Object {{ $_.PackageFamilyName -eq $pf }})) {{ \
-           try {{ Remove-AppxPackage -Package $p.PackageFullName -AllUsers -ErrorAction Stop }} catch {{ $errs += $_.Exception.Message }} \
-         }}; \
-         $pfx = ($pf -split '_')[0]; \
-         Get-AppxProvisionedPackage -Online | Where-Object {{ $_.DisplayName -eq $pfx }} | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null; \
-         if ($errs.Count -gt 0) {{ Write-Error ($errs -join '; '); exit 1 }}",
-        escaped
-    );
+    let script = appx_removal_script(clean);
 
     let output = crate::core::process::SilentCommand::new("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
@@ -37,6 +28,13 @@ pub fn remove_appx_package(package_family: &str) -> crate::core::error::Result<(
             crate::core::error::WinBlastError::AppX(format!("PowerShell AppX error: {}", e))
         })?;
 
+    if output.status.code() == Some(APPX_NOT_INSTALLED_EXIT) {
+        // Nothing matched: no change was made, so it must not be recorded as a removal.
+        return Err(crate::core::error::WinBlastError::NotInstalled(format!(
+            "AppX package {} is not installed or provisioned",
+            clean
+        )));
+    }
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(crate::core::error::WinBlastError::AppX(format!(
@@ -47,6 +45,30 @@ pub fn remove_appx_package(package_family: &str) -> crate::core::error::Result<(
     }
 
     Ok(())
+}
+
+/// Exit code of [`appx_removal_script`] when no installed or provisioned package matched.
+const APPX_NOT_INSTALLED_EXIT: i32 = 3;
+
+/// PowerShell that removes every installed and provisioned package of one family. It exits 1
+/// when a removal failed and [`APPX_NOT_INSTALLED_EXIT`] when nothing matched.
+fn appx_removal_script(clean: &str) -> String {
+    let escaped = clean.replace('\'', "''");
+    // Match exact PackageFamilyName cleanly and propagate removal failures instead of swallowing errors
+    format!(
+        "$pf = '{}'; $errs = @(); $n = 0; \
+         foreach ($p in (Get-AppxPackage -AllUsers | Where-Object {{ $_.PackageFamilyName -eq $pf }})) {{ \
+           $n++; \
+           try {{ Remove-AppxPackage -Package $p.PackageFullName -AllUsers -ErrorAction Stop }} catch {{ $errs += $_.Exception.Message }} \
+         }}; \
+         $pfx = ($pf -split '_')[0]; \
+         $prov = @(Get-AppxProvisionedPackage -Online | Where-Object {{ $_.DisplayName -eq $pfx }}); \
+         $n += $prov.Count; \
+         $prov | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null; \
+         if ($errs.Count -gt 0) {{ Write-Error ($errs -join '; '); exit 1 }}; \
+         if ($n -eq 0) {{ exit {} }}",
+        escaped, APPX_NOT_INSTALLED_EXIT
+    )
 }
 
 /// Enable or disable a scheduled task via `schtasks`, distinguishing `AccessDenied` / errors
@@ -318,6 +340,24 @@ pub fn block_telemetry_hosts(hosts: &[&str]) -> crate::core::error::Result<usize
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The removal script reports "nothing matched" with its own exit code and escapes quotes.
+    #[test]
+    fn appx_script_reports_nothing_removed() {
+        let s = appx_removal_script("Foo'Bar_8wekyb3d8bbwe");
+        assert!(s.contains("$pf = 'Foo''Bar_8wekyb3d8bbwe'"), "{s}");
+        assert!(s.contains(&format!("if ($n -eq 0) {{ exit {APPX_NOT_INSTALLED_EXIT} }}")), "{s}");
+        assert!(s.contains("$n++"), "{s}");
+        assert!(s.contains("$n += $prov.Count"), "{s}");
+    }
+
+    #[test]
+    fn empty_appx_name_is_not_installed() {
+        assert!(matches!(
+            remove_appx_package("  "),
+            Err(crate::core::error::WinBlastError::NotInstalled(_))
+        ));
+    }
 
     #[test]
     fn undoing_one_block_keeps_other_blocked_hosts() {

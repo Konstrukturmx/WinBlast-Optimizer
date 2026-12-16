@@ -1,5 +1,5 @@
 // ui/components/button.slint
-import { Scale, Theme } from "../theme.slint";
+import { Scale, Theme, Fx } from "../theme.slint";
 import { WbTip } from "fx.slint";
 
 export component WbButton inherits Rectangle {
@@ -13,7 +13,9 @@ export component WbButton inherits Rectangle {
     callback clicked();
 
     private property <bool> interactive: root.enabled && !root.loading;
-    private property <float> spin-phase: Theme.reduced-motion ? 0 : mod(animation-tick() / 1ms, 900) / 900;
+    private property <float> spin-raw: mod(animation-tick() / 1ms, 900) / 900;
+    // Software renderer: ~12 steps per second instead of a repaint every frame.
+    private property <float> spin-phase: Theme.reduced-motion ? 0 : Fx.gpu ? root.spin-raw : round(root.spin-raw * 11) / 11;
 
     private property <color> default-bg:
         root.variant == "primary"   ? Theme.accent :
@@ -56,7 +58,7 @@ export component WbButton inherits Rectangle {
     border-color: root.default-border;
     opacity: 1.0;
     // Glow: primary buttons get a soft accent halo (stronger on hover); any focused button glows.
-    drop-shadow-blur: !root.interactive ? 0px
+    drop-shadow-blur: !root.interactive || !Fx.gpu ? 0px
         : focus-scope.has-focus ? Scale.px(14px)
         : root.variant == "primary" ? (ta.has-hover ? Scale.px(16px) : Scale.px(8px)) : 0px;
     drop-shadow-offset-y: root.variant == "primary" && root.interactive ? Scale.px(2px) : 0px;

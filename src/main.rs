@@ -10,22 +10,105 @@ fn run_slint() {
     use winblast0::core::settings::UserSettings;
     use winblast0::ui_slint::bridge::{apply_settings, SlintBridge};
 
+    use winblast0::ui_slint::renderer::{self, GpuSupport, Renderer};
+
     tracing::info!("Initializing WinBlast0 Slint 1.19 presentation layer");
+    // The renderer is chosen before the first window exists (see `renderer`).
+    let version = env!("CARGO_PKG_VERSION");
+    let data_dir = {
+        use winblast0::core::backend::SystemBackend;
+        winblast0::core::backend::RealBackend.default_ledger_path().parent().map(std::path::Path::to_path_buf)
+    };
+    let hidden = std::env::args().any(|a| a == winblast0::core::autostart::STARTUP_ARG);
+    let last_failed = data_dir.as_deref().is_some_and(|d| renderer::last_start_failed(d, version));
+    // A shown start leaves the mark before the graphics driver is first asked anything: a driver
+    // that crashes the process there (no panic, no error) then cannot do it on every start.
+    let marked_now = match &data_dir {
+        Some(dir) if !hidden && !last_failed => {
+            renderer::mark_pending(dir, version);
+            true
+        }
+        _ => false,
+    };
+    let hardware_gpu = winblast0::hardware::gpu::hardware_render_adapter_present();
+    let support = if !hardware_gpu {
+        GpuSupport::None
+    } else if winblast0::hardware::gpu::d3d12_hardware_adapter_present() {
+        GpuSupport::Ready
+    } else {
+        GpuSupport::NoDirect3D12
+    };
+    let (mut chosen, reason) = renderer::choose(
+        support,
+        last_failed,
+        std::env::var("SLINT_BACKEND").ok().as_deref(),
+        std::env::var("WINBLAST_RENDERER").ok().as_deref(),
+    );
+    if let Some(reason) = reason {
+        tracing::info!("Software renderer ({reason:?})");
+        if std::env::var_os("SLINT_BACKEND").is_none() {
+            if let Err(e) = renderer::select_software() {
+                tracing::warn!("Could not select the software renderer: {e}");
+                chosen = Renderer::Gpu;
+            }
+        }
+    }
+    if chosen == Renderer::Gpu && !hidden {
+        GPU_UNPROVEN.store(true, std::sync::atomic::Ordering::SeqCst);
+    } else if chosen == Renderer::Software && marked_now {
+        // The software renderer has nothing to fall back to.
+        if let Some(dir) = &data_dir {
+            renderer::clear_pending(dir);
+        }
+    }
     let window = match winblast0::ui_slint::SlintMainWindow::new() {
         Ok(w) => w,
         Err(e) => {
             tracing::error!("Failed to create the main window: {e}");
+            if chosen == Renderer::Gpu {
+                if let Some(dir) = &data_dir {
+                    renderer::mark_pending(dir, version);
+                }
+                restart_with_software_renderer();
+            }
             std::process::exit(1);
         }
     };
 
-    // 3D depth effects only when a hardware GPU drives the renderer (and no software override).
-    let software_forced = std::env::var("SLINT_BACKEND")
-        .map(|b| b.to_ascii_lowercase().contains("software") || b.to_ascii_lowercase().ends_with("-sw"))
-        .unwrap_or(false);
-    let gpu = !software_forced && winblast0::hardware::gpu::hardware_render_adapter_present();
+    // 3D depth effects only when a hardware GPU drives the renderer.
+    let gpu = chosen == Renderer::Gpu && hardware_gpu;
     tracing::info!("GPU depth effects: {}", if gpu { "on" } else { "off" });
     window.global::<winblast0::ui_slint::Fx>().set_gpu(gpu);
+
+    // A start that is shown (not the hidden start next to the clock) proves the GPU renderer with
+    // its first frame; until then the mark stays, and a start that ends early leaves it behind.
+    let proving = match &data_dir {
+        Some(dir) if chosen == Renderer::Gpu && !hidden => {
+            let dir_done = dir.clone();
+            let mut done = false;
+            let watched = window.window().set_rendering_notifier(move |state, _| {
+                if !done && matches!(state, slint::RenderingState::AfterRendering) {
+                    done = true;
+                    GPU_UNPROVEN.store(false, std::sync::atomic::Ordering::SeqCst);
+                    renderer::clear_pending(&dir_done);
+                    tracing::info!("First frame drawn");
+                }
+            });
+            match watched {
+                Ok(()) => {
+                    renderer::mark_pending(dir, version);
+                    Some(dir.clone())
+                }
+                Err(e) => {
+                    tracing::warn!("First frame cannot be watched: {e:?}");
+                    renderer::clear_pending(dir);
+                    GPU_UNPROVEN.store(false, std::sync::atomic::Ordering::SeqCst);
+                    None
+                }
+            }
+        }
+        _ => None,
+    };
 
     let settings = UserSettings::load();
     let mut state = winblast0::app::AppState::new();
@@ -46,8 +129,16 @@ fn run_slint() {
         });
         let result = bridge.run();
         drop(attach);
+        // Ended by the user before the window drew (for example closed from the tray): that
+        // says nothing against the GPU renderer.
+        if let (Ok(()), Some(dir)) = (&result, &proving) {
+            renderer::clear_pending(dir);
+        }
         if let Err(e) = result {
             tracing::error!("Slint event loop failed: {e}");
+            if GPU_UNPROVEN.load(std::sync::atomic::Ordering::SeqCst) {
+                restart_with_software_renderer();
+            }
             // Not 0: Task Scheduler shows this as the last result of the start-up task.
             std::process::exit(1);
         }
@@ -58,8 +149,37 @@ fn run_slint() {
     }
 }
 
+/// True while the GPU renderer has not drawn a frame yet: a failure then is the renderer's.
+static GPU_UNPROVEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The GPU renderer failed before the window drew: start WinBlast0 once more with the software
+/// renderer, so the user sees a window instead of a program that closes. Never twice in a row:
+/// a start that was already told which renderer to use does not restart.
+fn restart_with_software_renderer() {
+    if std::env::var_os("WINBLAST_RENDERER").is_some() {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    tracing::warn!("GPU renderer failed before the first frame; starting again with the software renderer");
+    let mut args: Vec<String> = std::env::args().skip(1).filter(|a| a != winblast0::core::background::RESTARTED_ARG).collect();
+    // The new process waits until this one has let go of the single-instance lock.
+    args.push(winblast0::core::background::RESTARTED_ARG.to_string());
+    // Our own exe, by its full path.
+    if let Err(e) = winblast0::core::process::SilentCommand::new(exe).args(args).env("WINBLAST_RENDERER", "software").spawn() {
+        tracing::error!("Could not start again: {e}");
+    }
+}
+
 fn main() {
     winblast0::core::logging::init();
+    // A crash of the window thread before the first frame: start again with the software renderer.
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        before(info);
+        if std::thread::current().name() == Some("main") && GPU_UNPROVEN.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            restart_with_software_renderer();
+        }
+    }));
 
     tracing::info!("WinBlast0 v{} starting up", env!("CARGO_PKG_VERSION"));
 

@@ -298,7 +298,7 @@ export component WbGauge inherits Rectangle {
 // Lives only inside `if <loading>` blocks, so its frame clock stops once data arrives.
 export component WbShimmer inherits VerticalLayout {
     in property <int> lines: 3;
-    private property <float> phase: Theme.reduced-motion ? 0.35 : mod(animation-tick() / 1ms, 1500) / 1500;
+    private property <float> phase: Theme.reduced-motion ? 0.35 : Fx.gpu ? mod(animation-tick() / 1ms, 1500) / 1500 : round(mod(animation-tick() / 1ms, 1500) / 1500 * 11) / 11;
 
     spacing: Scale.px(8px);
     padding-top: Scale.px(4px);

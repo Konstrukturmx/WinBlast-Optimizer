@@ -10,8 +10,9 @@ export global Scale {
     }
 
     // Typography ramp (auto-scales with Scale.factor)
-    out property <length> font-2xs:   px(10px);
-    out property <length> font-xs:    px(11px);
+    // Floors keep the smallest text legible at zoom 0.75 (10px * 0.75 = 7.5px otherwise).
+    out property <length> font-2xs:   max(px(10px), 9px);
+    out property <length> font-xs:    max(px(11px), 10px);
     out property <length> font-sm:    px(12px);
     out property <length> font-md:    px(14px);
     out property <length> font-lg:    px(16px);

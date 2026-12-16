@@ -1,5 +1,5 @@
 // ui/components/progress_bar.slint
-import { Scale, Theme } from "../theme.slint";
+import { Scale, Theme, Fx } from "../theme.slint";
 
 export component WbProgressBar inherits Rectangle {
     in property <float> progress: 0.0; // Clamped 0.0..1.0
@@ -7,7 +7,7 @@ export component WbProgressBar inherits Rectangle {
     in property <color> bar-color: Theme.accent;
 
     private property <float> clamped: clamp(root.progress, 0.0, 1.0);
-    private property <float> ind-phase: Theme.reduced-motion ? 0.5 : mod(animation-tick() / 1ms, 1400) / 1400;
+    private property <float> ind-phase: Theme.reduced-motion ? 0.5 : Fx.gpu ? mod(animation-tick() / 1ms, 1400) / 1400 : round(mod(animation-tick() / 1ms, 1400) / 1400 * 11) / 11;
 
     height: Scale.px(6px);
     min-width: Scale.px(64px);

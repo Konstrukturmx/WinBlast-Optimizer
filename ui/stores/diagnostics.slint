@@ -16,7 +16,6 @@ export global FaultStore {
     in-out property <[string]> pending-files: [];
     in-out property <string> pending-more;
     in-out property <[TitledRow]> minidumps: [];
-    in-out property <bool> confirm-restart;
     callback rescan();
     callback clear-dumps();
     callback report-github();

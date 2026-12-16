@@ -71,9 +71,6 @@ impl Views {
 
     /// Sync the active view's store (inactive views are refreshed when navigated to).
     pub fn sync(&self, window: &MainWindow, _ctx: &Ctx, s: &AppState) {
-        if s.active_view != ActiveView::FaultDiagnostics {
-            self.diagnostics.disarm();
-        }
         match s.active_view {
             ActiveView::AdvancedMatrix => self.matrix.sync(window, s),
             ActiveView::EasyDashboard => self.dashboard.sync(window, s),

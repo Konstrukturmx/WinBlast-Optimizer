@@ -23,7 +23,7 @@ export component WbSearchInput inherits Rectangle {
     forward-focus: input;
 
     animate border-color, background {
-        duration: 160ms;
+        duration: Theme.reduced-motion ? 0ms : 160ms;
         easing: spring(0.1);
     }
 
@@ -107,7 +107,7 @@ export component WbSearchInput inherits Rectangle {
             accessible-label: Tr.s("SearchClearA11y");
 
             animate background {
-                duration: 140ms;
+                duration: Theme.reduced-motion ? 0ms : 140ms;
                 easing: spring(0.1);
             }
 

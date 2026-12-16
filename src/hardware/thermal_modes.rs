@@ -1605,7 +1605,7 @@ mod tests {
     }
 
     #[test]
-    fn failed_write_is_reported_and_not_recorded() {
+    fn failed_write_is_reported_and_stays_undoable() {
         let (sbx, ledger) = sbx_ledger();
         let scheme = sbx.get_active_power_scheme().unwrap();
         sbx.write_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PERFBOOSTMODE, Some(2), Some(2), false)
@@ -1613,7 +1613,16 @@ mod tests {
         sbx.state_write().inject_next_error = Some("denied".into());
         let st = apply_lever(&sbx, &ledger, ThermalMode::Silent, Lever::Boost, Some(&scheme));
         assert!(matches!(st, StepStatus::Failed(_)), "{st:?}");
-        assert!(ledger.get_history().unwrap().iter().all(|e| e.rolled_back || e.tweak_id != LEDGER_ID));
+        // The write may have changed one side before it failed, so the exact prior is kept
+        // (committed) and undo restores it; restoring an unchanged value is harmless.
+        assert_eq!(ledger.pending_count().unwrap(), 0);
+        let open = open_entries(&ledger);
+        assert_eq!(open.len(), 1, "{open:?}");
+        restore_from_ledger(&sbx, &open[0].original_value).unwrap();
+        assert_eq!(
+            sbx.read_power_setting_index(Some(&scheme), parking::SUB_PROCESSOR, PERFBOOSTMODE).unwrap(),
+            (2, 2)
+        );
     }
 
     #[test]

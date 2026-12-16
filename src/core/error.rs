@@ -121,6 +121,10 @@ pub enum WinBlastError {
     #[error("AppX/Package error: {0}")]
     AppX(String),
 
+    /// The thing to remove is not installed, so nothing was changed (not an applied change).
+    #[error("Not installed: {0}")]
+    NotInstalled(String),
+
     /// A Scheduled Task operation failed.
     #[error("Scheduled Task error: {0}")]
     ScheduledTask(String),

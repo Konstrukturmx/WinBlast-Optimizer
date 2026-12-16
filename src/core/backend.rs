@@ -3485,7 +3485,7 @@ impl SystemBackend for SandboxEnv {
         self.take_injected_error()?;
         let clean = package_family.trim().to_lowercase();
         if clean.is_empty() {
-            return Ok(());
+            return Err(WinBlastError::NotInstalled("empty AppX package name".to_string()));
         }
         if features_apps::classify_appx_package(&clean) == AppxSafetyTier::ProtectedCore {
             return Err(WinBlastError::AppX(format!(
@@ -3494,7 +3494,13 @@ impl SystemBackend for SandboxEnv {
             )));
         }
         let mut st = self.state_write();
-        Self::remove_appx_family_in_state(&mut st, &clean, package_family);
+        if Self::remove_appx_family_in_state(&mut st, &clean, package_family) == 0 {
+            // Same as the real runner: nothing matched, so nothing was removed.
+            return Err(WinBlastError::NotInstalled(format!(
+                "AppX package {} is not installed",
+                package_family.trim()
+            )));
+        }
         Ok(())
     }
 

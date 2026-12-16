@@ -49,6 +49,20 @@ impl TextSettings {
     }
 }
 
+/// Longest toast text in characters; the footer status line keeps the full message.
+const TOAST_MAX_CHARS: usize = 160;
+
+/// Shorten a toast text to `TOAST_MAX_CHARS` characters on a char boundary, ending in "…".
+fn truncate_toast(text: &str) -> String {
+    match text.char_indices().nth(TOAST_MAX_CHARS) {
+        None => text.to_string(),
+        Some(_) => {
+            let end = text.char_indices().nth(TOAST_MAX_CHARS - 1).map_or(text.len(), |(i, _)| i);
+            format!("{}…", text[..end].trim_end())
+        }
+    }
+}
+
 /// Toast tone for a finished status message, or `None` when the message is progress/selection
 /// chatter that the footer already shows (no toast).
 pub fn toast_tone(spec: &StatusMessageSpec, text: &str) -> Option<&'static str> {
@@ -534,7 +548,7 @@ impl Shell {
         while self.toasts.row_count() >= MAX_TOASTS {
             self.toasts.remove(0);
         }
-        self.toasts.push(ToastItem { id, text: s.status_message.as_str().into(), tone: tone.into() });
+        self.toasts.push(ToastItem { id, text: truncate_toast(&s.status_message).into(), tone: tone.into() });
     }
 
     /// Setting "Keep running in the tray".
@@ -792,6 +806,19 @@ mod tests {
             assert_eq!(view_from_name(v.name()), Some(v));
         }
         assert_eq!(view_from_name("does-not-exist"), None);
+    }
+
+    #[test]
+    fn toast_text_is_truncated_on_a_char_boundary() {
+        assert_eq!(truncate_toast("short"), "short");
+        let exact = "a".repeat(TOAST_MAX_CHARS);
+        assert_eq!(truncate_toast(&exact), exact);
+        let long = "ü".repeat(TOAST_MAX_CHARS + 40);
+        let t = truncate_toast(&long);
+        assert_eq!(t.chars().count(), TOAST_MAX_CHARS);
+        assert!(t.ends_with('…'));
+        let cjk = "日".repeat(500);
+        assert_eq!(truncate_toast(&cjk).chars().count(), TOAST_MAX_CHARS);
     }
 
     #[test]

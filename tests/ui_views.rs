@@ -969,20 +969,12 @@ fn fault_scan_is_async_and_restart_needs_confirmation() {
     let st = h.window.global::<FaultStore>();
     assert_eq!(st.get_critical(), 0);
 
-    st.invoke_restart_now();
-    h.bridge.sync();
-    assert!(st.get_confirm_restart(), "first click only arms");
+    // The two-step confirmation lives in the view's WbConfirmButton; its `confirmed` callback
+    // invokes restart-now, which runs the action directly.
     assert!(!h.state.borrow().fault_action_inflight);
     st.invoke_restart_now();
     h.wait("restart (sandbox)", |s| !s.fault_action_inflight && !s.fault_scanning);
     assert!(h.state.borrow().status_message.contains("RestartSystem"), "{}", h.state.borrow().status_message);
-    assert!(!st.get_confirm_restart());
-
-    // Leaving the view disarms a pending confirmation.
-    st.invoke_restart_now();
-    h.goto(ActiveView::EasyDashboard);
-    h.goto(ActiveView::FaultDiagnostics);
-    assert!(!st.get_confirm_restart());
 
     st.invoke_clear_dumps();
     h.wait("clear dumps", |s| !s.fault_action_inflight && !s.fault_scanning);

@@ -474,8 +474,10 @@ impl StateLedger {
         optimized_count: usize,
         label: &str,
     ) -> crate::core::error::Result<i64> {
-        self.conn.execute("DELETE FROM baselines", [])?;
-        self.save_baseline(
+        // One transaction: a failed insert must not leave the user with no baseline at all.
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM baselines", [])?;
+        let id = self.save_baseline(
             total_ram_mb,
             used_ram_mb,
             process_count,
@@ -483,7 +485,9 @@ impl StateLedger {
             timer_resolution_ns,
             optimized_count,
             label,
-        )
+        )?;
+        tx.commit()?;
+        Ok(id)
     }
 
     /// Retrieve the initial (first recorded) baseline.
@@ -656,5 +660,27 @@ mod tests {
         assert_eq!(latest_sta.unwrap().id, e_approved);
 
         let _ = std::fs::remove_file(db_path);
+    }
+
+    /// A failed insert during `reset_baseline` must leave the old baselines in place.
+    #[test]
+    fn reset_baseline_is_atomic() {
+        let ledger = StateLedger::in_memory().unwrap();
+        ledger.save_baseline(1, 1, 1, 1, 1, 1, "old").unwrap();
+        ledger
+            .conn
+            .execute_batch(
+                "CREATE TRIGGER fail_insert BEFORE INSERT ON baselines
+                 BEGIN SELECT RAISE(ABORT, 'forced failure'); END;",
+            )
+            .unwrap();
+        assert!(ledger.reset_baseline(2, 2, 2, 2, 2, 2, "new").is_err());
+        let kept = ledger.get_initial_baseline().unwrap().expect("old baseline kept");
+        assert_eq!(kept.label, "old");
+
+        ledger.conn.execute_batch("DROP TRIGGER fail_insert;").unwrap();
+        ledger.reset_baseline(2, 2, 2, 2, 2, 2, "new").unwrap();
+        assert_eq!(ledger.get_initial_baseline().unwrap().unwrap().label, "new");
+        assert_eq!(ledger.get_latest_baseline().unwrap().unwrap().label, "new");
     }
 }

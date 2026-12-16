@@ -63,7 +63,7 @@ export component WbToggle inherits Rectangle {
         x: root.on ? parent.width - self.width - 3px : 3px;
         border-radius: self.height / 2;
         background: #ffffff;
-        drop-shadow-blur: 3px;
+        drop-shadow-blur: Fx.gpu ? 3px : 0px;
         drop-shadow-color: #00000055;
         animate x { duration: Theme.anim; easing: ease-out; }
     }
@@ -140,7 +140,7 @@ export component WbPanel inherits Rectangle {
     // Aurora gives every card a permanent gradient edge (Theme.edge-gradient).
     private property <bool> edge: root.glow || Theme.edge-gradient;
     border-color: root.edge && !root.hot ? transparent : root.hot ? Theme.border-accent : Theme.border;
-    drop-shadow-blur: root.depth ? Scale.px(30px) : root.hot ? Scale.px(20px) : root.glow ? Scale.px(16px) : 0px;
+    drop-shadow-blur: !Fx.gpu ? 0px : root.depth ? Scale.px(30px) : root.hot ? Scale.px(20px) : root.glow ? Scale.px(16px) : 0px;
     drop-shadow-offset-x: root.depth ? Scale.px(-10px) * root.px : 0px;
     drop-shadow-offset-y: root.depth ? Scale.px(10px) - Scale.px(8px) * root.py : root.hot ? Scale.px(4px) : 0px;
     drop-shadow-color: root.hot ? Theme.accent.with-alpha(min(0.6, (Theme.dark ? 0.24 : 0.18) * Theme.glow-k))

@@ -1,6 +1,5 @@
 //! Fault Diagnostics, Windows Repair and Performance Tests binders.
 
-use std::cell::Cell;
 use std::rc::Rc;
 
 use slint::{ComponentHandle, SharedString, VecModel};
@@ -33,8 +32,6 @@ pub struct DiagnosticsView {
     dumps: Rc<VecModel<TitledRow>>,
     tasks: Rc<VecModel<RepairRow>>,
     log: Rc<VecModel<SharedString>>,
-    /// Restart needs a second click within the same visit (v1.6.1 rebooted on the first click).
-    restart_armed: Rc<Cell<bool>>,
 }
 
 impl DiagnosticsView {
@@ -49,7 +46,7 @@ impl DiagnosticsView {
         f.set_minidumps(b);
         r.set_tasks(c);
         r.set_log(d);
-        Self { files, dumps, tasks, log, restart_armed: Rc::new(Cell::new(false)) }
+        Self { files, dumps, tasks, log }
     }
 
     pub fn bind(&self, window: &MainWindow, ctx: &Ctx) {
@@ -70,17 +67,10 @@ impl DiagnosticsView {
         f.on_clear_cbs(move || {
             c.act(|s| s.run_fault_action_async(FaultAction::ClearCbsRebootFlags));
         });
-        let (c, armed, w) = (ctx.clone(), self.restart_armed.clone(), window.as_weak());
+        // The view's WbConfirmButton does the two-step confirmation (auto-disarms after 4 s).
+        let c = ctx.clone();
         f.on_restart_now(move || {
-            if armed.get() {
-                armed.set(false);
-                c.act(|s| s.run_fault_action_async(FaultAction::RestartSystem));
-            } else {
-                armed.set(true);
-            }
-            if let Some(w) = w.upgrade() {
-                w.global::<FaultStore>().set_confirm_restart(armed.get());
-            }
+            c.act(|s| s.run_fault_action_async(FaultAction::RestartSystem));
         });
         f.on_report_github(|| open_external(ISSUES_URL));
         f.on_open_minidump_folder(|| open_external(r"C:\Windows\Minidump"));
@@ -100,16 +90,10 @@ impl DiagnosticsView {
         });
     }
 
-    /// Forget a pending restart confirmation (called when the user leaves the view).
-    pub fn disarm(&self) {
-        self.restart_armed.set(false);
-    }
-
     pub fn sync_fault(&self, window: &MainWindow, s: &AppState) {
         let f = window.global::<FaultStore>();
         f.set_scanning(s.fault_scanning);
         f.set_action_busy(s.fault_action_inflight);
-        f.set_confirm_restart(self.restart_armed.get());
         f.set_loaded(s.fault_report.is_some());
         let r = s.fault_report.clone().unwrap_or_default();
         f.set_critical(r.total_critical_faults as i32);

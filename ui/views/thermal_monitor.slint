@@ -178,7 +178,7 @@ export component ThermalMonitorView inherits Rectangle {
                                 padding: Scale.px(8px);
                                 spacing: Scale.px(8px);
                                 Text { text: "💨"; vertical-alignment: center; }
-                                Text { text: f.name; font-size: Scale.font-xs; color: Theme.text-secondary; vertical-alignment: center; }
+                                Text { text: f.name; font-size: Scale.font-xs; color: Theme.text-secondary; vertical-alignment: center; overflow: elide; min-width: 0; Tooltip { WbTip { text: f.name; } } }
                                 Text { text: f.value; font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; }
                             }
                         }

@@ -2,14 +2,14 @@
 // Non-blocking header status indicator pill: compact orbiting spinner, localized operation
 // description, elapsed timer and quick-dismiss button inside AppTopBar. Never darkens or
 // blocks the main viewport so users can keep navigating while work runs in the background.
-import { Scale, Theme, Tr, Typo } from "../theme.slint";
+import { Scale, Theme, Tr, Typo, Fx } from "../theme.slint";
 import { AppStore } from "../stores/app.slint";
 import { WbTip } from "fx.slint";
 
 export component WbHeaderStatusPill inherits Rectangle {
     in property <bool> compact: false;
 
-    private property <float> phase: Theme.reduced-motion ? 0 : mod(animation-tick() / 1ms, 1200) / 1200;
+    private property <float> phase: Theme.reduced-motion ? 0 : Fx.gpu ? mod(animation-tick() / 1ms, 1200) / 1200 : round(mod(animation-tick() / 1ms, 1200) / 1200 * 11) / 11;
     private property <string> label: AppStore.hud-status == "" ? Tr.s("HudOptimizing") : AppStore.hud-status;
     private property <bool> shown: Theme.reduced-motion;
     init => { root.shown = true; }

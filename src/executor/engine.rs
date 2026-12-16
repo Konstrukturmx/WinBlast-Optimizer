@@ -50,8 +50,13 @@ pub fn mutation_guard() -> MutationGuard {
 }
 
 /// Write-ahead wrapper for changes made outside the tweak engine (A1, A6): takes the mutation
-/// lock, records the change **before** making it, confirms it afterwards and drops the row if the
-/// change failed. Without a ledger the change is refused, because it could not be undone (A7).
+/// lock, records the change **before** making it and confirms it afterwards. If the change fails
+/// the row is still kept (committed): the closure may have changed part of the system (some USB
+/// hubs, some hosts lines) before the error, and restoring an unchanged prior is harmless — the
+/// same rule as [`StateLedger::reconcile_pending`]. Irreversible kinds (clean-up, AppX) are
+/// dropped on failure instead, because undo cannot restore them anyway and the history must not
+/// show a change that may not have happened. Without a ledger the change is refused, because it
+/// could not be undone (A7).
 pub fn record_then_change<T, E: std::fmt::Display>(
     ledger: Option<&StateLedger>,
     tweak_id: &str,
@@ -78,7 +83,11 @@ pub fn record_then_change<T, E: std::fmt::Display>(
             Ok(v)
         }
         Err(e) => {
-            if let Err(de) = l.discard_change(id) {
+            if crate::backup::state_ledger::is_reversible_action(action_type) {
+                if let Err(ce) = l.commit_change(id) {
+                    tracing::warn!("ledger commit of failed entry {id} failed: {ce}");
+                }
+            } else if let Err(de) = l.discard_change(id) {
                 tracing::warn!("ledger discard of entry {id} failed: {de}");
             }
             Err(e.to_string())
@@ -720,6 +729,11 @@ fn rollback_recorded_ids(
                     tracing::warn!("compensating rollback of ledger entry {id} failed: {e}");
                 }
             }
+            // The write-ahead row is settled either way (rolled back, or kept as undoable): it
+            // must not be reported as "interrupted" at the next start.
+            if let Err(e) = ledger.commit_change(id) {
+                tracing::warn!("ledger commit of compensated entry {id} failed: {e}");
+            }
         }
     }
 }
@@ -1193,10 +1207,22 @@ fn apply_action_slice_with(
                     let action_key = format!("AppXPackage:{}", package_family);
                     let id =
                         ledger.begin_change(&tweak.id, &action_key, "installed", "removed")?;
-                    recorded_ids.push(id);
-                    backend.remove_appx_package(package_family)?;
-                    ledger.commit_change(id)?;
-                    applied += 1;
+                    match backend.remove_appx_package(package_family) {
+                        Ok(()) => {
+                            recorded_ids.push(id);
+                            ledger.commit_change(id)?;
+                            applied += 1;
+                        }
+                        Err(WinBlastError::NotInstalled(why)) => {
+                            // Nothing was removed: not an applied change and not in the history.
+                            tracing::info!("AppX {package_family} skipped: {why}");
+                            ledger.discard_change(id)?;
+                        }
+                        Err(e) => {
+                            recorded_ids.push(id);
+                            return Err(e);
+                        }
+                    }
                 }
                 TweakAction::WindowsFeature {
                     feature_name,
@@ -1208,7 +1234,7 @@ fn apply_action_slice_with(
                         .split_once("~~~~")
                         .map(|(p, _)| p)
                         .unwrap_or(feature_name);
-                    let prev_enabled = feats
+                    let found = feats
                         .iter()
                         .find(|f| {
                             f.name.eq_ignore_ascii_case(feature_name)
@@ -1224,8 +1250,17 @@ fn apply_action_slice_with(
                                 crate::core::risk::FeatureInstallState::Enabled
                                     | crate::core::risk::FeatureInstallState::EnablePending
                             )
-                        })
-                        .unwrap_or(!*enable);
+                        });
+                    let prev_enabled = match found {
+                        Some(v) => v,
+                        // Not listed: nothing to switch off, and no known prior to record.
+                        None if !*enable => continue,
+                        None => {
+                            return Err(WinBlastError::TweakFailed(format!(
+                                "Windows feature {feature_name}: its current state could not be read, so it was not changed"
+                            )))
+                        }
+                    };
                     if prev_enabled == *enable {
                         continue; // already at target (F-15)
                     }
@@ -1494,17 +1529,22 @@ pub fn revert_tweak_with(
                     if let Some(prior) = history.iter().find(|e| {
                         e.tweak_id == tweak.id && e.action_type == action_key && !e.rolled_back
                     }) {
-                        if prior.original_value != ABSENT_SENTINEL {
-                            let snap: RegRawSnapshot = serde_json::from_str(&prior.original_value)?;
-                            backend.reg_set_raw(hive, path, name, &snap)?;
-                        }
-                        let id = ledger.record_change(
+                        let snap: Option<RegRawSnapshot> = if prior.original_value != ABSENT_SENTINEL {
+                            Some(serde_json::from_str(&prior.original_value)?)
+                        } else {
+                            None
+                        };
+                        let id = ledger.begin_change(
                             &tweak.id,
                             &format!("Revert:{}", action_key),
                             ABSENT_SENTINEL,
                             &prior.original_value,
                         )?;
                         recorded_ids.push(id);
+                        if let Some(snap) = snap {
+                            backend.reg_set_raw(hive, path, name, &snap)?;
+                        }
+                        ledger.commit_change(id)?;
                         consumed_prior_ids.push(prior.id);
                         reverted += 1;
                     }
@@ -1516,18 +1556,22 @@ pub fn revert_tweak_with(
                     if let Some(prior) = history.iter().find(|e| {
                         e.tweak_id == tweak.id && e.action_type == action_key && !e.rolled_back
                     }) {
-                        if prior.original_value != ABSENT_SENTINEL {
-                            let tree: RegTreeSnapshot =
-                                serde_json::from_str(&prior.original_value)?;
-                            backend.reg_restore_tree(hive, path, &tree)?;
-                        }
-                        let id = ledger.record_change(
+                        let tree: Option<RegTreeSnapshot> = if prior.original_value != ABSENT_SENTINEL {
+                            Some(serde_json::from_str(&prior.original_value)?)
+                        } else {
+                            None
+                        };
+                        let id = ledger.begin_change(
                             &tweak.id,
                             &format!("Revert:{}", action_key),
                             ABSENT_SENTINEL,
                             &prior.original_value,
                         )?;
                         recorded_ids.push(id);
+                        if let Some(tree) = tree {
+                            backend.reg_restore_tree(hive, path, &tree)?;
+                        }
+                        ledger.commit_change(id)?;
                         consumed_prior_ids.push(prior.id);
                         reverted += 1;
                     }
@@ -1586,19 +1630,20 @@ pub fn revert_tweak_with(
                     bytes[*byte_index] =
                         (bytes[*byte_index] & !bit_mask) | (default_bits & bit_mask);
                     let new_masked = format!("{}|{}", bit_mask, bytes[*byte_index] & *bit_mask);
-                    backend.reg_set_binary(hive, path, name, &bytes)?;
                     let action_key = format!(
                         "RegistryBinaryBit:{}|{}",
                         format_pipe_reg_target(hive, path, name),
                         byte_index
                     );
-                    let id = ledger.record_change(
+                    let id = ledger.begin_change(
                         &tweak.id,
                         &format!("Revert:{}", action_key),
                         &cur_masked,
                         &new_masked,
                     )?;
                     recorded_ids.push(id);
+                    backend.reg_set_binary(hive, path, name, &bytes)?;
+                    ledger.commit_change(id)?;
                     reverted += 1;
                 }
                 TweakAction::CompositeStringKey {
@@ -1626,11 +1671,6 @@ pub fn revert_tweak_with(
                         (Some(_), None) => SUBKEY_ABSENT_SENTINEL.to_string(),
                         (Some(_), Some(v)) => format!("entry:{}", v),
                     };
-                    if merged.is_empty() && default_entry_value == ABSENT_SENTINEL {
-                        backend.reg_delete_value_for_vendor(hive, path, name, vendor_ref)?;
-                    } else {
-                        backend.reg_set_string(hive, path, name, &merged, false, vendor_ref)?;
-                    }
                     let new_str = if default_entry_value == ABSENT_SENTINEL {
                         SUBKEY_ABSENT_SENTINEL.to_string()
                     } else {
@@ -1649,8 +1689,14 @@ pub fn revert_tweak_with(
                             vendor_ref,
                         },
                     );
-                    let id = ledger.record_change(&tweak.id, &action_key, &orig_str, &new_str)?;
+                    let id = ledger.begin_change(&tweak.id, &action_key, &orig_str, &new_str)?;
                     recorded_ids.push(id);
+                    if merged.is_empty() && default_entry_value == ABSENT_SENTINEL {
+                        backend.reg_delete_value_for_vendor(hive, path, name, vendor_ref)?;
+                    } else {
+                        backend.reg_set_string(hive, path, name, &merged, false, vendor_ref)?;
+                    }
+                    ledger.commit_change(id)?;
                     reverted += 1;
                 }
                 TweakAction::RegistryDynamicDword {
@@ -1728,6 +1774,19 @@ pub fn revert_tweak_with(
                         );
                     }
                     let (ac_opt, dc_opt) = (plan.write_ac, plan.write_dc);
+                    let action_key = format!(
+                        "PowerCfgSetting:{}|{}|{}",
+                        resolved_scheme,
+                        crate::hardware::power::normalize_guid_str(subgroup_guid),
+                        crate::hardware::power::normalize_guid_str(setting_guid)
+                    );
+                    let id = ledger.begin_change(
+                        &tweak.id,
+                        &format!("Revert:{}", action_key),
+                        &plan.original_text(),
+                        &plan.target_text(),
+                    )?;
+                    recorded_ids.push(id);
                     if let Err(e) = backend.write_power_setting_index(
                         Some(&resolved_scheme),
                         subgroup_guid,
@@ -1743,25 +1802,24 @@ pub fn revert_tweak_with(
                                 setting_guid,
                                 e
                             );
+                            // One side may have been written before the other was refused.
+                            let _ = backend.write_power_setting_index(
+                                Some(&resolved_scheme),
+                                subgroup_guid,
+                                setting_guid,
+                                plan.prior_ac,
+                                None,
+                                false,
+                            );
+                            recorded_ids.pop();
+                            ledger.discard_change(id)?;
                             skipped_power += 1;
                             last_power_err = Some(e);
                             continue;
                         }
                         return Err(e);
                     }
-                    let action_key = format!(
-                        "PowerCfgSetting:{}|{}|{}",
-                        resolved_scheme,
-                        crate::hardware::power::normalize_guid_str(subgroup_guid),
-                        crate::hardware::power::normalize_guid_str(setting_guid)
-                    );
-                    let id = ledger.record_change(
-                        &tweak.id,
-                        &format!("Revert:{}", action_key),
-                        &plan.original_text(),
-                        &plan.target_text(),
-                    )?;
-                    recorded_ids.push(id);
+                    ledger.commit_change(id)?;
                     reverted += 1;
                 }
                 TweakAction::ServiceState {
@@ -1786,21 +1844,21 @@ pub fn revert_tweak_with(
                     } else {
                         0
                     };
-                    backend.set_service_start_type(service_name, *default_start_type)?;
-
                     let orig_str = if current_start == 2 && prev_delayed == 1 {
                         "2|delayed=1".to_string()
                     } else {
                         current_start.to_string()
                     };
                     let action_key = format!("ServiceState:{}", service_name);
-                    let id = ledger.record_change(
+                    let id = ledger.begin_change(
                         &tweak.id,
                         &format!("Revert:{}", action_key),
                         &orig_str,
                         &default_start_type.to_string(),
                     )?;
                     recorded_ids.push(id);
+                    backend.set_service_start_type(service_name, *default_start_type)?;
+                    ledger.commit_change(id)?;
                     reverted += 1;
                 }
                 TweakAction::ScheduledTask { task_path, enable } => {
@@ -1812,16 +1870,16 @@ pub fn revert_tweak_with(
                     let current_str = prev
                         .map(|v| v.to_string())
                         .unwrap_or_else(|| ABSENT_SENTINEL.to_string());
-                    backend.set_scheduled_task_enabled(task_path, default_state)?;
-
                     let action_key = format!("ScheduledTask:{}", task_path);
-                    let id = ledger.record_change(
+                    let id = ledger.begin_change(
                         &tweak.id,
                         &format!("Revert:{}", action_key),
                         &current_str,
                         &default_state.to_string(),
                     )?;
                     recorded_ids.push(id);
+                    backend.set_scheduled_task_enabled(task_path, default_state)?;
+                    ledger.commit_change(id)?;
                     reverted += 1;
                 }
                 TweakAction::AppXPackage { .. } => {}
@@ -1854,16 +1912,17 @@ pub fn revert_tweak_with(
                             | crate::core::risk::FeatureInstallState::EnablePending
                     );
                     let revert_to = !*enable;
-                    backend.set_optional_feature(feature_name, *kind, revert_to)?;
                     let action_key =
                         format!("WindowsFeature:{:?}|{}", kind, escape_pipe(feature_name));
-                    let id = ledger.record_change(
+                    let id = ledger.begin_change(
                         &tweak.id,
                         &format!("Revert:{}", action_key),
                         &prev_enabled.to_string(),
                         &revert_to.to_string(),
                     )?;
                     recorded_ids.push(id);
+                    backend.set_optional_feature(feature_name, *kind, revert_to)?;
+                    ledger.commit_change(id)?;
                     reverted += 1;
                 }
             }

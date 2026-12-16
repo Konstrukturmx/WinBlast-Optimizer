@@ -139,8 +139,8 @@ export component AdvancedMatrixView inherits Rectangle {
                 VerticalLayout {
                     padding: Scale.px(Theme.card-padding);
                     spacing: Scale.px(8px);
-                    Text { text: Tr.s("AdvancedMatrix"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; }
-                    Text { text: MatrixStore.summary; font-size: Scale.font-xs; color: Theme.text-muted; }
+                    Text { text: Tr.s("AdvancedMatrix"); font-size: Scale.font-xl; font-weight: 800; color: Theme.text-primary; wrap: word-wrap; }
+                    Text { text: MatrixStore.summary; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                     FlexboxLayout {
                         spacing: Scale.px(6px);
                         WbButton { variant: "secondary"; text: Tr.s("SelectAll"); clicked => { MatrixStore.select-filtered(); } }

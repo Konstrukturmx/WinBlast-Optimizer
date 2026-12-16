@@ -74,11 +74,11 @@ export component FaultDiagnosticsView inherits Rectangle {
                     if FaultStore.cbs-or-wu : Text { text: Tr.s("FaultCbsStagedDesc"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                     FlexboxLayout {
                         spacing: Scale.px(8px);
-                        WbButton {
-                            variant: FaultStore.confirm-restart ? "danger" : "primary";
-                            text: FaultStore.confirm-restart ? "⚠ " + Tr.s("FaultRestartPcNow") + " ✓?" : Tr.s("FaultRestartPcNow");
+                        WbConfirmButton {
+                            variant: "primary";
+                            text: Tr.s("FaultRestartPcNow");
                             enabled: !FaultStore.action-busy;
-                            clicked => { FaultStore.restart-now(); }
+                            confirmed => { FaultStore.restart-now(); }
                         }
                     }
                 }

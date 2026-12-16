@@ -281,6 +281,67 @@ pub fn hardware_render_adapter_present() -> bool {
     detect_dxgi_vram_table().iter().any(|&(vendor, _, _)| vendor != 0x1414)
 }
 
+/// True when a hardware adapter runs Direct3D 12 the way Slint's GPU renderer (wgpu 30) needs it:
+/// feature level 11_0 and resource binding tier 2 (wgpu skips tier-1 adapters, see wgpu-hal
+/// `dx12/adapter.rs`). Old GPUs fail this: Intel HD 2000-4000 have no Direct3D 12 driver, and
+/// Intel Haswell/Broadwell (HD 4400, 5500) have only tier 1. `d3d12.dll` is loaded at run time from System32,
+/// so a Windows without it can still load the exe; it stays loaded for the renderer.
+pub fn d3d12_hardware_adapter_present() -> bool {
+    use windows::core::{s, w, Interface, GUID, HRESULT};
+    use windows::Win32::Graphics::Direct3D12::{
+        ID3D12Device, D3D12_FEATURE_D3D12_OPTIONS, D3D12_FEATURE_DATA_D3D12_OPTIONS, D3D12_RESOURCE_BINDING_TIER_2,
+    };
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE};
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
+
+    type CreateDevice =
+        unsafe extern "system" fn(*mut core::ffi::c_void, i32, *const GUID, *mut *mut core::ffi::c_void) -> HRESULT;
+    const FEATURE_LEVEL_11_0: i32 = 0xb000;
+
+    // SAFETY: a constant, NUL-terminated name; the search is limited to System32.
+    let Ok(lib) = (unsafe { LoadLibraryExW(w!("d3d12.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }) else {
+        return false;
+    };
+    // SAFETY: `lib` is a loaded module and the name is NUL-terminated.
+    let Some(proc) = (unsafe { GetProcAddress(lib, s!("D3D12CreateDevice")) }) else {
+        return false;
+    };
+    // SAFETY: D3D12CreateDevice has exactly this signature (d3d12.h).
+    let create = unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, CreateDevice>(proc) };
+    let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else {
+        return false;
+    };
+    let mut i = 0u32;
+    while let Ok(adapter) = unsafe { factory.EnumAdapters1(i) } {
+        i += 1;
+        let Ok(desc) = (unsafe { adapter.GetDesc1() }) else { continue };
+        if desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 || desc.VendorId == 0x1414 {
+            continue;
+        }
+        let mut raw: *mut core::ffi::c_void = std::ptr::null_mut();
+        // SAFETY: a live adapter and a valid out pointer; on success `raw` owns one reference.
+        let hr = unsafe { create(adapter.as_raw(), FEATURE_LEVEL_11_0, &ID3D12Device::IID, &mut raw) };
+        if hr.is_err() || raw.is_null() {
+            continue;
+        }
+        // SAFETY: `raw` is the ID3D12Device just created; `from_raw` takes over its reference.
+        let device = unsafe { ID3D12Device::from_raw(raw) };
+        let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS::default();
+        // SAFETY: the buffer is the struct this feature fills, with its exact size.
+        let read = unsafe {
+            device.CheckFeatureSupport(
+                D3D12_FEATURE_D3D12_OPTIONS,
+                (&mut options as *mut D3D12_FEATURE_DATA_D3D12_OPTIONS).cast(),
+                std::mem::size_of::<D3D12_FEATURE_DATA_D3D12_OPTIONS>() as u32,
+            )
+        };
+        if read.is_ok() && options.ResourceBindingTier.0 >= D3D12_RESOURCE_BINDING_TIER_2.0 {
+            return true;
+        }
+    }
+    false
+}
+
 /// Resolve display adapter class path dynamically for multi-GPU / hybrid (Optimus) systems,
 /// routing exclusively to adapters matching `target_vendor` (when specified) and preserving subkey suffixes.
 pub fn resolve_gpu_class_path_for_vendor(

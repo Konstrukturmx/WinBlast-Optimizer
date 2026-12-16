@@ -5073,3 +5073,77 @@ fn windowed_games_tweak_keeps_other_directx_settings() {
     apply_tweak_with(tweak, &ledger, &sbx).unwrap();
     assert_eq!(read(&sbx).as_deref(), Some("SwapEffectUpgradeEnable=1;"));
 }
+
+/// Revert records its row before it writes (write-ahead), like apply: a revert write that fails
+/// leaves a compensated row, the value untouched and the apply row still undoable.
+#[test]
+fn revert_records_before_it_changes() {
+    let sbx = SandboxEnv::new();
+    let ledger = StateLedger::in_memory().unwrap();
+    let (path, name) = (r"Software\WinBlast0Test\RevertWal", "Stale");
+    sbx.reg_set_dword("HKCU", path, name, 7).unwrap();
+    let tweak = make_synth_tweak(
+        "revert_wal_check",
+        Reversibility::Instant,
+        vec![TweakAction::RegistryDelete { hive: "HKCU".into(), path: path.into(), name: name.into() }],
+    );
+    assert_eq!(apply_tweak_with(&tweak, &ledger, &sbx).unwrap(), 1);
+    assert_eq!(sbx.reg_get_dword("HKCU", path, name), None);
+
+    sbx.inner.write().unwrap().inject_next_error = Some("simulated write failure".into());
+    assert!(revert_tweak_with(&tweak, &ledger, &sbx).is_err());
+    assert_eq!(sbx.reg_get_dword("HKCU", path, name), None);
+    assert_eq!(ledger.pending_count().unwrap(), 0);
+    let h = ledger.get_history().unwrap();
+    let rev: Vec<_> = h.iter().filter(|e| e.action_type.starts_with("Revert:RegistryDelete:")).collect();
+    assert_eq!(rev.len(), 1, "the revert row existed before the write: {h:?}");
+    assert!(rev[0].rolled_back, "and was compensated after it failed");
+    assert!(h.iter().any(|e| e.action_type.starts_with("RegistryDelete:") && !e.rolled_back));
+
+    assert_eq!(revert_tweak_with(&tweak, &ledger, &sbx).unwrap(), 1);
+    assert_eq!(sbx.reg_get_dword("HKCU", path, name), Some(7));
+}
+
+/// An AppX package that is not installed is not counted as applied and not recorded as removed.
+#[test]
+fn appx_not_installed_is_not_recorded() {
+    let sbx = SandboxEnv::new();
+    let ledger = StateLedger::in_memory().unwrap();
+    let fam = "Microsoft.BingWeather_8wekyb3d8bbwe";
+    let tweak = make_synth_tweak(
+        "appx_not_installed_check",
+        Reversibility::RequiresPackageReinstall,
+        vec![TweakAction::AppXPackage { package_family: fam.into() }],
+    );
+    assert!(matches!(sbx.remove_appx_package(fam), Err(WinBlastError::NotInstalled(_))));
+    assert_eq!(apply_tweak_with(&tweak, &ledger, &sbx).unwrap(), 0);
+    assert_eq!(ledger.count_history().unwrap(), 0);
+
+    sbx.inner.write().unwrap().appx_packages.insert(fam.to_string());
+    assert_eq!(apply_tweak_with(&tweak, &ledger, &sbx).unwrap(), 1);
+    let h = ledger.get_history().unwrap();
+    assert_eq!(h.len(), 1);
+    assert_eq!(h[0].action_type, format!("AppXPackage:{fam}"));
+}
+
+/// A Windows feature missing from the list has no known prior: enabling it is refused with
+/// nothing recorded, and disabling it is a no-op.
+#[test]
+fn unlisted_feature_is_not_guessed() {
+    let sbx = SandboxEnv::new();
+    let ledger = StateLedger::in_memory().unwrap();
+    let mk = |enable: bool| {
+        make_synth_tweak(
+            "feature_unlisted_check",
+            Reversibility::Instant,
+            vec![TweakAction::WindowsFeature {
+                feature_name: "WinBlastNoSuchFeature".into(),
+                kind: OptionalFeatureKind::OptionalFeature,
+                enable,
+            }],
+        )
+    };
+    assert!(apply_tweak_with(&mk(true), &ledger, &sbx).is_err());
+    assert_eq!(apply_tweak_with(&mk(false), &ledger, &sbx).unwrap(), 0);
+    assert_eq!(ledger.count_history().unwrap(), 0);
+}

@@ -2,6 +2,7 @@
 // Ctrl+K command palette: jump to any view, run a shell action or hand a query to the
 // tweak matrix search. Results are ranked in Rust (AppStore.palette-search); keyboard:
 // Up/Down to move, Enter to run, Esc to close.
+import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr, Typo } from "../theme.slint";
 import { AppStore, PaletteItem } from "../stores/app.slint";
 import { MatrixStore } from "../stores/matrix.slint";
@@ -11,6 +12,20 @@ export component AppCommandPalette inherits Rectangle {
     callback closed();
 
     private property <bool> shown: Theme.reduced-motion;
+    private property <length> row-h: Scale.px(36px);
+    private property <length> row-step: root.row-h + Scale.px(4px);
+    private property <int> sel: AppStore.palette-index;
+
+    changed sel => { root.reveal(); }
+    // Keep the selected row inside the scrolled list.
+    function reveal() {
+        let top = root.sel * root.row-step;
+        if top < -rows.content-y {
+            rows.content-y = -top;
+        } else if top + root.row-h > -rows.content-y + rows.visible-height {
+            rows.content-y = -(top + root.row-h - rows.visible-height);
+        }
+    }
 
     background: Theme.scrim;
 
@@ -107,43 +122,51 @@ export component AppCommandPalette inherits Rectangle {
                 }
                 Rectangle { height: Scale.px(4px); }
 
-                for item[i] in AppStore.palette-items : Rectangle {
-                    property <bool> current: i == AppStore.palette-index;
-                    height: Scale.px(36px);
-                    border-radius: Scale.px(Theme.btn-radius);
-                    background: current ? Theme.accent.with-alpha(0.20) : transparent;
-                    animate background { duration: Theme.anim; }
-                    accessible-role: list-item;
-                    accessible-label: item.label;
-                    accessible-item-selected: current;
-                    row-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        moved => { AppStore.palette-index = i; }
-                        clicked => { root.run(item); }
-                    }
-                    if current : Rectangle {
-                        x: Scale.px(4px);
-                        width: Scale.px(3px);
-                        height: parent.height - Scale.px(14px);
-                        border-radius: 2px;
-                        background: Theme.accent;
-                    }
-                    HorizontalLayout {
-                        padding-left: Scale.px(14px);
-                        padding-right: Scale.px(10px);
-                        spacing: Scale.px(10px);
-                        Text { text: item.icon; width: Scale.px(20px); font-size: Scale.font-md; vertical-alignment: center; }
-                        Text {
-                            text: item.label;
-                            font-size: Scale.font-md;
-                            font-weight: current ? 600 : 400;
-                            color: current ? Theme.text-primary : Theme.text-secondary;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                            min-width: 0;
+                // Scrolls when the window is too low for every row; the selected row stays in view.
+                rows := ScrollView {
+                    height: min(AppStore.palette-items.length * root.row-step, max(root.row-h, root.height - panel.y - Scale.px(150px)));
+                    VerticalLayout {
+                        spacing: Scale.px(4px);
+                        alignment: start;
+                        for item[i] in AppStore.palette-items : Rectangle {
+                            property <bool> current: i == AppStore.palette-index;
+                            height: root.row-h;
+                            border-radius: Scale.px(Theme.btn-radius);
+                            background: current ? Theme.accent.with-alpha(0.20) : transparent;
+                            animate background { duration: Theme.anim; }
+                            accessible-role: list-item;
+                            accessible-label: item.label;
+                            accessible-item-selected: current;
+                            row-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                moved => { AppStore.palette-index = i; }
+                                clicked => { root.run(item); }
+                            }
+                            if current : Rectangle {
+                                x: Scale.px(4px);
+                                width: Scale.px(3px);
+                                height: parent.height - Scale.px(14px);
+                                border-radius: 2px;
+                                background: Theme.accent;
+                            }
+                            HorizontalLayout {
+                                padding-left: Scale.px(14px);
+                                padding-right: Scale.px(10px);
+                                spacing: Scale.px(10px);
+                                Text { text: item.icon; width: Scale.px(20px); font-size: Scale.font-md; vertical-alignment: center; }
+                                Text {
+                                    text: item.label;
+                                    font-size: Scale.font-md;
+                                    font-weight: current ? 600 : 400;
+                                    color: current ? Theme.text-primary : Theme.text-secondary;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                    min-width: 0;
+                                }
+                                Text { text: item.hint; font-size: Scale.font-2xs; color: Theme.text-muted; vertical-alignment: center; }
+                            }
                         }
-                        Text { text: item.hint; font-size: Scale.font-2xs; color: Theme.text-muted; vertical-alignment: center; }
                     }
                 }
 
