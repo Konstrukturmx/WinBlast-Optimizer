@@ -12,7 +12,7 @@
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v1.9.2**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-192) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
+[**⬇ Download v1.9.3**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-193) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
 
 <br/>
 
@@ -90,17 +90,15 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 
 ---
 
-## 🆕 What's new in 1.9.2
+## 🆕 What's new in 1.9.3
 
-- **Safer start-up**: "Run at start-up" now runs a signature-checked copy in `C:\Program Files\WinBlast0` that other programs cannot replace. An existing start-up task moves there the next time you open WinBlast0 as administrator. **If you use "Run at start-up", please update.**
-- **Protected undo history**: it is only used from a folder that administrators alone can change. If an older history could have been changed by other programs, the file is kept, a new history starts and WinBlast0 tells you.
-- **Stricter updates**: the signature is checked with Windows' own `WinVerifyTrust`, again right before the new program starts, and an old version cannot pass as a new one. From 1.9.2 on, an update also needs a signed release manifest (`winblast0-update.json`).
-- **Auto-Tune asks first**: one-click profiles no longer remove apps or switch off updates or encryption. They make a restore point and name every tweak that failed.
-- **226 tweaks instead of 230**: four that did nothing useful or repeated another one are gone; if you applied one, you can still undo it. *Block WU Driver Overwrites* no longer allows a 10-year update pause or stops Store updates.
-- **Easier bug reports**: a log file, and **Save diagnostics** in Support & About. User, PC and account names are taken out and nothing is sent.
+- **Opens on older PCs**: on some Windows 10 PCs with an older graphics chip, WinBlast0 started and closed again without a window. PCs whose GPU cannot run the GPU renderer (no Direct3D 12 with resource binding tier 2, for example Intel HD 2000–5500), PCs with only Microsoft's display driver, and VMs now use the software renderer. If the GPU renderer still fails before the window appears, WinBlast0 starts once more with the software renderer.
+- **Lighter on old PCs**: without the GPU renderer, shadows are off and busy animations update 12 times a second.
+- **More reliable undo**: a change that fails half-way stays undoable, undo is recorded before it changes anything, and when the current state cannot be read WinBlast0 changes nothing instead of storing a guess.
+- **UI**: *Restart PC now* asks for a second click, the sidebar and menus work with the keyboard, menus fit small windows, long texts no longer overlap.
 - More in the [changelog](CHANGELOG.md).
 
-**Download check (v1.9.2):** `winblast0.exe` (91,060,128 bytes) — SHA-256 `ED115E5E909F183A92042D5BE3849F691B062530BB4401B49A9B186B3DC6286C`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 1 / 67 engines flag it](https://www.virustotal.com/gui/file/ed115e5e909f183a92042d5be3849f691b062530bb4401b49a9b186b3dc6286c) (Gridinsoft, generic heuristic `Trojan.Heur!.00014023`, the same false positive as 1.9.1; the other 66 report it clean, 6 do not scan this file type; scanned 2026-12-12).
+**Download check (v1.9.3):** `winblast0.exe` (91,389,856 bytes) — SHA-256 `210227E600A296CFD3D833ACA4EDDC39927726D738C5D08A57F4964AFDF7B37A`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`).
 
 ## 🆕 What's new in 1.9.1
 

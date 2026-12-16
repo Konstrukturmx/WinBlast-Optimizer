@@ -4,7 +4,7 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
-## [v1.9.3] - unreleased
+## [v1.9.3] - 2026-12-16
 
 A compatibility and correctness release for Windows 10 and older PCs.
 
