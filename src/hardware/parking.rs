@@ -292,16 +292,6 @@ pub fn capture_parking_snapshot() -> Result<ParkingSnapshot> {
     })
 }
 
-/// Backend-agnostic snapshot capture: `read` returns the (AC, DC) index of one parking setting.
-/// Both sides come from a backend that reads them together; prefer
-/// [`capture_parking_snapshot_exact_with`] where per-side reads are available.
-pub fn capture_parking_snapshot_with(
-    scheme: Option<String>,
-    read: impl Fn(&str) -> Result<(u32, u32)>,
-) -> Result<ParkingSnapshot> {
-    capture_parking_snapshot_exact_with(scheme, |guid| read(guid).map(|(ac, dc)| (Some(ac), Some(dc))))
-}
-
 /// Snapshot capture from exact per-side reads. A side that cannot be read is never filled from
 /// the other side: the primary thresholds then fail the capture, and a Class 1 setting with an
 /// unreadable side fails it too (it would be changed but could not be put back). A Class 1

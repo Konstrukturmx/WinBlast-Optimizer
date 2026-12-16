@@ -18,8 +18,6 @@ use crate::core::risk::{
 
 /// Ledger owner prefix of a setting (`setting:<id>`).
 pub const LEDGER_PREFIX: &str = "setting:";
-/// Reserved override owner prefix inside a `WBP1` preset package.
-pub const PRESET_PREFIX: &str = "wintune.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

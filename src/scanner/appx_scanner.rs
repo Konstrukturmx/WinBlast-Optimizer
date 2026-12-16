@@ -196,12 +196,6 @@ impl AppxCache {
     }
 }
 
-/// Standalone check if an AppX package family has been removed.
-#[allow(dead_code)]
-pub fn check_package_removed(package_family: &str) -> bool {
-    AppxCache::load().is_package_removed(package_family)
-}
-
 /// Fallback PowerShell check using exact `PackageFamilyName` property comparison.
 fn check_package_removed_ps(package_family: &str) -> bool {
     let escaped = package_family.replace('\'', "''");

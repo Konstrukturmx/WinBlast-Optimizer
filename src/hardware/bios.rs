@@ -128,8 +128,4 @@ impl BiosSystemInfo {
         info
     }
 
-    /// Check if BIOS or Drivers need attention (e.g. out-of-date or Secure Boot disabled).
-    pub fn has_warning(&self) -> bool {
-        !self.secure_boot || self.display_drivers.is_empty()
-    }
 }

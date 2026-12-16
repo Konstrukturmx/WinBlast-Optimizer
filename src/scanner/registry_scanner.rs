@@ -233,13 +233,6 @@ pub fn resolve_hive(hive: &str) -> Result<RegKey> {
     }
 }
 
-/// Check if a registry DWORD value matches the expected optimized value.
-#[allow(dead_code)]
-pub fn check_dword(hive: &str, path: &str, name: &str, expected: u32) -> bool {
-    let (is_opt, _) = evaluate_dword(hive, path, name, expected, 0);
-    is_opt
-}
-
 /// Shared pure evaluation helper for DWORD-coercible registry values with structured detail kind.
 ///
 /// Returns `(is_optimized, status_description, detail_kind)`.
@@ -303,17 +296,6 @@ pub fn evaluate_dword_value(
 ) -> (bool, String) {
     let (is_opt, msg, _) = evaluate_dword_value_with_kind(current, expected_opt, default_val);
     (is_opt, msg)
-}
-
-/// State-of-the-art registry evaluation against the live Windows registry.
-pub fn evaluate_dword(
-    hive: &str,
-    path: &str,
-    name: &str,
-    expected_opt: u32,
-    default_val: u32,
-) -> (bool, String) {
-    evaluate_dword_value(get_dword(hive, path, name), expected_opt, default_val)
 }
 
 fn read_dword_from_key(key: &RegKey, name: &str) -> Option<u32> {
@@ -384,12 +366,6 @@ fn read_dword_from_key(key: &RegKey, name: &str) -> Option<u32> {
 /// and active `<NET_INTERFACE_GUID>` network adapters.
 pub fn get_dword(hive: &str, path: &str, name: &str) -> Option<u32> {
     get_dword_for_vendor(hive, path, name, None)
-}
-
-/// Read a string value from the registry.
-#[allow(dead_code)]
-pub fn get_string(hive: &str, path: &str, name: &str) -> Option<String> {
-    get_string_for_vendor(hive, path, name, None).map(|v| v.value)
 }
 
 /// Read a string (`REG_SZ` or `REG_EXPAND_SZ`) registry value using explicit vendor GPU routing and `(Default)` normalization.

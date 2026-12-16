@@ -108,19 +108,6 @@ pub fn is_session_user() -> Option<bool> {
     Some(mine == token_user_sid(shell.0)?)
 }
 
-/// Returns an error if the process is not elevated.
-///
-/// Call this early in startup to fail fast with a clear message.
-#[allow(dead_code)]
-pub fn check_elevation() -> crate::core::error::Result<()> {
-    if !is_elevated() {
-        return Err(crate::core::error::WinBlastError::ElevationRequired(
-            "WinBlast0 must be run as Administrator to apply system tweaks.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 /// Relaunches the current WinBlast0 application with elevated (Administrator) UAC privileges.
 ///
 /// Triggers Windows User Account Control (UAC) elevation prompt and cleanly exits current standard instance.

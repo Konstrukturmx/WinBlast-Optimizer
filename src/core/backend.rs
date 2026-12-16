@@ -2524,11 +2524,6 @@ impl SandboxEnv {
         }
     }
 
-    /// Inspect recorded operations in the sandbox.
-    pub fn recorded_ops(&self) -> Vec<SandboxOp> {
-        self.state_read().ops.clone()
-    }
-
     fn take_injected_error(&self) -> Result<()> {
         let mut st = self.state_write();
         if let Some(msg) = st.inject_next_error.take() {

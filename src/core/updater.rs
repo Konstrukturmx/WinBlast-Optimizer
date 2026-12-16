@@ -34,18 +34,6 @@ pub struct ReleaseInfo {
     pub manifest_url: Option<String>,
 }
 
-/// State of the updater engine.
-#[derive(Debug, Clone, PartialEq)]
-pub enum UpdateState {
-    Idle,
-    Checking,
-    UpdateAvailable(ReleaseInfo),
-    UpToDate,
-    Downloading { progress: f32, message: String },
-    ReadyToRestart { new_binary: PathBuf },
-    Failed(String),
-}
-
 /// The only repository updates are taken from (the former fallback repository was removed).
 pub const GITHUB_REPO: &str = "Konstrukturmx/WinBlast-Optimizer";
 

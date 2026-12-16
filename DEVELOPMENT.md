@@ -59,7 +59,7 @@ cargo clippy --all-targets --features vm-tests -- -D warnings
 | `--lib` | Unit tests, including raw SMART hex-dump fixtures in `tests/fixtures/smart/` |
 | `tweak_sandbox_e2e` | Apply → scan → re-apply → undo for all 226 tweaks, checked byte-for-byte |
 | `fuzz_mutation_properties` | proptest reversibility and idempotence (`PROPTEST_CASES=400` for a deeper run) |
-| `edge_cases_unorthodox`, `selection_automation_e2e`, `topological_scheduler_test` | Edge cases, selection and automation flows |
+| `edge_cases_unorthodox`, `selection_automation_e2e` | Edge cases, selection and automation flows |
 | `ui_views`, `ui_parity`, `ui_layout_collision`, `nav_labels`, `ui_render_preview` | Headless UI: every view renders, every callback is wired, labels and layout |
 | `font_coverage`, `glyph_coverage` | Every UI character exists in the embedded fonts |
 | `real_windows_env` | Read-only checks against the real Windows APIs |
@@ -129,6 +129,6 @@ default_value = 0
 - **Strict Pointer Provenance & Safe Win32 FFI**: Use `MaybeUninit::zeroed()` for C structs; avoid uninitialized field mutations or unsound enum transmutes. Always wrap OS handles (`HANDLE`, `SC_HANDLE`, COM pointers) with RAII drop guards.
 - **Graceful UAC Cancellation**: When calling `ShellExecuteW(..., "runas", ...)`, verify return codes (> 32); never terminate the application abruptly if the user cancels UAC consent.
 - **Transactional Rollback**: Ensure every action implements a valid revert path recorded in `StateLedger`.
-- **Windows FFI Bindings Lock**: Keep `windows = "0.62"` and `windows-core = "0.62"` locked to match the vendored `rune-framework` Win32 bindings.
+- **Windows bindings**: Keep `windows = "0.62"`; upgrading it is a task of its own, since many signatures change between releases.
 - **String Hygiene**: Avoid hardcoding UI strings. Use `TextKey` and `s.tr()` or `s.tweak_title()`.
-- **Thread Safety**: Never block the main Rune UI thread with heavy I/O or network calls. Dispatch via `spawn_guarded_worker`.
+- **Thread Safety**: Never block the Slint UI thread with heavy I/O or network calls. Dispatch via `spawn_guarded_worker`.

@@ -123,31 +123,6 @@ pub fn list_restore_points() -> crate::core::error::Result<Vec<RestorePoint>> {
     }
 }
 
-/// Check if any system restore point exists that was created within `max_age`.
-pub fn is_recent_restore_point_present_with(
-    backend: &dyn crate::core::backend::SystemBackend,
-    max_age: std::time::Duration,
-) -> crate::core::error::Result<bool> {
-    let points = backend.list_restore_points()?;
-    if points.is_empty() {
-        return Ok(false);
-    }
-
-    let now_utc = chrono::Utc::now();
-    let max_age_chrono = chrono::Duration::from_std(max_age).unwrap_or(chrono::Duration::hours(24));
-
-    for point in &points {
-        if let Some(created_at) = parse_restore_point_time(&point.creation_time) {
-            let diff = now_utc.signed_duration_since(created_at);
-            // Allow small negative clock skew (-5 minutes) and verify within max_age
-            if diff >= -chrono::Duration::minutes(5) && diff <= max_age_chrono {
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
-}
-
 /// Helper to parse various datetime formats from WMI / PowerShell / SandboxEnv
 pub fn parse_restore_point_time(s: &str) -> Option<chrono::DateTime<chrono::Utc>> {
     let trimmed = s.trim();

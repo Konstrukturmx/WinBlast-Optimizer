@@ -1601,14 +1601,6 @@ impl AppState {
         }
     }
 
-    /// Programmatically update the search filter keeping `search_query` and `search_edit.text` in sync.
-    pub fn set_search_query(&mut self, query: impl Into<String>) {
-        let q = query.into();
-        self.search_query = q.clone();
-        self.search_edit.text = q.clone();
-        self.last_synced_search = q;
-    }
-
     /// Record user interaction (mouse move, click, keystroke, view navigation).
     #[inline]
     pub fn record_user_interaction(&mut self) {
@@ -1643,11 +1635,6 @@ impl AppState {
 
     fn sync_clean_apps_busy(&mut self) {
         self.clean_apps_busy = self.clean_apps_inflight > 0;
-    }
-
-    /// True if any Startup & Tasks scan or action worker is still running.
-    pub fn is_startup_tasks_busy(&self) -> bool {
-        self.startup_tasks_inflight > 0
     }
 
     /// One bit per kind of background operation that shows the in-progress HUD.
@@ -2832,11 +2819,6 @@ impl AppState {
         self.set_status_spec(StatusMessageSpec::Raw(msg.into()));
     }
 
-    /// Retrieve dynamically localized status message in currently active language.
-    pub fn localized_status_message(&self) -> String {
-        status_i18n::localize_status(self.language, &self.status_spec)
-    }
-
     /// Retrieve localized tweak title.
     pub fn tweak_title<'a>(&self, id: &str, fallback: &'a str) -> &'a str {
         crate::core::tweak_i18n::localize_tweak(self.language, id)
@@ -2943,18 +2925,6 @@ impl AppState {
     /// Read active telemetry update interval in fractional seconds.
     pub fn telemetry_interval_secs(&self) -> f32 {
         self.telemetry_interval_ms() as f32 / 1000.0
-    }
-
-    /// Cycle telemetry update interval between 2.0s (default/increased) -> 4.0s (eco) -> 0.5s (fast) -> 1.0s (standard).
-    pub fn cycle_telemetry_interval(&mut self) {
-        let current = self.telemetry_interval_ms();
-        let next = match current {
-            0..=750 => 1000,
-            751..=1500 => 2000,
-            1501..=3000 => 4000,
-            _ => 500,
-        };
-        self.set_telemetry_interval_ms(next);
     }
 
     /// Navigate to a view tab and close compact drawer, syncing mode & lazily warming view-specific scans.
@@ -3901,11 +3871,6 @@ impl AppState {
             return;
         }
         self.run_scan_internal();
-    }
-
-    /// Trigger a full multi-threaded parallel system scan in the background (Milestone 1).
-    pub fn trigger_full_scan(&mut self) {
-        self.start_scan();
     }
 
     /// Force a fresh system scan, bumping the epoch so any older in-flight scan is discarded.
@@ -5204,12 +5169,6 @@ impl AppState {
                 self.apply_selected();
             }
         }
-    }
-
-    /// Toggle a single tweak on or off using the unified engine switch handler.
-    #[allow(dead_code)]
-    pub fn toggle_tweak(&mut self, id: String, _select: bool) {
-        self.handle_switch_click(id);
     }
 
     /// Select all applicable low/moderate-risk tweaks matching the current mode (`High`/`Extreme` require explicit opt-in).
@@ -6624,11 +6583,6 @@ impl AppState {
         if let Some(ref w) = self.waker {
             w();
         }
-    }
-
-    pub fn execute_auto_tune(&mut self) {
-        let profile = self.selected_auto_tune_profile;
-        self.execute_auto_tune_profile(profile);
     }
 
     pub fn assess_system_health(&mut self) {

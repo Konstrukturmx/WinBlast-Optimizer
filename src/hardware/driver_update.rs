@@ -621,31 +621,6 @@ fn vendor_download_url(name_upper: &str, provider: &str) -> String {
 // Signature verification
 // ---------------------------------------------------------------------------
 
-/// Verify the digital signature of a driver file using `signtool verify` or
-/// `Get-AuthenticodeSignature`. Returns true if valid, false otherwise.
-pub fn verify_driver_signature(file_path: &Path) -> bool {
-    // Try PowerShell Get-AuthenticodeSignature (available without SDK)
-    let path_str = file_path.to_string_lossy();
-    let output = SilentCommand::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            // -LiteralPath with doubled quotes: a ' in the path can neither break nor extend the
-            // command, and [ ] are not wildcards.
-            &format!("(Get-AuthenticodeSignature -LiteralPath '{}').Status", path_str.replace('\'', "''")),
-        ])
-        .output();
-
-    match output {
-        Ok(o) if o.status.success() => {
-            let status = String::from_utf8_lossy(&o.stdout);
-            status.trim().eq_ignore_ascii_case("Valid")
-        }
-        _ => false,
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Driver backup
 // ---------------------------------------------------------------------------

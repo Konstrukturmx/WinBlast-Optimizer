@@ -4,7 +4,6 @@
 
 pub mod automation;
 pub mod autounattend;
-pub mod boot_config;
 pub mod cleaner;
 pub mod diagnostics;
 pub mod explorer_ctrl;
@@ -13,7 +12,6 @@ pub mod game_overlay;
 pub mod game_prereqs;
 pub mod game_profiles;
 pub mod gaming_stats;
-pub mod heuristic_scanner;
 pub mod dns_config;
 pub mod network_diag;
 pub mod performance_tests;

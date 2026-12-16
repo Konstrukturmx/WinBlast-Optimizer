@@ -103,16 +103,6 @@ impl UiThemeStyle {
         }
     }
 
-    pub const fn short_label(self) -> &'static str {
-        match self {
-            UiThemeStyle::Glassy => "Glassy",
-            UiThemeStyle::Minimalistic => "Minimal",
-            UiThemeStyle::Classic => "Classic",
-            UiThemeStyle::Compact => "Compact",
-            UiThemeStyle::Materialistic => "Material",
-        }
-    }
-
     /// Corner radius for standard card containers.
     pub const fn card_radius(self) -> f32 {
         match self {
@@ -201,11 +191,6 @@ impl UiThemeStyle {
         }
     }
 
-    /// Smooth transition spring easing constant.
-    pub const fn easing_spring(self) -> Spring {
-        self.motion()
-    }
-
     /// Easing duration in milliseconds for style transitions.
     pub const fn easing_duration_ms(self) -> u32 {
         match self {
@@ -217,24 +202,7 @@ impl UiThemeStyle {
         }
     }
 
-    /// Standard CSS transition timing curve identifier.
-    pub const fn easing_curve(self) -> &'static str {
-        match self {
-            UiThemeStyle::Minimalistic => "linear",
-            UiThemeStyle::Classic => "ease-in-out",
-            UiThemeStyle::Compact => "cubic-bezier(0.2, 0.0, 0.0, 1.0)",
-            UiThemeStyle::Glassy => "cubic-bezier(0.34, 1.56, 0.64, 1.0)",
-            UiThemeStyle::Materialistic => "cubic-bezier(0.4, 0.0, 0.2, 1.0)",
-        }
-    }
 }
-
-/// Global transition easing spring constants.
-pub const EASING_GLASSY: Spring = Spring::BOUNCY;
-pub const EASING_MINIMALISTIC: Spring = Spring::NONE;
-pub const EASING_CLASSIC: Spring = Spring::new(0.15, 0.0);
-pub const EASING_COMPACT: Spring = Spring::SNAPPY;
-pub const EASING_MATERIALISTIC: Spring = Spring::SMOOTH;
 
 /// Mode determining baseline dark vs light tone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -283,15 +251,6 @@ impl ColorScheme {
             ColorScheme::MidnightStealth => SchemeSpec { hue: 245.0, accent_chroma: 0.045, tint: 0.006, hue2: 200.0, accent_l_dark: 0.815, accent_l_light: 0.465 },
             ColorScheme::EmeraldMint => SchemeSpec { hue: 172.0, accent_chroma: 0.13, tint: 0.014, hue2: 220.0, accent_l_dark: 0.80, accent_l_light: 0.435 },
             ColorScheme::CrimsonSunset => SchemeSpec { hue: 355.0, accent_chroma: 0.16, tint: 0.014, hue2: 45.0, accent_l_dark: 0.87, accent_l_light: 0.485 },
-        }
-    }
-
-    pub const fn text_key(self) -> crate::core::i18n::TextKey {
-        match self {
-            ColorScheme::CyberIndigo => crate::core::i18n::TextKey::ColorSchemeCyber,
-            ColorScheme::MidnightStealth => crate::core::i18n::TextKey::ColorSchemeMidnight,
-            ColorScheme::EmeraldMint => crate::core::i18n::TextKey::ColorSchemeEmerald,
-            ColorScheme::CrimsonSunset => crate::core::i18n::TextKey::ColorSchemeCrimson,
         }
     }
 
@@ -384,14 +343,6 @@ impl ThemePalette {
             return self.bg_card;
         }
         Self::new(self.mode(), self.scheme, style).bg_card
-    }
-
-    /// Card border for `style` in this palette's mode and scheme (style studio previews).
-    pub fn border_styled(&self, style: UiThemeStyle) -> Color {
-        if style == self.theme_style {
-            return self.border;
-        }
-        Self::new(self.mode(), self.scheme, style).border
     }
 
     /// Light or dark mode this palette was built for.
@@ -550,11 +501,6 @@ impl ThemePalette {
 
             is_dark: dark,
         }
-    }
-
-    /// Fallback constructor with default theme style.
-    pub fn default_for(mode: ThemeMode, scheme: ColorScheme) -> Self {
-        Self::new(mode, scheme, UiThemeStyle::default())
     }
 
     /// Palette of the current choice: a signature look, or a classic scheme x style x mode.
@@ -882,59 +828,6 @@ pub fn hex(v: u32) -> Color {
     }
     rgb(dec((v >> 16) & 0xFF), dec((v >> 8) & 0xFF), dec(v & 0xFF))
 }
-
-// ── Backward-Compatible Static Const Defaults (Dark Cyber Indigo) ───────────
-#[allow(dead_code)]
-pub const BG_PRIMARY: Color = rgb(0.012, 0.014, 0.022);
-#[allow(dead_code)]
-pub const BG_SIDEBAR: Color = rgb(0.018, 0.021, 0.032);
-#[allow(dead_code)]
-pub const BG_CARD: Color = rgb(0.028, 0.033, 0.048);
-#[allow(dead_code)]
-pub const BG_CARD_HOVER: Color = rgb(0.045, 0.054, 0.078);
-#[allow(dead_code)]
-pub const BORDER: Color = rgba(1.0, 1.0, 1.0, 0.08);
-#[allow(dead_code)]
-pub const BORDER_HOVER: Color = rgba(1.0, 1.0, 1.0, 0.20);
-#[allow(dead_code)]
-pub const BORDER_ACCENT: Color = rgba(0.28, 0.52, 1.0, 0.50);
-
-#[allow(dead_code)]
-pub const ACCENT: Color = rgb(0.20, 0.42, 0.95);
-#[allow(dead_code)]
-pub const ACCENT_HOVER: Color = rgb(0.28, 0.52, 1.0);
-#[allow(dead_code)]
-pub const ACCENT_PRESS: Color = rgb(0.14, 0.32, 0.80);
-
-#[allow(dead_code)]
-pub const BTN_SECONDARY: Color = rgb(0.05, 0.065, 0.095);
-#[allow(dead_code)]
-pub const BTN_SECONDARY_HOVER: Color = rgb(0.08, 0.10, 0.15);
-#[allow(dead_code)]
-pub const BTN_SECONDARY_PRESS: Color = rgb(0.035, 0.045, 0.07);
-
-#[allow(dead_code)]
-pub const SPARKLINE_CPU: Color = rgb(0.20, 0.70, 0.95);
-#[allow(dead_code)]
-pub const SPARKLINE_RAM: Color = rgb(0.85, 0.45, 0.95);
-#[allow(dead_code)]
-pub const SPARKLINE_BG: Color = rgba(1.0, 1.0, 1.0, 0.04);
-
-#[allow(dead_code)]
-pub const TEXT_PRIMARY: Color = rgb(0.95, 0.96, 0.98);
-#[allow(dead_code)]
-pub const TEXT_SECONDARY: Color = rgb(0.70, 0.72, 0.76);
-#[allow(dead_code)]
-pub const TEXT_MUTED: Color = rgb(0.48, 0.50, 0.55);
-
-#[allow(dead_code)]
-pub const SUCCESS: Color = rgb(0.15, 0.78, 0.42);
-#[allow(dead_code)]
-pub const WARNING: Color = rgb(0.95, 0.65, 0.15);
-#[allow(dead_code)]
-pub const DANGER: Color = rgb(0.92, 0.24, 0.28);
-#[allow(dead_code)]
-pub const NEUTRAL_BADGE: Color = rgb(0.25, 0.27, 0.32);
 
 /// Hue (OKLCH degrees) of the success role, kept clear of every scheme accent.
 const HUE_SUCCESS: f32 = 145.0;

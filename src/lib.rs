@@ -11,5 +11,3 @@ pub mod scanner;
 pub mod tools;
 
 pub mod ui_slint;
-
-pub mod ui_sync;

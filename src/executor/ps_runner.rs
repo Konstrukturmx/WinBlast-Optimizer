@@ -315,25 +315,6 @@ pub fn block_telemetry_hosts(hosts: &[&str]) -> crate::core::error::Result<usize
     Ok(added)
 }
 
-/// Add an outbound block firewall rule via PowerShell.
-#[allow(dead_code)]
-pub fn add_firewall_block_rule(
-    rule_name: &str,
-    remote_address: &str,
-) -> crate::core::error::Result<()> {
-    let script = format!(
-        "New-NetFirewallRule -DisplayName '{}' -Direction Outbound -Action Block -RemoteAddress '{}' -ErrorAction SilentlyContinue",
-        rule_name.replace('\'', "''"),
-        remote_address.replace('\'', "''")
-    );
-
-    let _ = crate::core::process::SilentCommand::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .output();
-
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

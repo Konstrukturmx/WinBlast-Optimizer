@@ -90,13 +90,11 @@ serde_json = "1"
 strum = { version = "0.27", features = ["derive"] }
 toml = "0.8"
 
-# Async runtime
-tokio = { version = "1", features = ["full"] }
+# Parallel scans
 rayon = "1"
 
 # Error handling
 thiserror = "2"
-anyhow = "1"
 
 # Utilities
 chrono = { version = "0.4", features = ["serde"] }

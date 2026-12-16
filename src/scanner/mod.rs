@@ -14,7 +14,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::core::backend::{
-    is_unsupported_power_guid_error, CachedScanBackend, RealBackend, SystemBackend,
+    is_unsupported_power_guid_error, CachedScanBackend, SystemBackend,
 };
 use crate::core::risk::{RiskValuation, TweakAction, TweakDefinition};
 
@@ -799,15 +799,6 @@ pub fn scan_all_tweaks_parallel_with(
         .collect()
 }
 
-/// Run a multi-threaded parallel system scan against the live Windows OS using Rayon.
-pub fn scan_all_tweaks_parallel(
-    tweaks: &[TweakDefinition],
-    build: u32,
-    edition: &str,
-) -> Vec<ScanResult> {
-    scan_all_tweaks_parallel_with(&RealBackend, tweaks, build, edition)
-}
-
 /// Run a chunked multi-threaded parallel system scan against the provided backend using Rayon.
 pub fn scan_tweaks_chunked_parallel_with(
     backend: &dyn SystemBackend,
@@ -830,16 +821,6 @@ pub fn scan_tweaks_chunked_parallel_with(
         .collect()
 }
 
-/// Run a chunked multi-threaded parallel system scan against the live Windows OS using Rayon.
-pub fn scan_tweaks_chunked_parallel(
-    tweaks: &[TweakDefinition],
-    build: u32,
-    edition: &str,
-    chunk_size: usize,
-) -> Vec<ScanResult> {
-    scan_tweaks_chunked_parallel_with(&RealBackend, tweaks, build, edition, chunk_size)
-}
-
 /// Run a full system scan against the provided backend.
 pub fn run_full_scan_with(
     backend: &dyn SystemBackend,
@@ -859,16 +840,6 @@ pub fn scan_single_tweak_with(
 ) -> ScanResult {
     let cached = CachedScanBackend::new(backend);
     evaluate_tweak(&cached, tweak, build, edition)
-}
-
-/// Run a full system scan against the live Windows OS.
-pub fn run_full_scan(tweaks: &[TweakDefinition], build: u32, edition: &str) -> Vec<ScanResult> {
-    run_full_scan_with(&RealBackend, tweaks, build, edition)
-}
-
-/// Run an instant, targeted scan on a single tweak against the live Windows OS.
-pub fn scan_single_tweak(tweak: &TweakDefinition, build: u32, edition: &str) -> ScanResult {
-    scan_single_tweak_with(&RealBackend, tweak, build, edition)
 }
 
 #[cfg(test)]

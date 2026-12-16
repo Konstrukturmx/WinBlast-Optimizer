@@ -74,11 +74,6 @@ pub fn set_dword(hive: &str, path: &str, name: &str, value: u32) -> Result<()> {
     set_dword_for_vendor(hive, path, name, value, None)
 }
 
-/// Set a string value in the registry.
-pub fn set_string(hive: &str, path: &str, name: &str, value: &str) -> Result<()> {
-    set_string_for_vendor(hive, path, name, value, false, None)
-}
-
 /// Set a `REG_SZ` or `REG_EXPAND_SZ` string value using `(Default)` normalization & vendor GPU routing.
 pub fn set_string_for_vendor(
     hive: &str,

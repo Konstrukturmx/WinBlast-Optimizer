@@ -76,15 +76,6 @@ pub fn parse_blocked_hosts_from_content(content: &str) -> Vec<String> {
         .collect()
 }
 
-/// Read the live Windows hosts file and return domains blocked to loopback.
-pub fn get_blocked_hosts() -> Vec<String> {
-    let hosts_path = r"C:\Windows\System32\drivers\etc\hosts";
-    match std::fs::read_to_string(hosts_path) {
-        Ok(c) => parse_blocked_hosts_from_content(&c),
-        Err(_) => Vec::new(),
-    }
-}
-
 /// Perform a full telemetry audit using the given backend (supports `RealBackend` and `SandboxEnv`).
 pub fn full_telemetry_audit_with(backend: &dyn SystemBackend) -> TelemetryAuditResult {
     let hosts_content = backend.read_hosts_file().unwrap_or_default();
@@ -120,18 +111,6 @@ pub fn full_telemetry_audit_with(backend: &dyn SystemBackend) -> TelemetryAuditR
         active_services,
         disabled_services,
     }
-}
-
-/// Perform a full telemetry scan across live hosts file and services.
-#[allow(dead_code)]
-pub fn full_telemetry_audit() -> TelemetryAuditResult {
-    full_telemetry_audit_with(&crate::core::backend::RealBackend)
-}
-
-/// Legacy helper returning list of detected active telemetry agents.
-#[allow(dead_code)]
-pub fn scan_telemetry_agents() -> Vec<String> {
-    full_telemetry_audit().active_services
 }
 
 #[cfg(test)]

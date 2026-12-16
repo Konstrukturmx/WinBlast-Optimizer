@@ -94,23 +94,6 @@ pub fn evaluate_service_value(current: Option<u32>, target_start: u32) -> (bool,
     (is_opt, msg)
 }
 
-/// State-of-the-art service evaluation against live Windows Registry.
-pub fn evaluate_service(
-    service_name: &str,
-    target_start: u32,
-    _default_start: u32,
-) -> (bool, String) {
-    let (opt, msg, _) =
-        evaluate_service_start_with_kind(&probe_service_start_type(service_name), target_start);
-    (opt, msg)
-}
-
-/// Check if a service's start type matches the expected value.
-#[allow(dead_code)]
-pub fn check_service_start_type(service_name: &str, expected_start_type: u32) -> bool {
-    evaluate_service(service_name, expected_start_type, 2).0
-}
-
 /// Probe a service's start type, distinguishing a missing service from an unreadable one.
 pub fn probe_service_start_type(service_name: &str) -> ServiceStart {
     let clean = service_name.trim();

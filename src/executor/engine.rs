@@ -1890,69 +1890,6 @@ pub fn revert_tweak_with(
     res
 }
 
-/// Revert multiple tweaks by ID back to default Windows states using an explicit `SystemBackend`.
-/// Sequences revert operations in reverse topological order using `DijkstraScheduler`.
-pub fn revert_tweaks_by_id_with(
-    tweak_ids: &[String],
-    all_tweaks: &[TweakDefinition],
-    ledger: &StateLedger,
-    backend: &dyn SystemBackend,
-) -> Result<usize> {
-    let _lock = mutation_guard();
-    if tweak_ids.is_empty() {
-        return Ok(0);
-    }
-
-    // Automated pre-flight VSS restore point check (within last 24 hours)
-    if let Err(e) = backend.ensure_preflight_restore_point("WinBlast Pre-Optimization Checkpoint") {
-        tracing::warn!(
-            "Pre-flight system restore point check/creation skipped or failed: {}",
-            e
-        );
-    }
-
-    let scheduler = crate::graph::dijkstra::DijkstraScheduler::new();
-    let tweak_tuples = all_tweaks.iter().map(|t| {
-        let requires_reboot =
-            t.valuation.reversibility == crate::core::risk::Reversibility::RequiresReboot;
-        let touches_services = t
-            .actions
-            .iter()
-            .any(|a| matches!(a, TweakAction::ServiceState { .. }));
-        (
-            t.id.as_str(),
-            t.prerequisites.as_slice(),
-            requires_reboot,
-            touches_services,
-        )
-    });
-
-    let execution_order = scheduler.schedule_execution(tweak_tuples, tweak_ids);
-
-    let mut total = 0usize;
-    let mut reverted_set = std::collections::HashSet::new();
-
-    // Revert in reverse order of application to honor reverse dependencies
-    for step in execution_order.steps.iter().rev() {
-        if let Some(tweak) = all_tweaks.iter().find(|t| t.id == step.tweak_id) {
-            total += revert_tweak_with(tweak, ledger, backend)?;
-            reverted_set.insert(step.tweak_id.clone());
-        }
-    }
-
-    // Revert any unmapped IDs remaining
-    for id in tweak_ids {
-        if !reverted_set.contains(id) {
-            if let Some(tweak) = all_tweaks.iter().find(|t| t.id == *id) {
-                total += revert_tweak_with(tweak, ledger, backend)?;
-                reverted_set.insert(id.clone());
-            }
-        }
-    }
-
-    Ok(total)
-}
-
 /// Roll back a single ledger entry using an explicit `SystemBackend`.
 pub fn rollback_entry_with(
     entry: &LedgerEntry,
@@ -2528,45 +2465,8 @@ pub(crate) fn rollback_entry_unchecked(
 // ── Public Backward-Compatible Wrappers (Delegate to `RealBackend`) ──────────
 
 #[allow(dead_code)]
-pub fn apply_tweak(tweak: &TweakDefinition, ledger: &StateLedger) -> Result<usize> {
-    apply_tweak_with(tweak, ledger, &RealBackend)
-}
-
-#[allow(dead_code)]
-pub fn apply_tweaks_by_id(
-    tweak_ids: &[String],
-    all_tweaks: &[TweakDefinition],
-    ledger: &StateLedger,
-) -> Result<usize> {
-    apply_tweaks_by_id_with(tweak_ids, all_tweaks, ledger, &RealBackend)
-}
-
-#[allow(dead_code)]
-pub fn revert_tweak(tweak: &TweakDefinition, ledger: &StateLedger) -> Result<usize> {
-    revert_tweak_with(tweak, ledger, &RealBackend)
-}
-
-#[allow(dead_code)]
-pub fn revert_tweaks_by_id(
-    tweak_ids: &[String],
-    all_tweaks: &[TweakDefinition],
-    ledger: &StateLedger,
-) -> Result<usize> {
-    revert_tweaks_by_id_with(tweak_ids, all_tweaks, ledger, &RealBackend)
-}
-
-#[allow(dead_code)]
 pub fn rollback_entry(entry: &LedgerEntry, ledger: &StateLedger) -> Result<()> {
     rollback_entry_with(entry, ledger, &RealBackend)
-}
-
-#[allow(dead_code)]
-pub fn rollback_by_id(entry_id: i64, ledger: &StateLedger) -> Result<()> {
-    let history = ledger.get_history()?;
-    if let Some(entry) = history.iter().find(|e| e.id == entry_id) {
-        rollback_entry_with(entry, ledger, &RealBackend)?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

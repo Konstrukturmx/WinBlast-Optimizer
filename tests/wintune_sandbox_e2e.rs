@@ -4,9 +4,6 @@
 use proptest::prelude::*;
 use std::collections::BTreeMap;
 
-use winblast0::backup::preset_sharing::{
-    PresetCategory, PresetGuards, PresetMetadata, PresetPackage, SignaturePolicy,
-};
 use winblast0::backup::profile_io::{
     export_profile_with_settings, import_profile, import_profile_with_settings,
 };
@@ -1616,50 +1613,6 @@ fn sample_values() -> SettingValues {
     ]
     .into_iter()
     .collect()
-}
-
-#[test]
-fn preset_packages_carry_settings() {
-    let meta = PresetMetadata {
-        title: "t".into(),
-        author: "a".into(),
-        description: String::new(),
-        created_at: 0,
-        category: PresetCategory::Gaming,
-    };
-    let mut pkg =
-        PresetPackage::new(meta, PresetGuards::default(), vec!["disable_diagtrack".into()], BTreeMap::new())
-            .unwrap();
-    let old = pkg.encode().unwrap();
-    assert!(PresetPackage::decode(&old, SignaturePolicy::AllowUnsigned).unwrap().settings().is_empty());
-    pkg.set_settings(&sample_values()).unwrap();
-    let back = PresetPackage::decode(&pkg.encode().unwrap(), SignaturePolicy::AllowUnsigned).unwrap();
-    assert_eq!(back.settings(), sample_values());
-    assert_eq!(back.tweak_ids, pkg.tweak_ids);
-    // Setting again replaces, not adds.
-    pkg.set_settings(&SettingValues::new()).unwrap();
-    assert!(pkg.settings().is_empty());
-}
-
-#[test]
-fn the_preset_dry_run_covers_settings() {
-    let meta = PresetMetadata {
-        title: "t".into(),
-        author: "a".into(),
-        description: String::new(),
-        created_at: 0,
-        category: PresetCategory::Custom,
-    };
-    let mut pkg =
-        PresetPackage::new(meta, PresetGuards::default(), vec![], BTreeMap::new()).unwrap();
-    pkg.set_settings(&sample_values()).unwrap();
-    let s = SandboxEnv::new();
-    let r = winblast0::backup::preset_sharing::simulate_preset_dry_run(&pkg, &[], &s).unwrap();
-    assert_eq!(r.setting_diffs.len(), 1);
-    assert_eq!(r.setting_diffs[0].id, "wu_metered_download");
-    assert_eq!(r.setting_diffs[0].original, Some(opt("off")));
-    // Two unknown, and the display setting this sandbox does not have.
-    assert_eq!(r.skipped_settings.len(), 3);
 }
 
 #[test]

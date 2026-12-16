@@ -101,23 +101,6 @@ pub struct DetectedGpu {
     pub dedicated_vram_mb: u64,
 }
 
-/// Determine primary GPU vendor from detected display adapters.
-#[allow(dead_code)]
-pub fn primary_vendor(gpus: &[DetectedGpu]) -> GpuVendor {
-    // Prefer discrete GPU vendors (NVIDIA or AMD) over integrated (Intel) or Unknown
-    for g in gpus {
-        if g.vendor == GpuVendor::Nvidia || g.vendor == GpuVendor::Amd {
-            return g.vendor;
-        }
-    }
-    for g in gpus {
-        if g.vendor == GpuVendor::Intel {
-            return g.vendor;
-        }
-    }
-    gpus.first().map(|g| g.vendor).unwrap_or(GpuVendor::Unknown)
-}
-
 /// Display adapter setup class GUID `{4d36e968-e325-11ce-bfc1-08002be10318}`.
 pub const DISPLAY_CLASS_PREFIX: &str =
     "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}";
@@ -380,16 +363,6 @@ pub fn resolve_gpu_class_path_for_vendor(
     } else {
         matched
     }
-}
-
-/// Resolve display adapter class path dynamically for multi-GPU / hybrid (Optimus) systems.
-///
-/// Legacy wrapper returning the first matching discrete adapter path. Prefer `resolve_gpu_class_path_for_vendor`.
-pub fn resolve_gpu_class_path(hive: &str, path: &str) -> String {
-    resolve_gpu_class_path_for_vendor(hive, path, None)
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| path.to_string())
 }
 
 /// Enumerate active (present) GPUs via SetupAPI + display adapter registry + DXGI VRAM.

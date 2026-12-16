@@ -76,11 +76,6 @@ impl WindowsInfo {
         self.build_number >= 19041
     }
 
-    /// Check whether this build has the Recall feature (Win11 24H2+).
-    #[allow(dead_code)]
-    pub fn has_recall(&self) -> bool {
-        self.build_number >= 26100
-    }
 }
 
 #[cfg(test)]
