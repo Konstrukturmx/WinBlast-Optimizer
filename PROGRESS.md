@@ -5,16 +5,18 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 ## Released
 | Version | Date | Highlights |
 |---|---|---|
+| 1.9.3 | 2026-12-16 | Software renderer on old GPUs (Windows 10 start fix), undo fixes, UI fixes for old PCs and small windows; VirusTotal 1/67 (Gridinsoft heuristic) |
+| 1.9.2 | 2026-12-12 | Security release: protected start-up copy, checked data folder, signed update manifest, safer Auto-Tune, log file; VirusTotal 1/67 (Gridinsoft heuristic) |
 | 1.9.1 | 2026-12-12 | Hardware-agnostic sensor engine, Default/Balanced modes, Calibrate, one-click PawnIO, laptop fans, one theme menu, tray and start-up fixes; VirusTotal 1/67 (Gridinsoft heuristic) |
 | 1.9.0 | 2026-12-08 | Real CPU temperature (PawnIO + fallbacks), heat guard, boost-cap mode ladder, signature themes, 1.8.2 changes; VirusTotal 1/67 (Gridinsoft heuristic) |
 | 1.8.1 | 2026-12-02 | Run at start-up (Task Scheduler logon task), UI pass (confirmations, keyboard, small windows), no guessed sensor values |
 | 1.8.0 | 2026-12-01 | Windows settings parity pass |
 
-## 1.9.3 (built and signed 2026-12-16, not released)
+## 1.9.3 (released 2026-12-16, tag v1.9.3)
 - Content in the CHANGELOG: software renderer for old GPUs (Direct3D 12 + resource binding tier 2 check, one restart with the software renderer when the GPU renderer fails before the first frame), undo/ledger fixes (write-ahead revert, no guessed priors, priors read under the lock, partial changes kept), UI fixes for old PCs and small windows.
 - The reported Windows 10 "starts and closes" bug was not reproduced (VM has only Hyper-V video). The likeliest cause found in code: Slint's GPU renderer finds no wgpu adapter on older GPUs and 1.9.2 exits. Not confirmed on the affected PC.
 - Checks: 615 tests pass, clippy clean in both configurations. VM run (Windows 10 21H2): all suites pass, desktop part and start-up check included (window opens with and without PawnIO). `vm_real_catalog_apply_rollback_is_byte_exact` failed once on `gamedvr_app_capture` (`GameDVR_Enabled` rewritten by Windows' own GameDVR sync after undoing a revert) and passed on the re-run; open: make that undo order-proof.
-- Signed exe: `target/signed-1.9.3/winblast0.exe`. Not done: update manifest, release, VirusTotal, real old-GPU PC.
+- Released with the signed update manifest (main key); the release check passed. VirusTotal 1 / 67 (Gridinsoft, known false positive), 2026-12-16. Not done: a real PC with an old GPU, an update from 1.9.2 through the program.
 - Not fixed yet (from the scans): English-only status texts (`app.rs` raw messages), no in-flight guard on several refresh buttons, partial AppX batch reported as total failure, composite string values lose REG_EXPAND_SZ, long lists not virtualized.
 
 ## 1.9.2 (released 2026-12-12, tag v1.9.2 on 7f17368)

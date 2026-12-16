@@ -7,7 +7,7 @@
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.2)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/ed115e5e909f183a92042d5be3849f691b062530bb4401b49a9b186b3dc6286c)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.3)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/210227e600a296cfd3d833aca4eddc39927726d738c5d08a57f4964afdf7b37a)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
@@ -98,7 +98,7 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 - **UI**: *Restart PC now* asks for a second click, the sidebar and menus work with the keyboard, menus fit small windows, long texts no longer overlap.
 - More in the [changelog](CHANGELOG.md).
 
-**Download check (v1.9.3):** `winblast0.exe` (91,389,856 bytes) — SHA-256 `210227E600A296CFD3D833ACA4EDDC39927726D738C5D08A57F4964AFDF7B37A`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`).
+**Download check (v1.9.3):** `winblast0.exe` (91,389,856 bytes) — SHA-256 `210227E600A296CFD3D833ACA4EDDC39927726D738C5D08A57F4964AFDF7B37A`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 1 / 67 engines flag it](https://www.virustotal.com/gui/file/210227e600a296cfd3d833aca4eddc39927726d738c5d08a57f4964afdf7b37a) (Gridinsoft, generic heuristic `Trojan.Heur!.00014023`, the same false positive as 1.9.1 and 1.9.2; the other 66 report it clean, 6 do not scan this file type; scanned 2026-12-16).
 
 ## 🆕 What's new in 1.9.1
 
