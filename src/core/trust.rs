@@ -203,8 +203,93 @@ pub fn is_protected_program(file: &Path) -> bool {
     let mut above = file.ancestors().skip(1);
     // Never directly in the root of a drive: anybody may add files beside it there.
     let Some(folder) = above.next().filter(|f| f.parent().is_some()) else { return false };
-    only_admins_can_change(folder)
-        && above.all(|p| !is_link(p) && ownership(p).is_some_and(|o| o.admin) && others_have(p, SWAP_BELOW) == Some(false))
+    only_admins_can_change(folder) && above.all(nobody_else_can_swap)
+}
+
+/// A folder above a program: not a link, owned by administrators or the system, and nobody else
+/// may move, remove or re-permit what is in it.
+fn nobody_else_can_swap(folder: &Path) -> bool {
+    !is_link(folder) && ownership(folder).is_some_and(|o| o.admin) && others_have(folder, SWAP_BELOW) == Some(false)
+}
+
+/// A program file of an installed Store package, such as WinGet, for an account without admin
+/// rights. Only administrators may read the permissions of `Program Files\WindowsApps`, so
+/// [`is_protected_program`] refuses everything below it for other accounts. Windows' own package
+/// register stands in for that one folder: the file must lie in the folder Windows reports for an
+/// installed package of `family`, directly inside `WindowsApps`. The file and every folder of the
+/// package must pass [`only_admins_can_change`], and `Program Files` and everything above it the
+/// same check as in [`is_protected_program`].
+pub fn is_package_program(file: &Path, family: &str) -> bool {
+    let plain = file.components().all(|c| c != std::path::Component::ParentDir);
+    if !plain || !file.is_absolute() || !file.is_file() || !only_admins_can_change(file) {
+        return false;
+    }
+    let Some(program_files) = crate::core::process::known_program_files_dir() else { return false };
+    let apps = program_files.join("WindowsApps");
+    let Some(root) = package_paths(family).into_iter().find(|root| {
+        root.parent().is_some_and(|p| same_path(p, &apps)) && is_below(file, root)
+    }) else {
+        return false;
+    };
+    let package_folders = file.ancestors().skip(1).take_while(|f| is_below(f, &root) || same_path(f, &root));
+    package_folders.into_iter().all(only_admins_can_change)
+        && !is_link(&apps)
+        && program_files.ancestors().all(nobody_else_can_swap)
+}
+
+/// Case-insensitive path comparison, as Windows compares file names.
+fn same_path(a: &Path, b: &Path) -> bool {
+    a.as_os_str().eq_ignore_ascii_case(b.as_os_str())
+}
+
+/// Is `path` strictly inside `folder`?
+fn is_below(path: &Path, folder: &Path) -> bool {
+    path.ancestors().skip(1).any(|a| same_path(a, folder))
+}
+
+/// Install folders of the packages of `family` that are installed for this account.
+fn package_paths(family: &str) -> Vec<std::path::PathBuf> {
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS};
+    use windows::Win32::Storage::Packaging::Appx::{GetPackagePathByFullName, GetPackagesByPackageFamily};
+    let family = HSTRING::from(family);
+    let (mut count, mut len) = (0u32, 0u32);
+    // SAFETY: the first call only asks for the sizes; the second gets buffers of those sizes, and
+    // the name pointers it fills point into `names`, which lives until the end of the function.
+    unsafe {
+        let rc = GetPackagesByPackageFamily(&family, &mut count, None, &mut len, None);
+        if rc != ERROR_INSUFFICIENT_BUFFER || count == 0 {
+            return Vec::new();
+        }
+        let mut full = vec![PWSTR::null(); count as usize];
+        let mut names = vec![0u16; len as usize];
+        let rc = GetPackagesByPackageFamily(
+            &family,
+            &mut count,
+            Some(full.as_mut_ptr()),
+            &mut len,
+            Some(PWSTR(names.as_mut_ptr())),
+        );
+        if rc != ERROR_SUCCESS {
+            return Vec::new();
+        }
+        full.truncate(count as usize);
+        full.iter()
+            .filter_map(|name| {
+                let name = PCWSTR(name.0);
+                let mut n = 0u32;
+                if GetPackagePathByFullName(name, &mut n, None) != ERROR_INSUFFICIENT_BUFFER || n == 0 {
+                    return None;
+                }
+                let mut buf = vec![0u16; n as usize];
+                if GetPackagePathByFullName(name, &mut n, Some(PWSTR(buf.as_mut_ptr()))) != ERROR_SUCCESS {
+                    return None;
+                }
+                let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+                Some(std::path::PathBuf::from(String::from_utf16(&buf[..end]).ok()?))
+            })
+            .collect()
+    }
 }
 
 /// Set owner and permissions of `path` from an SDDL text.
@@ -382,5 +467,36 @@ mod tests {
         // The owner may always set the permissions back and delete.
         let _ = crate::core::process::SilentCommand::new("icacls.exe").args([dir.to_str().unwrap(), "/reset"]).output();
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn paths_compare_as_windows_does() {
+        let root = Path::new(r"C:\Program Files\WindowsApps\Pkg_1");
+        assert!(same_path(root, Path::new(r"c:\program files\windowsapps\pkg_1")));
+        assert!(is_below(Path::new(r"C:\PROGRAM FILES\WindowsApps\Pkg_1\a\b.exe"), root));
+        assert!(!is_below(root, root), "a folder is not below itself");
+        assert!(!is_below(Path::new(r"C:\Program Files\WindowsApps\Pkg_10\b.exe"), root), "a longer name is another folder");
+    }
+
+    #[test]
+    fn only_files_of_an_installed_package_count() {
+        const FAMILY: &str = "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe";
+        // A file this account wrote, wherever it is, never counts.
+        let mine = std::env::temp_dir().join(format!("wb0-pkg-{}.exe", std::process::id()));
+        std::fs::write(&mine, b"MZ").unwrap();
+        assert!(!is_package_program(&mine, FAMILY));
+        let _ = std::fs::remove_file(&mine);
+        assert!(!is_package_program(Path::new("winget.exe"), FAMILY), "relative");
+        assert!(!is_package_program(Path::new(r"C:\Windows\System32\cmd.exe"), FAMILY), "not in a package");
+        assert!(package_paths("Nobody.Made_This_0000000000000").is_empty());
+        // This PC's own WinGet, where it is installed: found for its family only.
+        let Some(root) = package_paths(FAMILY).into_iter().next() else { return };
+        let winget = root.join("winget.exe");
+        if winget.is_file() {
+            assert!(is_package_program(&winget, FAMILY), "{}", winget.display());
+            assert!(!is_package_program(&winget, "Microsoft.WindowsCalculator_8wekyb3d8bbwe"), "another package");
+            let detour = root.join("..").join(root.file_name().unwrap()).join("winget.exe");
+            assert!(!is_package_program(&detour, FAMILY), "a path with ..");
+        }
     }
 }

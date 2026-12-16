@@ -351,7 +351,11 @@ fn winget_alias() -> Option<(PathBuf, std::fs::File)> {
     let path = known_local_app_data_dir()?.join("Microsoft").join("WindowsApps").join("winget.exe");
     let link = open_link(&path)?;
     let parts = app_link_parts(&read_reparse(&link)?)?;
-    let trusted = is_winget_link(&parts) && crate::core::trust::is_protected_program(std::path::Path::new(&parts[2]));
+    let target = std::path::Path::new(&parts[2]);
+    // Elevated, the whole way up can be checked; without admin rights Windows' package register
+    // vouches for the `WindowsApps` folder (see `is_package_program`).
+    let trusted = is_winget_link(&parts)
+        && (crate::core::trust::is_protected_program(target) || crate::core::trust::is_package_program(target, &parts[0]));
     if !trusted {
         tracing::warn!("winget.exe does not lead to the installed WinGet; not started");
     }
