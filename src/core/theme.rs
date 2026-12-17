@@ -265,7 +265,6 @@ impl ColorScheme {
 }
 
 /// Dynamic theme palette holding all UI color and geometry tokens.
-#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct ThemePalette {
     pub theme_style: UiThemeStyle,

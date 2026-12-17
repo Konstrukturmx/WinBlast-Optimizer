@@ -22,7 +22,6 @@ pub enum Language {
 
 impl Language {
     /// Return the list of all available languages.
-    #[allow(dead_code)]
     pub const ALL: [Language; 8] = [
         Language::English,
         Language::Turkish,
@@ -64,7 +63,6 @@ impl Language {
 }
 
 /// Strongly-typed string catalog keys for complete UI coverage.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::EnumString, strum::IntoStaticStr, strum::VariantArray)]
 #[repr(usize)]
 pub enum TextKey {

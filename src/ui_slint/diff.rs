@@ -26,7 +26,6 @@ impl Tone {
 struct Tones {
     success: Tone,
     warning: Tone,
-    #[allow(dead_code)]
     danger: Tone,
 }
 

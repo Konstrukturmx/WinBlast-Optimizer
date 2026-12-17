@@ -2575,7 +2575,6 @@ pub(crate) fn rollback_entry_unchecked(
 
 // ── Public Backward-Compatible Wrappers (Delegate to `RealBackend`) ──────────
 
-#[allow(dead_code)]
 pub fn rollback_entry(entry: &LedgerEntry, ledger: &StateLedger) -> Result<()> {
     rollback_entry_with(entry, ledger, &RealBackend)
 }

@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Instant;
 
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, SharedString, VecModel};
 
 use crate::app::{ActiveView, AppMode, AppState, EngineMode};
 use crate::core::i18n::{I18n, Language, TextKey};
@@ -817,9 +817,6 @@ pub fn format_elapsed(secs: u64) -> String {
         format!("{}m {:02}s", secs / 60, secs % 60)
     }
 }
-
-#[allow(dead_code)]
-fn _assert_model_types(_: ModelRc<ChangelogEntry>) {}
 
 #[cfg(test)]
 mod tests {

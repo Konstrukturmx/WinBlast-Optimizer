@@ -322,12 +322,6 @@ impl TaskCache {
         let (is_opt, msg, _) = self.evaluate_task_with_kind(task_path, expected_enabled);
         (is_opt, msg)
     }
-
-    /// Check if a scheduled task's state matches the expected state.
-    #[allow(dead_code)]
-    pub fn is_task_enabled(&self, task_path: &str, expected_enabled: bool) -> bool {
-        self.evaluate_task(task_path, expected_enabled).0
-    }
 }
 
 struct ComGuard(bool);
@@ -743,9 +737,9 @@ mod tests {
         let cache = TaskCache::from_map(map, true);
 
         // "\Microsoft\Foo" matches exact, never "\Microsoft\FooBar"
-        assert!(!cache.is_task_enabled("\\Microsoft\\Foo", false));
+        assert!(!cache.evaluate_task("\\Microsoft\\Foo", false).0);
         // Unregistered task "\Microsoft\Fo" does not false-match "\Microsoft\Foo"
-        assert!(cache.is_task_enabled("\\Microsoft\\Fo", false));
+        assert!(cache.evaluate_task("\\Microsoft\\Fo", false).0);
     }
 
     #[test]

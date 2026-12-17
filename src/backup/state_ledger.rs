@@ -125,7 +125,6 @@ impl StateLedger {
     }
 
     /// Create an ephemeral in-memory SQLite ledger for isolated automated tests.
-    #[allow(dead_code)]
     pub fn in_memory() -> crate::core::error::Result<Self> {
         let conn = Connection::open_in_memory()?;
         Self::init_conn(conn, false)

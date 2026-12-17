@@ -495,7 +495,6 @@ pub fn query_system_process_and_thread_counts() -> Option<(usize, usize)> {
 }
 
 /// Query accurate system-wide execution thread count directly via Windows NT performance info.
-#[allow(dead_code)]
 pub fn query_system_thread_count() -> Option<usize> {
     query_system_process_and_thread_counts().map(|(_, t)| t)
 }

@@ -9,7 +9,6 @@ use winreg::RegKey;
 
 /// Detected Windows OS information.
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub struct WindowsInfo {
     /// NT build number (e.g., 19041, 22000, 22631, 26100).
     pub build_number: u32,
@@ -71,7 +70,6 @@ impl WindowsInfo {
     }
 
     /// Check whether this build supports Hardware Accelerated GPU Scheduling.
-    #[allow(dead_code)]
     pub fn supports_hags(&self) -> bool {
         self.build_number >= 19041
     }

@@ -96,7 +96,6 @@ pub fn localize_tweak(lang: Language, tweak_id: &str) -> Option<LocalizedTweakTe
 
 /// Localized tweak title (English base catalog). Tweaks that were taken out of the catalog stay
 /// here and in the language files: the undo history still names them.
-#[allow(dead_code)]
 pub fn tweak_title(id: &str) -> Option<&'static str> {
     match id {
         "disable_driver_search_order_probing" => {
@@ -194,7 +193,6 @@ pub fn tweak_title(id: &str) -> Option<&'static str> {
 }
 
 /// Localized tweak description (English base catalog).
-#[allow(dead_code)]
 pub fn tweak_description(id: &str) -> Option<&'static str> {
     match id {
         "disable_driver_search_order_probing" => Some("Prevents Windows Update from automatically querying Windows Update servers in the background when searching for driver software. Eliminates device install latency and background network polling during device insertion."),

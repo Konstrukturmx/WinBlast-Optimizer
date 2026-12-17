@@ -8,7 +8,6 @@ use sysinfo::System;
 
 /// A snapshot of system latency and execution metrics.
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub struct LatencySnapshot {
     /// Current system timer resolution in nanoseconds (100ns units from NT).
     pub timer_resolution_ns: u64,

@@ -43,7 +43,6 @@ pub enum SettingError {
 
 /// Unified error type for every subsystem in WinBlast0.
 #[derive(Debug, thiserror::Error)]
-#[allow(dead_code)]
 pub enum WinBlastError {
     /// A Windows registry operation failed with Win32 / HRESULT error code and message.
     #[error("Win32 Registry Error ({0}): {1}")]
