@@ -445,24 +445,38 @@ mod tests {
     fn write_access_of_other_accounts_is_seen() {
         let dir = std::env::temp_dir().join(format!("wb0-acl-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let set = |sddl: &str| {
-            let out = crate::core::process::SilentCommand::new("icacls.exe")
-                .args([dir.to_str().unwrap(), "/inheritance:r", "/grant:r", sddl])
-                .output()
+        // Exact permission lists, nothing inherited: icacls /inheritance:r keeps entries the
+        // folder got explicitly, which differ between PCs (the GitHub runner has one).
+        // Only the permissions: the owner stays (a test without administrator rights cannot
+        // make administrators the owner).
+        let set = |aces: &str| unsafe {
+            let mut sd = PSECURITY_DESCRIPTOR::default();
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(&HSTRING::from(format!("D:P{aces}")), SDDL_REVISION_1, &mut sd, None)
                 .unwrap();
-            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
+            let mut dacl: *mut ACL = std::ptr::null_mut();
+            let (mut present, mut defaulted) = (Default::default(), Default::default());
+            GetSecurityDescriptorDacl(sd, &mut present, &mut dacl, &mut defaulted).unwrap();
+            let what = DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION;
+            let rc = SetNamedSecurityInfoW(&HSTRING::from(dir.as_os_str()), SE_FILE_OBJECT, what, None, None, Some(dacl), None);
+            let _ = LocalFree(Some(HLOCAL(sd.0)));
+            assert!(rc.is_ok(), "set {aces}: {rc:?}");
         };
-        set("*S-1-5-32-544:(OI)(CI)F");
-        assert_eq!(others_have(&dir, CHANGE), Some(false), "administrators only");
-        set("*S-1-5-32-545:(OI)(CI)RX");
-        assert_eq!(others_have(&dir, CHANGE), Some(false), "reading is fine");
-        set("*S-1-5-32-545:(OI)(CI)(IO)M");
-        assert_eq!(others_have(&dir, CHANGE), Some(false), "does not apply to the folder itself");
-        set("*S-1-5-11:(AD)");
-        assert_eq!(others_have(&dir, CHANGE), Some(true));
-        assert_eq!(others_have(&dir, SWAP_BELOW), Some(false), "adding folders replaces nothing");
-        set("*S-1-5-11:(OI)(CI)M");
-        assert_eq!(others_have(&dir, SWAP_BELOW), Some(true));
+        let acl = || {
+            let out = crate::core::process::SilentCommand::new("icacls.exe").args([dir.to_str().unwrap()]).output().unwrap();
+            String::from_utf8_lossy(&out.stdout).into_owned()
+        };
+        const ADMINS: &str = "(A;OICI;FA;;;BA)";
+        set(ADMINS);
+        assert_eq!(others_have(&dir, CHANGE), Some(false), "administrators only\n{}", acl());
+        set(&format!("{ADMINS}(A;OICI;0x1200a9;;;BU)"));
+        assert_eq!(others_have(&dir, CHANGE), Some(false), "reading is fine\n{}", acl());
+        set(&format!("{ADMINS}(A;OICIIO;0x1301bf;;;BU)"));
+        assert_eq!(others_have(&dir, CHANGE), Some(false), "does not apply to the folder itself\n{}", acl());
+        set(&format!("{ADMINS}(A;OICIIO;0x1301bf;;;BU)(A;;0x4;;;AU)"));
+        assert_eq!(others_have(&dir, CHANGE), Some(true), "{}", acl());
+        assert_eq!(others_have(&dir, SWAP_BELOW), Some(false), "adding folders replaces nothing\n{}", acl());
+        set(&format!("{ADMINS}(A;OICIIO;0x1301bf;;;BU)(A;OICI;0x1301bf;;;AU)"));
+        assert_eq!(others_have(&dir, SWAP_BELOW), Some(true), "{}", acl());
         assert_eq!(others_have(&dir.join("gone"), CHANGE), None);
         // The owner may always set the permissions back and delete.
         let _ = crate::core::process::SilentCommand::new("icacls.exe").args([dir.to_str().unwrap(), "/reset"]).output();

@@ -81,10 +81,10 @@ raw-cpuid = "11"
 sysinfo = "0.32"
 
 # Embedded SQLite for state ledger
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 
 # Cryptography for preset verification & signing
-ed25519-dalek = { version = "2.1", default-features = false, features = ["std", "rand_core"] }
+ed25519-dalek = { version = "3.0", default-features = false, features = ["alloc", "zeroize"] }
 sha2 = "0.10"
 
 # Serialization
