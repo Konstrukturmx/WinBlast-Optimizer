@@ -76,6 +76,9 @@ cargo clippy --all-targets --features vm-tests -- -D warnings
 2. After signing (it changes the file): `cargo run --example update_manifest -- sign <private key file> <winblast0.exe> <version> <output folder>`. From 1.9.2 on, WinBlast0 installs an update only with this `winblast0-update.json`.
 3. Check both together: `WINBLAST_SIGNED_EXE=<exe> cargo test --lib -- the_built_release_passes --ignored`.
 4. Attach exactly one `.exe` (1.9.1 and older install the first one they find), `winblast0-update.json`, the source zip and the `.sha256` files.
+5. Download `winblast0.exe` and `winblast0-update.json` from `releases/latest/download/` into one folder and run step 3 on that copy.
+
+The updater is priority 1: a broken updater strands users on the broken version. Any change to `src/core/updater.rs` must pass `cargo test --test update_swap`, which runs the real install step over a running exe. The install needs only the signed manifest (hash, size, version = tag) and an intact signature; the program's own version resource is not read (doing so broke updates in 1.9.2 to 1.9.4).
 
 The private keys belong to the public keys in `updater::UPDATE_KEYS`; they never go into the repository.
 

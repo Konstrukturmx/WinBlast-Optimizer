@@ -317,6 +317,9 @@ fn check_update(file: &Path, tag: &str, manifest: Option<&str>, keys: &[&str]) -
         if !sig.is_by(RELEASE_SIGNER_THUMBPRINT) {
             return Err(format!("The downloaded file is not signed by the WinBlast0 release certificate ({}).", sig.describe()));
         }
+        // Without a manifest only the program's own version ties it to the release.
+        let version = super::autostart::file_version(&file.to_string_lossy());
+        return check_version(version, tag, env!("CARGO_PKG_VERSION"));
     } else {
         let manifest = open_manifest(manifest.ok_or("This release has no update manifest")?, keys)?;
         let (sha256, size) = file_digest(file)?;
@@ -331,8 +334,10 @@ fn check_update(file: &Path, tag: &str, manifest: Option<&str>, keys: &[&str]) -
             return Err(format!("The downloaded file has no intact signature ({}).", sig.describe()));
         }
     }
-    let version = super::autostart::file_version(&file.to_string_lossy());
-    check_version(version, tag, env!("CARGO_PKG_VERSION"))
+    // The signed manifest already binds file, size and version to this release. The program's
+    // own version resource is not read: it is not needed, and reading it can fail where nothing
+    // is wrong (1.9.2 to 1.9.4 refused every update that way). The updater has to keep working.
+    Ok(())
 }
 
 /// Only the release's own manifest, from the same place as the program.
@@ -394,8 +399,12 @@ fn staged_facts(file: &Path) -> Result<(String, Option<String>), String> {
 
 /// Check a staged program against what was downloaded with it.
 fn check_staged(file: &Path) -> Result<(), String> {
+    check_staged_with(file, UPDATE_KEYS)
+}
+
+fn check_staged_with(file: &Path, keys: &[&str]) -> Result<(), String> {
     let (tag, manifest) = staged_facts(file)?;
-    check_update(file, &tag, manifest.as_deref(), UPDATE_KEYS)
+    check_update(file, &tag, manifest.as_deref(), keys)
 }
 
 /// The installed copy has to be exactly the staged file.
@@ -435,20 +444,14 @@ pub fn clean_exe_path(path_str: &str) -> String {
     normalized.replace('/', "\\")
 }
 
-/// Applies a staged update binary by swapping the running executable and restarting.
-///
-/// Procedure:
-/// 1. Rename running `winblast0.exe` -> `winblast0.exe.old`.
-/// 2. Copy staged `new_binary` into `winblast0.exe` and flush to disk.
-/// 3. Launch the new executable using native Win32 `ShellExecuteW` (with RunAs elevation if required).
-/// 4. Fallback to detached process spawn if ShellExecute returns an error.
-/// 5. Exit current process cleanly.
-pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
+/// Put a staged, checked program in place of `current_exe`; the running program is kept as
+/// `.exe.old`. Returns the installed file held open so it cannot be swapped before it starts.
+pub fn install_staged(new_binary: &Path, current_exe: &Path, keys: &[&str]) -> Result<std::fs::File, String> {
     // Verified at download; checked again so nothing swapped in since then gets installed. Held
     // open until it is copied, so it cannot be replaced between the check and the copy.
     let _held = open_unchangeable(new_binary)?;
-    check_staged(new_binary)?;
-    let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    check_staged_with(new_binary, keys)?;
+    let current_exe = current_exe.to_path_buf();
     let backup_exe = current_exe.with_extension("exe.old");
 
     // Clean any prior backup
@@ -493,17 +496,30 @@ pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
         same_contents(new_binary, &current_exe)?;
         Ok(held)
     });
-    let _installed = match installed {
-        Ok(held) => held,
+    match installed {
+        Ok(held) => Ok(held),
         Err(e) => {
             let _ = std::fs::remove_file(&current_exe);
             let back = std::fs::rename(&backup_exe, &current_exe);
-            return Err(match back {
+            Err(match back {
                 Ok(()) => format!("The new program file did not pass the check: {e}"),
                 Err(b) => format!("{e}; the previous program is kept at {} ({b})", backup_exe.display()),
-            });
+            })
         }
-    };
+    }
+}
+
+/// Applies a staged update binary by swapping the running executable and restarting.
+///
+/// Procedure:
+/// 1. Rename running `winblast0.exe` -> `winblast0.exe.old`.
+/// 2. Copy staged `new_binary` into `winblast0.exe` and flush to disk.
+/// 3. Launch the new executable using native Win32 `ShellExecuteW` (with RunAs elevation if required).
+/// 4. Fallback to detached process spawn if ShellExecute returns an error.
+/// 5. Exit current process cleanly.
+pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
+    let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let _installed = install_staged(new_binary, &current_exe, UPDATE_KEYS)?;
 
     // 3. Normalize executable path
     let raw_exe_str = current_exe.to_string_lossy();
@@ -656,9 +672,9 @@ mod tests {
         assert!(refused(Some(&json(&manifest, 1)), "v9.0.1").contains("not v9.0.1"));
         let other = UpdateManifest { sha256: "0".repeat(64), ..manifest.clone() };
         assert!(refused(Some(&json(&other, 1)), "v9.0.0").contains("not the one named"));
-        // Everything about the manifest fits; only the program's own version is wrong.
-        let last = refused(Some(&json(&manifest, 1)), "v9.0.0");
-        assert!(last.contains("WinBlast0 2.2.0") || last.contains("no version"), "{last}");
+        // Everything the signed manifest names fits: installed, whatever the file's own version
+        // resource says (reading it is what broke updates in 1.9.2 to 1.9.4).
+        assert_eq!(check_update(&file, "v9.0.0", Some(&json(&manifest, 1)), &keys), Ok(()));
     }
 
     #[test]
@@ -676,15 +692,14 @@ mod tests {
     }
 
     /// Release check: `WINBLAST_SIGNED_EXE` with its manifest beside it passes every step an
-    /// installed WinBlast0 makes; only its version is not newer than this source.
+    /// installed WinBlast0 makes.
     #[test]
     #[ignore = "needs a signed release: set WINBLAST_SIGNED_EXE"]
     fn the_built_release_passes_as_an_update() {
         let exe = PathBuf::from(std::env::var_os("WINBLAST_SIGNED_EXE").expect("WINBLAST_SIGNED_EXE"));
         let manifest = std::fs::read_to_string(exe.with_file_name(MANIFEST_ASSET)).expect("manifest");
         let tag = format!("v{}", env!("CARGO_PKG_VERSION"));
-        let refused = check_update(&exe, &tag, Some(&manifest), UPDATE_KEYS).unwrap_err();
-        assert!(refused.contains("not newer than this one"), "{refused}");
+        assert_eq!(check_update(&exe, &tag, Some(&manifest), UPDATE_KEYS), Ok(()));
         assert!(check_version(super::super::autostart::file_version(&exe.to_string_lossy()), &tag, "1.9.1").is_ok());
         // 1.9.1 and older only know the certificate.
         assert!(crate::core::signature::read(&exe).is_by(RELEASE_SIGNER_THUMBPRINT));
