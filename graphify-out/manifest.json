@@ -1,8 +1,8 @@
 {
   "Cargo.toml": {
-    "mtime": 1797450970.72719,
-    "seen": 1797452647.9665346,
-    "ast_hash": "803ad26aee221fe88e772308310751d2",
+    "mtime": 1797508669.86653,
+    "seen": 1797509452.4305265,
+    "ast_hash": "08a51c8a07eded885cd2bcc84a79a843",
     "semantic_hash": ""
   },
   "build.rs": {
@@ -1212,9 +1212,9 @@
     "semantic_hash": "97613a7e62fc99951861bc83e0cc230e"
   },
   "scripts/run_vm_wintune.ps1": {
-    "mtime": 1797088894.4344034,
-    "seen": 1797088899.8890874,
-    "ast_hash": "9efb53050ffa288a825fa49fdac06bda",
+    "mtime": 1797509539.9153209,
+    "seen": 1797511976.535179,
+    "ast_hash": "b32b86589e4b03cefb4b223ddb810354",
     "semantic_hash": ""
   },
   "tests/vm_wintune.rs": {
@@ -1404,9 +1404,9 @@
     "semantic_hash": ""
   },
   "PROGRESS.md": {
-    "mtime": 1797507648.1895704,
-    "seen": 1797507734.6116915,
-    "ast_hash": "6db6137f81d0004fe331fa3f4a6fb2c8",
+    "mtime": 1797511971.4124756,
+    "seen": 1797511976.5354822,
+    "ast_hash": "60076512fd150c19157b492ccc94100f",
     "semantic_hash": ""
   },
   "tests/mode_heat_bench.rs": {
@@ -1509,6 +1509,12 @@
     "mtime": 1797506093.876446,
     "seen": 1797507734.6116652,
     "ast_hash": "cb756a8cd2761462dffbe7393940fa08",
+    "semantic_hash": ""
+  },
+  "scripts/vm_credential.ps1": {
+    "mtime": 1797509535.3001118,
+    "seen": 1797511976.5351844,
+    "ast_hash": "60f43bbb3f86cd936b7d3ac1b726a11c",
     "semantic_hash": ""
   }
 }
