@@ -7,7 +7,7 @@
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.4)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/21a83dcb66e591eaeccc1229499d0e23da53e15b24b6c6ba6240f4e8f9091b57)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.4)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/5d73e5d25ffd14a35b63913e60a87b728fd16f5bb28f873c73bd318302fb6709)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
@@ -100,7 +100,7 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 - **Undo and scanner fixes**: scheduled-task state is read correctly on every Windows language, a second Undo click no longer applies the old value again, failed service or task restores are reported, and an unreadable saved value stops undo with an error instead of setting a default. Old Intel CPUs no longer show temperatures based on an assumed 100 °C limit.
 - More in the [changelog](CHANGELOG.md).
 
-**Download check (v1.9.4):** `winblast0.exe` (91,675,552 bytes) — SHA-256 `21A83DCB66E591EAECCC1229499D0E23DA53E15B24B6C6BA6240F4E8F9091B57`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 1 / 67 engines flag it](https://www.virustotal.com/gui/file/21a83dcb66e591eaeccc1229499d0e23da53e15b24b6c6ba6240f4e8f9091b57) (Gridinsoft, generic heuristic `Trojan.Heur!.00014023`, the same false positive as 1.9.1 to 1.9.3; 65 report it clean, 1 could not finish the scan, 6 do not scan this file type; scanned 2026-12-17).
+**Download check (v1.9.4):** `winblast0.exe` (91,675,552 bytes) — SHA-256 `5D73E5D25FFD14A35B63913E60A87B728FD16F5BB28F873C73BD318302FB6709`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 1 / 67 engines flag it](https://www.virustotal.com/gui/file/5d73e5d25ffd14a35b63913e60a87b728fd16f5bb28f873c73bd318302fb6709) (Gridinsoft, generic heuristic `Trojan.Heur!.00014023`, the same false positive as 1.9.1 to 1.9.3; the other 66 report it clean, 6 do not scan this file type; scanned 2026-12-17).
 
 ## 🆕 What's new in 1.9.3
 
