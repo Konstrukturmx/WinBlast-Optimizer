@@ -20,7 +20,8 @@ $names = @($exes.Name)
 if (-not $exes) { throw 'No test programs in target\vm' }
 $vm = Get-VM -Name $VMName
 if ($vm.State -ne 'Running') { Start-VM -Name $VMName; Write-Host 'Starting the VM...' }
-$cred = Get-Credential -UserName $User -Message "Password of '$User' inside the VM"
+. (Join-Path $root 'scripts\vm_credential.ps1')
+$cred = Get-VmCredential $User
 function Connect-TestVm([switch]$PasswordProven) {
     for ($i = 0; $i -lt 60; $i++) {
         try { return New-PSSession -VMName $VMName -Credential $cred }
@@ -33,7 +34,8 @@ function Connect-TestVm([switch]$PasswordProven) {
 }
 # Proves the password before anything is changed. A checkpoint (and a restore) cuts an open
 # session, so this one is closed again.
-Remove-PSSession (Connect-TestVm)
+try { Remove-PSSession (Connect-TestVm) } catch { if ($_.Exception.Message -match 'credential') { Remove-VmCredential; Write-Host 'The VM rejected the password; run again and type it.' }; throw }
+Save-VmCredential $cred
 $snap = "before-wintune-$(Get-Date -Format yyyyMMdd-HHmmss)"
 Checkpoint-VM -Name $VMName -SnapshotName $snap
 Write-Host "Checkpoint '$snap' made."
