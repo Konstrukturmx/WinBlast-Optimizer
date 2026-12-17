@@ -23,6 +23,10 @@ virustotalapi.txt
 !.cargo/
 .cargo/*
 !.cargo/config.toml
+# GitHub Actions workflows
+!.github/
+.github/*
+!.github/workflows/
 
 # Agent rules (also covered by .* above; listed explicitly)
 .agents/rules/

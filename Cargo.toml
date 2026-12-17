@@ -120,6 +120,11 @@ slint-build = "1.19.0"
 name = "tray_background"
 harness = false
 
+# Memory use by kind at each step; needs a desktop and runs only with `-- --profile`.
+[[test]]
+name = "mem_profile"
+harness = false
+
 [profile.release]
 opt-level = 3
 lto = "thin"

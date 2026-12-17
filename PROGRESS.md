@@ -13,6 +13,12 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 | 1.8.1 | 2026-12-02 | Run at start-up (Task Scheduler logon task), UI pass (confirmations, keyboard, small windows), no guessed sensor values |
 | 1.8.0 | 2026-12-01 | Windows settings parity pass |
 
+## 2.0 work (started 2026-12-17)
+
+- M0 memory: `tests/mem_profile.rs` (opt-in, `cargo test --release --test mem_profile -- --profile`) opens every page on the sandbox and then goes to the tray. On this PC (NVIDIA): GPU renderer 258 MB private, software renderer 42 MB. About 196 MB are graphics driver and wgpu allocations outside the heap; 90 MB already when the window is created, and nothing is released in the tray. The installed 1.9.4 showed 475 MB private in the tray (13 MB of it in RAM).
+- M0 CI: `.github/workflows/ci.yml` (Windows: clippy in both configurations, all default tests; Linux: `cargo audit`). Not run on GitHub yet.
+- M0 documents: `tests/docs_examples.rs` checks that the tweak example in DEVELOPMENT.md parses.
+
 ## 1.9.4 (released 2026-12-17, tag v1.9.4)
 - Content in the CHANGELOG: reduced motion on by default (switched on once for everyone) with a 15 s animation watchdog, PawnIO installed automatically on the first elevated start (shipped setup first, namazso's latest GitHub release as fallback, both only with a trusted signature from `namazso.eu`), Settings → PawnIO driver toggle, CPU base clock fallbacks for old PCs (boot-measured clock, processor registers through PawnIO, WMI), scrolling sidebar with a visible scrollbar, undo/ledger and task-scanner fixes from the bug scan.
 - Checks: 637 tests pass, clippy clean in both configurations, release check passes on the signed exe and manifest. VM run (Windows 10 21H2): all suites pass, desktop part and start-up check included (1.9.3 and 1.9.4 open their window with and without PawnIO; base clock 3800 MHz). The first VM run found the PawnIO certificate name was wrong (`namazso` instead of `namazso.eu`), which refused every install; fixed, with a host test on the shipped setup's real certificate, and the PawnIO round trip passed on the re-run.
