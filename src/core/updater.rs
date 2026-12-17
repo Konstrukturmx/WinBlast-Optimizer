@@ -398,6 +398,15 @@ fn check_staged(file: &Path) -> Result<(), String> {
     check_update(file, &tag, manifest.as_deref(), UPDATE_KEYS)
 }
 
+/// The installed copy has to be exactly the staged file.
+pub fn same_contents(staged: &Path, installed: &Path) -> Result<(), String> {
+    if file_digest(staged)? == file_digest(installed)? {
+        Ok(())
+    } else {
+        Err("The installed file differs from the checked download.".to_string())
+    }
+}
+
 /// Open a file so that nobody can write, rename or delete it while the handle lives.
 fn open_unchangeable(file: &Path) -> Result<std::fs::File, String> {
     use std::os::windows::fs::OpenOptionsExt;
@@ -477,9 +486,11 @@ pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
 
     // A portable copy lies where other programs can write, and it is started elevated without a
     // prompt: check what is there now and keep it from being replaced until it was started.
+    // Compared byte for byte with the staged file, which passed every check above. Its version
+    // can't be read here: Windows still lists the running program under this path, so
+    // GetFileVersionInfo on it returns the running version (why 1.9.2 to 1.9.4 refused updates).
     let installed = open_unchangeable(&current_exe).and_then(|held| {
-        let (tag, manifest) = staged_facts(new_binary)?;
-        check_update(&current_exe, &tag, manifest.as_deref(), UPDATE_KEYS)?;
+        same_contents(new_binary, &current_exe)?;
         Ok(held)
     });
     let _installed = match installed {
@@ -648,6 +659,20 @@ mod tests {
         // Everything about the manifest fits; only the program's own version is wrong.
         let last = refused(Some(&json(&manifest, 1)), "v9.0.0");
         assert!(last.contains("WinBlast0 2.2.0") || last.contains("no version"), "{last}");
+    }
+
+    #[test]
+    fn the_installed_copy_must_be_the_checked_download() {
+        let dir = std::env::temp_dir().join(format!("wb0-same-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b, c) = (dir.join("a.exe"), dir.join("b.exe"), dir.join("c.exe"));
+        std::fs::write(&a, b"new program").unwrap();
+        std::fs::write(&b, b"new program").unwrap();
+        std::fs::write(&c, b"new programX").unwrap();
+        assert!(same_contents(&a, &b).is_ok());
+        assert!(same_contents(&a, &c).is_err());
+        assert!(same_contents(&a, &dir.join("missing.exe")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Release check: `WINBLAST_SIGNED_EXE` with its manifest beside it passes every step an

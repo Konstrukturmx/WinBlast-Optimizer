@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1797495435.6752052,
-    "seen": 1797495440.7271926,
-    "ast_hash": "4b35feb4b85a8a3acb59fdfe95fdd05d",
+    "mtime": 1797495446.6792996,
+    "seen": 1797499113.9191873,
+    "ast_hash": "823c3ed3f81ed487f4cdb4d92718b711",
     "semantic_hash": ""
   },
   "DEVELOPMENT.md": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797419354.2657876,
-    "seen": 1797419366.6229734,
-    "ast_hash": "f3bf34fc277d15b920c0e86850ca225a",
+    "mtime": 1797499018.9750361,
+    "seen": 1797499113.9191926,
+    "ast_hash": "acf533de4fb786225dc2ec7430c34262",
     "semantic_hash": ""
   },
   "src/graph/astar.rs": {
@@ -1404,9 +1404,9 @@
     "semantic_hash": ""
   },
   "PROGRESS.md": {
-    "mtime": 1797495428.8262281,
-    "seen": 1797495440.727196,
-    "ast_hash": "32ebba0356d53daa5ff89f4954d75064",
+    "mtime": 1797499034.341615,
+    "seen": 1797499113.9191911,
+    "ast_hash": "02e7b1b2b4f36b2b70dece3c3101aa37",
     "semantic_hash": ""
   },
   "tests/mode_heat_bench.rs": {

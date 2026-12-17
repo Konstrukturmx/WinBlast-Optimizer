@@ -15,6 +15,7 @@ Safer start-up on older PCs, automatic PawnIO, and the CPU base clock on older p
 - **The sidebar scrolls on small screens** and has a scrollbar while the page list is taller than the window. You can drag the bar or click its track. The current page is scrolled into view when you use Prev/Next.
 
 ### Fixed
+- **In-app update was refused since 1.9.2** ("The downloaded file is WinBlast0 1.9.x, not newer than this one"). After the running program is renamed away and the new file is copied to its path, Windows still lists the running program under that path, so reading the version there returned the running version. The installed copy is now compared byte for byte with the download, which has already passed every check. Because the faulty check runs in the old program, 1.9.2 and 1.9.3 can't update themselves to 1.9.4: download 1.9.4 once by hand; it updates itself from then on. Test: `tests/update_swap.rs`.
 - **"Base clock unknown" on older PCs.** Clock-based cooling levers and Calibrate need the processor's base clock. Some PCs and Windows 10 builds don't report it the usual way, so WinBlast0 now also checks:
   - the clock Windows measures at start-up;
   - the processor's own nominal ratio, read through PawnIO (Intel Nehalem and newer; AMD K10, Bulldozer, Jaguar and Zen);
