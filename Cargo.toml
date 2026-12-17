@@ -20,8 +20,8 @@ crossbeam-channel = "0.5"
 # WinBlast0 text engine (hinted, pixel-aligned glyphs); also used by the patched Slint renderer.
 winblast-text = { path = "crates/winblast-text" }
 
-# Slint 1.19.0 Declarative GUI Toolkit
-slint = { version = "1.19.0", default-features = false, features = [
+# Slint 1.19.1 Declarative GUI Toolkit
+slint = { version = "1.19.1", default-features = false, features = [
     "std",
     "backend-winit",
     "renderer-femtovg-wgpu",
@@ -107,13 +107,13 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 proptest = "1.6"
-i-slint-backend-testing = "1.19.0"
+i-slint-backend-testing = "1.19.1"
 ttf-parser = "0.25"
 
 [build-dependencies]
 embed-manifest = "1.4"
 winres = "0.1"
-slint-build = "1.19.0"
+slint-build = "1.19.1"
 
 # Needs the main thread and the real event loop (see the file).
 [[test]]

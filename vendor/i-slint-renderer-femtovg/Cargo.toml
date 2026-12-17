@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.95"
 name = "i-slint-renderer-femtovg"
-version = "1.19.0"
+version = "1.19.1"
 authors = ["Slint Developers <info@slint.dev>"]
 build = false
 autolib = false
@@ -78,7 +78,7 @@ default-features = false
 version = "0.18"
 
 [dependencies.i-slint-common]
-version = "=1.19.0"
+version = "=1.19.1"
 features = [
     "default",
     "shared-fontique",
@@ -86,7 +86,7 @@ features = [
 default-features = false
 
 [dependencies.i-slint-core]
-version = "=1.19.0"
+version = "=1.19.1"
 features = [
     "default",
     "box-shadow-cache",
@@ -96,7 +96,7 @@ features = [
 default-features = false
 
 [dependencies.i-slint-core-macros]
-version = "=1.19.0"
+version = "=1.19.1"
 features = ["default"]
 default-features = false
 
@@ -152,7 +152,7 @@ default-features = false
 package = "wgpu"
 
 [target.'cfg(any(not(target_arch = "wasm32"), target_os = "emscripten"))'.dependencies.i-slint-core]
-version = "=1.19.0"
+version = "=1.19.1"
 features = [
     "image-decoders",
     "svg",
