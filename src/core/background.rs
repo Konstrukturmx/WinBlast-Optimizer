@@ -88,20 +88,23 @@ const TRAY_CLASS: windows::core::PCWSTR = windows::core::w!("SlintSystemTrayWind
 #[cfg(windows)]
 const TRAY_UID: u32 = 1;
 
-/// The message-only window behind a process's tray icon.
+/// The hidden window behind a process's tray icon. Slint 1.19.1 made it a hidden top-level window
+/// (so it hears `TaskbarCreated`); 1.19.0 used a message-only window. Both places are searched.
 #[cfg(windows)]
 fn tray_window(of: u32) -> Option<windows::Win32::Foundation::HWND> {
     use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId, HWND_MESSAGE};
-    let mut after = None;
-    // Bounded: other Slint programs may have such a window too.
-    for _ in 0..256 {
-        let h = unsafe { FindWindowExW(Some(HWND_MESSAGE), after, TRAY_CLASS, None) }.ok()?;
-        let mut pid = 0u32;
-        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-        if pid == of {
-            return Some(h);
+    for parent in [None, Some(HWND_MESSAGE)] {
+        let mut after = None;
+        // Bounded: other Slint programs may have such a window too.
+        for _ in 0..256 {
+            let Ok(h) = (unsafe { FindWindowExW(parent, after, TRAY_CLASS, None) }) else { break };
+            let mut pid = 0u32;
+            unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+            if pid == of {
+                return Some(h);
+            }
+            after = Some(h);
         }
-        after = Some(h);
     }
     None
 }
@@ -168,6 +171,37 @@ mod tests {
         request_show();
         assert!(take_show_request());
         assert!(!take_show_request());
+    }
+
+    /// Slint 1.19.1 moved its tray window from the message-only windows to hidden top-level ones;
+    /// the old search looked only at message-only windows and re-added the icon every 3 s.
+    #[cfg(windows)]
+    #[test]
+    fn the_tray_window_is_found_as_top_level_and_as_message_only() {
+        use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+        use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassW, HWND_MESSAGE, WINDOW_EX_STYLE, WNDCLASSW,
+            WS_OVERLAPPED,
+        };
+        unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+            unsafe { DefWindowProcW(h, m, w, l) }
+        }
+        let instance = unsafe { GetModuleHandleW(None) }.expect("module").into();
+        let class = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: instance, lpszClassName: TRAY_CLASS, ..Default::default() };
+        unsafe { RegisterClassW(&class) };
+        let me = std::process::id();
+        let make = |parent: Option<HWND>| unsafe {
+            CreateWindowExW(WINDOW_EX_STYLE(0), TRAY_CLASS, None, WS_OVERLAPPED, 0, 0, 0, 0, parent, None, Some(instance), None)
+                .expect("window")
+        };
+        for parent in [None, Some(HWND_MESSAGE)] {
+            assert_eq!(tray_window(me), None, "no tray window yet");
+            let h = make(parent);
+            assert_eq!(tray_window(me), Some(h), "found with parent {parent:?}");
+            unsafe { DestroyWindow(h) }.expect("destroy");
+        }
+        assert_eq!(tray_window(me), None);
     }
 
     #[cfg(windows)]
