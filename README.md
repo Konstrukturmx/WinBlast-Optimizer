@@ -7,12 +7,12 @@
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.3)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/210227e600a296cfd3d833aca4eddc39927726d738c5d08a57f4964afdf7b37a)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.4)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/feb5c4dd7fcda39b2901fd1001c85b734eee7ef75fceeba401305b58dab75250)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v1.9.3**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-193) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
+[**⬇ Download v1.9.4**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-194) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
 
 <br/>
 
@@ -89,6 +89,17 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 </table>
 
 ---
+
+## 🆕 What's new in 1.9.4
+
+- **Reduced motion is on by default**: busy animations made WinBlast0 close on some old laptops and Windows 10 PCs. Reduced motion is now on for new users and is switched on once for everyone who updates. If you turn it off and WinBlast0 then crashes, closes by itself or shows no window within 15 seconds, the next start turns it back on and says why.
+- **PawnIO installs itself**: the first time WinBlast0 runs as administrator and PawnIO is missing or older than 2.2.0, it installs the official setup that is built into the exe and tells you afterwards. If that fails, it downloads namazso's latest release from GitHub. Either setup runs only when Windows trusts its signature and the certificate is issued to namazso.eu. **Settings → PawnIO driver** turns this off and removes PawnIO.
+- **CPU base clock on old PCs**: when Windows' usual source is empty, WinBlast0 now reads the clock Windows measures at boot, then the processor's own registers through PawnIO (Intel Nehalem and newer; AMD K10, Bulldozer, Jaguar and Zen), then WMI.
+- **Sidebar scrolls on small screens**: the page list has a scrollbar you can drag, and the current page scrolls into view.
+- **Undo and scanner fixes**: scheduled-task state is read correctly on every Windows language, a second Undo click no longer applies the old value again, failed service or task restores are reported, and an unreadable saved value stops undo with an error instead of setting a default. Old Intel CPUs no longer show temperatures based on an assumed 100 °C limit.
+- More in the [changelog](CHANGELOG.md).
+
+**Download check (v1.9.4):** `winblast0.exe` (91,675,040 bytes) — SHA-256 `FEB5C4DD7FCDA39B2901FD1001C85B734EEE7EF75FCEEBA401305B58DAB75250`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`), [VirusTotal: 1 / 67 engines flag it](https://www.virustotal.com/gui/file/feb5c4dd7fcda39b2901fd1001c85b734eee7ef75fceeba401305b58dab75250) (Gridinsoft, generic heuristic `Trojan.Heur!.00014023`, the same false positive as 1.9.1 to 1.9.3; the other 66 report it clean, 6 do not scan this file type; scanned 2026-12-17).
 
 ## 🆕 What's new in 1.9.3
 
@@ -191,7 +202,7 @@ The full list is in the [changelog](CHANGELOG.md).
 | 🛡️ | **Administrator account** | Needed to change system settings and to read SMART data. Without admin rights WinBlast0 opens in inspection mode and shows *Requires admin*. |
 | 🎨 | **Any GPU with DirectX 12 / Vulkan** *(optional)* | Used for smooth rendering. It also runs without a GPU (VMs, Remote Desktop) using software rendering. |
 | 🧩 | **Nothing else to install** | Single portable `.exe`; the C runtime is linked in. PowerShell 5.1, `powercfg`, `schtasks` and `curl` ship with Windows. |
-| 🌡️ | **[PawnIO](https://pawnio.eu)** *(optional, recommended)* | Signed driver for the exact CPU temperature and the motherboard sensors. The official installer is built in: click **Install** on the Sensors page. Without it, a running HWiNFO, Core Temp, AIDA64 or LibreHardwareMonitor is used; with none, the CPU temperature shows "—" and the heat guard waits. |
+| 🌡️ | **[PawnIO](https://pawnio.eu)** *(optional, recommended)* | Signed driver for the exact CPU temperature and the motherboard sensors. The official installer is built in. Since 1.9.4 WinBlast0 installs it by itself the first time it runs as administrator (it falls back to namazso's latest GitHub release, and either setup runs only with a trusted signature from namazso.eu); **Settings → PawnIO driver** turns this off and removes it. Without it, a running HWiNFO, Core Temp, AIDA64 or LibreHardwareMonitor is used; with none, the CPU temperature shows "—" and the heat guard waits. |
 | 🌐 | **Internet** *(optional)* | Only for the update check, DNS ping tests and the WinGet installer tab (needs [WinGet](https://learn.microsoft.com/windows/package-manager/winget/)). |
 
 > **About the signature.** `winblast0.exe` is Authenticode-signed with the project's own *self-signed* certificate (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`) and a DigiCert timestamp. Windows SmartScreen may say *"Windows protected your PC / Unknown publisher"* the first time; choose **More info → Run anyway**. Always check the SHA-256 against the release page.

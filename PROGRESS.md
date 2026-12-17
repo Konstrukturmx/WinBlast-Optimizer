@@ -5,6 +5,7 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 ## Released
 | Version | Date | Highlights |
 |---|---|---|
+| 1.9.4 | 2026-12-17 | Reduced motion default with watchdog, automatic PawnIO install, base clock fallbacks for old PCs, scrolling sidebar, undo/scanner fixes; VirusTotal 1/67 (Gridinsoft heuristic) |
 | 1.9.3 | 2026-12-16 | Software renderer on old GPUs (Windows 10 start fix), undo fixes, UI fixes for old PCs and small windows; VirusTotal 1/67 (Gridinsoft heuristic) |
 | 1.9.2 | 2026-12-12 | Security release: protected start-up copy, checked data folder, signed update manifest, safer Auto-Tune, log file; VirusTotal 1/67 (Gridinsoft heuristic) |
 | 1.9.1 | 2026-12-12 | Hardware-agnostic sensor engine, Default/Balanced modes, Calibrate, one-click PawnIO, laptop fans, one theme menu, tray and start-up fixes; VirusTotal 1/67 (Gridinsoft heuristic) |
@@ -12,9 +13,10 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 | 1.8.1 | 2026-12-02 | Run at start-up (Task Scheduler logon task), UI pass (confirmations, keyboard, small windows), no guessed sensor values |
 | 1.8.0 | 2026-12-01 | Windows settings parity pass |
 
-## 1.9.4 (built and signed 2026-12-17, not released)
+## 1.9.4 (released 2026-12-17, tag v1.9.4)
 - Content in the CHANGELOG: reduced motion on by default (switched on once for everyone) with a 15 s animation watchdog, PawnIO installed automatically on the first elevated start (shipped setup first, namazso's latest GitHub release as fallback, both only with a trusted signature from `namazso.eu`), Settings → PawnIO driver toggle, CPU base clock fallbacks for old PCs (boot-measured clock, processor registers through PawnIO, WMI), scrolling sidebar with a visible scrollbar, undo/ledger and task-scanner fixes from the bug scan.
 - Checks: 637 tests pass, clippy clean in both configurations, release check passes on the signed exe and manifest. VM run (Windows 10 21H2): all suites pass, desktop part and start-up check included (1.9.3 and 1.9.4 open their window with and without PawnIO; base clock 3800 MHz). The first VM run found the PawnIO certificate name was wrong (`namazso` instead of `namazso.eu`), which refused every install; fixed, with a host test on the shipped setup's real certificate, and the PawnIO round trip passed on the re-run.
+- Released with the signed update manifest (main key); VirusTotal 1 / 67 (Gridinsoft, known false positive), 2026-12-17.
 - Not tested: a real old laptop/PC (base clock via processor registers; AMD modules may not allow the P-state register), the GitHub fallback download for real, the watchdog on a real crash. Why 1.9.2 did not update to 1.9.3 is still unknown (updater code is the same); needs the user's error text.
 - Not fixed yet (from the scan): DNS reset when a write fails partway, hosts file read as non-UTF-8, power-setting write fallback restores only half the state, ledger reads on the UI thread, Explorer restart not retried, autounattend admin account with an empty password.
 
