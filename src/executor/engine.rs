@@ -535,6 +535,8 @@ fn snapshot_text(raw: &RegRawSnapshot) -> Option<String> {
 }
 
 /// True when the live value already equals the target, so nothing is written or recorded (F-15).
+/// A numeric `REG_SZ` counts: the DWORD writer (`write_dword_or_numeric_sz`) keeps such a value
+/// a `REG_SZ`, so writing it would leave exactly the same bytes.
 fn already_at_target(raw: &Option<RegRawSnapshot>, desired: RegDesired<'_>) -> bool {
     match (raw, desired) {
         (None, RegDesired::Delete) => true,
@@ -650,6 +652,28 @@ fn parse_feature_kind(s: &str) -> OptionalFeatureKind {
         OptionalFeatureKind::Capability
     } else {
         OptionalFeatureKind::OptionalFeature
+    }
+}
+
+/// `(words meaning on, words meaning off)` that the apply side records for a flag prior.
+type PriorWords = (&'static [&'static str], &'static [&'static str]);
+/// Hibernation and USB power saving record `enabled` / `disabled`; older rows used `true` / `false`.
+const ENABLED_WORDS: PriorWords = (&["enabled", "true"], &["disabled", "false"]);
+/// HAGS, MPO and the MSI flag record a Rust `bool`.
+const TRUE_FALSE_WORDS: PriorWords = (&["true"], &["false"]);
+/// System protection records `on` / `off`.
+const ON_OFF_WORDS: PriorWords = (&["on"], &["off"]);
+
+/// Parse a recorded on/off prior strictly: anything the apply side never writes is refused, so
+/// a damaged row cannot switch a setting off (or on) on Undo.
+fn parse_prior_flag(kind: &str, s: &str, words: PriorWords) -> Result<bool> {
+    let t = s.trim();
+    if words.0.iter().any(|w| t.eq_ignore_ascii_case(w)) {
+        Ok(true)
+    } else if words.1.iter().any(|w| t.eq_ignore_ascii_case(w)) {
+        Ok(false)
+    } else {
+        Err(WinBlastError::Rollback(format!("Malformed {kind} original_value '{s}'")))
     }
 }
 
@@ -1219,7 +1243,11 @@ fn apply_action_slice_with(
                             ledger.discard_change(id)?;
                         }
                         Err(e) => {
-                            recorded_ids.push(id);
+                            // Irreversible: undo cannot restore it, and the history must not
+                            // show a removal that may not have happened (as record_then_change).
+                            if let Err(de) = ledger.discard_change(id) {
+                                tracing::warn!("ledger discard of entry {id} failed: {de}");
+                            }
                             return Err(e);
                         }
                     }
@@ -1956,11 +1984,27 @@ pub fn rollback_entry_with(
     backend: &dyn SystemBackend,
 ) -> Result<()> {
     let _lock = mutation_guard();
-    if entry.rolled_back {
+    if !still_active(entry, ledger)? {
         return Ok(());
     }
     refuse_if_changed_later(entry, &ledger.get_history()?, &Default::default())?;
     rollback_entry_unchecked(entry, ledger, backend)
+}
+
+/// The caller's copy of a row can be stale (a second Undo click, two windows): the row is read
+/// again under the mutation lock. `Ok(false)` when it was already rolled back, so the prior is
+/// never restored twice; an error when the row is gone from the history.
+fn still_active(entry: &LedgerEntry, ledger: &StateLedger) -> Result<bool> {
+    if entry.rolled_back {
+        return Ok(false);
+    }
+    match ledger.get_entry(entry.id)? {
+        Some(row) => Ok(!row.rolled_back),
+        None => Err(WinBlastError::Rollback(format!(
+            "Change {} is no longer in the change history, so it was not undone",
+            entry.id
+        ))),
+    }
 }
 
 /// [`rollback_entry_with`] without the check for newer changes; callers made it already, or (the
@@ -1970,7 +2014,8 @@ pub(crate) fn rollback_entry_unchecked(
     ledger: &StateLedger,
     backend: &dyn SystemBackend,
 ) -> Result<()> {
-    if entry.rolled_back {
+    let _lock = mutation_guard();
+    if !still_active(entry, ledger)? {
         return Ok(());
     }
 
@@ -2331,9 +2376,13 @@ pub(crate) fn rollback_entry_unchecked(
                         );
                     }
                 }
-                // A service that was uninstalled meanwhile has nothing to restore.
+                // A service that was uninstalled meanwhile has nothing to restore. Only a
+                // confirmed "not installed" is passed over; an unreadable one keeps the error.
                 if let Err(e) = backend.set_service_start_type(service_name, original_start) {
-                    if backend.get_service_start_type(service_name).is_some() {
+                    if !matches!(
+                        backend.probe_service_start(service_name),
+                        crate::scanner::service_scanner::ServiceStart::NotInstalled
+                    ) {
                         return Err(e);
                     }
                 }
@@ -2354,9 +2403,12 @@ pub(crate) fn rollback_entry_unchecked(
                         entry.original_value
                     )));
                 };
-                // Removed or renamed meanwhile (an update did it): nothing to restore.
+                // Removed or renamed meanwhile (an update did it): nothing to restore. A failed
+                // single read is not proof of that, so absence is confirmed in a full listing.
                 if let Err(e) = backend.set_scheduled_task_enabled(task_path, original_enabled) {
-                    if backend.get_task_enabled(task_path).is_some() {
+                    let gone = backend.get_task_enabled(task_path).is_none()
+                        && backend.load_task_cache().lookup(task_path) == Some(None);
+                    if !gone {
                         return Err(e);
                     }
                 }
@@ -2406,13 +2458,12 @@ pub(crate) fn rollback_entry_unchecked(
                 backend.set_active_power_scheme(prev_guid)?;
             }
             "Hibernation" => {
-                let orig_en = entry.original_value.eq_ignore_ascii_case("enabled")
-                    || entry.original_value.eq_ignore_ascii_case("true");
+                let orig_en = parse_prior_flag("PowerCfg:Hibernation", &entry.original_value, ENABLED_WORDS)?;
                 backend.set_hibernation_enabled(orig_en)?;
             }
             "UsbPowerSaving" => {
-                let orig_en = entry.original_value.eq_ignore_ascii_case("enabled")
-                    || entry.original_value.eq_ignore_ascii_case("true");
+                let orig_en =
+                    parse_prior_flag("PowerCfg:UsbPowerSaving", &entry.original_value, ENABLED_WORDS)?;
                 backend.set_usb_power_saving_enabled(orig_en)?;
             }
             _ => {
@@ -2426,7 +2477,11 @@ pub(crate) fn rollback_entry_unchecked(
             crate::executor::dns_engine::restore(target, &entry.original_value, backend)?;
         }
         "SystemProtection" => {
-            backend.set_system_protection(entry.original_value == "on")?;
+            backend.set_system_protection(parse_prior_flag(
+                "SystemProtection",
+                &entry.original_value,
+                ON_OFF_WORDS,
+            )?)?;
         }
         "ThermalLever" => {
             crate::hardware::thermal_modes::restore_from_ledger(backend, &entry.original_value)?;
@@ -2462,11 +2517,11 @@ pub(crate) fn rollback_entry_unchecked(
                 }
             },
             "GpuHags" => {
-                let orig_hags = entry.original_value == "true";
+                let orig_hags = parse_prior_flag("GpuHags", &entry.original_value, TRUE_FALSE_WORDS)?;
                 backend.set_hags(orig_hags).map_err(WinBlastError::Io)?;
             }
             "GpuMpo" => {
-                let orig_mpo = entry.original_value == "true";
+                let orig_mpo = parse_prior_flag("GpuMpo", &entry.original_value, TRUE_FALSE_WORDS)?;
                 backend
                     .set_mpo_disabled(orig_mpo)
                     .map_err(WinBlastError::Io)?;
@@ -2477,20 +2532,17 @@ pub(crate) fn rollback_entry_unchecked(
                         "Missing GPU PnP device ID".to_string(),
                     ));
                 }
-                let (msi, prio) = if let Some((msi_s, prio_s)) =
-                    entry.original_value.split_once('|')
-                {
-                    (
-                        msi_s.eq_ignore_ascii_case("true") || msi_s.eq_ignore_ascii_case("enabled"),
-                        prio_s.parse().unwrap_or(2),
-                    )
-                } else {
-                    (
-                        entry.original_value.eq_ignore_ascii_case("enabled")
-                            || entry.original_value.eq_ignore_ascii_case("true"),
-                        2,
-                    )
+                // Recorded as "<msi bool>|<priority>"; anything else is refused rather than
+                // restored with a guessed priority.
+                let malformed = || {
+                    WinBlastError::Rollback(format!(
+                        "Malformed GpuMsi original_value '{}'",
+                        entry.original_value
+                    ))
                 };
+                let (msi_s, prio_s) = entry.original_value.split_once('|').ok_or_else(malformed)?;
+                let msi = parse_prior_flag("GpuMsi", msi_s, TRUE_FALSE_WORDS)?;
+                let prio: u32 = prio_s.parse().map_err(|_| malformed())?;
                 backend
                     .set_gpu_msi_mode(target, msi, prio)
                     .map_err(WinBlastError::Io)?;

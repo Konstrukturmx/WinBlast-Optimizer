@@ -229,11 +229,79 @@ impl CpuInfo {
     }
 }
 
-/// Base (nominal) clock of the processor in MHz, from the kernel's processor power
-/// information (`MaxMhz`; boost is above it). Cached; `None` when Windows does not report it.
+/// Base (nominal) clock of the processor in MHz (boost is above it). Cached; `None` when no
+/// source reports it. Sources in order:
+/// 1. the kernel's processor power information (`MaxMhz`),
+/// 2. the clock Windows measured at boot (`CentralProcessor\0\~MHz`),
+/// 3. the processor's own nominal ratio through PawnIO (Intel `MSR_PLATFORM_INFO`, AMD P0),
+/// 4. WMI `Win32_Processor.MaxClockSpeed`.
+///
+/// Older PCs and some Windows 10 builds leave the first one empty, which hid every clock-based
+/// cooling lever ("base clock unknown").
 pub fn base_mhz() -> Option<u32> {
     static BASE: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
     *BASE.get_or_init(|| {
+        let sources: [(&str, ClockSource); 4] = [
+            ("power information", power_info_mhz),
+            ("boot measurement", registry_mhz),
+            ("processor ratio", super::cpu_temp::msr_nominal_mhz),
+            ("WMI", wmi_max_clock_mhz),
+        ];
+        let found = sources.iter().find_map(|(name, read)| read().filter(|m| plausible_mhz(*m)).map(|m| (*name, m)));
+        match found {
+            Some((name, mhz)) => {
+                tracing::info!("CPU base clock {mhz} MHz ({name})");
+                Some(mhz)
+            }
+            None => {
+                tracing::warn!("CPU base clock: no source reports it");
+                None
+            }
+        }
+    })
+}
+
+/// One way of finding the base clock.
+type ClockSource = fn() -> Option<u32>;
+
+/// A clock a real x86 processor can have (rejects 0 and garbage).
+fn plausible_mhz(mhz: u32) -> bool {
+    (400..=10_000).contains(&mhz)
+}
+
+/// `~MHz` of the first processor, measured by Windows at boot.
+fn registry_mhz() -> Option<u32> {
+    use windows::core::w;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD};
+    let mut v = 0u32;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    // SAFETY: the output is one DWORD of `size` bytes.
+    let rc = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0"),
+            w!("~MHz"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut v).cast()),
+            Some(&mut size),
+        )
+    };
+    rc.is_ok().then_some(v)
+}
+
+/// `Win32_Processor.MaxClockSpeed` (highest of all sockets).
+fn wmi_max_clock_mhz() -> Option<u32> {
+    let wmi = super::wmi_lite::Wmi::connect("root\\cimv2")?;
+    wmi.query("SELECT MaxClockSpeed FROM Win32_Processor", &["MaxClockSpeed"])?
+        .into_iter()
+        .filter_map(|row| row.into_iter().next().flatten()?.trim().parse::<u32>().ok())
+        .max()
+}
+
+/// `MaxMhz` from the kernel's processor power information.
+fn power_info_mhz() -> Option<u32> {
+    {
         use windows::Win32::System::Power::{CallNtPowerInformation, ProcessorInformation};
         /// PROCESSOR_POWER_INFORMATION (one per logical processor).
         #[repr(C)]
@@ -258,12 +326,29 @@ pub fn base_mhz() -> Option<u32> {
             return None;
         }
         buf.iter().map(|p| p.max_mhz).filter(|m| *m > 0).max()
-    })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn implausible_clocks_are_not_taken() {
+        assert!(!plausible_mhz(0));
+        assert!(!plausible_mhz(1));
+        assert!(!plausible_mhz(u32::MAX));
+        assert!(plausible_mhz(1600));
+        assert!(plausible_mhz(5800));
+    }
+
+    /// Read-only: every Windows PC reports its clock through at least one source.
+    #[test]
+    fn base_clock_is_found_on_this_pc() {
+        if cfg!(target_arch = "x86_64") {
+            assert!(base_mhz().is_some_and(plausible_mhz));
+        }
+    }
 
     #[test]
     fn test_classify_efficiency_records_hybrid_and_non_ht_and_uniform() {

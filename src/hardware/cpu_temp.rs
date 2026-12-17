@@ -170,7 +170,12 @@ pub fn core_temp_max(temps: &[f32], tjmax: &[u32], cores_per_cpu: usize, delta_t
         .iter()
         .enumerate()
         .map(|(i, &t)| {
-            let mut c = if delta_to_tjmax { tjmax.get(i / per).copied().unwrap_or(100) as f32 - t } else { t };
+            // Delta mode without that CPU's TjMax: no reading (never a guessed TjMax).
+            let mut c = if delta_to_tjmax {
+                tjmax.get(i / per).filter(|&&j| j > 0).map_or(f32::NAN, |&j| j as f32 - t)
+            } else {
+                t
+            };
             if fahrenheit && !delta_to_tjmax {
                 c = (c - 32.0) * 5.0 / 9.0;
             }
@@ -279,10 +284,85 @@ fn open_driver(id: &CpuId) -> std::result::Result<Driver, DriverState> {
         },
         "GenuineIntel" if id.dts => {
             let m = Module::open(MOD_INTEL)?;
-            let tjmax = m.one("ioctl_read_msr", &[0x1A2]).and_then(intel_tjmax).unwrap_or(100.0);
+            // Temperatures are TjMax minus the sensor's distance to it. Without the processor's
+            // own TjMax (Core 2 and older) a reading would rest on a guess: use another source.
+            let Some(tjmax) = m.one("ioctl_read_msr", &[0x1A2]).and_then(intel_tjmax) else {
+                tracing::info!("Intel TjMax is not readable; the PawnIO CPU temperature is not used");
+                return Err(DriverState::UnsupportedCpu);
+            };
             Ok(Driver::Intel { m, pkg: id.pkg_dts, tjmax })
         }
         _ => Err(DriverState::UnsupportedCpu),
+    }
+}
+
+/// Intel bus clock in kHz for the nominal ratio of `MSR_PLATFORM_INFO` (0xCE), by family 6
+/// model: 133.33 MHz on Nehalem and Westmere, 100 MHz from Sandy Bridge on. `None` for models
+/// whose bus clock is not fixed (Silvermont, Airmont) or that have no such register (Core 2 and
+/// older) (pure, for tests).
+pub fn intel_bus_khz(family: u32, model: u32) -> Option<u32> {
+    if family != 6 {
+        return None;
+    }
+    match model {
+        0x1A | 0x1E | 0x1F | 0x2E | 0x25 | 0x2C | 0x2F => Some(133_333),
+        0x37 | 0x4A | 0x4C | 0x4D | 0x5A | 0x5D => None,
+        m if m >= 0x2A => Some(100_000),
+        _ => None,
+    }
+}
+
+/// Nominal clock from Intel `MSR_PLATFORM_INFO` bits 15:8 (pure, for tests).
+pub fn intel_nominal_mhz(platform_info: u64, bus_khz: u32) -> Option<u32> {
+    let ratio = ((platform_info >> 8) & 0xFF) as u32;
+    (ratio > 0).then(|| (ratio * bus_khz + 500) / 1000)
+}
+
+/// Nominal clock from AMD's P0 state register `0xC001_0064` (pure, for tests). `None` when the
+/// state is disabled or the family's encoding is not known here.
+pub fn amd_p0_mhz(p0: u64, family: u32) -> Option<u32> {
+    if p0 >> 63 == 0 {
+        return None;
+    }
+    match family {
+        // Zen 1-4: CpuFid 7:0 × 200 / CpuDfsId 13:8.
+        0x17 | 0x19 => {
+            let (fid, dfs) = ((p0 & 0xFF) as u32, ((p0 >> 8) & 0x3F) as u32);
+            (fid > 0 && dfs > 0).then(|| fid * 200 / dfs)
+        }
+        // Zen 5: CpuFid 11:0 × 5 MHz.
+        0x1A => Some(((p0 & 0xFFF) as u32) * 5).filter(|m| *m > 0),
+        // K10, Bulldozer, Jaguar: 100 × (CpuFid 5:0 + 16) / 2^CpuDid 8:6.
+        0x10 | 0x15 | 0x16 => {
+            let (fid, did) = ((p0 & 0x3F) as u32, ((p0 >> 6) & 0x7) as u32);
+            (did <= 4).then(|| (100 * (fid + 0x10)) >> did)
+        }
+        _ => None,
+    }
+}
+
+/// Nominal clock read from the processor through PawnIO, when it is installed.
+pub fn msr_nominal_mhz() -> Option<u32> {
+    if !super::pawnio::pawnio_installed() {
+        return None;
+    }
+    let id = cpuid();
+    match id.vendor.as_str() {
+        "GenuineIntel" => {
+            let bus = intel_bus_khz(id.family, id.model)?;
+            let m = Module::open(MOD_INTEL).ok()?;
+            intel_nominal_mhz(m.one("ioctl_read_msr", &[0xCE])?, bus)
+        }
+        "AuthenticAMD" | "HygonGenuine" => {
+            let blob = match id.family {
+                0x17..=0x1A => MOD_AMD17,
+                0x10 | 0x15 | 0x16 => MOD_AMD10,
+                _ => return None,
+            };
+            let m = Module::open(blob).ok()?;
+            amd_p0_mhz(m.one("ioctl_read_msr", &[0xC001_0064])?, id.family)
+        }
+        _ => None,
     }
 }
 
@@ -602,6 +682,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn nominal_clock_from_processor_registers() {
+        // Core i7-2600 (Sandy Bridge, ratio 34): 3.4 GHz.
+        assert_eq!(intel_nominal_mhz(34 << 8, intel_bus_khz(6, 0x2A).unwrap()), Some(3400));
+        // Core i7-920 (Nehalem, ratio 20 × 133.33): 2.67 GHz.
+        assert_eq!(intel_nominal_mhz(20 << 8, intel_bus_khz(6, 0x1A).unwrap()), Some(2667));
+        assert_eq!(intel_bus_khz(6, 0x17), None, "Core 2 has no MSR_PLATFORM_INFO");
+        assert_eq!(intel_bus_khz(6, 0x37), None, "Silvermont bus clock is not fixed");
+        assert_eq!(intel_bus_khz(15, 0x02), None, "Pentium 4");
+        assert_eq!(intel_nominal_mhz(0, 100_000), None);
+        // Ryzen 7 1700: FID 0x88, DfsId 8 → 3400 MHz.
+        let zen = (1u64 << 63) | (8 << 8) | 0x88;
+        assert_eq!(amd_p0_mhz(zen, 0x17), Some(3400));
+        assert_eq!(amd_p0_mhz(zen & !(1 << 63), 0x17), None, "disabled P-state");
+        // Phenom II X4 955 (Fam10h): FID 0x0E, DID 0 → 3000 MHz.
+        assert_eq!(amd_p0_mhz((1u64 << 63) | 0x0E, 0x10), Some(3000));
+        // FX-8350 (Fam15h): FID 0x18, DID 0 → 4000 MHz.
+        assert_eq!(amd_p0_mhz((1u64 << 63) | 0x18, 0x15), Some(4000));
+        // Zen 5: FID 0x2D0 × 5 → 3600 MHz.
+        assert_eq!(amd_p0_mhz((1u64 << 63) | 0x2D0, 0x1A), Some(3600));
+        assert_eq!(amd_p0_mhz(1u64 << 63, 0x14), None, "Bobcat encoding not known");
+    }
+
+    #[test]
     fn zen_tctl_decodes_both_ranges() {
         // 45.0 °C: 45 / 0.125 = 360 << 21.
         assert_eq!(zen_tctl(360 << 21), 45.0);
@@ -667,6 +770,9 @@ mod tests {
         assert_eq!(core_temp_max(&[40.0, 55.0], &[100], 2, false, false), Some(55.0));
         assert_eq!(core_temp_max(&[40.0, 30.0], &[100], 2, true, false), Some(70.0));
         assert_eq!(core_temp_max(&[122.0], &[100], 1, false, true), Some(50.0));
+        // Delta mode without a TjMax for that CPU: no reading at all.
+        assert_eq!(core_temp_max(&[40.0], &[], 1, true, false), None);
+        assert_eq!(core_temp_max(&[40.0], &[0], 1, true, false), None);
     }
 
     fn hwinfo_blob(readings: &[(u32, &str, f64)]) -> Vec<u8> {

@@ -188,6 +188,11 @@ export global AppStore {
     // Setting "Keep running in the tray".
     in-out property <bool> tray;
     callback toggle-tray();
+    // Setting "PawnIO driver": installed by WinBlast0 when missing; off removes it.
+    in-out property <bool> pawnio-auto: true;
+    in-out property <bool> pawnio-busy;
+    in-out property <bool> pawnio-admin;
+    callback toggle-pawnio();
     // Setting "Run at start-up": read from Task Scheduler; busy while it is being changed.
     in-out property <bool> autostart;
     in-out property <bool> autostart-busy;

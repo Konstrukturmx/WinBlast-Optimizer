@@ -101,7 +101,7 @@ struct GhRelease {
 /// curl arguments that refuse anything but HTTPS, also after redirects.
 const CURL_HTTPS_ONLY: [&str; 4] = ["--proto", "=https", "--proto-redir", "=https"];
 
-fn fetch_url_json(url: &str) -> Result<String, String> {
+pub(crate) fn fetch_url_json(url: &str) -> Result<String, String> {
     if !url.starts_with("https://api.github.com/") {
         return Err(format!("Refusing to query {url}"));
     }
@@ -342,7 +342,7 @@ fn is_manifest_url(url: &str) -> bool {
         .is_some_and(|(tag, name)| !tag.is_empty() && name == MANIFEST_ASSET)
 }
 
-fn fetch_file(url: &str, to: &Path, seconds: &str, max_bytes: &str) -> Result<(), String> {
+pub(crate) fn fetch_file(url: &str, to: &Path, seconds: &str, max_bytes: &str) -> Result<(), String> {
     let out = SilentCommand::new("curl.exe")
         .args(CURL_HTTPS_ONLY)
         .args(["-L", "-s", "-f", "--max-time", seconds, "--max-filesize", max_bytes])

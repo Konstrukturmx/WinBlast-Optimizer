@@ -23,6 +23,8 @@ pub struct Signature {
     pub verdict: Verdict,
     /// SHA-1 thumbprint of the signing certificate, upper case; empty when there is none.
     pub thumbprint: String,
+    /// Simple display name of the signing certificate's subject; empty when there is none.
+    pub signer: String,
 }
 
 impl Signature {
@@ -34,6 +36,15 @@ impl Signature {
     /// Intact and made with the certificate `pinned`.
     pub fn is_by(&self, pinned: &str) -> bool {
         self.is_intact() && self.thumbprint.eq_ignore_ascii_case(pinned)
+    }
+
+    /// Intact, trusted by this PC and signed by a certificate whose subject name is `name`
+    /// (ASCII case ignored). For third-party files whose certificate is renewed over time.
+    pub fn is_trusted_from(&self, name: &str) -> bool {
+        self.verdict == Verdict::Trusted
+            && !self.thumbprint.is_empty()
+            && !name.trim().is_empty()
+            && self.signer.trim().eq_ignore_ascii_case(name.trim())
     }
 
     /// For error messages.
@@ -105,7 +116,9 @@ fn verify(path: &Path, online: bool) -> Signature {
     // read from; the signer is read before that.
     unsafe {
         let code = WinVerifyTrust(no_window, &mut action, (&raw mut data).cast()) as u32;
-        let thumbprint = signer_thumbprint(WTHelperProvDataFromStateData(data.hWVTStateData)).unwrap_or_default();
+        let provider = WTHelperProvDataFromStateData(data.hWVTStateData);
+        let thumbprint = signer_thumbprint(provider).unwrap_or_default();
+        let signer = signer_name(provider).unwrap_or_default();
         data.dwStateAction = WTD_STATEACTION_CLOSE;
         WinVerifyTrust(no_window, &mut action, (&raw mut data).cast());
         let verdict = match code {
@@ -113,8 +126,30 @@ fn verify(path: &Path, online: bool) -> Signature {
             CERT_E_UNTRUSTEDROOT => Verdict::UnknownRoot,
             code => Verdict::Bad(code),
         };
-        Signature { verdict, thumbprint }
+        Signature { verdict, thumbprint, signer }
     }
+}
+
+/// # Safety
+/// `provider` is null or the state of a `WinVerifyTrust` call that was not closed yet.
+unsafe fn signer_name(provider: *mut windows::Win32::Security::WinTrust::CRYPT_PROVIDER_DATA) -> Option<String> {
+    use windows::Win32::Security::Cryptography::{CertGetNameStringW, CERT_NAME_SIMPLE_DISPLAY_TYPE};
+    use windows::Win32::Security::WinTrust::{WTHelperGetProvCertFromChain, WTHelperGetProvSignerFromChain};
+    if provider.is_null() {
+        return None;
+    }
+    let signer = WTHelperGetProvSignerFromChain(provider, 0, false, 0);
+    if signer.is_null() {
+        return None;
+    }
+    let cert = WTHelperGetProvCertFromChain(signer, 0);
+    if cert.is_null() || (*cert).pCert.is_null() {
+        return None;
+    }
+    let mut buf = [0u16; 256];
+    let n = CertGetNameStringW((*cert).pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, None, Some(&mut buf)) as usize;
+    // n counts the closing zero; 1 means an empty name.
+    (n > 1).then(|| String::from_utf16_lossy(&buf[..n - 1]))
 }
 
 /// # Safety
@@ -147,9 +182,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_publisher_name_counts_only_on_a_trusted_signature() {
+        let sig = |verdict, signer: &str| Signature { verdict, thumbprint: "AB".into(), signer: signer.into() };
+        assert!(sig(Verdict::Trusted, "namazso").is_trusted_from("namazso"));
+        assert!(sig(Verdict::Trusted, "NAMAZSO").is_trusted_from("namazso"));
+        assert!(!sig(Verdict::UnknownRoot, "namazso").is_trusted_from("namazso"), "self-signed look-alike");
+        assert!(!sig(Verdict::Bad(0x8009_6010), "namazso").is_trusted_from("namazso"));
+        assert!(!sig(Verdict::Trusted, "namazso evil").is_trusted_from("namazso"));
+        assert!(!sig(Verdict::Trusted, "").is_trusted_from(""));
+    }
+
+    #[test]
     fn only_intact_signatures_of_the_pinned_certificate_count() {
         let pin = "070A70E017B5BB8F7A345688C82D8A578DAC404D";
-        let sig = |verdict, thumb: &str| Signature { verdict, thumbprint: thumb.into() };
+        let sig = |verdict, thumb: &str| Signature { verdict, thumbprint: thumb.into(), signer: String::new() };
         assert!(sig(Verdict::Trusted, pin).is_by(pin));
         assert!(sig(Verdict::UnknownRoot, &pin.to_lowercase()).is_by(pin), "self-signed");
         for bad in [0x800B_0100, 0x8009_6010, 0x800B_0111, 0x800B_0101, 0x8009_6004] {
@@ -162,7 +208,7 @@ mod tests {
     /// A clean Windows lacks most roots (PawnIO's, for one) until something asks for them.
     #[test]
     fn only_a_missing_certificate_is_looked_up_online() {
-        let sig = |verdict| Signature { verdict, thumbprint: "AB".into() };
+        let sig = |verdict| Signature { verdict, thumbprint: "AB".into(), signer: String::new() };
         let run = |first: Verdict, then: Verdict| {
             let calls = std::cell::RefCell::new(Vec::new());
             let got = read_with(Path::new("x.exe"), |_, online| {

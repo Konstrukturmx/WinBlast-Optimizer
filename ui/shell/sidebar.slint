@@ -2,7 +2,6 @@
 // Navigation sidebar (port of v1.6.1 build_sidebar): accent/diacritic-insensitive search, four
 // localized groups, active indicator bar, fault badge / hardware status dots, compact-tier
 // mode + theme controls, Prev/Next view cycling, Scan System button and staged-tweak counter.
-import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr, Fx } from "../theme.slint";
 import { AppStore } from "../stores/app.slint";
 import { Nav } from "../stores/nav.slint";
@@ -161,6 +160,18 @@ export component AppSidebar inherits Rectangle {
     property <length> pill-h: 0;
     property <bool> pill-ready: false;
     property <bool> pill-mode: AppStore.nav-search == "";
+    // The nav list is taller than the space left for it.
+    property <bool> nav-overflows: list.preferred-height > nav-area.height + 1px;
+    // Keep the active page in view when it changes (Prev/Next, search, palette) on small screens.
+    changed pill-y => {
+        if root.nav-overflows && root.pill-h > 0 {
+            if root.pill-y + nav.content-y < 0 {
+                nav.content-y = -root.pill-y;
+            } else if root.pill-y + root.pill-h + nav.content-y > nav.height {
+                nav.content-y = nav.height - root.pill-y - root.pill-h;
+            }
+        }
+    }
 
     width: Scale.px(Theme.sidebar-width);
     background: Theme.bg-sidebar;
@@ -180,10 +191,21 @@ export component AppSidebar inherits Rectangle {
             text <=> AppStore.nav-search;
         }
 
-        ScrollView {
+        // Nav list: scrolls on small screens, with a scrollbar that is always shown while the
+        // list is taller than the space (wheel, drag on the bar, or click on the track).
+        nav-area := Rectangle {
             vertical-stretch: 1;
             min-height: Scale.px(80px);
+            nav := Flickable {
+            x: 0;
+            y: 0;
+            width: parent.width - (root.nav-overflows ? Scale.px(10px) : 0px);
+            height: parent.height;
+            content-width: self.width;
+            content-height: list.preferred-height;
             Rectangle {
+            width: nav.width;
+            height: list.preferred-height;
             if root.pill-mode && root.pill-h > 0 : Rectangle {
                 y: root.pill-y;
                 height: root.pill-h;
@@ -202,7 +224,8 @@ export component AppSidebar inherits Rectangle {
                     background: Theme.accent;
                 }
             }
-            VerticalLayout {
+            list := VerticalLayout {
+                width: parent.width;
                 spacing: Scale.px(2px);
                 alignment: start;
                 for group in root.groups : grp := VerticalLayout {
@@ -231,6 +254,41 @@ export component AppSidebar inherits Rectangle {
                     }
                 }
             }
+            }
+            }
+            if root.nav-overflows : track := Rectangle {
+                x: parent.width - Scale.px(6px);
+                y: 0;
+                width: Scale.px(6px);
+                height: parent.height;
+                border-radius: self.width / 2;
+                background: Theme.border.with-alpha(0.45);
+                property <length> range: nav.content-height - nav.height;
+                property <length> thumb-h: max(Scale.px(28px), self.height * nav.height / nav.content-height);
+                thumb := Rectangle {
+                    y: track.range > 0 ? (-nav.content-y) / track.range * (track.height - track.thumb-h) : 0;
+                    width: parent.width;
+                    height: track.thumb-h;
+                    border-radius: self.width / 2;
+                    background: drag.pressed || drag.has-hover ? Theme.accent : Theme.text-muted;
+                }
+                drag := TouchArea {
+                    mouse-cursor: default;
+                    function scroll-to(pos: length) {
+                        let frac = max(0, min(1, (pos - track.thumb-h / 2) / max(1px, track.height - track.thumb-h)));
+                        nav.content-y = -frac * track.range;
+                    }
+                    pointer-event(ev) => {
+                        if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                            self.scroll-to(self.mouse-y);
+                        }
+                    }
+                    moved => {
+                        if self.pressed {
+                            self.scroll-to(self.mouse-y);
+                        }
+                    }
+                }
             }
         }
 

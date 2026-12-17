@@ -50,6 +50,11 @@ pub struct UserSettings {
     pub freq_calibration: Option<crate::hardware::thermal_modes::FreqCalibration>,
     /// "Not now" on the PawnIO card.
     pub pawnio_dismissed: bool,
+    /// Set once reduced motion has been switched on by 1.9.4's safe default. A settings file
+    /// without it comes from an older version and gets reduced motion switched on once.
+    pub motion_safe_default: bool,
+    /// Setting "PawnIO driver": install it by itself when missing (off removes it).
+    pub pawnio_auto: bool,
 }
 
 impl Default for UserSettings {
@@ -63,7 +68,7 @@ impl Default for UserSettings {
             ui_zoom: 1.0,
             telemetry_interval_ms: 1000,
             sidebar_open: true,
-            reduced_motion: false,
+            reduced_motion: true,
             tray: false,
             ui_font: crate::core::text_render::DEFAULT_UI_FONT.to_string(),
             text_rendering: crate::core::text_render::DEFAULT_TEXT_RENDERING.to_string(),
@@ -74,6 +79,8 @@ impl Default for UserSettings {
             thermal_reverted_tweaks: Vec::new(),
             freq_calibration: None,
             pawnio_dismissed: false,
+            motion_safe_default: true,
+            pawnio_auto: true,
         }
     }
 }
@@ -119,7 +126,23 @@ impl UserSettings {
     /// field that cannot be read (wrong type, a value from a newer version) falls back to its
     /// default alone, so the other settings, the cooling mode's switched-off tweaks among them,
     /// are kept.
+    ///
+    /// A file written before 1.9.4 (no `motion_safe_default`) gets reduced motion switched on
+    /// once: animations crashed WinBlast0 on some older PCs. The user can switch it off again.
     pub fn from_json_bytes(bytes: &[u8]) -> Self {
+        let migrated = serde_json::from_slice::<serde_json::Value>(bytes)
+            .ok()
+            .and_then(|v| v.get("motion_safe_default").and_then(serde_json::Value::as_bool))
+            .unwrap_or(false);
+        let mut s = Self::parse_lenient(bytes);
+        if !migrated {
+            s.reduced_motion = true;
+        }
+        s.motion_safe_default = true;
+        s
+    }
+
+    fn parse_lenient(bytes: &[u8]) -> Self {
         if let Ok(s) = serde_json::from_slice::<UserSettings>(bytes) {
             return s.sanitized();
         }
@@ -188,6 +211,22 @@ mod tests {
         assert_eq!(s.thermal_mode, 0);
         assert_eq!(s.color_scheme, ColorScheme::default());
         assert_eq!(s.ui_zoom, 1.0);
+    }
+
+    #[test]
+    fn reduced_motion_is_on_by_default_and_switched_on_once_for_old_files() {
+        assert!(UserSettings::default().reduced_motion);
+        // A file from 1.9.3 or older: switched on once.
+        let old = UserSettings::from_json_bytes(br#"{"reduced_motion":false,"tray":true}"#);
+        assert!(old.reduced_motion);
+        assert!(old.tray);
+        assert!(old.motion_safe_default);
+        // Also when another field of the old file cannot be read.
+        assert!(UserSettings::from_json_bytes(br#"{"reduced_motion":false,"ui_zoom":"big"}"#).reduced_motion);
+        // The user's own choice after the switch is kept.
+        let mine = UserSettings { reduced_motion: false, ..Default::default() };
+        let back = UserSettings::from_json_bytes(&serde_json::to_vec(&mine).unwrap());
+        assert!(!back.reduced_motion);
     }
 
     #[test]

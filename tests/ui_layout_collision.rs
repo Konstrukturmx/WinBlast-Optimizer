@@ -379,3 +379,15 @@ fn overlap_y(p: &str) -> Option<f32> {
     let tail = &p[p.rfind(" at (")? + 5..];
     tail.trim_end_matches(')').split(',').nth(1)?.trim().parse().ok()
 }
+
+/// Small screens: the nav list scrolls with a scrollbar that is always shown while it overflows
+/// (1.9.4). Fluent's own ScrollView bar only shows on hover, and the old list never grew taller
+/// than its space, so pages below the fold could not be reached.
+#[test]
+fn sidebar_nav_list_scrolls_with_a_visible_scrollbar() {
+    let sidebar = include_str!("../ui/shell/sidebar.slint");
+    assert!(sidebar.contains("content-height: list.preferred-height"), "the list must report its full height");
+    assert!(sidebar.contains("nav-overflows: list.preferred-height > nav-area.height"));
+    assert!(sidebar.contains("if root.nav-overflows : track := Rectangle"), "scrollbar shown while the list overflows");
+    assert!(sidebar.contains("changed pill-y =>"), "the active page is scrolled into view");
+}

@@ -10,6 +10,7 @@ fn run_slint() {
     use winblast0::core::settings::UserSettings;
     use winblast0::ui_slint::bridge::{apply_settings, SlintBridge};
 
+    use winblast0::ui_slint::motion_guard;
     use winblast0::ui_slint::renderer::{self, GpuSupport, Renderer};
 
     tracing::info!("Initializing WinBlast0 Slint 1.19 presentation layer");
@@ -20,6 +21,25 @@ fn run_slint() {
         winblast0::core::backend::RealBackend.default_ledger_path().parent().map(std::path::Path::to_path_buf)
     };
     let hidden = std::env::args().any(|a| a == winblast0::core::autostart::STARTUP_ARG);
+    // Animations: a start with them that closed, crashed or never drew its window switches
+    // reduced motion back on (see `motion_guard`).
+    let mut settings = UserSettings::load();
+    let mut motion_notice = false;
+    if let Some(dir) = &data_dir {
+        let (reduced, notice) = motion_guard::decide(settings.reduced_motion, motion_guard::last_trial_failed(dir));
+        if notice {
+            tracing::warn!("The last start with animations failed; reduced motion is on again");
+            settings.reduced_motion = reduced;
+            if let Err(e) = settings.save() {
+                tracing::warn!("Could not save the settings: {e}");
+            }
+            motion_notice = true;
+        }
+        motion_guard::end_trial(dir);
+        if !hidden && !settings.reduced_motion {
+            motion_guard::begin_trial(dir);
+        }
+    }
     let last_failed = data_dir.as_deref().is_some_and(|d| renderer::last_start_failed(d, version));
     // A shown start leaves the mark before the graphics driver is first asked anything: a driver
     // that crashes the process there (no panic, no error) then cannot do it on every start.
@@ -82,38 +102,64 @@ fn run_slint() {
 
     // A start that is shown (not the hidden start next to the clock) proves the GPU renderer with
     // its first frame; until then the mark stays, and a start that ends early leaves it behind.
-    let proving = match &data_dir {
-        Some(dir) if chosen == Renderer::Gpu && !hidden => {
-            let dir_done = dir.clone();
-            let mut done = false;
-            let watched = window.window().set_rendering_notifier(move |state, _| {
-                if !done && matches!(state, slint::RenderingState::AfterRendering) {
-                    done = true;
+    let proving_gpu = chosen == Renderer::Gpu && !hidden;
+    let mut proving = None;
+    if !hidden {
+        let dir_done = data_dir.clone();
+        let mut done = false;
+        let watched = window.window().set_rendering_notifier(move |state, _| {
+            if !done && matches!(state, slint::RenderingState::AfterRendering) {
+                done = true;
+                FIRST_FRAME.store(true, std::sync::atomic::Ordering::SeqCst);
+                if proving_gpu {
                     GPU_UNPROVEN.store(false, std::sync::atomic::Ordering::SeqCst);
-                    renderer::clear_pending(&dir_done);
-                    tracing::info!("First frame drawn");
+                    if let Some(dir) = &dir_done {
+                        renderer::clear_pending(dir);
+                    }
                 }
-            });
-            match watched {
-                Ok(()) => {
-                    renderer::mark_pending(dir, version);
-                    Some(dir.clone())
-                }
-                Err(e) => {
-                    tracing::warn!("First frame cannot be watched: {e:?}");
-                    renderer::clear_pending(dir);
+                tracing::info!("First frame drawn");
+            }
+        });
+        match (watched, &data_dir) {
+            (Ok(()), Some(dir)) if proving_gpu => {
+                renderer::mark_pending(dir, version);
+                proving = Some(dir.clone());
+            }
+            (Ok(()), _) => {}
+            (Err(e), dir) => {
+                tracing::warn!("First frame cannot be watched: {e:?}");
+                // Without the notifier a frame cannot be proven: the event loop running is
+                // taken as the proof instead.
+                FIRST_FRAME.store(true, std::sync::atomic::Ordering::SeqCst);
+                if proving_gpu {
+                    if let Some(dir) = dir {
+                        renderer::clear_pending(dir);
+                    }
                     GPU_UNPROVEN.store(false, std::sync::atomic::Ordering::SeqCst);
-                    None
                 }
             }
         }
-        _ => None,
-    };
+    }
 
-    let settings = UserSettings::load();
     let mut state = winblast0::app::AppState::new();
     apply_settings(&mut state, &settings);
     state.setup_slint();
+    if motion_notice {
+        let text = state.tr_x("MotionRestored", &[]);
+        state.set_status(text);
+    }
+    // The trial with animations passes once the window has drawn and WinBlast0 has run for
+    // `TRIAL`. A window that never drew keeps the mark.
+    if let (Some(dir), false, false) = (&data_dir, hidden, settings.reduced_motion) {
+        let dir = dir.clone();
+        slint::Timer::single_shot(motion_guard::TRIAL, move || {
+            if FIRST_FRAME.load(std::sync::atomic::Ordering::SeqCst) {
+                motion_guard::end_trial(&dir);
+            } else {
+                tracing::warn!("No frame drawn within {:?}; reduced motion will be on at the next start", motion_guard::TRIAL);
+            }
+        });
+    }
 
     let (w, h) = detect_screen_workarea();
     window.window().set_size(slint::LogicalSize::new(w.min(1600.0), h.min(1000.0)));
@@ -134,6 +180,10 @@ fn run_slint() {
         if let (Ok(()), Some(dir)) = (&result, &proving) {
             renderer::clear_pending(dir);
         }
+        // Closed normally after the window drew: the user ended the trial, not a crash.
+        if let (Ok(()), Some(dir), true) = (&result, &data_dir, FIRST_FRAME.load(std::sync::atomic::Ordering::SeqCst)) {
+            motion_guard::end_trial(dir);
+        }
         if let Err(e) = result {
             tracing::error!("Slint event loop failed: {e}");
             if GPU_UNPROVEN.load(std::sync::atomic::Ordering::SeqCst) {
@@ -151,6 +201,9 @@ fn run_slint() {
 
 /// True while the GPU renderer has not drawn a frame yet: a failure then is the renderer's.
 static GPU_UNPROVEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The window has drawn its first frame.
+static FIRST_FRAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The GPU renderer failed before the window drew: start WinBlast0 once more with the software
 /// renderer, so the user sees a window instead of a program that closes. Never twice in a row:

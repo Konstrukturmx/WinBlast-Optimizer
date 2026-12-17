@@ -483,9 +483,29 @@ impl Shell {
             }
         });
         let (c, rm) = (ctx.clone(), self.reduced_motion.clone());
+        let trial = Rc::new(Cell::new(0u32));
         store.on_toggle_reduced_motion(move || {
             rm.set(!rm.get());
             c.dirty.set(true); // next sync re-applies the theme and persists the setting
+            // Animations switched on: a crash within the trial switches them off at the next start.
+            let Some(dir) = super::motion_guard::data_dir() else { return };
+            let n = trial.get().wrapping_add(1);
+            trial.set(n);
+            if rm.get() {
+                super::motion_guard::end_trial(&dir);
+            } else {
+                super::motion_guard::begin_trial(&dir);
+                let trial = trial.clone();
+                slint::Timer::single_shot(super::motion_guard::TRIAL, move || {
+                    if trial.get() == n {
+                        super::motion_guard::end_trial(&dir);
+                    }
+                });
+            }
+        });
+        let c = ctx.clone();
+        store.on_toggle_pawnio(move || {
+            c.act(|s| s.set_pawnio_auto(!s.pawnio_auto));
         });
         let (c, tray) = (ctx.clone(), self.tray.clone());
         store.on_toggle_tray(move || {
@@ -584,6 +604,8 @@ impl Shell {
             thermal_reverted_tweaks: s.thermal_reverted_tweaks.clone(),
             freq_calibration: crate::hardware::thermal_modes::calibration(),
             pawnio_dismissed: s.pawnio_dismissed,
+            motion_safe_default: true,
+            pawnio_auto: s.pawnio_auto,
         }
         .sanitized()
     }
@@ -593,6 +615,9 @@ impl Shell {
         let lang = s.language;
         i18n::apply_language(window, ctx, lang);
         store.set_tray(self.tray.get());
+        store.set_pawnio_auto(s.pawnio_auto);
+        store.set_pawnio_busy(s.pawnio_busy);
+        store.set_pawnio_admin(s.is_admin_elevated());
         if self.text.chinese.get() != (lang == Language::Chinese) {
             self.text.chinese.set(lang == Language::Chinese);
             self.text.apply(window);

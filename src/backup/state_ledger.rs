@@ -421,13 +421,45 @@ impl StateLedger {
 
     /// Clear the records that are done: undone changes and those that cannot be undone. Records
     /// of active changes hold the user's original values and are kept.
+    ///
+    /// One statement in one transaction (one sync under `synchronous = FULL`). The kind test is
+    /// [`is_reversible_action`] in SQL: one case-sensitive `Revert:` prefix is dropped, and the
+    /// kind is the text before the first `:`.
     pub fn clear_history(&self) -> crate::core::error::Result<()> {
-        for e in self.get_history()? {
-            if e.rolled_back || !e.is_reversible() {
-                self.conn.execute("DELETE FROM ledger WHERE id = ?1", params![e.id])?;
-            }
-        }
+        const RAW: &str = "(CASE WHEN substr(action_type, 1, 7) = 'Revert:' \
+                           THEN substr(action_type, 8) ELSE action_type END)";
+        let sql = format!(
+            "DELETE FROM ledger WHERE rolled_back != 0 OR \
+             (CASE WHEN instr({RAW}, ':') > 0 THEN substr({RAW}, 1, instr({RAW}, ':') - 1) \
+              ELSE {RAW} END) \
+             IN ('CleanTargets', 'DiskCleanup', 'AppXBatch', 'App', 'AppXPackage', 'Startup')"
+        );
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute(&sql, [])?;
+        tx.commit()?;
         Ok(())
+    }
+
+    /// One row by id, read fresh from the database (`None` when it is not there).
+    pub fn get_entry(&self, entry_id: i64) -> crate::core::error::Result<Option<LedgerEntry>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, tweak_id, action_type, original_value, new_value, timestamp, rolled_back
+             FROM ledger WHERE id = ?1",
+        )?;
+        let mut rows = stmt.query(params![entry_id])?;
+        let Some(row) = rows.next()? else {
+            return Ok(None);
+        };
+        let view = LedgerEntryView {
+            id: row.get(0)?,
+            tweak_id: row.get_ref(1)?.as_str()?,
+            action_type: row.get_ref(2)?.as_str()?,
+            original_value: row.get_ref(3)?.as_str()?,
+            new_value: row.get_ref(4)?.as_str()?,
+            timestamp_str: row.get_ref(5)?.as_str()?,
+            rolled_back: row.get::<_, i32>(6)? != 0,
+        };
+        Ok(Some(view.to_owned()))
     }
 
     /// Record a system baseline for before/after comparison.
@@ -682,5 +714,59 @@ mod tests {
         ledger.reset_baseline(2, 2, 2, 2, 2, 2, "new").unwrap();
         assert_eq!(ledger.get_initial_baseline().unwrap().unwrap().label, "new");
         assert_eq!(ledger.get_latest_baseline().unwrap().unwrap().label, "new");
+    }
+
+    /// The one-statement clear keeps exactly the rows `is_reversible_action` and `rolled_back`
+    /// keep, including the odd prefixes and cases.
+    #[test]
+    fn clear_history_matches_rust_semantics() {
+        let ledger = StateLedger::in_memory().unwrap();
+        let kinds = [
+            "RegistryValue:HKLM\\X|Y",
+            "Revert:RegistryValue:HKLM\\X|Y",
+            "CleanTargets:temp",
+            "Revert:CleanTargets:temp",
+            "DiskCleanup",
+            "AppXBatch:a,b",
+            "App:x",
+            "AppXPackage:Foo_123",
+            "Startup:Run|x",
+            "StartupApproved:x",
+            "appxpackage:lower",
+            "revert:AppXPackage:x",
+            "Revert:Revert:AppXPackage:x",
+            "ServiceState:DiagTrack",
+            "",
+            "Rëgistry:ü",
+        ];
+        let mut ids = Vec::new();
+        for (i, k) in kinds.iter().enumerate() {
+            let id = ledger.record_change("t", k, "a", "b").unwrap();
+            if i % 3 == 0 {
+                ledger.rollback_entry(id).unwrap();
+            }
+            ids.push(id);
+        }
+        let expected: Vec<i64> = ledger
+            .get_history()
+            .unwrap()
+            .into_iter()
+            .filter(|e| !(e.rolled_back || !e.is_reversible()))
+            .map(|e| e.id)
+            .collect();
+        ledger.clear_history().unwrap();
+        let kept: Vec<i64> = ledger.get_history().unwrap().into_iter().map(|e| e.id).collect();
+        assert_eq!(kept, expected);
+        assert!(!kept.is_empty() && kept.len() < ids.len());
+    }
+
+    #[test]
+    fn get_entry_reads_the_row_fresh() {
+        let ledger = StateLedger::in_memory().unwrap();
+        let id = ledger.record_change("t", "ServiceState:X", "3", "4").unwrap();
+        assert!(!ledger.get_entry(id).unwrap().unwrap().rolled_back);
+        ledger.rollback_entry(id).unwrap();
+        assert!(ledger.get_entry(id).unwrap().unwrap().rolled_back);
+        assert!(ledger.get_entry(id + 100).unwrap().is_none());
     }
 }

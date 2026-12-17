@@ -233,6 +233,30 @@ export component SettingsView inherits Rectangle {
                     VerticalLayout {
                         horizontal-stretch: 1;
                         spacing: Scale.px(2px);
+                        SectionTitle { text: Tr.s("PawnioSetting"); }
+                        Note { text: Tr.s("PawnioSettingDesc"); }
+                        if !AppStore.pawnio-admin : Note { text: Tr.s("PawnioNeedsAdmin"); }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        WbToggle {
+                            on: AppStore.pawnio-auto;
+                            busy: AppStore.pawnio-busy;
+                            enabled: AppStore.pawnio-admin;
+                            accessible-name: Tr.s("PawnioSetting");
+                            clicked => { AppStore.toggle-pawnio(); }
+                        }
+                    }
+                }
+            }
+
+            WbPanel {
+                HorizontalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(10px);
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: Scale.px(2px);
                         SectionTitle { text: Tr.s("AutostartSetting"); }
                         Note { text: Tr.s("AutostartSettingDesc"); }
                         if AppStore.autostart && AppStore.autostart-path != "" : Note {

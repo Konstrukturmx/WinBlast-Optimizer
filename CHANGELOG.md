@@ -4,6 +4,30 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+## [v1.9.4] - 2026-12-17
+
+Safer start-up on older PCs, automatic PawnIO, and the CPU base clock on older processors.
+
+### Changed
+- **Reduced motion is on by default**, also for everyone updating from an older version (once). Animations made WinBlast0 crash or freeze on some older laptops and Windows 10 PCs. You can switch it off in Settings.
+- **Animation safety net.** If you switch reduced motion off and WinBlast0 then closes by itself, crashes or does not show its window within 15 seconds, the next start switches reduced motion back on and says why. Closing the window yourself does not count.
+- **PawnIO installs itself.** When WinBlast0 runs as administrator and PawnIO is missing or older than 2.2.0, it installs PawnIO without asking and tells you afterwards. The setup inside winblast0.exe is used first. If that fails, the latest setup is downloaded from namazso's GitHub releases. Either file runs only if Windows trusts its signature and the certificate is issued to namazso.eu. The new setting **Settings → PawnIO driver** turns this off and removes PawnIO.
+- **The sidebar scrolls on small screens** and has a scrollbar while the page list is taller than the window. You can drag the bar or click its track. The current page is scrolled into view when you use Prev/Next.
+
+### Fixed
+- **"Base clock unknown" on older PCs.** Clock-based cooling levers and Calibrate need the processor's base clock. Some PCs and Windows 10 builds don't report it the usual way, so WinBlast0 now also checks:
+  - the clock Windows measures at start-up;
+  - the processor's own nominal ratio, read through PawnIO (Intel Nehalem and newer; AMD K10, Bulldozer, Jaguar and Zen);
+  - WMI.
+- **No guessed CPU temperatures.** Intel processors that don't report their TjMax (Core 2 and older) used to be read against an assumed 100 °C. That PawnIO reading is no longer used, and another sensor source is tried instead. The same applies to Core Temp data without a TjMax.
+- **Scheduled task state on any Windows language.** When the fast sources fail, WinBlast0 falls back to reading the task's settings (language-neutral XML) instead of the translated status column. Before, a disabled task could read as enabled on languages missing from the old word list, and Undo then switched it back on.
+- **Undo is more careful:**
+  - Clicking Undo twice on the same entry no longer applies the old value a second time.
+  - A failed service or task restore is reported instead of being marked as undone. It is skipped only when the service or task no longer exists.
+  - An undo with an unreadable saved value now stops with an error instead of switching hibernation, USB power saving, System Protection, HAGS, MPO or GPU interrupt priority to a default.
+  - A failed app removal no longer leaves a "removed" row in the history.
+- Clearing the change history is one database step, so long histories no longer stall.
+
 ## [v1.9.3] - 2026-12-16
 
 A compatibility and correctness release for Windows 10 and older PCs.

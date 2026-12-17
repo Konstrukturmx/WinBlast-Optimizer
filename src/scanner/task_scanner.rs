@@ -117,6 +117,27 @@ impl TaskCache {
         }
     }
 
+    /// Presence in the full listing: `None` when the listing could not be loaded (unknown),
+    /// `Some(None)` when the task (and its Win11 24H2 `" <suffix>"` variants) is absent,
+    /// `Some(Some(enabled))` when it is there.
+    pub fn lookup(&self, task_path: &str) -> Option<Option<bool>> {
+        if !self.loaded {
+            return None;
+        }
+        let norm = normalize_task_path(task_path);
+        if let Some(&en) = self.tasks.get(&norm) {
+            return Some(Some(en));
+        }
+        let space_variant = format!("{} ", norm);
+        Some(
+            self.tasks
+                .iter()
+                .filter(|(name, _)| name.starts_with(&space_variant))
+                .min_by_key(|(n, _)| *n)
+                .map(|(_, &en)| en),
+        )
+    }
+
     /// Iterate all cached normalized task paths and enabled states.
     pub fn all_entries(&self) -> impl Iterator<Item = (&String, &bool)> {
         self.tasks.iter()
@@ -371,9 +392,8 @@ fn query_task_via_com(canonical_path: &str) -> Option<Result<Option<(String, boo
     let try_get = |p: &str| -> std::result::Result<Option<(String, bool)>, windows::core::Error> {
         match unsafe { root_folder.GetTask(&BSTR::from(p)) } {
             Ok(task) => {
-                let enabled = unsafe { task.Enabled() }
-                    .map(|v| v.as_bool())
-                    .unwrap_or(true);
+                // Unreadable is not "enabled": the error reaches the caller as unknown.
+                let enabled = unsafe { task.Enabled() }?.as_bool();
                 Ok(Some((p.to_string(), enabled)))
             }
             Err(e)
@@ -442,8 +462,15 @@ fn query_task_via_com(canonical_path: &str) -> Option<Result<Option<(String, boo
                                             format!("{}\\{}", folder_path, t_name)
                                         }
                                     });
-                                let enabled =
-                                    unsafe { t.Enabled() }.map(|v| v.as_bool()).unwrap_or(true);
+                                let enabled = match unsafe { t.Enabled() } {
+                                    Ok(v) => v.as_bool(),
+                                    Err(e) => {
+                                        return Some(Err(WinBlastError::ScheduledTask(format!(
+                                            "Task query failed for '{}': {}",
+                                            t_path, e
+                                        ))));
+                                    }
+                                };
                                 candidates.push((t_path, enabled));
                             }
                         }
@@ -461,31 +488,29 @@ fn query_task_via_com(canonical_path: &str) -> Option<Result<Option<(String, boo
 
 fn query_task_via_schtasks(canonical_path: &str) -> Result<Option<(String, bool)>> {
     let query_one = |tn: &str| -> Result<Option<(String, bool)>> {
+        // The task's own XML is language-neutral; the CSV Status column is translated, so a
+        // word list missed disabled tasks on other Windows languages (and the ledger then
+        // recorded "enabled" as the prior).
         let output = crate::core::process::SilentCommand::new("schtasks")
-            .args(["/Query", "/TN", tn, "/FO", "CSV", "/NH"])
+            .args(["/Query", "/TN", tn, "/XML"])
             .output()
             .map_err(|e| {
                 WinBlastError::ScheduledTask(format!("Failed to invoke schtasks: {}", e))
             })?;
 
         if output.status.success() {
-            let stdout = decode_oem_bytes(&output.stdout);
-            for line in stdout.lines() {
-                let line = line.trim();
-                if line.is_empty() {
-                    continue;
-                }
-                let cols = parse_csv_line(line);
-                if cols.len() >= 3 {
-                    let is_disabled = is_disabled_status(&cols[cols.len() - 1]);
-                    return Ok(Some((tn.to_string(), !is_disabled)));
-                }
-            }
-            return Ok(None);
+            let xml = decode_task_xml(&output.stdout);
+            return match task_xml_enabled(&xml) {
+                Some(enabled) => Ok(Some((tn.to_string(), enabled))),
+                None => Err(WinBlastError::ScheduledTask(format!(
+                    "The settings of scheduled task '{}' could not be read",
+                    tn
+                ))),
+            };
         }
 
         // The error text is localized, so it is never inspected. Existence is decided from the
-        // language-neutral CSV listing of all tasks instead.
+        // task path column of the CSV listing of all tasks instead.
         let stderr = decode_oem_bytes(&output.stderr);
         let listing = crate::core::process::SilentCommand::new("schtasks")
             .args(["/Query", "/FO", "CSV", "/NH"])
@@ -495,7 +520,10 @@ fn query_task_via_schtasks(canonical_path: &str) -> Result<Option<(String, bool)
             })?;
         if listing.status.success() {
             let text = decode_oem_bytes(&listing.stdout);
-            return Ok(find_task_in_csv_listing(&text, tn).map(|en| (tn.to_string(), en)));
+            // Listed but not readable by name: the state is unknown, so it is an error below.
+            if find_task_in_csv_listing(&text, tn).is_none() {
+                return Ok(None);
+            }
         }
         Err(WinBlastError::ScheduledTask(format!(
             "schtasks query failed for '{}' (exit {:?}): {}",
@@ -528,6 +556,83 @@ pub(crate) fn find_task_in_csv_listing(text: &str, task_path: &str) -> Option<bo
             None
         }
     })
+}
+
+/// Decode `schtasks /Query /XML` output: UTF-16LE (with or without BOM), UTF-8 with BOM, or
+/// the console code page.
+pub(crate) fn decode_task_xml(bytes: &[u8]) -> String {
+    let utf16 = |b: &[u8]| {
+        let units: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+        String::from_utf16_lossy(&units)
+    };
+    if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
+        return utf16(rest);
+    }
+    if bytes.len() >= 2 && bytes[1] == 0 && bytes[0] != 0 {
+        return utf16(bytes);
+    }
+    if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
+        return String::from_utf8_lossy(rest).into_owned();
+    }
+    decode_oem_bytes(bytes)
+}
+
+/// Enabled state from a task's XML definition: the `<Enabled>` child of `<Settings>` (the
+/// trigger-level `<Enabled>` elements are not it). Absent means enabled (the schema default).
+/// `None` when the XML has no readable `<Settings>` block or the value is not a boolean.
+pub fn task_xml_enabled(xml: &str) -> Option<bool> {
+    // -1: outside <Settings>; 0: directly inside it; deeper: inside one of its children.
+    let mut depth: i32 = -1;
+    let mut rest = xml;
+    while let Some(lt) = rest.find('<') {
+        let after = &rest[lt + 1..];
+        if let Some(comment) = after.strip_prefix("!--") {
+            rest = &comment[comment.find("-->")? + 3..];
+            continue;
+        }
+        let gt = after.find('>')?;
+        let tag = &after[..gt];
+        let next = &after[gt + 1..];
+        rest = next;
+        if tag.starts_with('?') || tag.starts_with('!') {
+            continue;
+        }
+        let closing = tag.starts_with('/');
+        let self_closing = tag.ends_with('/');
+        let name = tag
+            .trim_start_matches('/')
+            .split(|c: char| c.is_whitespace() || c == '/')
+            .next()
+            .unwrap_or("");
+        if depth < 0 {
+            if !closing && name == "Settings" {
+                if self_closing {
+                    return Some(true);
+                }
+                depth = 0;
+            }
+            continue;
+        }
+        if closing {
+            if depth == 0 {
+                return Some(true); // </Settings> without <Enabled>: enabled
+            }
+            depth -= 1;
+        } else if depth == 0 && name == "Enabled" {
+            if self_closing {
+                return None;
+            }
+            let text = &next[..next.find('<')?];
+            return match text.trim() {
+                "true" | "1" => Some(true),
+                "false" | "0" => Some(false),
+                _ => None,
+            };
+        } else if !self_closing {
+            depth += 1;
+        }
+    }
+    None
 }
 
 /// Query a single scheduled task distinguishing `NotFound` (`Ok(None)`), `AccessDenied` (`Err(ElevationRequired)`),
@@ -693,5 +798,68 @@ mod tests {
         assert!(!is_opt);
         assert!(msg.starts_with("Task query error: "));
         assert!(matches!(kind, ScanDetailKind::TaskQueryError { .. }));
+    }
+
+    const TASK_XML: &str = r#"<?xml version="1.0" encoding="UTF-16"?>
+<!-- <Settings><Enabled>true</Enabled></Settings> -->
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers>
+    <TimeTrigger>
+      <StartBoundary>2020-01-01T00:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+    </TimeTrigger>
+  </Triggers>
+  <Settings>
+    <IdleSettings>
+      <StopOnIdleEnd>true</StopOnIdleEnd>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    ENABLED_LINE
+    <Hidden>false</Hidden>
+  </Settings>
+</Task>"#;
+
+    /// Finding: the state came from the translated CSV Status column; an unlisted language read
+    /// a disabled task as enabled. The XML `<Settings><Enabled>` is the same in every language.
+    #[test]
+    fn task_xml_enabled_reads_settings_not_triggers() {
+        let xml = |line: &str| TASK_XML.replace("ENABLED_LINE", line);
+        assert_eq!(task_xml_enabled(&xml("<Enabled>false</Enabled>")), Some(false));
+        assert_eq!(task_xml_enabled(&xml("<Enabled> true </Enabled>")), Some(true));
+        // Absent: the schema default (enabled), even though a trigger says true/false.
+        assert_eq!(task_xml_enabled(&xml("")), Some(true));
+        assert_eq!(
+            task_xml_enabled(&xml("").replace("<Enabled>true</Enabled>", "<Enabled>false</Enabled>")),
+            Some(true)
+        );
+        // Unknown is not "enabled".
+        assert_eq!(task_xml_enabled(&xml("<Enabled>vielleicht</Enabled>")), None);
+        assert_eq!(task_xml_enabled("Fehler: Zugriff verweigert"), None);
+        assert_eq!(task_xml_enabled("<Task><Settings><Hidden>true</Hidden>"), None);
+    }
+
+    #[test]
+    fn decode_task_xml_handles_utf16_and_utf8() {
+        let xml = TASK_XML.replace("ENABLED_LINE", "<Enabled>false</Enabled>");
+        let mut le: Vec<u8> = vec![0xFF, 0xFE];
+        le.extend(xml.encode_utf16().flat_map(|u| u.to_le_bytes()));
+        assert_eq!(task_xml_enabled(&decode_task_xml(&le)), Some(false));
+        assert_eq!(task_xml_enabled(&decode_task_xml(&le[2..])), Some(false));
+        let mut bom8 = vec![0xEF, 0xBB, 0xBF];
+        bom8.extend(xml.as_bytes());
+        assert_eq!(task_xml_enabled(&decode_task_xml(&bom8)), Some(false));
+        assert_eq!(task_xml_enabled(&decode_task_xml(xml.as_bytes())), Some(false));
+    }
+
+    #[test]
+    fn task_cache_lookup_separates_absent_from_unknown() {
+        let mut map = HashMap::new();
+        map.insert(r"\Microsoft\Windows\A\Task Exp".to_string(), false);
+        map.insert(r"\Microsoft\Windows\B".to_string(), true);
+        let cache = TaskCache::from_map(map.clone(), true);
+        assert_eq!(cache.lookup(r"\Microsoft\Windows\B"), Some(Some(true)));
+        assert_eq!(cache.lookup(r"\Microsoft\Windows\A\Task"), Some(Some(false)));
+        assert_eq!(cache.lookup(r"\Microsoft\Windows\C"), Some(None));
+        assert_eq!(TaskCache::from_map(map, false).lookup(r"\Microsoft\Windows\C"), None);
     }
 }

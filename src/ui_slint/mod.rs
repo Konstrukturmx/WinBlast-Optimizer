@@ -13,6 +13,7 @@ pub mod ctx;
 pub mod diff;
 pub mod i18n;
 pub mod models;
+pub mod motion_guard;
 pub mod palette;
 pub mod renderer;
 pub mod shell;

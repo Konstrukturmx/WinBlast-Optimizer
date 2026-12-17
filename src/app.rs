@@ -721,6 +721,8 @@ pub enum WorkerEvent {
     CalibrateProgress(usize, usize),
     CalibrateDone(Result<crate::hardware::thermal_modes::FreqCalibration, String>),
     PawnioDone(Result<(), String>),
+    /// PawnIO removed (setting "PawnIO driver" switched off).
+    PawnioRemoved(Result<(), String>),
     /// The live-telemetry thread stopped (panic); the message says why (D2).
     MonitorStopped(String),
     /// CPU topology detected after startup (D7).
@@ -959,6 +961,12 @@ pub struct AppState {
     pub pawnio_busy: bool,
     pub pawnio_result: Option<Result<(), String>>,
     pub pawnio_dismissed: bool,
+    /// Setting "PawnIO driver": install it by itself when missing (on by default).
+    pub pawnio_auto: bool,
+    /// The automatic install was tried in this run (once per run).
+    pub pawnio_auto_tried: bool,
+    /// The running PawnIO job was started by WinBlast0, not by a click.
+    pub pawnio_job_auto: bool,
     /// The window is hidden in the tray or minimized: only what Automatic needs keeps running.
     pub background: bool,
     background_flag: Arc<std::sync::atomic::AtomicBool>,
@@ -1299,6 +1307,9 @@ impl AppState {
             pawnio_busy: false,
             pawnio_result: None,
             pawnio_dismissed: false,
+            pawnio_auto: true,
+            pawnio_auto_tried: false,
+            pawnio_job_auto: false,
             background: false,
             background_flag: Arc::default(),
             thermal_auto_flag: Arc::default(),
@@ -2509,6 +2520,7 @@ impl AppState {
             WorkerEvent::ThermalCaps(caps, offer) => {
                 self.thermal_caps = caps;
                 self.pawnio_offer = offer;
+                self.maybe_auto_install_pawnio();
             }
             WorkerEvent::CalibrateProgress(i, n) => self.calibrate_progress = Some((i, n)),
             WorkerEvent::CalibrateDone(res) => {
@@ -2530,8 +2542,27 @@ impl AppState {
                 if res.is_ok() {
                     self.pawnio_offer = crate::hardware::pawnio_setup::Offer::Installed;
                     self.scan_thermal_snapshot_async();
+                    if self.pawnio_job_auto {
+                        let text = self.tr_x("PawnioAutoInstalled", &[]);
+                        self.set_status(text);
+                    }
                 }
+                self.pawnio_job_auto = false;
                 self.pawnio_result = Some(res);
+            }
+            WorkerEvent::PawnioRemoved(res) => {
+                self.pawnio_busy = false;
+                self.pawnio_result = None;
+                let text = match &res {
+                    Ok(()) => {
+                        // Switched off on purpose: no install card either.
+                        self.pawnio_dismissed = true;
+                        self.pawnio_offer = crate::hardware::pawnio_setup::offer();
+                        self.tr_x("PawnioRemoved", &[])
+                    }
+                    Err(e) => self.tr_x("PawnioRemoveFailed", &[e]),
+                };
+                self.set_status(text);
             }
             WorkerEvent::LedgerLoaded(res) => {
                 self.ledger_refresh_inflight = false;
@@ -3271,9 +3302,57 @@ impl AppState {
 
     /// Install or update PawnIO with the shipped setup (user's click).
     pub fn install_pawnio(&mut self) {
+        self.start_pawnio_install(false);
+    }
+
+    /// PawnIO missing or older than the shipped one while WinBlast0 runs as administrator:
+    /// install it without asking, once per run, unless the user switched the setting off.
+    fn maybe_auto_install_pawnio(&mut self) {
+        use crate::hardware::pawnio_setup::Offer;
+        if crate::hardware::pawnio_setup::should_auto_install(self.pawnio_offer, self.pawnio_auto, self.pawnio_auto_tried)
+        {
+            self.pawnio_auto_tried = true;
+            tracing::info!("PawnIO {}: installing it", if self.pawnio_offer == Offer::Update { "is outdated" } else { "is missing" });
+            self.start_pawnio_install(true);
+        }
+    }
+
+    /// Setting "PawnIO driver": on installs it when missing, off removes it.
+    pub fn set_pawnio_auto(&mut self, on: bool) {
+        use crate::hardware::pawnio_setup::Offer;
+        if self.pawnio_busy || self.pawnio_auto == on {
+            return;
+        }
+        self.pawnio_auto = on;
+        if on {
+            self.pawnio_dismissed = false;
+            if matches!(self.pawnio_offer, Offer::Install | Offer::Update) {
+                self.start_pawnio_install(false);
+            }
+            return;
+        }
+        if !crate::hardware::pawnio::pawnio_installed() {
+            return;
+        }
+        self.pawnio_busy = true;
+        self.pawnio_result = None;
+        let tx = self.tx_events.clone();
+        let waker = self.waker.clone();
+        spawn_guarded_worker(
+            tx,
+            waker,
+            |err| WorkerEvent::PawnioRemoved(Err(err)),
+            move |tx| {
+                let _ = tx.send(WorkerEvent::PawnioRemoved(crate::hardware::pawnio_setup::uninstall()));
+            },
+        );
+    }
+
+    fn start_pawnio_install(&mut self, auto: bool) {
         if self.pawnio_busy {
             return;
         }
+        self.pawnio_job_auto = auto;
         self.pawnio_busy = true;
         self.pawnio_result = None;
         let tx = self.tx_events.clone();
