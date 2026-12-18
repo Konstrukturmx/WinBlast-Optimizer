@@ -2,11 +2,11 @@
 //! (`assets/i18n/<code>.toml`, sections `[wintune_*]`). English there must equal the catalog
 //! (tested), so there is one source of truth for reviewers.
 
-use crate::core::error::{SettingError, WinBlastError};
-use crate::core::extra_i18n::trf;
-use crate::core::i18n::Language;
-use crate::core::lang_files;
-use crate::core::wintune_catalog::{self, SettingDefinition, SettingOption, SettingValue};
+use crate::error::{SettingError, WinBlastError};
+use crate::extra_i18n::trf;
+use crate::i18n::Language;
+use crate::lang_files;
+use crate::wintune_catalog::{self, SettingDefinition, SettingOption, SettingValue};
 
 /// Language-file sections; option sections use the key `"<setting id>/<option id>"`.
 pub const GROUP: &str = "wintune_group";
@@ -55,8 +55,8 @@ pub fn group(id: &str, lang: Language) -> &str {
 
 /// Localized title of a `setting:<id>` ledger owner; `None` when it is not a setting.
 pub fn ledger_title(owner: &str, lang: Language) -> Option<&str> {
-    if owner == crate::core::model::DNS_LEDGER_ID {
-        return crate::core::extra_i18n::tr_extra(lang, "DnsTitle");
+    if owner == crate::model::DNS_LEDGER_ID {
+        return crate::extra_i18n::tr_extra(lang, "DnsTitle");
     }
     let id = owner.strip_prefix(wintune_catalog::LEDGER_PREFIX)?;
     Some(wintune_catalog::find(id).map_or(id, |d| title(d, lang)))
@@ -65,8 +65,8 @@ pub fn ledger_title(owner: &str, lang: Language) -> Option<&str> {
 /// Name of whatever recorded a ledger row: a setting, a tweak, or else its id.
 pub fn owner_title(owner: &str, lang: Language) -> &str {
     ledger_title(owner, lang)
-        .or_else(|| crate::core::tweak_i18n::localize_tweak(lang, owner).map(|t| t.title))
-        .or_else(|| crate::core::risk::embedded_title(owner))
+        .or_else(|| crate::tweak_i18n::localize_tweak(lang, owner).map(|t| t.title))
+        .or_else(|| crate::risk::embedded_title(owner))
         .unwrap_or(owner)
 }
 
@@ -108,7 +108,7 @@ pub fn error_text(e: &WinBlastError, lang: Language) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::wintune_catalog::{catalog, find};
+    use crate::wintune_catalog::{catalog, find};
 
     /// A missing translation, or an English text that differs from the catalog, fails here; so
     /// does a text no setting uses.

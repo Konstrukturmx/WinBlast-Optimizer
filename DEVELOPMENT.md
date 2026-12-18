@@ -26,7 +26,7 @@ graph TD
 | `src/ui_slint/` | The bridge between Slint and `AppState`: `bridge.rs` (UI tick, settings, screenshot tour), `shell.rs`, `views/<page>.rs` binders, `i18n.rs` |
 | `src/app.rs` | `AppState`, navigation (`ActiveView`, 28 views on 17 pages) and worker events |
 | `src/backend.rs` | `SystemBackend` trait with `RealBackend` and `SandboxEnv` |
-| `src/core/` | Lowest layer: `model.rs` (shared plain types and pure helpers), text keys and lookups (`i18n.rs` `TextKey`, `view_i18n.rs`, `extra_i18n.rs`, `status_i18n.rs`, `tweak_i18n`, `wintune_i18n.rs`, `tweak_explain.rs`) over the language files read by `lang_files.rs`, `process.rs` (`SilentCommand`/`TimedCommand` with timeouts, System32 resolution), `updater.rs` (signed updates), settings, elevation |
+| `crates/winblast-core/` | Lowest layer, its own crate since 2.0 (re-exported as `winblast0::core`, so `crate::core::…` paths still work): `model.rs` (shared plain types and pure helpers), text keys and lookups (`i18n.rs` `TextKey`, `view_i18n.rs`, `extra_i18n.rs`, `status_i18n.rs`, `tweak_i18n`, `wintune_i18n.rs`, `tweak_explain.rs`) over the language files read by `lang_files.rs`, `process.rs` (`SilentCommand`/`TimedCommand` with timeouts, System32 resolution), `updater.rs` (signed updates), settings, elevation |
 | `src/scanner/` | Reads current state for each tweak (registry, services, tasks, AppX, power) |
 | `src/executor/` | `engine.rs` (apply, undo, write-ahead, mutation lock), `reg_mutator.rs`, service and power mutators |
 | `src/backup/` | `state_ledger.rs` (SQLite ledger, schema v2, crash reconciliation) and restore points |
@@ -36,7 +36,7 @@ graph TD
 | `assets/rules/*.toml` | The tweak catalog (215 tweaks), built into the exe |
 | `crates/winblast-text/` | The text engine: outlines and hinting (skrifa), exact-area rasterizer, contrast curve, pixel placement, atlas packer. `cargo test -p winblast-text` |
 | `vendor/i-slint-renderer-femtovg/` | Slint 1.19 GPU renderer, patched in via `[patch.crates-io]`; `winblast_glyphs.rs` routes text through the engine. See `vendor/README.md` before updating Slint |
-| `src/core/text_render.rs` | UI font catalog and text settings (Settings → Text); Chinese always uses the embedded Noto Sans SC |
+| `crates/winblast-core/src/text_render.rs` | UI font catalog and text settings (Settings → Text); Chinese always uses the embedded Noto Sans SC |
 
 ### Rules that keep it honest
 - **No invented values.** If a sensor or API can't be read, show N/A or *Requires admin*. Never derive or hard-code a reading.
@@ -52,8 +52,8 @@ All default tests run against `SandboxEnv` or read-only APIs; **none of them cha
 
 ```powershell
 cargo test --workspace --all-targets          # app + text engine
-cargo clippy --all-targets -- -D warnings     # must be clean
-cargo clippy --all-targets --features vm-tests -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings     # must be clean
+cargo clippy --workspace --all-targets --features vm-tests -- -D warnings
 ```
 
 | Suite | Covers |
@@ -81,7 +81,7 @@ cargo clippy --all-targets --features vm-tests -- -D warnings
 4. Attach exactly one `.exe` (1.9.1 and older install the first one they find), `winblast0-update.json`, the source zip and the `.sha256` files.
 5. Download `winblast0.exe` and `winblast0-update.json` from `releases/latest/download/` into one folder and run step 3 on that copy.
 
-The updater is priority 1: a broken updater strands users on the broken version. Any change to `src/core/updater.rs` must pass `cargo test --test update_swap`, which runs the real install step over a running exe. The install needs only the signed manifest (hash, size, version = tag) and an intact signature; the program's own version resource is not read (doing so broke updates in 1.9.2 to 1.9.4).
+The updater is priority 1: a broken updater strands users on the broken version. Any change to `crates/winblast-core/src/updater.rs` must pass `cargo test --test update_swap`, which runs the real install step over a running exe. The install needs only the signed manifest (hash, size, version = tag) and an intact signature; the program's own version resource is not read (doing so broke updates in 1.9.2 to 1.9.4).
 
 The private keys belong to the public keys in `updater::UPDATE_KEYS`; they never go into the repository.
 
@@ -128,7 +128,7 @@ default_value = 0
 
 ### Texts and languages
 
-All translated texts are in one TOML file per language: `assets/i18n/en.toml`, `tr`, `de`, `fr`, `es`, `ru`, `zh`, `ja`. `en.toml` lists the sections at its top (`[ui]`, `[view]`, `[extra]`, `[status]`, `[scan_detail]`, the tweak, category and Windows settings sections, `[explain]`, ...). The files are embedded with `include_str!` and each is parsed on first use (`src/core/lang_files.rs`); a key a language lacks is shown in English. The Rust code keeps only the keys: the `TextKey` and `ViewTextKey` enums (looked up by variant name), the `extra` key strings, and the section/key pairs in `status_i18n.rs`. Translators edit only the `.toml` files; keep `{0}` / `{}` placeholders as they are. `cargo test --test i18n_files` fails on a key a language misses and on a key no code knows; `font_coverage` and `glyph_coverage` scan the files for characters the embedded fonts lack. A retired tweak keeps its texts (the undo history names it) and is listed in `tweak_i18n::RETIRED_TWEAK_IDS`.
+All translated texts are in one TOML file per language: `assets/i18n/en.toml`, `tr`, `de`, `fr`, `es`, `ru`, `zh`, `ja`. `en.toml` lists the sections at its top (`[ui]`, `[view]`, `[extra]`, `[status]`, `[scan_detail]`, the tweak, category and Windows settings sections, `[explain]`, ...). The files are embedded with `include_str!` and each is parsed on first use (`crates/winblast-core/src/lang_files.rs`); a key a language lacks is shown in English. The Rust code keeps only the keys: the `TextKey` and `ViewTextKey` enums (looked up by variant name), the `extra` key strings, and the section/key pairs in `status_i18n.rs`. Translators edit only the `.toml` files; keep `{0}` / `{}` placeholders as they are. `cargo test --test i18n_files` fails on a key a language misses and on a key no code knows; `font_coverage` and `glyph_coverage` scan the files for characters the embedded fonts lack. A retired tweak keeps its texts (the undo history names it) and is listed in `tweak_i18n::RETIRED_TWEAK_IDS`.
 
 ---
 

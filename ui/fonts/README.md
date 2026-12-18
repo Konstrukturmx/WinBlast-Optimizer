@@ -2,7 +2,7 @@
 
 All fonts are licensed under the SIL Open Font License 1.1 (see the LICENSE files here) and are
 compiled into the executable through `import "fonts/..."` in `ui/main.slint`. The UI font is
-chosen in **Settings → Text** (`src/core/text_render.rs`); Chinese always uses Noto Sans SC.
+chosen in **Settings → Text** (`crates/winblast-core/src/text_render.rs`); Chinese always uses Noto Sans SC.
 
 | File | Family | Source | Changes |
 |------|--------|--------|---------|

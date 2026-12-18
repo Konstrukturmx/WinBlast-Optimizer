@@ -32,7 +32,7 @@ fn files(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
 /// system fonts) and symbol letters such as ⓘ (covered by tests/glyph_coverage.rs) are excluded.
 fn ui_letters() -> BTreeSet<char> {
     let mut paths = Vec::new();
-    files(&root().join("src/core"), "rs", &mut paths);
+    files(&root().join("crates/winblast-core/src"), "rs", &mut paths);
     files(&root().join("ui"), "slint", &mut paths);
     files(&root().join("assets"), "json", &mut paths);
     files(&root().join("assets/i18n"), "toml", &mut paths);

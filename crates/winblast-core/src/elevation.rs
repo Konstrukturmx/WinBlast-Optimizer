@@ -115,7 +115,7 @@ pub fn relaunch_as_admin() -> Result<(), String> {
     let current_exe = std::env::current_exe()
         .map_err(|e| format!("Failed to get current executable path: {}", e))?;
     let raw_str = current_exe.to_string_lossy();
-    let clean_str = crate::core::updater::clean_exe_path(&raw_str);
+    let clean_str = crate::updater::clean_exe_path(&raw_str);
 
     // Native "runas" verb: no PowerShell console flash, no command-line quoting of the path.
     let file_w: Vec<u16> = clean_str.encode_utf16().chain(std::iter::once(0)).collect();
@@ -126,7 +126,7 @@ pub fn relaunch_as_admin() -> Result<(), String> {
             None,
             windows::core::PCWSTR(verb_w.as_ptr()),
             windows::core::PCWSTR(file_w.as_ptr()),
-            crate::core::background::RESTARTED_ARG_W,
+            crate::background::RESTARTED_ARG_W,
             None,
             windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
         )

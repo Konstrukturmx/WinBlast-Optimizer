@@ -3,8 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::error::{Result, WinBlastError};
-use crate::core::risk::normalize_reg_value_name;
+use crate::error::{Result, WinBlastError};
+use crate::risk::normalize_reg_value_name;
 
 /// String registry value with explicit `REG_SZ` vs `REG_EXPAND_SZ` kind tracking.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -420,7 +420,7 @@ pub fn unescape_pipe(s: &str) -> String {
 
 /// Format unambiguous pipe-delimited registry target `(hive, path, name)`.
 pub fn format_pipe_reg_target(hive: &str, path: &str, name: &str) -> String {
-    let disp = crate::core::risk::display_reg_value_name(name);
+    let disp = crate::risk::display_reg_value_name(name);
     format!(
         "{}\\{}|{}",
         hive.trim(),

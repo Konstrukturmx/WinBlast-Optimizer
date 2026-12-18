@@ -54,9 +54,10 @@ fn upward_paths(code: &str, upper: &[&str]) -> Vec<(usize, String)> {
     found
 }
 
-/// Layering breaks in the non-test code of `src/<layer>/`.
+/// Layering breaks in the non-test code of `<dir>` (relative to the repository).
 fn breaks_in(layer: &str, upper: &[&str]) -> Vec<String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(layer);
+    let dir = if layer == "core" { "crates/winblast-core/src".to_string() } else { format!("src/{layer}") };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(dir);
     let mut files = Vec::new();
     rust_files(&root, &mut files);
     assert!(files.len() > 10, "{layer} files not found under {}", root.display());
@@ -68,6 +69,16 @@ fn breaks_in(layer: &str, upper: &[&str]) -> Vec<String> {
         }
     }
     breaks
+}
+
+/// Since 2.0 core is its own crate (`crates/winblast-core`), so the compiler already refuses an
+/// upward use; this text check stays as a second guard and the crate must not depend on the program.
+#[test]
+fn core_is_a_separate_crate_without_the_program() {
+    let manifest = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/winblast-core/Cargo.toml")).unwrap();
+    assert!(!manifest.contains("winblast0"), "the core crate must not depend on the program");
+    let lib = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs")).unwrap();
+    assert!(lib.contains("pub use winblast_core as core;"), "lib.rs keeps the old `core` paths");
 }
 
 #[test]

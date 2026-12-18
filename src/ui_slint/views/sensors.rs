@@ -285,7 +285,7 @@ impl SensorsView {
             if let Some((i, n)) = s.calibrate_progress.filter(|_| s.calibrating) {
                 s.tr_x("ThermalCalibrateRunning", &[&(i + 1).min(n).to_string(), &n.to_string()])
             } else {
-                match (&s.calibrate_result, crate::modes::thermal_modes::calibration().filter(|c| c.fits(p))) {
+                match (&s.calibrate_result, crate::modes::thermal_modes::calibration().filter(|c| crate::modes::thermal_modes::CalibrationFit::fits(c, p))) {
                     (Some(Err(e)), _) => s.tr_x("ThermalCalibrateFailed", &[e]),
                     (_, Some(c)) => s.tr_x("ThermalCalibrateDone", &[&mhz(c.cool), &mhz(c.balanced), &mhz(c.performance)]),
                     _ if cap_ok && !real_sensor && s.thermal_snapshot.is_some() => s.tr_x("ThermalCalibrateNeedsSensor", &[]),

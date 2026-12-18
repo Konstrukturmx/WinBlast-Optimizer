@@ -9,7 +9,7 @@
 //! messages for both `ICON_BIG` (32x32 for taskbar & Alt+Tab) and `ICON_SMALL` (16x16 for the
 //! title bar), ensuring the official WinBlast0 lightning flame icon is permanently visible.
 
-static EMBEDDED_ICON_BYTES: &[u8] = include_bytes!("../../assets/winblast.ico");
+static EMBEDDED_ICON_BYTES: &[u8] = include_bytes!("../../../assets/winblast.ico");
 
 /// The visible top-level window of this process.
 #[cfg(windows)]

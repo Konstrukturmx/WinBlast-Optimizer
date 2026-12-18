@@ -1,0 +1,67 @@
+[package]
+name = "winblast-core"
+version.workspace = true
+edition = "2021"
+description = "WinBlast0 core: shared types, settings, texts, tweak catalog, updater and trust checks (the lowest layer; see tests/layering.rs)"
+publish = false
+
+[features]
+# Development only: load tweak rules from assets/rules on disk (never in a release).
+dev-rules = []
+
+[dependencies]
+winblast-text = { path = "../winblast-text" }
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_System_Threading",
+    "Win32_System_Power",
+    "Win32_System_Performance",
+    "Win32_System_Memory",
+    "Win32_System_SystemInformation",
+    "Win32_System_Com",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Rpc",
+    "Win32_System_Environment",
+    "Win32_System_Variant",
+    "Win32_System_Ole",
+    "Win32_System_Wmi",
+    "Win32_System_Registry",
+    "Win32_System_Services",
+    "Win32_System_TaskScheduler",
+    "Win32_System_LibraryLoader",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_Ioctl",
+    "Win32_System_IO",
+    "Win32_Devices_DeviceAndDriverInstallation",
+] }
+winreg = "0.52"
+rusqlite = { version = "0.44", features = ["bundled"] }
+ed25519-dalek = { version = "3.0", default-features = false, features = ["alloc", "zeroize"] }
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+strum = { version = "0.27", features = ["derive"] }
+toml = "0.8"
+thiserror = "2"
+chrono = { version = "0.4", features = ["serde"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+
+[dev-dependencies]
+ttf-parser = "0.25"

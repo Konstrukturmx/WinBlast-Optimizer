@@ -5,18 +5,18 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use crate::core::i18n::Language;
+use crate::i18n::Language;
 
 /// File contents in `Language` repr order: EN, TR, DE, FR, ES, RU, ZH, JA.
 const SOURCES: [&str; 8] = [
-    include_str!("../../assets/i18n/en.toml"),
-    include_str!("../../assets/i18n/tr.toml"),
-    include_str!("../../assets/i18n/de.toml"),
-    include_str!("../../assets/i18n/fr.toml"),
-    include_str!("../../assets/i18n/es.toml"),
-    include_str!("../../assets/i18n/ru.toml"),
-    include_str!("../../assets/i18n/zh.toml"),
-    include_str!("../../assets/i18n/ja.toml"),
+    include_str!("../../../assets/i18n/en.toml"),
+    include_str!("../../../assets/i18n/tr.toml"),
+    include_str!("../../../assets/i18n/de.toml"),
+    include_str!("../../../assets/i18n/fr.toml"),
+    include_str!("../../../assets/i18n/es.toml"),
+    include_str!("../../../assets/i18n/ru.toml"),
+    include_str!("../../../assets/i18n/zh.toml"),
+    include_str!("../../../assets/i18n/ja.toml"),
 ];
 
 /// Every section a language file may have (en.toml describes each).

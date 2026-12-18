@@ -12,7 +12,7 @@ use super::{signature, trust, updater};
 
 /// `C:\Program Files\WinBlast0\winblast0.exe`
 pub fn installed_exe() -> Option<PathBuf> {
-    crate::core::process::known_program_files_dir().map(|d| d.join("WinBlast0").join("winblast0.exe"))
+    crate::process::known_program_files_dir().map(|d| d.join("WinBlast0").join("winblast0.exe"))
 }
 
 /// Own builds carry no release signature; whoever builds one for start-up says so when compiling.
@@ -43,7 +43,7 @@ pub fn protected_exe() -> Result<PathBuf, String> {
     if trust::is_protected_program(&running) {
         return Ok(running);
     }
-    if !crate::core::elevation::is_elevated() {
+    if !crate::elevation::is_elevated() {
         return Err("administrator rights are needed".to_string());
     }
     let target = installed_exe().ok_or("the Program Files folder could not be located")?;
@@ -118,7 +118,7 @@ mod tests {
         assert!(check(&p, true).is_ok());
         std::fs::remove_file(&p).unwrap();
         // Signed by somebody else.
-        let other = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/pawnio/PawnIO_setup.exe");
+        let other = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("assets/pawnio/PawnIO_setup.exe");
         assert!(check(&other, false).is_err());
     }
 
@@ -126,6 +126,6 @@ mod tests {
     fn the_copy_lives_under_program_files() {
         let exe = installed_exe().expect("Program Files");
         assert!(exe.ends_with(r"WinBlast0\winblast0.exe"), "{}", exe.display());
-        assert!(exe.starts_with(crate::core::process::known_program_files_dir().unwrap()));
+        assert!(exe.starts_with(crate::process::known_program_files_dir().unwrap()));
     }
 }

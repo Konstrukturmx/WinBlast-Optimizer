@@ -245,9 +245,17 @@ pub fn power_target(lever: Lever, mode: ThermalMode) -> Option<(u32, u32)> {
 
 pub use crate::core::model::FreqCalibration;
 
-impl FreqCalibration {
+/// What a calibration means for the modes. A trait because [`FreqCalibration`] lives in the core
+/// crate, which does not know the hardware profile or the modes.
+pub trait CalibrationFit {
     /// Usable on this profile: same processor and base clock, and the caps rise with the mode.
-    pub fn fits(&self, p: &crate::hardware::profile::HwProfile) -> bool {
+    fn fits(&self, p: &crate::hardware::profile::HwProfile) -> bool;
+    /// Boost cap the calibration gives a mode (`None` for modes without a cap).
+    fn cap(&self, mode: ThermalMode) -> Option<u32>;
+}
+
+impl CalibrationFit for FreqCalibration {
+    fn fits(&self, p: &crate::hardware::profile::HwProfile) -> bool {
         self.cpu == p.brand
             && p.base_mhz == Some(self.base_mhz)
             && self.base_mhz <= self.cool
@@ -255,7 +263,7 @@ impl FreqCalibration {
             && self.balanced <= self.performance
     }
 
-    pub fn cap(&self, mode: ThermalMode) -> Option<u32> {
+    fn cap(&self, mode: ThermalMode) -> Option<u32> {
         match mode {
             ThermalMode::Cool => Some(self.cool),
             ThermalMode::Balanced => Some(self.balanced),

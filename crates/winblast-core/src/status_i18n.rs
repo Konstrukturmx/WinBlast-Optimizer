@@ -3,11 +3,11 @@
 //! OneDrive Known Folder Move (KFM) diagnostics across all 8 WinBlast0 languages. The texts are in
 //! the language files (`assets/i18n/<code>.toml`); this module names them by section and key.
 
-use crate::core::i18n::{I18n, Language, TextKey};
-use crate::core::lang_files;
-use crate::core::risk::FeatureInstallState;
-use crate::core::tweak_i18n;
-use crate::core::model::ScanDetailKind;
+use crate::i18n::{I18n, Language, TextKey};
+use crate::lang_files;
+use crate::risk::FeatureInstallState;
+use crate::tweak_i18n;
+use crate::model::ScanDetailKind;
 
 /// Preset identifier decoupled from UI state for localized status messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

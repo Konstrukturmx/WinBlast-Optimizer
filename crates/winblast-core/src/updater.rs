@@ -14,7 +14,7 @@
 //! * both are checked after download and again right before the swap;
 //! * the user clicks Restart; nothing is installed automatically.
 
-use crate::core::process::SilentCommand;
+use crate::process::SilentCommand;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -101,7 +101,7 @@ struct GhRelease {
 /// curl arguments that refuse anything but HTTPS, also after redirects.
 const CURL_HTTPS_ONLY: [&str; 4] = ["--proto", "=https", "--proto-redir", "=https"];
 
-pub(crate) fn fetch_url_json(url: &str) -> Result<String, String> {
+pub fn fetch_url_json(url: &str) -> Result<String, String> {
     if !url.starts_with("https://api.github.com/") {
         return Err(format!("Refusing to query {url}"));
     }
@@ -162,7 +162,7 @@ pub fn check_latest_release() -> Result<Option<ReleaseInfo>, String> {
 
 /// `%ProgramData%\WinBlast0\update`, emptied and restricted to Administrators and SYSTEM.
 fn secure_staging_dir() -> Result<PathBuf, String> {
-    if !crate::core::elevation::is_elevated() {
+    if !crate::elevation::is_elevated() {
         return Err("Installing updates needs administrator rights; restart WinBlast0 as administrator.".to_string());
     }
     admin_only_dir("update")
@@ -170,9 +170,9 @@ fn secure_staging_dir() -> Result<PathBuf, String> {
 
 /// Remove what an installed update left in the staging folder.
 pub fn clean_staging() {
-    if crate::core::elevation::is_elevated() {
-        if let Some(dir) = crate::core::process::known_program_data_dir().map(|d| d.join("WinBlast0").join("update")) {
-            if !crate::core::trust::is_link(&dir) {
+    if crate::elevation::is_elevated() {
+        if let Some(dir) = crate::process::known_program_data_dir().map(|d| d.join("WinBlast0").join("update")) {
+            if !crate::trust::is_link(&dir) {
                 let _ = std::fs::remove_dir_all(dir);
             }
         }
@@ -181,16 +181,16 @@ pub fn clean_staging() {
 
 /// `%ProgramData%\WinBlast0\<name>`, emptied and restricted to Administrators and SYSTEM, for
 /// programs an elevated WinBlast0 runs (no other account can swap them in between).
-pub(crate) fn admin_only_dir(name: &str) -> Result<PathBuf, String> {
-    let program_data = crate::core::process::known_program_data_dir()
+pub fn admin_only_dir(name: &str) -> Result<PathBuf, String> {
+    let program_data = crate::process::known_program_data_dir()
         .ok_or_else(|| "The ProgramData folder could not be located".to_string())?;
     // The folder above decides who may replace this one.
     let parent = program_data.join("WinBlast0");
-    crate::core::trust::secure_data_dir(&parent)?;
+    crate::trust::secure_data_dir(&parent)?;
     let dir = parent.join(name);
     if dir.exists() {
         let meta = std::fs::symlink_metadata(&dir).map_err(|e| e.to_string())?;
-        if meta.file_type().is_symlink() || crate::core::trust::is_link(&dir) {
+        if meta.file_type().is_symlink() || crate::trust::is_link(&dir) {
             return Err(format!("{} is a link; refusing to stage an update there", dir.display()));
         }
         std::fs::remove_dir_all(&dir).map_err(|e| format!("Could not clear {}: {e}", dir.display()))?;
@@ -312,7 +312,7 @@ fn check_version(found: Option<[u16; 4]>, announced: &str, running: &str) -> Res
 
 /// May `file` be installed as release `tag`? `manifest` is the content of the manifest asset.
 fn check_update(file: &Path, tag: &str, manifest: Option<&str>, keys: &[&str]) -> Result<(), String> {
-    let sig = crate::core::signature::read(file);
+    let sig = crate::signature::read(file);
     if keys.is_empty() {
         if !sig.is_by(RELEASE_SIGNER_THUMBPRINT) {
             return Err(format!("The downloaded file is not signed by the WinBlast0 release certificate ({}).", sig.describe()));
@@ -347,7 +347,7 @@ fn is_manifest_url(url: &str) -> bool {
         .is_some_and(|(tag, name)| !tag.is_empty() && name == MANIFEST_ASSET)
 }
 
-pub(crate) fn fetch_file(url: &str, to: &Path, seconds: &str, max_bytes: &str) -> Result<(), String> {
+pub fn fetch_file(url: &str, to: &Path, seconds: &str, max_bytes: &str) -> Result<(), String> {
     let out = SilentCommand::new("curl.exe")
         .args(CURL_HTTPS_ONLY)
         .args(["-L", "-s", "-f", "--max-time", seconds, "--max-filesize", max_bytes])
@@ -524,7 +524,7 @@ pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
     // 3. Normalize executable path
     let raw_exe_str = current_exe.to_string_lossy();
     let clean_exe_str = clean_exe_path(&raw_exe_str);
-    let is_elevated = crate::core::elevation::is_elevated();
+    let is_elevated = crate::elevation::is_elevated();
 
     // 4. Launch via native Win32 ShellExecuteW (avoids cmd.exe/powershell string escaping & UNC '\\' errors)
     #[cfg(windows)]
@@ -541,7 +541,7 @@ pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
                 None,
                 windows::core::PCWSTR(verb_w.as_ptr()),
                 windows::core::PCWSTR(file_w.as_ptr()),
-                crate::core::background::RESTARTED_ARG_W,
+                crate::background::RESTARTED_ARG_W,
                 None,
                 windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
             )
@@ -564,7 +564,7 @@ pub fn apply_and_restart(new_binary: &Path) -> Result<(), String> {
 
     // Fallback: spawn via standard library Command with detached flags
     let mut cmd = std::process::Command::new(&clean_exe_str);
-    cmd.arg(crate::core::background::RESTARTED_ARG);
+    cmd.arg(crate::background::RESTARTED_ARG);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -619,7 +619,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("wb0-start-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("where.exe");
-        std::fs::copy(crate::core::process::system32_dir().join("where.exe"), &exe).unwrap();
+        std::fs::copy(crate::process::system32_dir().join("where.exe"), &exe).unwrap();
         let held = open_unchangeable(&exe).unwrap();
         assert!(std::fs::write(&exe, b"other").is_err());
         assert!(std::fs::rename(&exe, dir.join("x.exe")).is_err());
@@ -655,7 +655,7 @@ mod tests {
         let (main, spare) = (public(1), public(2));
         let keys = [main.as_str(), spare.as_str()];
         // A real, intact, signed program of somebody else: the manifest decides, not the signer.
-        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/pawnio/PawnIO_setup.exe");
+        let file = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("assets/pawnio/PawnIO_setup.exe");
         let (sha256, size) = file_digest(&file).unwrap();
         let manifest = UpdateManifest { version: "9.0.0".into(), sha256, size };
         let json = |m: &UpdateManifest, n: u8| serde_json::to_string(&sign_manifest(m, &key(n)).unwrap()).unwrap();
@@ -702,7 +702,7 @@ mod tests {
         assert_eq!(check_update(&exe, &tag, Some(&manifest), UPDATE_KEYS), Ok(()));
         assert!(check_version(super::super::autostart::file_version(&exe.to_string_lossy()), &tag, "1.9.1").is_ok());
         // 1.9.1 and older only know the certificate.
-        assert!(crate::core::signature::read(&exe).is_by(RELEASE_SIGNER_THUMBPRINT));
+        assert!(crate::signature::read(&exe).is_by(RELEASE_SIGNER_THUMBPRINT));
     }
 
     #[test]

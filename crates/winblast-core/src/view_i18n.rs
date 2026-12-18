@@ -5,8 +5,8 @@ use std::sync::OnceLock;
 
 use strum::VariantArray;
 
-use crate::core::lang_files;
-use crate::core::i18n::Language;
+use crate::lang_files;
+use crate::i18n::Language;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::EnumString, strum::IntoStaticStr, strum::VariantArray)]
 #[repr(usize)]

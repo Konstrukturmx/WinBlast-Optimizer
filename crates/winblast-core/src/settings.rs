@@ -9,8 +9,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::i18n::Language;
-use crate::core::theme::{ColorScheme, SignatureTheme, ThemeMode, UiThemeStyle};
+use crate::i18n::Language;
+use crate::theme::{ColorScheme, SignatureTheme, ThemeMode, UiThemeStyle};
 
 /// Minimum / maximum UI zoom factor accepted by the Slint `Scale` global.
 pub const MIN_ZOOM: f32 = 0.75;
@@ -47,7 +47,7 @@ pub struct UserSettings {
     /// Catalog tweaks a cooling mode switched off; switched back on when leaving it.
     pub thermal_reverted_tweaks: Vec<String>,
     /// Boost caps measured by Calibrate on this PC (used while the processor still matches).
-    pub freq_calibration: Option<crate::core::model::FreqCalibration>,
+    pub freq_calibration: Option<crate::model::FreqCalibration>,
     /// "Not now" on the PawnIO card.
     pub pawnio_dismissed: bool,
     /// Set once reduced motion has been switched on by 1.9.4's safe default. A settings file
@@ -70,9 +70,9 @@ impl Default for UserSettings {
             sidebar_open: true,
             reduced_motion: true,
             tray: false,
-            ui_font: crate::core::text_render::DEFAULT_UI_FONT.to_string(),
-            text_rendering: crate::core::text_render::DEFAULT_TEXT_RENDERING.to_string(),
-            text_contrast: crate::core::text_render::DEFAULT_TEXT_CONTRAST,
+            ui_font: crate::text_render::DEFAULT_UI_FONT.to_string(),
+            text_rendering: crate::text_render::DEFAULT_TEXT_RENDERING.to_string(),
+            text_contrast: crate::text_render::DEFAULT_TEXT_CONTRAST,
             thermal_mode: 2,
             thermal_auto: false,
             thermal_auto_ceiling: 3,
@@ -88,8 +88,8 @@ impl Default for UserSettings {
 impl UserSettings {
     /// Clamp every numeric field into its supported range (NaN/inf fall back to defaults).
     pub fn sanitized(mut self) -> Self {
-        self.ui_font = crate::core::text_render::resolve_font(&self.ui_font).to_string();
-        self.text_rendering = crate::core::text_render::resolve_mode(&self.text_rendering).id().to_string();
+        self.ui_font = crate::text_render::resolve_font(&self.ui_font).to_string();
+        self.text_rendering = crate::text_render::resolve_mode(&self.text_rendering).id().to_string();
         self.text_contrast = self.text_contrast.min(100);
         self.thermal_mode = self.thermal_mode.min(5);
         self.thermal_auto_ceiling = self.thermal_auto_ceiling.min(5);

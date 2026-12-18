@@ -151,7 +151,7 @@ pub fn drop_tray_icon_for_test() -> bool {
 #[cfg(windows)]
 pub fn focus_window() {
     use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
-    if let Some(h) = crate::core::window_icon::main_window() {
+    if let Some(h) = crate::window_icon::main_window() {
         unsafe {
             // A window started minimized (e.g. from a hidden console) stays iconic otherwise.
             if IsIconic(h).as_bool() {

@@ -9,9 +9,9 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::error::{Result, WinBlastError};
-use crate::core::reg_helpers::{decode_hex, validate_registry_mutation_path};
-use crate::core::risk::{
+use crate::error::{Result, WinBlastError};
+use crate::reg_helpers::{decode_hex, validate_registry_mutation_path};
+use crate::risk::{
     normalize_reg_value_name, OsRequirement, Reversibility, RiskLevel, RiskValuation, TweakAction,
     TweakDefinition,
 };
@@ -530,7 +530,7 @@ impl SettingDefinition {
         if self.impact.is_some_and(|i| [i.heat, i.fan, i.speed].iter().any(|v| !(-3..=3).contains(v))) {
             p.push("impact estimates go from -3 to 3".into());
         }
-        if self.open.as_deref().is_some_and(|o| !crate::core::process::WINDOWS_PAGES.contains(&o)) {
+        if self.open.as_deref().is_some_and(|o| !crate::process::WINDOWS_PAGES.contains(&o)) {
             p.push("unknown Windows page".into());
         }
         if self.read_only
@@ -561,7 +561,7 @@ impl SettingDefinition {
                     None => p.push("power GUIDs missing".into()),
                     Some(r) => {
                         for g in [&r.subgroup, &r.setting].into_iter().chain(&r.also) {
-                            if crate::core::model::parse_guid(g).is_err() {
+                            if crate::model::parse_guid(g).is_err() {
                                 p.push(format!("invalid GUID '{g}'"));
                             }
                         }
@@ -625,7 +625,7 @@ impl SettingDefinition {
                     if !matches!(start, 2..=4) {
                         p.push(format!("service '{service}' has start type {start}"));
                     }
-                    if crate::core::model::is_protected_core_service(service) {
+                    if crate::model::is_protected_core_service(service) {
                         p.push(format!("service '{service}' is protected"));
                     }
                 }
@@ -689,7 +689,7 @@ impl SettingDefinition {
     }
 
     /// Definition used to feed the tweak engine (ledger, undo, setup file).
-    pub(crate) fn synthetic_tweak(&self, actions: Vec<TweakAction>) -> TweakDefinition {
+    pub fn synthetic_tweak(&self, actions: Vec<TweakAction>) -> TweakDefinition {
         TweakDefinition {
             id: self.ledger_id(),
             title: self.title.clone(),
@@ -759,13 +759,13 @@ pub fn parse_catalog(texts: &[&str]) -> Result<Vec<SettingDefinition>> {
 
 /// Compiled-in catalog texts.
 pub const EMBEDDED: &[&str] = &[
-    include_str!("../../assets/wintune/update.toml"),
-    include_str!("../../assets/wintune/power.toml"),
-    include_str!("../../assets/wintune/privacy.toml"),
-    include_str!("../../assets/wintune/notify.toml"),
-    include_str!("../../assets/wintune/sound.toml"),
-    include_str!("../../assets/wintune/gaming.toml"),
-    include_str!("../../assets/wintune/members.toml"),
+    include_str!("../../../assets/wintune/update.toml"),
+    include_str!("../../../assets/wintune/power.toml"),
+    include_str!("../../../assets/wintune/privacy.toml"),
+    include_str!("../../../assets/wintune/notify.toml"),
+    include_str!("../../../assets/wintune/sound.toml"),
+    include_str!("../../../assets/wintune/gaming.toml"),
+    include_str!("../../../assets/wintune/members.toml"),
 ];
 
 /// The compiled-in settings catalog. An invalid catalog is empty (and fails the tests).

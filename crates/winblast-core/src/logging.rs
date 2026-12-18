@@ -24,7 +24,7 @@ impl LogFile {
     fn open(dir: &Path) -> std::io::Result<Self> {
         std::fs::create_dir_all(dir)?;
         let path = dir.join(FILE);
-        if crate::core::trust::is_link(dir) || crate::core::trust::is_link(&path) {
+        if crate::trust::is_link(dir) || crate::trust::is_link(&path) {
             return Err(std::io::Error::other("the log is a link"));
         }
         let file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
@@ -95,10 +95,10 @@ pub fn init() {
 
 /// Where the log of this process goes.
 pub fn log_dir() -> Option<PathBuf> {
-    if crate::core::elevation::is_elevated() {
-        return Some(crate::core::data_dir::data_dir().join("logs"));
+    if crate::elevation::is_elevated() {
+        return Some(crate::data_dir::data_dir().join("logs"));
     }
-    crate::core::process::known_local_app_data_dir().map(|d| d.join("WinBlast0").join("logs"))
+    crate::process::known_local_app_data_dir().map(|d| d.join("WinBlast0").join("logs"))
 }
 
 /// The newest log lines, oldest first, at most `max_bytes`.
@@ -200,7 +200,7 @@ fn account_and_pc() -> (String, String) {
 /// Write the diagnostics file (facts given by the caller, then the recent log) into a new file
 /// on the desktop and return its path.
 pub fn export(facts: &str) -> Result<PathBuf, String> {
-    let desktop = crate::core::process::known_desktop_dir().ok_or("the desktop folder could not be located")?;
+    let desktop = crate::process::known_desktop_dir().ok_or("the desktop folder could not be located")?;
     export_to(&desktop, facts, log_dir().as_deref())
 }
 

@@ -224,7 +224,7 @@ pub fn is_package_program(file: &Path, family: &str) -> bool {
     if !plain || !file.is_absolute() || !file.is_file() || !only_admins_can_change(file) {
         return false;
     }
-    let Some(program_files) = crate::core::process::known_program_files_dir() else { return false };
+    let Some(program_files) = crate::process::known_program_files_dir() else { return false };
     let apps = program_files.join("WindowsApps");
     let Some(root) = package_paths(family).into_iter().find(|root| {
         root.parent().is_some_and(|p| same_path(p, &apps)) && is_below(file, root)
@@ -401,7 +401,7 @@ mod tests {
 
     #[test]
     fn windows_files_are_admin_owned_and_own_files_are_not() {
-        let sys = crate::core::process::system32_dir().join("kernel32.dll");
+        let sys = crate::process::system32_dir().join("kernel32.dll");
         let o = ownership(&sys).expect("readable");
         assert!(o.admin, "{o:?}");
         assert!(is_admin_owned(&sys));
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn protected_programs_are_those_only_administrators_can_replace() {
-        let sys = crate::core::process::system32_dir();
+        let sys = crate::process::system32_dir();
         assert!(is_protected_program(&sys.join("cmd.exe")));
         assert!(!is_protected_program(&sys), "a folder is no program");
         assert!(!is_protected_program(Path::new("cmd.exe")), "relative");
@@ -462,7 +462,7 @@ mod tests {
             assert!(rc.is_ok(), "set {aces}: {rc:?}");
         };
         let acl = || {
-            let out = crate::core::process::SilentCommand::new("icacls.exe").args([dir.to_str().unwrap()]).output().unwrap();
+            let out = crate::process::SilentCommand::new("icacls.exe").args([dir.to_str().unwrap()]).output().unwrap();
             String::from_utf8_lossy(&out.stdout).into_owned()
         };
         const ADMINS: &str = "(A;OICI;FA;;;BA)";
@@ -479,7 +479,7 @@ mod tests {
         assert_eq!(others_have(&dir, SWAP_BELOW), Some(true), "{}", acl());
         assert_eq!(others_have(&dir.join("gone"), CHANGE), None);
         // The owner may always set the permissions back and delete.
-        let _ = crate::core::process::SilentCommand::new("icacls.exe").args([dir.to_str().unwrap(), "/reset"]).output();
+        let _ = crate::process::SilentCommand::new("icacls.exe").args([dir.to_str().unwrap(), "/reset"]).output();
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

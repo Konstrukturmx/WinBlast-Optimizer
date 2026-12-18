@@ -228,7 +228,7 @@ mod tests {
     #[test]
     fn changed_and_unsigned_programs_are_seen() {
         // Signed by namazso.eu; part of this repository.
-        let setup = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/pawnio/PawnIO_setup.exe");
+        let setup = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("assets/pawnio/PawnIO_setup.exe");
         let good = read(&setup);
         assert!(good.is_intact(), "{good:?}");
         assert_eq!(good.thumbprint.len(), 40);
@@ -257,7 +257,7 @@ mod tests {
     #[test]
     #[ignore = "needs a signed release: set WINBLAST_SIGNED_EXE"]
     fn forged_signature_with_the_release_certificate() {
-        let pin = crate::core::updater::RELEASE_SIGNER_THUMBPRINT;
+        let pin = crate::updater::RELEASE_SIGNER_THUMBPRINT;
         let exe = std::path::PathBuf::from(std::env::var_os("WINBLAST_SIGNED_EXE").expect("WINBLAST_SIGNED_EXE"));
         assert!(read(&exe).is_by(pin), "{:?}", read(&exe));
         let bytes = std::fs::read(&exe).unwrap();

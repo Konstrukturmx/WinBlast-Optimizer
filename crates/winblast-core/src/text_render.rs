@@ -97,13 +97,13 @@ mod tests {
 
     #[test]
     fn noto_sans_sc_covers_every_cjk_character_the_app_uses() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         let data = std::fs::read(root.join("ui/fonts/NotoSansSC-UI.ttf")).unwrap();
         let face = ttf_parser::Face::parse(&data, 0).unwrap();
         let mut missing = std::collections::BTreeSet::new();
         let mut files = vec![];
         // The language files hold the Chinese and Japanese UI texts.
-        for lang in crate::core::i18n::Language::ALL {
+        for lang in crate::i18n::Language::ALL {
             files.push(root.join(format!("assets/i18n/{}.toml", lang.code())));
         }
         for dir in ["src", "ui"] {
@@ -145,14 +145,14 @@ mod tests {
     #[test]
     fn every_embedded_font_file_declares_its_family_name() {
         // The family names above must match the name table of the files main.slint imports.
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/fonts");
+        let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("ui/fonts");
         let files: Vec<Vec<u8>> = std::fs::read_dir(&dir)
             .unwrap()
             .filter_map(|e| e.ok())
             .filter(|e| e.path().extension().is_some_and(|x| x == "ttf"))
             .map(|e| std::fs::read(e.path()).unwrap())
             .collect();
-        let main_slint = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/main.slint")).unwrap();
+        let main_slint = std::fs::read_to_string(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("ui/main.slint")).unwrap();
         for f in UI_FONTS.iter().filter(|f| f.embedded) {
             let found = files.iter().any(|data| {
                 let face = ttf_parser::Face::parse(data, 0).unwrap();

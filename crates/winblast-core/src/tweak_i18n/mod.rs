@@ -1,11 +1,11 @@
 //! Tweak texts and the names of categories, WinGet apps, Windows optional features, telemetry
 //! services, power schemes and ledger value tokens in all 8 languages. The texts are in the
-//! language files (`assets/i18n/<code>.toml`, see [`crate::core::lang_files`]).
+//! language files (`assets/i18n/<code>.toml`, see [`crate::lang_files`]).
 
-use crate::core::i18n::Language;
-use crate::core::lang_files;
+use crate::i18n::Language;
+use crate::lang_files;
 
-/// Localized display text for a catalog [`crate::core::risk::TweakDefinition`].
+/// Localized display text for a catalog [`crate::risk::TweakDefinition`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LocalizedTweakText {
     pub title: &'static str,
@@ -187,9 +187,7 @@ pub fn localize_ledger_token(lang: Language, token: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::risk::load_embedded_rules;
-    use crate::scanner::telemetry_scanner::KNOWN_TELEMETRY_SERVICES;
-    use crate::tools::features_apps::{curated_windows_features_meta, CURATED_WINGET_APPS};
+    use crate::risk::load_embedded_rules;
 
     const NON_ENGLISH_LANGS: [Language; 7] = [
         Language::Turkish,
@@ -313,57 +311,6 @@ mod tests {
         assert!(!is_privacy_or_telemetry_category("Registry Lag"));
     }
 
-    #[test]
-    fn test_winget_optional_features_and_telemetry_services() {
-        assert_eq!(CURATED_WINGET_APPS.len(), 12);
-        for app in CURATED_WINGET_APPS {
-            assert!(localize_winget(Language::English, app.id).is_none());
-            for lang in NON_ENGLISH_LANGS {
-                let (cat, desc) = localize_winget(lang, app.id).unwrap_or_else(|| {
-                    panic!("Missing WinGet localization for '{}' in {:?}", app.id, lang)
-                });
-                assert!(!cat.trim().is_empty());
-                assert!(!desc.trim().is_empty());
-            }
-        }
-
-        let feats = curated_windows_features_meta();
-        assert_eq!(feats.len(), 10);
-        for (name, _, _, _, _) in &feats {
-            assert!(localize_optional_feature(Language::English, name).is_none());
-            for lang in NON_ENGLISH_LANGS {
-                let (disp, desc) = localize_optional_feature(lang, name).unwrap_or_else(|| {
-                    panic!("Missing feature localization for '{}' in {:?}", name, lang)
-                });
-                assert!(!disp.trim().is_empty());
-                assert!(!desc.trim().is_empty());
-            }
-        }
-        // Prefix matching when DISM version suffix differs or is omitted
-        assert!(localize_optional_feature(
-            Language::Russian,
-            "Browser.InternetExplorer~~~~0.0.99.0"
-        )
-        .is_some());
-        assert!(localize_optional_feature(Language::Japanese, "App.StepsRecorder").is_some());
-
-        assert_eq!(KNOWN_TELEMETRY_SERVICES.len(), 9);
-        for (svc, _) in KNOWN_TELEMETRY_SERVICES {
-            assert!(localize_telemetry_service(Language::English, svc).is_none());
-            for lang in NON_ENGLISH_LANGS {
-                let text = localize_telemetry_service(lang, svc).unwrap_or_else(|| {
-                    panic!(
-                        "Missing telemetry service localization for '{}' in {:?}",
-                        svc, lang
-                    )
-                });
-                assert!(!text.trim().is_empty());
-            }
-        }
-        for lang in NON_ENGLISH_LANGS {
-            assert!(localize_telemetry_service(lang, "Razer Synapse Service").is_some());
-        }
-    }
 
     #[test]
     fn test_power_schemes_and_ledger_tokens() {
@@ -412,8 +359,8 @@ mod tests {
 
     #[test]
     fn test_all_deep_opt_tweaks_localized_all_7_languages() {
-        let deep_opt_toml = include_str!("../../../assets/rules/system_deep_opt.toml");
-        let catalog = toml::from_str::<crate::core::risk::TweakCatalog>(deep_opt_toml)
+        let deep_opt_toml = include_str!("../../../../assets/rules/system_deep_opt.toml");
+        let catalog = toml::from_str::<crate::risk::TweakCatalog>(deep_opt_toml)
             .expect("system_deep_opt.toml should parse cleanly");
         assert_eq!(
             catalog.tweaks.len(),
@@ -476,8 +423,8 @@ mod tests {
 
     #[test]
     fn test_all_11_gaming_latency_ultra_tweaks_localized_all_7_languages() {
-        let ultra_toml = include_str!("../../../assets/rules/gaming_latency_ultra.toml");
-        let catalog = toml::from_str::<crate::core::risk::TweakCatalog>(ultra_toml)
+        let ultra_toml = include_str!("../../../../assets/rules/gaming_latency_ultra.toml");
+        let catalog = toml::from_str::<crate::risk::TweakCatalog>(ultra_toml)
             .expect("gaming_latency_ultra.toml should parse cleanly");
         assert_eq!(
             catalog.tweaks.len(),

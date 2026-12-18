@@ -25,14 +25,14 @@ const NO_ENGLISH: &[&str] = &[
 
 /// Sections whose keys the code names as literals in these files.
 const LITERAL_KEYS: &[(&str, &str)] = &[
-    ("status", "src/core/status_i18n.rs"),
-    ("scan_detail", "src/core/status_i18n.rs"),
-    ("service_start_mode", "src/core/status_i18n.rs"),
-    ("feature_state", "src/core/status_i18n.rs"),
-    ("task_state", "src/core/status_i18n.rs"),
-    ("ledger_action", "src/core/status_i18n.rs"),
-    ("error_prefix", "src/core/status_i18n.rs"),
-    ("error_text", "src/core/status_i18n.rs"),
+    ("status", "crates/winblast-core/src/status_i18n.rs"),
+    ("scan_detail", "crates/winblast-core/src/status_i18n.rs"),
+    ("service_start_mode", "crates/winblast-core/src/status_i18n.rs"),
+    ("feature_state", "crates/winblast-core/src/status_i18n.rs"),
+    ("task_state", "crates/winblast-core/src/status_i18n.rs"),
+    ("ledger_action", "crates/winblast-core/src/status_i18n.rs"),
+    ("error_prefix", "crates/winblast-core/src/status_i18n.rs"),
+    ("error_text", "crates/winblast-core/src/status_i18n.rs"),
 ];
 
 fn non_english() -> impl Iterator<Item = Language> {
@@ -51,10 +51,11 @@ fn root() -> std::path::PathBuf {
     std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// All Rust sources under src/ in one string (for keys the code names as literals).
+/// All Rust sources of the program and its core crate in one string (for keys the code names as
+/// literals), plus the core tests that moved out of the core crate in 2.0.
 fn sources() -> String {
-    let mut out = String::new();
-    let mut stack = vec![root().join("src")];
+    let mut out = std::fs::read_to_string(root().join("tests/core_cross_layer.rs")).unwrap();
+    let mut stack = vec![root().join("src"), root().join("crates/winblast-core/src")];
     while let Some(d) = stack.pop() {
         for e in std::fs::read_dir(d).unwrap().flatten() {
             let p = e.path();

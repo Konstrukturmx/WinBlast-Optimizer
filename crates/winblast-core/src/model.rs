@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use windows::core::GUID;
 
-use crate::core::error::{Result, WinBlastError};
+use crate::error::{Result, WinBlastError};
 
 /// Ledger owner of DNS changes.
 pub const DNS_LEDGER_ID: &str = "dns_config";
@@ -94,7 +94,7 @@ pub enum ScanDetailKind {
     },
     PowerUnavailableHardware,
     FeatureState {
-        state: crate::core::risk::FeatureInstallState,
+        state: crate::risk::FeatureInstallState,
     },
     FeatureNotRegistered,
     FeatureRequiresAdmin,

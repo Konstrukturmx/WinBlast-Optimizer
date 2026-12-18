@@ -2,8 +2,8 @@
 //! texts of all 8 languages are in `assets/i18n/<code>.toml`, section `[extra]`; `en.toml` defines
 //! the keys. `{0}`, `{1}` … are positional placeholders filled by [`fill`].
 
-use crate::core::i18n::Language;
-use crate::core::lang_files;
+use crate::i18n::Language;
+use crate::lang_files;
 
 /// Language-file section of these strings.
 pub const SECTION: &str = "extra";

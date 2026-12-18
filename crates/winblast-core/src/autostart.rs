@@ -208,7 +208,7 @@ mod sys {
     }
 
     fn sid() -> Result<String, String> {
-        crate::core::elevation::current_user_sid_string().ok_or_else(|| "user SID not readable".to_string())
+        crate::elevation::current_user_sid_string().ok_or_else(|| "user SID not readable".to_string())
     }
 
     pub fn state() -> Result<AutostartState, String> {
@@ -275,7 +275,7 @@ pub fn state() -> Result<AutostartState, String> {
 #[cfg(windows)]
 pub fn set_enabled(on: bool) -> Result<AutostartState, String> {
     if on {
-        if crate::core::elevation::is_session_user() == Some(false) {
+        if crate::elevation::is_session_user() == Some(false) {
             return Err("WinBlast0 runs with another account than the one signed in".to_string());
         }
         let exe = super::install::protected_exe()?;
@@ -301,10 +301,10 @@ pub fn register_for(exe: &str) -> Result<AutostartState, String> {
 pub fn repair_path() -> Result<AutostartState, String> {
     let state = sys::state()?;
     let AutostartState::On { command } = &state else { return Ok(state) };
-    if !crate::core::elevation::is_elevated() {
+    if !crate::elevation::is_elevated() {
         return Ok(state);
     }
-    let replaceable = !crate::core::trust::is_protected_program(std::path::Path::new(command));
+    let replaceable = !crate::trust::is_protected_program(std::path::Path::new(command));
     let older = std::env::current_exe().is_ok_and(|exe| {
         starts_older_copy(
             command,

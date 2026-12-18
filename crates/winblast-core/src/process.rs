@@ -331,7 +331,7 @@ pub fn resolve_program(program: &OsStr) -> PathBuf {
         "choco" => known_program_data_dir()
             .map(|d| d.join("chocolatey").join("bin").join("choco.exe"))
             // ProgramData is open to every user: only an administrator's Chocolatey is run.
-            .filter(|p| crate::core::trust::is_protected_program(p))
+            .filter(|p| crate::trust::is_protected_program(p))
             .unwrap_or_else(|| blocked(base)),
         _ => PathBuf::from(program),
     }
@@ -355,7 +355,7 @@ fn winget_alias() -> Option<(PathBuf, std::fs::File)> {
     // Elevated, the whole way up can be checked; without admin rights Windows' package register
     // vouches for the `WindowsApps` folder (see `is_package_program`).
     let trusted = is_winget_link(&parts)
-        && (crate::core::trust::is_protected_program(target) || crate::core::trust::is_package_program(target, &parts[0]));
+        && (crate::trust::is_protected_program(target) || crate::trust::is_package_program(target, &parts[0]));
     if !trusted {
         tracing::warn!("winget.exe does not lead to the installed WinGet; not started");
     }
@@ -374,7 +374,7 @@ fn final_path(file: &std::fs::File) -> Option<PathBuf> {
     // SAFETY: the handle is open and the buffer carries its length.
     let n = unsafe { GetFinalPathNameByHandleW(HANDLE(file.as_raw_handle()), &mut buf, FILE_NAME_NORMALIZED) } as usize;
     let path = String::from_utf16(buf.get(..n).filter(|p| !p.is_empty())?).ok()?;
-    Some(PathBuf::from(crate::core::updater::clean_exe_path(&path)))
+    Some(PathBuf::from(crate::updater::clean_exe_path(&path)))
 }
 
 /// The link itself (not what it leads to), kept from being changed, replaced or removed.
@@ -508,7 +508,7 @@ mod tests {
         assert!(!blocked("winget").exists(), "a refused tool is never found");
         // This PC's own WinGet, where there is one. Store apps need a desktop, which a remote
         // session (the VM tests) does not have.
-        let desktop = crate::core::elevation::is_session_user().is_some();
+        let desktop = crate::elevation::is_session_user().is_some();
         if desktop && known_local_app_data_dir().unwrap().join(r"Microsoft\WindowsApps\winget.exe").symlink_metadata().is_ok() {
             let out = SilentCommand::new("winget").arg("--version").output().expect("starts while the link is held");
             assert!(out.status.success() && out.stdout.starts_with(b"v"), "{out:?}");

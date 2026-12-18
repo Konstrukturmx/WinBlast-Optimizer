@@ -1,6 +1,6 @@
 # Windows settings catalog (wintune): Windows Update.
 # A setting is a choice between options, not an "optimized / default" tweak. Easy Mode and
-# Select All never touch these. Schema: src/core/wintune_catalog.rs.
+# Select All never touch these. Schema: crates/winblast-core/src/wintune_catalog.rs.
 #
 # Sources: policy names and ranges from WindowsUpdate.admx (build 26300); UX values are the state
 # of the Settings app. WU-1 differs from Winhance on purpose, see docs/winhance-parity-plan.md.

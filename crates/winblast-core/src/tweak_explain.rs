@@ -11,10 +11,10 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
-use crate::core::i18n::Language;
-use crate::core::lang_files;
+use crate::i18n::Language;
+use crate::lang_files;
 
-const DATA: &str = include_str!("../../assets/explain/impact.json");
+const DATA: &str = include_str!("../../../assets/explain/impact.json");
 
 /// Language-file section of the explanations.
 pub const SECTION: &str = "explain";
@@ -86,7 +86,7 @@ mod tests {
 
     #[test]
     fn every_catalog_tweak_has_explanation_and_impact() {
-        let tweaks = crate::core::risk::load_embedded_rules();
+        let tweaks = crate::risk::load_embedded_rules();
         assert!(tweaks.len() >= 200);
         let mut missing = Vec::new();
         for t in &tweaks {
@@ -112,8 +112,8 @@ mod tests {
     /// explained too: scan `record_then_change(..., "<id>", ...)` call sites in src/.
     #[test]
     fn every_ledger_action_id_has_explanation() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut stack = vec![root];
+        let repo = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let mut stack = vec![repo.join("src"), repo.join("crates/winblast-core/src")];
         let mut missing = Vec::new();
         while let Some(d) = stack.pop() {
             for e in std::fs::read_dir(d).unwrap().flatten() {

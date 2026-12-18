@@ -6465,6 +6465,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
 
 [[package]]
+name = "winblast-core"
+version = "1.9.4"
+dependencies = [
+ "chrono",
+ "ed25519-dalek",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "strum 0.27.2",
+ "thiserror 2.0.21",
+ "toml 0.8.23",
+ "tracing",
+ "tracing-subscriber",
+ "ttf-parser",
+ "winblast-text",
+ "windows 0.62.2",
+ "winreg",
+]
+
+[[package]]
 name = "winblast-text"
 version = "1.7.1"
 dependencies = [
@@ -6497,6 +6518,7 @@ dependencies = [
  "tracing-subscriber",
  "ttf-parser",
  "uuid",
+ "winblast-core",
  "winblast-text",
  "windows 0.62.2",
  "winreg",

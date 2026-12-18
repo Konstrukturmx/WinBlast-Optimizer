@@ -1,6 +1,6 @@
 [package]
 name = "winblast0"
-version = "1.9.4"
+version.workspace = true
 edition = "2021"
 description = "WinBlast0 – Windows System Optimizer & Debloater"
 
@@ -12,10 +12,13 @@ live-preview = ["slint/live-preview"]
 vm-tests = []
 # Development only: load tweak rules from assets/rules on disk instead of the embedded catalog.
 # Never enable for a release; the elevated app must not read rules from user-writable folders.
-dev-rules = []
+dev-rules = ["winblast-core/dev-rules"]
 
 [dependencies]
 crossbeam-channel = "0.5"
+
+# Lowest layer (types, settings, texts, catalog, updater); re-exported as `winblast0::core`.
+winblast-core = { path = "crates/winblast-core" }
 
 # WinBlast0 text engine (hinted, pixel-aligned glyphs); also used by the patched Slint renderer.
 winblast-text = { path = "crates/winblast-text" }
@@ -149,7 +152,11 @@ debug = "line-tables-only"
 debug = false
 
 [workspace]
-members = [".", "crates/winblast-text"]
+members = [".", "crates/winblast-core", "crates/winblast-text"]
+
+# One version for the program and its core crate (the updater and start-up task read it).
+[workspace.package]
+version = "1.9.4"
 exclude = ["vendor"]
 
 # Slint's GPU renderer with the winblast-text glyph path (see vendor/README.md).

@@ -28,11 +28,11 @@ fn note_unused_history(path: PathBuf) {
 /// have written to. One that others could have prepared is set aside and made anew; if that fails
 /// too, a folder under Program Files is used, and never one that other programs can write to.
 pub fn data_dir() -> PathBuf {
-    use crate::core::process::{known_local_app_data_dir, known_program_data_dir, known_program_files_dir};
+    use crate::process::{known_local_app_data_dir, known_program_data_dir, known_program_files_dir};
     // Known folders, not environment variables: those belong to whoever started the process.
     let shared = known_program_data_dir().map(|p| p.join("WinBlast0"));
     let own = known_local_app_data_dir().map(|p| p.join("WinBlast0"));
-    if crate::core::elevation::is_elevated() {
+    if crate::elevation::is_elevated() {
         if let Some(dir) = &shared {
             let first_time = !dir.join(LEDGER_FILE).is_file();
             if use_protected(dir) {
@@ -78,7 +78,7 @@ fn can_write_to(dir: &std::path::Path) -> bool {
 
 /// Make sure only administrators can write to `dir` (created if needed).
 fn use_protected(dir: &std::path::Path) -> bool {
-    match crate::core::trust::secure_data_dir(dir) {
+    match crate::trust::secure_data_dir(dir) {
         Ok(aside) => {
             for file in aside.into_iter().filter(|f| f.to_string_lossy().contains(&format!("{LEDGER_FILE}-2"))) {
                 note_unused_history(file);

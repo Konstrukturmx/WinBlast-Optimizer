@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 use strum::VariantArray;
 
-use crate::core::lang_files;
+use crate::lang_files;
 
 /// Supported interface languages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]

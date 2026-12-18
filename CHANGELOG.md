@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **One failing tweak no longer stops "Apply".** Every selected tweak is tried, each applied one is read back from Windows, and the result names each tweak that failed and why. Test: `tests/batch_report.rs`.
 
 ### Changed
+- **Core is its own crate** (`crates/winblast-core`): shared types, settings, texts, the tweak catalog, the updater and the trust checks. The compiler now refuses any use of a higher layer from core. Old `winblast0::core::…` paths still work. The program and the core crate share one version number.
 - **Texts are in language files.** Every translated text is now in `assets/i18n/<code>.toml`, one file per language, instead of Rust tables. A test lists any key a language misses or no longer needs. No text changed.
 - **Six tweaks no longer repeat another tweak's value.** Each value now belongs to one tweak only. The bundles keep the rest, and their texts say which specific tweak now covers the part that moved: preinstalled apps (Start, Settings and welcome-screen suggestions), cloud content (now "Suggested content in Settings"; lock screen and general tips), Explorer defaults (open on This PC, sync banners), taskbar layout (Task View), extra telemetry policies (finish-setup prompts) and the background apps switch (the all-users policy). Values set by 1.x stay set and can still be undone from the history.
 

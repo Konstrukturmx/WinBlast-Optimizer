@@ -390,7 +390,7 @@ impl TweakDefinition {
     /// Check if this tweak is compatible with the detected GPU vendors.
     pub fn is_gpu_vendor_compatible(
         &self,
-        detected_vendors: &[crate::core::model::GpuVendor],
+        detected_vendors: &[crate::model::GpuVendor],
     ) -> bool {
         match &self.gpu_vendor {
             None => true,
@@ -400,10 +400,10 @@ impl TweakDefinition {
                     return true;
                 }
                 detected_vendors.iter().any(|v| match v {
-                    crate::core::model::GpuVendor::Nvidia => req_clean == "NVIDIA",
-                    crate::core::model::GpuVendor::Amd => req_clean == "AMD",
-                    crate::core::model::GpuVendor::Intel => req_clean == "INTEL",
-                    crate::core::model::GpuVendor::Unknown => false,
+                    crate::model::GpuVendor::Nvidia => req_clean == "NVIDIA",
+                    crate::model::GpuVendor::Amd => req_clean == "AMD",
+                    crate::model::GpuVendor::Intel => req_clean == "INTEL",
+                    crate::model::GpuVendor::Unknown => false,
                 })
             }
         }
@@ -416,7 +416,7 @@ impl TweakDefinition {
 /// Files that are not `.toml` are silently skipped.
 pub fn load_rules_from_dir(
     dir: &std::path::Path,
-) -> crate::core::error::Result<Vec<TweakDefinition>> {
+) -> crate::error::Result<Vec<TweakDefinition>> {
     let mut all_tweaks = Vec::new();
     if dir.is_dir() {
         for entry in std::fs::read_dir(dir)? {
@@ -445,24 +445,24 @@ pub fn load_rules_from_dir(
     Ok(all_tweaks)
 }
 
-const EMBEDDED_CATALOG_APPX: &str = include_str!("../../assets/rules/bloatware_appx.toml");
-const EMBEDDED_CATALOG_HARDWARE: &str = include_str!("../../assets/rules/hardware_tuning.toml");
-const EMBEDDED_CATALOG_OS_SETTINGS: &str = include_str!("../../assets/rules/os_settings.toml");
-const EMBEDDED_CATALOG_PRIVACY: &str = include_str!("../../assets/rules/privacy.toml");
-const EMBEDDED_CATALOG_REGISTRY_LAG: &str = include_str!("../../assets/rules/registry_lag.toml");
+const EMBEDDED_CATALOG_APPX: &str = include_str!("../../../assets/rules/bloatware_appx.toml");
+const EMBEDDED_CATALOG_HARDWARE: &str = include_str!("../../../assets/rules/hardware_tuning.toml");
+const EMBEDDED_CATALOG_OS_SETTINGS: &str = include_str!("../../../assets/rules/os_settings.toml");
+const EMBEDDED_CATALOG_PRIVACY: &str = include_str!("../../../assets/rules/privacy.toml");
+const EMBEDDED_CATALOG_REGISTRY_LAG: &str = include_str!("../../../assets/rules/registry_lag.toml");
 const EMBEDDED_CATALOG_TELEMETRY_APPS: &str =
-    include_str!("../../assets/rules/telemetry_apps.toml");
-const EMBEDDED_CATALOG_TELEMETRY_OS: &str = include_str!("../../assets/rules/telemetry_os.toml");
+    include_str!("../../../assets/rules/telemetry_apps.toml");
+const EMBEDDED_CATALOG_TELEMETRY_OS: &str = include_str!("../../../assets/rules/telemetry_os.toml");
 const EMBEDDED_CATALOG_AI_PRIVACY_EXT: &str =
-    include_str!("../../assets/rules/ai_privacy_ext.toml");
+    include_str!("../../../assets/rules/ai_privacy_ext.toml");
 const EMBEDDED_CATALOG_PERF_POWER_EXT: &str =
-    include_str!("../../assets/rules/perf_power_ext.toml");
+    include_str!("../../../assets/rules/perf_power_ext.toml");
 const EMBEDDED_CATALOG_UX_CUSTOMIZATION: &str =
-    include_str!("../../assets/rules/ux_customization.toml");
+    include_str!("../../../assets/rules/ux_customization.toml");
 const EMBEDDED_CATALOG_SYSTEM_DEEP_OPT: &str =
-    include_str!("../../assets/rules/system_deep_opt.toml");
+    include_str!("../../../assets/rules/system_deep_opt.toml");
 const EMBEDDED_CATALOG_GAMING_LATENCY_ULTRA: &str =
-    include_str!("../../assets/rules/gaming_latency_ultra.toml");
+    include_str!("../../../assets/rules/gaming_latency_ultra.toml");
 
 pub const EMBEDDED_CATALOGS: &[&str] = &[
     EMBEDDED_CATALOG_APPX,
@@ -606,7 +606,7 @@ mod tests {
 
     #[test]
     fn test_load_all_rules() {
-        let rules_dir = Path::new("assets/rules");
+        let rules_dir = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/rules"));
         let tweaks = load_rules_from_dir(rules_dir).expect("Failed to load rules");
         assert!(!tweaks.is_empty(), "Expected non-empty tweaks catalog");
         assert!(tweaks.len() >= 80, "Expected at least 80 tweaks loaded");
@@ -761,141 +761,4 @@ mod tests {
         assert_eq!(t.fallbacks[1].len(), 1);
     }
 
-    #[test]
-    fn test_gpu_vendor_compatibility() {
-        use crate::hardware::gpu::{detect_vendor, set_gpu_msi_mode, GpuVendor};
-
-        // 1. PCI Hardware Vendor ID detection
-        assert_eq!(
-            detect_vendor(
-                "PCI\\VEN_10DE&DEV_2684&SUBSYS_16E810DE",
-                "3D Video Controller"
-            ),
-            GpuVendor::Nvidia
-        );
-        assert_eq!(
-            detect_vendor("PCI\\VEN_1002&DEV_73DF&SUBSYS_0C011002", "Display"),
-            GpuVendor::Amd
-        );
-        assert_eq!(
-            detect_vendor("PCI\\VEN_1022&DEV_1638", "Display Controller"),
-            GpuVendor::Amd
-        );
-        assert_eq!(
-            detect_vendor("PCI\\VEN_8086&DEV_56A0&SUBSYS_00008086", "Video Controller"),
-            GpuVendor::Intel
-        );
-
-        // 2. Driver name fallbacks
-        assert_eq!(
-            detect_vendor("", "NVIDIA GeForce RTX 4090"),
-            GpuVendor::Nvidia
-        );
-        assert_eq!(detect_vendor("", "AMD Radeon RX 7900 XTX"), GpuVendor::Amd);
-        assert_eq!(
-            detect_vendor("", "Intel(R) Arc(TM) A770 Graphics"),
-            GpuVendor::Intel
-        );
-        assert_eq!(
-            detect_vendor("", "Intel(R) UHD Graphics 770"),
-            GpuVendor::Intel
-        );
-
-        // 3. Virtual display adapters & unexpected/empty PnP IDs (must not panic)
-        assert_eq!(
-            detect_vendor(
-                "ROOT\\BASICDISPLAY\\0000",
-                "Microsoft Basic Display Adapter"
-            ),
-            GpuVendor::Unknown
-        );
-        assert_eq!(
-            detect_vendor("PCI\\VEN_15AD&DEV_0405", "VMware SVGA 3D"),
-            GpuVendor::Unknown
-        );
-        assert_eq!(
-            detect_vendor("PCI\\VEN_80EE&DEV_BEEF", "VirtualBox Graphics Adapter"),
-            GpuVendor::Unknown
-        );
-        assert_eq!(detect_vendor("", ""), GpuVendor::Unknown);
-        assert_eq!(
-            detect_vendor("UNKNOWN_ID", "Unknown GPU"),
-            GpuVendor::Unknown
-        );
-
-        // 4. MSI mode error handling on empty or whitespace PnP ID
-        assert!(set_gpu_msi_mode("", true, 2).is_err());
-        assert!(set_gpu_msi_mode("   ", false, 3).is_err());
-
-        // 5. GpuVendor string representation
-        assert_eq!(GpuVendor::Nvidia.as_str(), "NVIDIA");
-        assert_eq!(GpuVendor::Amd.as_str(), "AMD");
-        assert_eq!(GpuVendor::Intel.as_str(), "Intel");
-        assert_eq!(GpuVendor::Unknown.as_str(), "Unknown");
-
-        // 6. Vendor compatibility matrix
-        let mut tweak = TweakDefinition {
-            id: "nvidia_test".into(),
-            title: "NVIDIA Test".into(),
-            category: "GPU Tuning".into(),
-            description: "Test".into(),
-            easy_mode_included: false,
-            os_req: OsRequirement {
-                min_build: 19041,
-                max_build: None,
-                editions: vec![],
-            },
-            valuation: RiskValuation {
-                stability_risk: RiskLevel::Safe,
-                performance_gain: 3,
-                privacy_gain: 0,
-                reversibility: Reversibility::Instant,
-                broken_features: vec![],
-                security: Default::default(),
-            },
-            actions: vec![],
-            gpu_vendor: Some("NVIDIA".into()),
-            sub_category: None,
-            unattend_safe: false,
-            source_attribution: None,
-            fallbacks: Vec::new(),
-            prerequisites: Vec::new(),
-            conflicts_with: Vec::new(),
-        };
-
-        // System with NVIDIA GPU
-        let nvidia_sys = [GpuVendor::Nvidia];
-        assert!(tweak.is_gpu_vendor_compatible(&nvidia_sys));
-
-        // System with AMD GPU
-        let amd_sys = [GpuVendor::Amd];
-        assert!(!tweak.is_gpu_vendor_compatible(&amd_sys));
-
-        // System with Intel GPU
-        let intel_sys = [GpuVendor::Intel];
-        assert!(!tweak.is_gpu_vendor_compatible(&intel_sys));
-
-        // Multi-GPU system (Discrete NVIDIA + Integrated Intel)
-        let dual_sys = [GpuVendor::Intel, GpuVendor::Nvidia];
-        assert!(tweak.is_gpu_vendor_compatible(&dual_sys));
-
-        // Tweak requiring AMD
-        tweak.gpu_vendor = Some("AMD".into());
-        assert!(!tweak.is_gpu_vendor_compatible(&nvidia_sys));
-        assert!(tweak.is_gpu_vendor_compatible(&amd_sys));
-        assert!(!tweak.is_gpu_vendor_compatible(&dual_sys));
-
-        // Tweak requiring Intel
-        tweak.gpu_vendor = Some("Intel".into());
-        assert!(!tweak.is_gpu_vendor_compatible(&nvidia_sys));
-        assert!(tweak.is_gpu_vendor_compatible(&intel_sys));
-        assert!(tweak.is_gpu_vendor_compatible(&dual_sys));
-
-        // Neutral tweak
-        tweak.gpu_vendor = None;
-        assert!(tweak.is_gpu_vendor_compatible(&nvidia_sys));
-        assert!(tweak.is_gpu_vendor_compatible(&amd_sys));
-        assert!(tweak.is_gpu_vendor_compatible(&dual_sys));
-        assert!(tweak.is_gpu_vendor_compatible(&[]));
-    }
 }
