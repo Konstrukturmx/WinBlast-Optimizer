@@ -255,19 +255,20 @@ fn applied_tweak(sbx: &SandboxEnv, ledger: &StateLedger) -> (TweakDefinition, BT
     let tweak = load_embedded_rules()
         .into_iter()
         .find(|t| {
-            t.os_req.min_build <= 22631
-                && t.os_req.max_build.is_none_or(|m| m >= 22631)
-                && t.os_req.editions.is_empty()
-                && t.gpu_vendor.is_none()
+            t.gpu_vendor.is_none()
+                && t.prerequisites.is_empty()
                 && !t.actions.is_empty()
                 && t.actions.iter().all(|a| matches!(a, TweakAction::RegistryDword { .. }))
         })
         .expect("a DWORD-only tweak");
     sbx.seed_tweak_defaults_for_tweak(&tweak);
     {
+        // A Windows the tweak applies to (as in tweak_sandbox_e2e).
+        let build = tweak.os_req.max_build.map_or(26100, |m| m.min(26100)).max(tweak.os_req.min_build);
         let mut st = sbx.inner.write().unwrap();
-        st.os_info.build_number = 22631;
-        st.os_info.is_win11 = true;
+        st.os_info.build_number = build;
+        st.os_info.is_win11 = build >= 22000;
+        st.os_info.edition = tweak.os_req.editions.first().cloned().unwrap_or_else(|| "Pro".into());
     }
     let seeded = sbx.registry_snapshot();
     apply_tweak_with(&tweak, ledger, sbx).expect("apply");
