@@ -89,9 +89,24 @@ pub struct WinTuneState {
     pub restart: HashSet<String>,
     /// Settings of an imported profile, waiting for the user's decision.
     pub import: Option<SettingValues>,
+    /// Number of the last worker started, and of the worker whose readings are shown.
+    pub generation: u64,
+    pub shown_generation: u64,
 }
 
 impl WinTuneState {
+    /// Take a worker's readings unless a worker started later already delivered its own. A scan
+    /// may still run when a change starts; its older readings must not replace the newer ones.
+    pub fn accept_data(&mut self, generation: u64, data: WinTuneData) -> bool {
+        if generation < self.shown_generation {
+            return false;
+        }
+        self.data = data;
+        self.shown_generation = generation;
+        self.loaded = true;
+        true
+    }
+
     pub fn page(&self) -> Page {
         self.page.unwrap_or(Page::Update)
     }
@@ -248,17 +263,23 @@ impl AppState {
         let backend = Arc::clone(&self.backend);
         let path = self.ledger_path.clone();
         let lang = self.language;
+        self.wintune.generation += 1;
+        let generation = self.wintune.generation;
         spawn_guarded_worker(
             self.tx_events.clone(),
             self.waker.clone(),
-            |msg| WorkerEvent::WinTune { data: None, outcome: Some(WinTuneOutcome::Crashed(msg)) },
+            move |msg| WorkerEvent::WinTune {
+                generation,
+                data: None,
+                outcome: Some(WinTuneOutcome::Crashed(msg)),
+            },
             move |tx| {
                 let outcome = match StateLedger::new(&path) {
                     Ok(l) => work(&*backend, &l, lang),
                     Err(e) => Some(WinTuneOutcome::Crashed(e.to_string())),
                 };
                 let data = Some(Box::new(read_data(&*backend, &path)));
-                let _ = tx.send(WorkerEvent::WinTune { data, outcome });
+                let _ = tx.send(WorkerEvent::WinTune { generation, data, outcome });
             },
         );
     }
@@ -479,13 +500,13 @@ impl AppState {
     /// Apply a worker's result to the state.
     pub(super) fn on_wintune_event(
         &mut self,
+        generation: u64,
         data: Option<Box<WinTuneData>>,
         outcome: Option<WinTuneOutcome>,
     ) {
         self.wintune.scanning = false;
         if let Some(d) = data {
-            self.wintune.data = *d;
-            self.wintune.loaded = true;
+            self.wintune.accept_data(generation, *d);
         }
         let Some(outcome) = outcome else { return };
         self.wintune.busy = None;
@@ -614,4 +635,21 @@ pub fn is_list(def: &SettingDefinition, info: Option<&PowerSettingInfo>) -> bool
     def.kind == Kind::Choice
         || def.power.as_ref().is_some_and(|p| p.time)
         || info.is_some_and(|i| !i.choices.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn older_readings_never_replace_newer_ones() {
+        let mut st = WinTuneState::default();
+        // A change (worker 2) finishes before the scan that was already running (worker 1).
+        assert!(st.accept_data(2, WinTuneData::default()));
+        assert!(st.loaded);
+        assert!(!st.accept_data(1, WinTuneData::default()), "the older scan is dropped");
+        assert_eq!(st.shown_generation, 2);
+        assert!(st.accept_data(3, WinTuneData::default()));
+        assert_eq!(st.shown_generation, 3);
+    }
 }

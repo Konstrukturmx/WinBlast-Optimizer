@@ -602,6 +602,8 @@ pub enum PowerActionKind {
 pub enum WorkerEvent {
     /// Windows settings were read (and something was changed, if `outcome` is set).
     WinTune {
+        /// Which worker sent it (`WinTuneState::accept_data`).
+        generation: u64,
         data: Option<Box<wintune::WinTuneData>>,
         outcome: Option<wintune::WinTuneOutcome>,
     },
@@ -2132,7 +2134,7 @@ impl AppState {
                     }
                 }
             }
-            WorkerEvent::WinTune { data, outcome } => self.on_wintune_event(data, outcome),
+            WorkerEvent::WinTune { generation, data, outcome } => self.on_wintune_event(generation, data, outcome),
             WorkerEvent::RollbackCompleted(res) => {
                 self.is_rolling_back = false;
                 if self.active_view == ActiveView::WinTune {
