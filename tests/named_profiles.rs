@@ -144,7 +144,7 @@ fn switching_a_to_b_undoes_only_what_a_applied() {
     assert!(in_effect(&sbx, &s, user));
 
     let a = add(&mut s, "A", &[a1.clone(), a2.clone(), user.clone()]);
-    let b = add(&mut s, "B", &[b1.clone()]);
+    let b = add(&mut s, "B", std::slice::from_ref(b1));
 
     // A: the user's tweak is already in effect, so A neither applies nor owns it.
     assert!(s.request_profile_switch(&a), "changes tweaks: needs the confirmation");
@@ -257,7 +257,7 @@ fn expert_tweaks_are_never_stored_or_applied() {
     assert!(s.save_selection_as_profile().is_none());
 
     // A hand-edited file with an Expert id: refused when switching.
-    let edited = add(&mut s, "Edited", &[expert.clone()]);
+    let edited = add(&mut s, "Edited", std::slice::from_ref(&expert));
     let plan = s.plan_profile_switch(&edited).unwrap();
     assert_eq!(plan.refused, vec![expert]);
     assert!(plan.sets.apply.is_empty());
@@ -280,7 +280,7 @@ fn a_laptop_skips_tweaks_that_add_heat() {
         .expect("a tweak that adds heat")
         .id
         .clone();
-    let p = add(&mut s, "Hot", &[hot.clone()]);
+    let p = add(&mut s, "Hot", std::slice::from_ref(&hot));
     let plan = s.plan_profile_switch(&p).unwrap();
     assert_eq!(plan.skipped_laptop, vec![hot.clone()]);
     assert!(plan.sets.apply.is_empty());
