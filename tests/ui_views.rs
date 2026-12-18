@@ -80,13 +80,19 @@ fn matrix_lists_every_scanned_tweak_grouped_by_category() {
     let st = h.window.global::<MatrixStore>();
     let total = h.state.borrow().scan_results.len();
     assert!(total >= 200, "catalog must contain the full tweak matrix, got {total}");
-    assert_eq!(st.get_filtered_count() as usize, total);
-    assert_eq!(tweak_rows(&h).len(), total);
+    // Expert tweaks are listed only with the "Expert tweaks" setting on (or while applied).
+    let listed = {
+        let s = h.state.borrow();
+        s.scan_results.iter().filter(|r| winblast0::ui_slint::views::matrix::expert_visible(&s, r)).count()
+    };
+    assert!(listed < total, "Expert tweaks are hidden by default");
+    assert_eq!(st.get_filtered_count() as usize, listed);
+    assert_eq!(tweak_rows(&h).len(), listed);
     let headers: Vec<_> = st.get_rows().iter().filter(|r| r.is_header).collect();
     let cats = st.get_categories().row_count();
     assert_eq!(headers.len(), cats, "one header per category");
     // Header counts add up.
-    assert_eq!(headers.iter().map(|r| r.category_count as usize).sum::<usize>(), total);
+    assert_eq!(headers.iter().map(|r| r.category_count as usize).sum::<usize>(), listed);
     // Every row carries a localized title and a state label.
     assert!(tweak_rows(&h).iter().all(|r| !r.title.is_empty() && !r.state_text.is_empty()));
 }
@@ -134,6 +140,7 @@ fn matrix_risk_chips_filter_by_real_stability_risk() {
             .scan_results
             .iter()
             .filter(|r| winblast0::ui_slint::views::matrix::risk_index(r.risk.stability_risk) == level)
+            .filter(|r| winblast0::ui_slint::views::matrix::expert_visible(&h.state.borrow(), r))
             .count();
         let rows = tweak_rows(&h);
         assert!(rows.len() >= expected, "{kw}: {} rows < {expected} with that risk", rows.len());
@@ -1770,4 +1777,14 @@ fn wintune_defaults_owners_and_cooling_lock_show_on_the_row() {
     st.invoke_refresh();
     wt_idle(&h);
     assert!(!wt_row(&h, "power_cpu_epp").locked);
+}
+
+#[test]
+fn matrix_lists_expert_tweaks_with_the_setting_on() {
+    let h = Harness::scanned();
+    h.goto(ActiveView::AdvancedMatrix);
+    let total = h.state.borrow().scan_results.len();
+    h.state.borrow_mut().show_expert = true;
+    h.bridge.sync();
+    assert_eq!(tweak_rows(&h).len(), total, "the setting lists every tweak");
 }

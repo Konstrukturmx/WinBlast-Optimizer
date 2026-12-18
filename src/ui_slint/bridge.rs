@@ -32,6 +32,7 @@ pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
     crate::modes::thermal_modes::set_calibration(cfg.freq_calibration.clone());
     s.pawnio_dismissed = cfg.pawnio_dismissed;
     s.pawnio_auto = cfg.pawnio_auto;
+    s.show_expert = cfg.show_expert;
     // Windows resets the GPU power limit on restart, and the user's chosen mode should hold
     // after a reboot: re-apply the levers of a non-default mode once at launch (no tweak
     // changes; recorded originals stay as they are).

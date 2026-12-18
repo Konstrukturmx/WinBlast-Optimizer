@@ -970,6 +970,8 @@ pub struct AppState {
     pub pawnio_dismissed: bool,
     /// Setting "PawnIO driver": install it by itself when missing (on by default).
     pub pawnio_auto: bool,
+    /// Setting "Expert tweaks": list tweaks that weaken a Windows protection (off by default).
+    pub show_expert: bool,
     /// The automatic install was tried in this run (once per run).
     pub pawnio_auto_tried: bool,
     /// The running PawnIO job was started by WinBlast0, not by a click.
@@ -1318,6 +1320,7 @@ impl AppState {
             pawnio_result: None,
             pawnio_dismissed: false,
             pawnio_auto: true,
+            show_expert: false,
             pawnio_auto_tried: false,
             pawnio_job_auto: false,
             background: false,

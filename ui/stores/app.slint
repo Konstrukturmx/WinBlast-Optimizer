@@ -193,6 +193,9 @@ export global AppStore {
     in-out property <bool> pawnio-busy;
     in-out property <bool> pawnio-admin;
     callback toggle-pawnio();
+    // Setting "Expert tweaks" (tweaks that weaken a Windows protection).
+    in-out property <bool> show-expert;
+    callback toggle-expert();
     // Setting "Run at start-up": read from Task Scheduler; busy while it is being changed.
     in-out property <bool> autostart;
     in-out property <bool> autostart-busy;

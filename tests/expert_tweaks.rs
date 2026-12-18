@@ -79,3 +79,33 @@ default_value = 0
         assert!(toml::from_str::<TweakCatalog>(&bad).is_err(), "accepted a misspelled field: {to}");
     }
 }
+
+#[test]
+fn the_tweak_list_shows_expert_tweaks_only_with_the_setting_or_while_applied() {
+    use std::sync::Arc;
+    use winblast0::app::AppState;
+    use winblast0::backend::SandboxEnv;
+    use winblast0::scanner::{scan_single_tweak_with, TweakState};
+    use winblast0::ui_slint::views::matrix::expert_visible;
+
+    let tweaks = load_embedded_rules();
+    let sbx = SandboxEnv::new();
+    sbx.seed_all_tweaks(&tweaks);
+    let state_backend = Arc::new(sbx.clone());
+    let mut s = AppState::new_with_backend(state_backend);
+    let expert = tweaks.iter().find(|t| t.id == "disable_hvci_memory_integrity").unwrap();
+    let plain = tweaks.iter().find(|t| t.id == "menu_show_delay").unwrap();
+    let mut r = scan_single_tweak_with(&sbx, expert, 26100, "Pro");
+    let p = scan_single_tweak_with(&sbx, plain, 26100, "Pro");
+    r.current_state = TweakState::NotOptimized;
+
+    assert!(!s.show_expert, "off by default");
+    assert!(!expert_visible(&s, &r), "hidden while off and not applied");
+    assert!(expert_visible(&s, &p), "ordinary tweaks are always listed");
+    r.current_state = TweakState::AlreadyOptimized;
+    assert!(expert_visible(&s, &r), "an applied Expert tweak stays listed so it can be undone");
+    r.current_state = TweakState::NotOptimized;
+    s.show_expert = true;
+    assert!(expert_visible(&s, &r), "listed with the setting on");
+    assert!(!winblast0::core::settings::UserSettings::default().show_expert);
+}

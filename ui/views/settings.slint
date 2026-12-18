@@ -257,6 +257,27 @@ export component SettingsView inherits Rectangle {
                     VerticalLayout {
                         horizontal-stretch: 1;
                         spacing: Scale.px(2px);
+                        SectionTitle { text: Tr.s("ExpertSetting"); }
+                        Note { text: Tr.s("ExpertSettingDesc"); }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        WbToggle {
+                            on: AppStore.show-expert;
+                            accessible-name: Tr.s("ExpertSetting");
+                            clicked => { AppStore.toggle-expert(); }
+                        }
+                    }
+                }
+            }
+
+            WbPanel {
+                HorizontalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(10px);
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: Scale.px(2px);
                         SectionTitle { text: Tr.s("AutostartSetting"); }
                         Note { text: Tr.s("AutostartSettingDesc"); }
                         if AppStore.autostart && AppStore.autostart-path != "" : Note {

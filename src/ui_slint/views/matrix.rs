@@ -54,8 +54,19 @@ pub fn effective_query(s: &AppState) -> &str {
     }
 }
 
+/// Expert tweaks (they weaken a Windows protection) are listed only with the "Expert tweaks"
+/// setting on, or while they are applied, so they can always be undone.
+pub fn expert_visible(s: &AppState, r: &ScanResult) -> bool {
+    r.risk.security != crate::core::risk::SecurityImpact::Weakens
+        || s.show_expert
+        || matches!(r.current_state, TweakState::AlreadyOptimized | TweakState::PartiallyOptimized)
+}
+
 /// True if `r` passes the category + query filter (same matcher as Select/Deselect All).
 pub fn matches(s: &AppState, r: &ScanResult, q: &MatrixQuery) -> bool {
+    if !expert_visible(s, r) {
+        return false;
+    }
     if let Some(ref c) = s.selected_category {
         if &r.category != c {
             return false;

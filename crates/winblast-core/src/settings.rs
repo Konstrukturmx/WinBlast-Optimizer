@@ -55,6 +55,9 @@ pub struct UserSettings {
     pub motion_safe_default: bool,
     /// Setting "PawnIO driver": install it by itself when missing (off removes it).
     pub pawnio_auto: bool,
+    /// Setting "Expert tweaks": show tweaks that weaken a Windows protection in the tweak list
+    /// (off by default; applied ones are always shown so they can be undone).
+    pub show_expert: bool,
 }
 
 impl Default for UserSettings {
@@ -81,6 +84,7 @@ impl Default for UserSettings {
             pawnio_dismissed: false,
             motion_safe_default: true,
             pawnio_auto: true,
+            show_expert: false,
         }
     }
 }
