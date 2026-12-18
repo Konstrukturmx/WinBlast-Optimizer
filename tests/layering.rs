@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 /// Modules above `hardware`: the engine, the modes and the window.
-const ABOVE_HARDWARE: &[&str] = &["app", "backend", "backup", "cli", "executor", "graph", "modes", "scanner", "tools", "ui_slint"];
+const ABOVE_HARDWARE: &[&str] = &["agent", "app", "backend", "backup", "cli", "executor", "graph", "modes", "scanner", "tools", "ui_slint"];
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap() {
@@ -56,11 +56,15 @@ fn upward_paths(code: &str, upper: &[&str]) -> Vec<(usize, String)> {
 
 /// Layering breaks in the non-test code of `<dir>` (relative to the repository).
 fn breaks_in(layer: &str, upper: &[&str]) -> Vec<String> {
+    breaks_in_min(layer, upper, 10)
+}
+
+fn breaks_in_min(layer: &str, upper: &[&str], min_files: usize) -> Vec<String> {
     let dir = if layer == "core" { "crates/winblast-core/src".to_string() } else { format!("src/{layer}") };
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(dir);
     let mut files = Vec::new();
     rust_files(&root, &mut files);
-    assert!(files.len() > 10, "{layer} files not found under {}", root.display());
+    assert!(files.len() > min_files, "{layer} files not found under {}", root.display());
     let mut breaks = Vec::new();
     for file in &files {
         let text = std::fs::read_to_string(file).unwrap();
@@ -93,6 +97,14 @@ fn core_does_not_use_the_modules_above_it() {
 fn hardware_does_not_use_the_engine_or_the_window() {
     let breaks = breaks_in("hardware", ABOVE_HARDWARE);
     assert!(breaks.is_empty(), "hardware must not use upper layers:\n{}", breaks.join("\n"));
+}
+
+/// The agent (2.0) is engine layer: it runs elevated without a window and must not pull in the
+/// window's code.
+#[test]
+fn agent_does_not_use_the_window() {
+    let breaks = breaks_in_min("agent", &["app", "ui_slint"], 3);
+    assert!(breaks.is_empty(), "the agent must not use the window:\n{}", breaks.join("\n"));
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! WinBlast0 library crate exposing core engine, scanner, hardware telemetry,
 //! backup state ledger, isolated test sandbox, and the Slint 1.19 desktop UI.
 
+pub mod agent;
 pub mod app;
 pub mod backend;
 pub mod backup;

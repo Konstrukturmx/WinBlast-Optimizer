@@ -378,7 +378,61 @@ pub enum UndoKind {
     NotUndoable,
 }
 
+/// Whose settings a change writes (2.0 two processes). With Windows' Administrator Protection an
+/// elevated program runs under a separate hidden account, so its `HKCU` is not the signed-in
+/// user's: per-user changes have to be written by the window, machine changes by the agent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WriteScope {
+    /// The signed-in user's own settings (`HKCU`).
+    PerUser,
+    /// The machine: `HKLM`, services, tasks, power plans, packages, Windows features.
+    Machine,
+    /// Both (a tweak whose actions write to the user's and the machine's settings).
+    Mixed,
+}
+
+impl TweakAction {
+    /// The registry hive this action writes, if it is a registry action.
+    pub fn hive(&self) -> Option<&str> {
+        match self {
+            TweakAction::RegistryDword { hive, .. }
+            | TweakAction::RegistryString { hive, .. }
+            | TweakAction::RegistryDelete { hive, .. }
+            | TweakAction::RegistryDeleteTree { hive, .. }
+            | TweakAction::RegistryBinaryBit { hive, .. }
+            | TweakAction::CompositeStringKey { hive, .. }
+            | TweakAction::RegistryDynamicDword { hive, .. } => Some(hive),
+            _ => None,
+        }
+    }
+
+    /// [`WriteScope::PerUser`] for `HKCU` registry actions, [`WriteScope::Machine`] for the rest.
+    /// AppX removal counts as machine: WinBlast removes packages for all users.
+    pub fn write_scope(&self) -> WriteScope {
+        match self.hive() {
+            Some(h) if h.eq_ignore_ascii_case("HKCU") || h.eq_ignore_ascii_case("HKEY_CURRENT_USER") => WriteScope::PerUser,
+            _ => WriteScope::Machine,
+        }
+    }
+}
+
 impl TweakDefinition {
+    /// Whose settings this tweak writes, counting its fallback actions too.
+    pub fn write_scope(&self) -> WriteScope {
+        let mut scopes = self.actions.iter().chain(self.fallbacks.iter().flatten()).map(TweakAction::write_scope);
+        let Some(first) = scopes.next() else { return WriteScope::Machine };
+        if scopes.all(|s| s == first) {
+            first
+        } else {
+            WriteScope::Mixed
+        }
+    }
+
+    /// Only the signed-in user's settings: the window can apply it without administrator rights.
+    pub fn per_user_only(&self) -> bool {
+        self.write_scope() == WriteScope::PerUser
+    }
+
     /// What undoing this tweak takes. Matches what the ledger can restore
     /// (`state_ledger::is_reversible_action`).
     pub fn undo_kind(&self) -> UndoKind {
@@ -626,6 +680,40 @@ pub fn load_rules_with_fallback(preferred_dir: Option<&std::path::Path>) -> Vec<
 mod tests {
     use super::*;
     use std::path::Path;
+
+    /// 2.0 two processes: how many catalog tweaks only write the user's own settings (the window
+    /// can apply them itself), only the machine's (the agent), or both. Counts fallbacks too. A
+    /// change of these numbers means the catalog changed: check the new tweak's scope, then update.
+    #[test]
+    fn catalog_write_scopes_are_counted() {
+        let tweaks = load_embedded_rules();
+        let count = |s: WriteScope| tweaks.iter().filter(|t| t.write_scope() == s).count();
+        let (user, machine, mixed) = (count(WriteScope::PerUser), count(WriteScope::Machine), count(WriteScope::Mixed));
+        println!("catalog {}: per-user only {user}, machine only {machine}, mixed {mixed}", tweaks.len());
+        assert_eq!(user + machine + mixed, tweaks.len());
+        assert_eq!((user, machine, mixed), (47, 153, 15));
+        assert_eq!(tweaks.iter().filter(|t| t.per_user_only()).count(), user);
+        let t = tweaks.iter().find(|t| t.id == "menu_show_delay").unwrap();
+        assert_eq!(t.write_scope(), WriteScope::PerUser, "menu delay is HKCU only");
+    }
+
+    #[test]
+    fn action_scope_follows_the_hive() {
+        let dword = |hive: &str| TweakAction::RegistryDword {
+            hive: hive.into(),
+            path: "x".into(),
+            name: "y".into(),
+            optimized_value: 0,
+            default_value: 1,
+            only_if_key_exists: false,
+        };
+        assert_eq!(dword("HKCU").write_scope(), WriteScope::PerUser);
+        assert_eq!(dword("hkey_current_user").write_scope(), WriteScope::PerUser);
+        assert_eq!(dword("HKLM").write_scope(), WriteScope::Machine);
+        let svc = TweakAction::ServiceState { service_name: "x".into(), target_start_type: 4, default_start_type: 2 };
+        assert_eq!(svc.write_scope(), WriteScope::Machine);
+        assert_eq!(svc.hive(), None);
+    }
 
     #[test]
     fn test_load_all_rules() {
