@@ -33,7 +33,10 @@ fn scan(dir: &Path, out: &mut Vec<String>) {
             scan(&p, out);
             continue;
         }
-        if !matches!(p.extension().and_then(|x| x.to_str()), Some("rs") | Some("slint") | Some("json")) {
+        let ext = p.extension().and_then(|x| x.to_str());
+        // Language files hold the UI texts (assets/i18n/*.toml).
+        let lang_file = ext == Some("toml") && p.parent().is_some_and(|d| d.ends_with("i18n"));
+        if !lang_file && !matches!(ext, Some("rs") | Some("slint") | Some("json")) {
             continue;
         }
         let Ok(text) = std::fs::read_to_string(&p) else { continue };

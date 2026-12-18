@@ -16,7 +16,7 @@ cmap = dict(dst.getBestCmap())
 old_ids = {c: dst.getGlyphID(n) for c, n in cmap.items()}
 need = set()
 files = [f for d in ('src', 'ui') for f in glob.glob(R + d + '/**/*', recursive=True) if f.endswith(('.rs', '.slint'))]
-files += [R + 'assets/explain/tweaks.json', R + 'assets/wintune/i18n.json']
+files += glob.glob(R + 'assets/i18n/*.toml')
 for f in files:
     for ch in open(f, encoding='utf8', errors='ignore').read():
         o = ord(ch)

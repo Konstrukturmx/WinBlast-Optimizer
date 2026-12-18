@@ -19,6 +19,41 @@ const SOURCES: [&str; 8] = [
     include_str!("../../assets/i18n/ja.toml"),
 ];
 
+/// Every section a language file may have (en.toml describes each).
+pub const SECTIONS: &[&str] = &[
+    "ui",
+    "view",
+    "extra",
+    "status",
+    "scan_detail",
+    "service_start_mode",
+    "feature_state",
+    "task_state",
+    "ledger_action",
+    "error_prefix",
+    "error_text",
+    "tweak_title",
+    "tweak_desc",
+    "tweak_broken",
+    "category",
+    "sub_category",
+    "winget_category",
+    "winget_desc",
+    "feature_name",
+    "feature_desc",
+    "telemetry_service",
+    "power_scheme",
+    "ledger_token",
+    "explain",
+    "wintune_group",
+    "wintune_option",
+    "wintune_title",
+    "wintune_text",
+    "wintune_warning",
+    "wintune_setting_option",
+    "wintune_option_warning",
+];
+
 /// One value: a text, or a list of texts (e.g. the features a tweak breaks).
 #[derive(Debug)]
 pub enum Value {
@@ -97,16 +132,7 @@ pub fn source(lang: Language) -> &'static str {
 
 /// The parsed file of `lang`; an unreadable file is logged and treated as empty.
 pub fn file(lang: Language) -> &'static LangFile {
-    static FILES: [OnceLock<LangFile>; 8] = [
-        OnceLock::new(),
-        OnceLock::new(),
-        OnceLock::new(),
-        OnceLock::new(),
-        OnceLock::new(),
-        OnceLock::new(),
-        OnceLock::new(),
-        OnceLock::new(),
-    ];
+    static FILES: [OnceLock<LangFile>; 8] = [const { OnceLock::new() }; 8];
     FILES[lang as usize].get_or_init(|| {
         parse(source(lang)).unwrap_or_else(|e| {
             tracing::error!("assets/i18n/{}.toml unreadable: {e}", lang.code());
