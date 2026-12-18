@@ -4475,6 +4475,7 @@ impl AppState {
         let candidates: Vec<crate::graph::astar::TweakCandidate> = self
             .tweaks
             .iter()
+            .filter(|t| self.may_pick_for_user(t))
             .filter(|t| {
                 if let Some(sr) = self.get_tweak_scan(&t.id) {
                     sr.current_state != TweakState::AlreadyOptimized
@@ -4985,6 +4986,13 @@ impl AppState {
         );
     }
 
+    /// The one rule for every planner that chooses tweaks for the user (presets, "select all",
+    /// privacy selection, the goal planner): never an Expert tweak, only Easy-mode tweaks in Easy
+    /// mode. Each planner adds its own risk limit and calls `is_tweak_compatible_and_applicable`.
+    pub(crate) fn may_pick_for_user(&self, t: &TweakDefinition) -> bool {
+        !t.is_expert() && (self.mode != AppMode::Easy || t.easy_mode_included)
+    }
+
     fn is_tweak_compatible_and_applicable(&self, t: &TweakDefinition) -> bool {
         let build = self
             .os_info
@@ -5096,8 +5104,7 @@ impl AppState {
         let plan = crate::tools::automation::create_auto_tune_plan(&self.tweaks, profile);
         for id in plan.recommended_tweak_ids {
             if let Some(t) = self.tweaks.iter().find(|t| t.id == id) {
-                if (self.mode != AppMode::Easy || t.easy_mode_included)
-                    && !t.is_expert()
+                if self.may_pick_for_user(t)
                     && self.is_tweak_compatible_and_applicable(t)
                 {
                     self.selected_tweaks.insert(id.clone());
@@ -5143,8 +5150,7 @@ impl AppState {
             .filter(|t| {
                 crate::core::tweak_i18n::is_privacy_or_telemetry_category(&t.category)
                     && t.valuation.stability_risk < RiskLevel::High
-                    && (self.mode != AppMode::Easy || t.easy_mode_included)
-                    && !t.is_expert()
+                    && self.may_pick_for_user(t)
                     && self.is_tweak_compatible_and_applicable(t)
                     && self.get_tweak_scan(&t.id).is_some_and(|r| r.current_state != TweakState::NotApplicable)
             })
@@ -5212,8 +5218,7 @@ impl AppState {
                     return false;
                 }
                 t.valuation.stability_risk < RiskLevel::High
-                    && (self.mode != AppMode::Easy || t.easy_mode_included)
-                    && !t.is_expert()
+                    && self.may_pick_for_user(t)
                     && self.is_tweak_compatible_and_applicable(t)
             })
             .map(|t| t.id.clone())
@@ -5353,8 +5358,7 @@ impl AppState {
             .iter()
             .filter(|t| {
                 t.valuation.stability_risk < RiskLevel::High
-                    && (self.mode != AppMode::Easy || t.easy_mode_included)
-                    && !t.is_expert()
+                    && self.may_pick_for_user(t)
                     && self.is_tweak_compatible_and_applicable(t)
             })
             .map(|t| t.id.clone())

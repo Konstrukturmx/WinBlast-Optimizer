@@ -104,22 +104,12 @@ pub struct AutoTuneResult {
     pub message: String,
 }
 
-/// Tweaks that take protection or updates away. They are there for who looks for them, but no
-/// profile switches them on.
-const NOT_IN_PROFILES: &[&str] = &[
-    "disable_bitlocker_auto_encryption",
-    "disable_ntfs_encryption_driver",
-    "disable_edge_update",
-    "disable_chrome_update",
-    "disable_adobe_update_service",
-];
-
 /// A profile only changes settings. Removed apps and Windows features cannot be put back from the
 /// undo history, so they always take a choice of their own.
 fn fits_a_profile(tweak: &TweakDefinition) -> bool {
     use crate::core::risk::TweakAction::{AppXPackage, WindowsFeature};
-    !NOT_IN_PROFILES.contains(&tweak.id.as_str())
-        && !tweak
+    // Expert tweaks (they take protection or updates away) are caught by `is_expert` in the caller.
+    !tweak
             .actions
             .iter()
             .chain(tweak.fallbacks.iter().flatten())
@@ -793,14 +783,12 @@ mod tests {
     #[test]
     fn no_profile_removes_apps_or_protection() {
         let catalog = load_embedded_rules();
-        for id in NOT_IN_PROFILES {
-            assert!(catalog.iter().any(|t| t.id == *id), "{id} is not in the catalog");
-        }
+        assert!(catalog.iter().any(|t| t.is_expert()), "the catalog marks protection-weakening tweaks");
         for &profile in AutoTuneProfile::all() {
             for id in create_auto_tune_plan(&catalog, profile).recommended_tweak_ids {
                 let t = catalog.iter().find(|t| t.id == id).unwrap();
                 assert_ne!(t.category, "Bloatware", "{profile:?}: {id}");
-                assert!(fits_a_profile(t), "{profile:?}: {id}");
+                assert!(fits_a_profile(t) && !t.is_expert(), "{profile:?}: {id}");
             }
         }
     }

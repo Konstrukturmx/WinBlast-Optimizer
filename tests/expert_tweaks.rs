@@ -4,7 +4,8 @@
 use winblast0::core::risk::{load_embedded_rules, SecurityImpact, TweakCatalog};
 use winblast0::tools::automation::{create_auto_tune_plan, AutoTuneProfile};
 
-const EXPERT: [&str; 8] = [
+const EXPERT: [&str; 9] = [
+    "disable_ntfs_encryption_driver",
     "disable_vbs_deviceguard",
     "disable_hvci_memory_integrity",
     "disable_spectre_meltdown_mitigations",
