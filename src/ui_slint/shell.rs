@@ -612,6 +612,7 @@ impl Shell {
             pawnio_auto: s.pawnio_auto,
             show_expert: s.show_expert,
             guard_ignored: s.guard_ignored.iter().cloned().collect(),
+            ram: s.ram_settings.clone(),
         }
         .sanitized()
     }

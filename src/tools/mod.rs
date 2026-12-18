@@ -16,5 +16,6 @@ pub mod dns_config;
 pub mod installer;
 pub mod network_diag;
 pub mod performance_tests;
+pub mod ram_cleaner;
 pub mod startup;
 pub mod windows_repair;

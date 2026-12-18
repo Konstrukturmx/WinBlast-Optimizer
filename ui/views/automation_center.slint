@@ -41,7 +41,6 @@ export component AutomationCenterView inherits Rectangle {
                         loading: AutomationStore.running;
                         confirmed => { AutomationStore.run-auto-tune(); }
                     }
-                    WbButton { variant: "secondary"; text: Tr.s("AutoTrimMemoryBtn"); enabled: !AutomationStore.running; clicked => { AutomationStore.trim-memory(); } }
                 }
             }
 
@@ -57,7 +56,121 @@ export component AutomationCenterView inherits Rectangle {
             }
             if AutomationStore.has-trim : WbSection {
                 title: Tr.s("AutoTrimmedTitle");
-                Text { text: AutomationStore.trim-text; font-size: Scale.font-xs; color: Theme.success; wrap: word-wrap; }
+                Text { text: AutomationStore.trim-text; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+            }
+
+            // ── RAM cleaner ──
+            WbSection {
+                title: "🧹 " + Tr.s("RamTitle");
+                Text { text: Tr.s("RamSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                if AutomationStore.ram-now != "" : Text { text: AutomationStore.ram-now; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+                Text { text: Tr.s("RamAreasTitle"); font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
+                for a in AutomationStore.ram-areas : Rectangle {
+                    border-radius: Scale.px(Theme.btn-radius);
+                    background: Theme.bg-primary;
+                    FlexboxLayout {
+                        padding: Scale.px(8px);
+                        spacing: Scale.px(10px);
+                        alignment: stretch;
+                        cross-axis-alignment: center;
+                        WbToggle { on: a.on; accessible-name: a.title; clicked => { AutomationStore.ram-toggle-area(a.id); } }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            min-width: root.fit(Scale.px(220px));
+                            Text { text: a.title; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                            Text { text: a.cost; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
+                        }
+                    }
+                }
+                Text { text: Tr.s("RamSystemWideNote"); font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
+                FlexboxLayout {
+                    spacing: Scale.px(8px);
+                    WbButton { variant: "primary"; text: Tr.s("AutoTrimMemoryBtn"); enabled: !AutomationStore.running; loading: AutomationStore.running; clicked => { AutomationStore.trim-memory(); } }
+                    WbButton { variant: "secondary"; text: Tr.s("RamRefresh"); enabled: !AutomationStore.ram-procs-loading; clicked => { AutomationStore.ram-refresh(); } }
+                }
+            }
+
+            WbSection {
+                title: Tr.s("RamAutoTitle");
+                FlexboxLayout {
+                    spacing: Scale.px(10px);
+                    alignment: stretch;
+                    cross-axis-alignment: center;
+                    WbToggle { on: AutomationStore.ram-auto; accessible-name: Tr.s("RamAutoTitle"); clicked => { AutomationStore.ram-toggle-auto(); } }
+                    Text { horizontal-stretch: 1; min-width: root.fit(Scale.px(220px)); text: Tr.s("RamAutoDesc"); font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+                }
+                Text { text: Tr.s("RamLimitMb"); font-size: Scale.font-xs; color: Theme.text-primary; wrap: word-wrap; }
+                FlexboxLayout {
+                    spacing: Scale.px(6px);
+                    for c in AutomationStore.ram-mb-chips : WbChip {
+                        text: c.label;
+                        active: c.active;
+                        clicked => { AutomationStore.ram-set-limit-mb(c.id); }
+                    }
+                }
+                Text { text: Tr.s("RamLimitPct"); font-size: Scale.font-xs; color: Theme.text-primary; wrap: word-wrap; }
+                FlexboxLayout {
+                    spacing: Scale.px(6px);
+                    for c in AutomationStore.ram-pct-chips : WbChip {
+                        text: c.label;
+                        active: c.active;
+                        clicked => { AutomationStore.ram-set-limit-pct(c.id); }
+                    }
+                }
+                if AutomationStore.ram-auto-state != "" : Text { text: AutomationStore.ram-auto-state; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+            }
+
+            WbSection {
+                title: Tr.s("RamProcessesTitle");
+                Text { text: Tr.s("RamProcessesSub"); font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
+                if AutomationStore.ram-procs.length == 0 && AutomationStore.ram-procs-loading : WbShimmer { lines: 3; }
+                if AutomationStore.ram-procs-note != "" : Text { text: AutomationStore.ram-procs-note; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                for p in AutomationStore.ram-procs : Rectangle {
+                    border-radius: Scale.px(Theme.btn-radius);
+                    background: Theme.bg-primary;
+                    FlexboxLayout {
+                        padding: Scale.px(8px);
+                        spacing: Scale.px(8px);
+                        alignment: stretch;
+                        cross-axis-alignment: center;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            min-width: root.fit(Scale.px(220px));
+                            Text { text: p.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                            Text { text: p.sizes; font-size: Scale.font-2xs; color: Theme.text-secondary; wrap: word-wrap; }
+                            if p.path != "" : Text { text: p.path; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
+                        }
+                        if p.note != "" : WbPill { text: p.note; tone: p.excluded ? "accent" : "muted"; }
+                        if !p.protected : WbButton {
+                            variant: "secondary";
+                            text: Tr.s("RamCleanThis");
+                            enabled: !AutomationStore.running;
+                            clicked => { AutomationStore.ram-clean-process(p.pid); }
+                        }
+                        if p.can-exclude : WbButton {
+                            variant: "ghost";
+                            text: p.excluded ? Tr.s("RamInclude") : Tr.s("RamExclude");
+                            clicked => { AutomationStore.ram-exclude(p.pid, !p.excluded); }
+                        }
+                    }
+                }
+            }
+
+            WbSection {
+                title: Tr.s("RamChecksTitle");
+                if AutomationStore.ram-checks.length == 0 && AutomationStore.ram-checks-loading : WbShimmer { lines: 2; }
+                for c in AutomationStore.ram-checks : HorizontalLayout {
+                    spacing: Scale.px(8px);
+                    WbPill {
+                        text: c.tone == "good" ? "✓" : c.tone == "advice" ? "!" : "?";
+                        tone: c.tone == "good" ? "success" : c.tone == "advice" ? "warning" : "muted";
+                    }
+                    Text { horizontal-stretch: 1; text: c.text; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    WbButton { variant: "secondary"; text: Tr.s("RamChecksRun"); enabled: !AutomationStore.ram-checks-loading; loading: AutomationStore.ram-checks-loading; clicked => { AutomationStore.ram-run-checks(); } }
+                }
             }
 
             FlexboxLayout {

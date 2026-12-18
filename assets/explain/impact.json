@@ -224,6 +224,7 @@
   "power_usb_hub_idle": {"temp": 0, "fan": 0, "perf": 0},
   "privacy_hosts_block": {"temp": 0, "fan": 0, "perf": 0},
   "privacy_neutralize_services": {"temp": -1, "fan": 0, "perf": 1},
+  "maintenance_task_remove": {"temp": 0, "fan": 0, "perf": 0},
   "scheduled_task_toggle": {"temp": 0, "fan": 0, "perf": 0},
   "scheduled_task_batch_toggle": {"temp": 0, "fan": 0, "perf": 0},
   "cpu_parking_stock": {"temp": -2, "fan": -2, "perf": 0},

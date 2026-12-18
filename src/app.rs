@@ -767,7 +767,23 @@ pub enum WorkerEvent {
     HealthAssessed(crate::tools::automation::SystemHealthAssessment),
     HealthAssessFailed(String),
     /// Memory / working-set trim finished.
-    MemoryTrimmed(crate::tools::automation::MemoryTrimResult),
+    /// A RAM clean finished (manual or "clean this program").
+    RamCleaned(crate::core::ram::CleanReport),
+    /// Program list for the RAM cleaner, the window in front, and the lists now.
+    RamProcessesLoaded {
+        procs: std::result::Result<Vec<crate::core::ram::ProcessMemory>, String>,
+        foreground: Option<u32>,
+        snapshot: crate::core::ram::MemorySnapshot,
+    },
+    RamFactsLoaded(crate::core::ram::RamFacts),
+    /// One reading of the automatic mode, with the clean it made (if any).
+    RamAutoChecked {
+        decision: crate::core::ram::AutoDecision,
+        report: Option<crate::core::ram::CleanReport>,
+        snapshot: crate::core::ram::MemorySnapshot,
+    },
+    /// The old daily memory task: removed through the undo history (`Ok(true)`), or not there.
+    RamOldTaskRemoved(std::result::Result<bool, String>),
     /// Scheduled maintenance task statuses (after a refresh or toggle).
     MaintenanceTasksLoaded { tasks: Vec<crate::tools::automation::MaintenanceTaskStatus>, error: Option<String> },
     /// A driver install / backup finished; carries the updated item and a status line.
@@ -1132,7 +1148,22 @@ pub struct AppState {
     pub system_health: Option<crate::tools::automation::SystemHealthAssessment>,
     pub system_health_assessment: Option<crate::tools::automation::SystemHealthAssessment>,
     pub maintenance_tasks: Vec<crate::tools::automation::MaintenanceTaskStatus>,
-    pub last_memory_trim_result: Option<crate::tools::automation::MemoryTrimResult>,
+    /// RAM cleaner: settings (saved with the user settings), last result, program list.
+    pub ram_settings: crate::core::ram::RamSettings,
+    pub last_ram_report: Option<crate::core::ram::CleanReport>,
+    pub ram_processes: Option<std::result::Result<Vec<crate::core::ram::ProcessMemory>, String>>,
+    pub ram_foreground: Option<u32>,
+    pub ram_snapshot: Option<crate::core::ram::MemorySnapshot>,
+    pub ram_procs_loading: bool,
+    pub ram_facts: Option<crate::core::ram::RamFacts>,
+    pub ram_facts_loading: bool,
+    /// Last decision of the automatic mode (shown under its switch).
+    pub ram_auto_state: Option<crate::core::ram::AutoDecision>,
+    ram_auto_inflight: bool,
+    /// Monotonic clock of the automatic mode: when it last read memory and last cleaned.
+    ram_clock: std::time::Instant,
+    ram_auto_checked_secs: Option<u64>,
+    ram_auto_cleaned_secs: Option<u64>,
     pub is_running_automation: bool,
     pub is_assessing_health: bool,
     pub maintenance_inflight: bool,
@@ -1465,7 +1496,19 @@ impl AppState {
             system_health: None,
             system_health_assessment: None,
             maintenance_tasks: Vec::new(),
-            last_memory_trim_result: None,
+            ram_settings: crate::core::ram::RamSettings::default(),
+            last_ram_report: None,
+            ram_processes: None,
+            ram_foreground: None,
+            ram_snapshot: None,
+            ram_procs_loading: false,
+            ram_facts: None,
+            ram_facts_loading: false,
+            ram_auto_state: None,
+            ram_auto_inflight: false,
+            ram_clock: std::time::Instant::now(),
+            ram_auto_checked_secs: None,
+            ram_auto_cleaned_secs: None,
             is_running_automation: false,
             is_assessing_health: false,
             maintenance_inflight: false,
@@ -1646,6 +1689,7 @@ impl AppState {
         }
         self.run_pending_thermal_mode();
         self.schedule_disk_smart_refresh();
+        self.ram_auto_tick();
         let processed = self.drain_worker_events_bounded(64);
         processed > 0 || self.is_in_progress() || !self.rx_events.is_empty()
     }
@@ -2665,11 +2709,46 @@ impl AppState {
                 self.system_health = Some(assessment.clone());
                 self.system_health_assessment = Some(assessment);
             }
-            WorkerEvent::MemoryTrimmed(res) => {
+            WorkerEvent::RamCleaned(report) => {
                 self.is_running_automation = false;
-                self.set_status(res.message.clone());
-                self.last_memory_trim_result = Some(res);
+                if let Some(line) = crate::core::ram::report_lines(&report, self.language).first() {
+                    self.set_status(line.clone());
+                }
+                self.last_ram_report = Some(report);
+                // The lists and working sets changed: read them again.
+                self.refresh_ram_processes();
             }
+            WorkerEvent::RamProcessesLoaded { procs, foreground, snapshot } => {
+                self.ram_procs_loading = false;
+                self.ram_processes = Some(procs);
+                self.ram_foreground = foreground;
+                self.ram_snapshot = Some(snapshot);
+            }
+            WorkerEvent::RamFactsLoaded(facts) => {
+                self.ram_facts_loading = false;
+                self.ram_facts = Some(facts);
+            }
+            WorkerEvent::RamAutoChecked { decision, report, snapshot } => {
+                self.ram_auto_inflight = false;
+                self.ram_snapshot = Some(snapshot);
+                if let Some(report) = report {
+                    self.ram_auto_cleaned_secs = Some(self.ram_clock.elapsed().as_secs());
+                    self.last_ram_report = Some(report);
+                }
+                self.ram_auto_state = Some(decision);
+            }
+            WorkerEvent::RamOldTaskRemoved(res) => match res {
+                Ok(true) => {
+                    let text = self.tr_x("RamOldTaskRemoved", &[]);
+                    self.set_status(text);
+                    self.refresh_maintenance_tasks();
+                }
+                Ok(false) => {}
+                Err(e) => {
+                    let text = self.tr_x("RamOldTaskNotRemoved", &[&e]);
+                    self.set_status(text);
+                }
+            },
             WorkerEvent::MaintenanceTasksLoaded { tasks, error } => {
                 self.maintenance_inflight = false;
                 self.maintenance_tasks = tasks;
@@ -3112,8 +3191,14 @@ impl AppState {
                     self.scan_game_prereqs();
                 }
             }
-            ActiveView::AutomationCenter if self.system_health_assessment.is_none() => {
-                self.refresh_system_health();
+            ActiveView::AutomationCenter => {
+                if self.system_health_assessment.is_none() {
+                    self.refresh_system_health();
+                }
+                self.refresh_ram_processes();
+                if self.ram_facts.is_none() {
+                    self.refresh_ram_facts();
+                }
             }
             ActiveView::GameOverlay => self.refresh_game_overlay(),
             ActiveView::GameProfiles => self.refresh_game_profiles(),
@@ -6926,12 +7011,21 @@ impl AppState {
         let installed = self.maintenance_tasks.iter().any(|t| t.kind == kind && t.is_installed);
         self.maintenance_inflight = true;
         let backend = Arc::clone(&self.backend);
+        let ledger_path = self.ledger_path.clone();
         spawn_guarded_worker(
             self.tx_events.clone(),
             self.waker.clone(),
             |msg| WorkerEvent::MaintenanceTasksLoaded { tasks: Vec::new(), error: Some(format!("worker panic: {msg}")) },
             move |tx| {
-                let error = backend.set_maintenance_task(kind, !installed).err();
+                use crate::tools::automation::MaintenanceTaskKind;
+                // The old memory task of 1.x is removed through the undo history (its XML is
+                // recorded, so undo registers it again exactly as it was).
+                let error = if installed && kind == MaintenanceTaskKind::DailyMemoryPurge {
+                    let ledger = StateLedger::new(&ledger_path).ok();
+                    crate::tools::automation::remove_maintenance_task_recorded(&*backend, ledger.as_ref(), kind).err()
+                } else {
+                    backend.set_maintenance_task(kind, !installed).err()
+                };
                 let _ = tx.send(WorkerEvent::MaintenanceTasksLoaded { tasks: backend.list_maintenance_tasks(), error });
             },
         );
@@ -7011,32 +7105,250 @@ impl AppState {
         );
     }
 
-    pub fn trim_system_memory_and_cache(&mut self) {
-        self.execute_memory_trim();
+    /// "Clean RAM": the ticked areas, measured before and after, on a worker thread (the old
+    /// "Trim memory" button and its PowerShell trim of every working set are gone).
+    pub fn clean_ram(&mut self) {
+        let areas = self.ram_settings.selected();
+        self.run_ram_clean(areas, crate::tools::ram_cleaner::WorkingSetTarget::All);
     }
 
-    /// Trim working sets / standby caches on a worker thread via the backend
-    /// (v1.6.1 ran it on the UI thread, freezing the window).
-    pub fn execute_memory_trim(&mut self) {
+    /// "Clean this program": empties only that program's working set.
+    pub fn clean_ram_process(&mut self, pid: u32) {
+        let Some(Ok(procs)) = &self.ram_processes else { return };
+        let Some(p) = procs.iter().find(|p| p.pid == pid) else { return };
+        let target = crate::tools::ram_cleaner::WorkingSetTarget::One { pid, exe_path: p.exe_path.clone() };
+        self.run_ram_clean(vec![crate::core::ram::MemoryArea::WorkingSet], target);
+    }
+
+    fn run_ram_clean(
+        &mut self,
+        areas: Vec<crate::core::ram::MemoryArea>,
+        target: crate::tools::ram_cleaner::WorkingSetTarget,
+    ) {
         if self.is_running_automation {
             return;
         }
         self.is_running_automation = true;
         let backend = Arc::clone(&self.backend);
+        let excluded = self.ram_settings.excluded.clone();
         spawn_guarded_worker(
             self.tx_events.clone(),
             self.waker.clone(),
-            |msg| WorkerEvent::MemoryTrimmed(crate::tools::automation::MemoryTrimResult {
-                freed_mb_estimated: 0.0,
-                processes_trimmed: 0,
-                duration_ms: 0,
-                success: false,
-                message: format!("Memory trim worker panic: {msg}"),
-            }),
+            |msg| {
+                WorkerEvent::RamCleaned(crate::core::ram::CleanReport {
+                    error: Some(format!("worker stopped: {msg}")),
+                    ..Default::default()
+                })
+            },
             move |tx| {
-                let _ = tx.send(WorkerEvent::MemoryTrimmed(backend.trim_memory()));
+                let report = crate::tools::ram_cleaner::run_clean(&*backend, &areas, &target, &excluded, false);
+                let _ = tx.send(WorkerEvent::RamCleaned(report));
             },
         );
+    }
+
+    /// Read the program list, the window in front and the memory lists (read-only).
+    pub fn refresh_ram_processes(&mut self) {
+        if self.ram_procs_loading {
+            return;
+        }
+        self.ram_procs_loading = true;
+        let backend = Arc::clone(&self.backend);
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            |msg| WorkerEvent::RamProcessesLoaded {
+                procs: Err(format!("worker stopped: {msg}")),
+                foreground: None,
+                snapshot: Default::default(),
+            },
+            move |tx| {
+                let _ = tx.send(WorkerEvent::RamProcessesLoaded {
+                    procs: backend.ram_processes(),
+                    foreground: backend.ram_foreground_pid(),
+                    snapshot: backend.ram_snapshot(),
+                });
+            },
+        );
+    }
+
+    /// Read the facts for the memory checks (read-only; WMI can take a moment).
+    pub fn refresh_ram_facts(&mut self) {
+        if self.ram_facts_loading {
+            return;
+        }
+        self.ram_facts_loading = true;
+        let backend = Arc::clone(&self.backend);
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            |_| WorkerEvent::RamFactsLoaded(Default::default()),
+            move |tx| {
+                let _ = tx.send(WorkerEvent::RamFactsLoaded(backend.ram_facts()));
+            },
+        );
+    }
+
+    pub fn set_ram_area(&mut self, area: crate::core::ram::MemoryArea, on: bool) {
+        self.ram_settings.set_selected(area, on);
+    }
+
+    /// Exclude or include again a program of the list, by its full path.
+    pub fn set_ram_excluded(&mut self, pid: u32, on: bool) {
+        let Some(Ok(procs)) = &self.ram_processes else { return };
+        let Some(path) = procs.iter().find(|p| p.pid == pid).and_then(|p| p.exe_path.clone()) else { return };
+        self.ram_settings.set_excluded(&path, on);
+    }
+
+    /// Automatic mode on or off. Switching it on also removes the old daily memory task of
+    /// WinBlast 1.x (through the undo history), which it replaces.
+    pub fn set_ram_auto(&mut self, on: bool) {
+        self.ram_settings.auto = on;
+        self.ram_auto_state = None;
+        self.ram_auto_checked_secs = None;
+        if !on {
+            return;
+        }
+        let backend = Arc::clone(&self.backend);
+        let ledger_path = self.ledger_path.clone();
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            |msg| WorkerEvent::RamOldTaskRemoved(Err(format!("worker stopped: {msg}"))),
+            move |tx| {
+                let ledger = StateLedger::new(&ledger_path).ok();
+                let res = crate::tools::automation::remove_maintenance_task_recorded(
+                    &*backend,
+                    ledger.as_ref(),
+                    crate::tools::automation::MaintenanceTaskKind::DailyMemoryPurge,
+                );
+                let _ = tx.send(WorkerEvent::RamOldTaskRemoved(res));
+            },
+        );
+    }
+
+    pub fn set_ram_auto_limit_mb(&mut self, mb: u32) {
+        self.ram_settings.auto_limit_mb = mb;
+        self.ram_settings = std::mem::take(&mut self.ram_settings).sanitized();
+    }
+
+    pub fn set_ram_auto_limit_pct(&mut self, pct: u8) {
+        self.ram_settings.auto_limit_pct = pct;
+        self.ram_settings = std::mem::take(&mut self.ram_settings).sanitized();
+    }
+
+    /// Automatic mode, called every UI tick (also in the background): only compares times here;
+    /// every [`crate::core::ram::AUTO_CHECK_SECS`] a worker reads memory, decides and cleans.
+    pub fn ram_auto_tick(&mut self) {
+        if !self.ram_settings.auto || self.ram_auto_inflight || self.is_running_automation {
+            return;
+        }
+        let now = self.ram_clock.elapsed().as_secs();
+        if self.ram_auto_checked_secs.is_some_and(|t| now.saturating_sub(t) < crate::core::ram::AUTO_CHECK_SECS) {
+            return;
+        }
+        self.ram_auto_checked_secs = Some(now);
+        self.ram_auto_inflight = true;
+        let backend = Arc::clone(&self.backend);
+        let cfg = self.ram_settings.clone();
+        let last = self.ram_auto_cleaned_secs;
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            |msg| WorkerEvent::RamAutoChecked {
+                decision: crate::core::ram::AutoDecision::NotMeasured,
+                report: Some(crate::core::ram::CleanReport {
+                    automatic: true,
+                    error: Some(format!("worker stopped: {msg}")),
+                    ..Default::default()
+                }),
+                snapshot: Default::default(),
+            },
+            move |tx| {
+                let (decision, report, snapshot) = ram_auto_step(&*backend, &cfg, now, last);
+                let _ = tx.send(WorkerEvent::RamAutoChecked { decision, report, snapshot });
+            },
+        );
+    }
+}
+
+/// One reading of the automatic mode: decide on available memory first (cheap), and only when
+/// it is low look whether an excluded program runs; then clean the ticked areas.
+pub fn ram_auto_step(
+    backend: &dyn SystemBackend,
+    cfg: &crate::core::ram::RamSettings,
+    now_secs: u64,
+    last_clean_secs: Option<u64>,
+) -> (crate::core::ram::AutoDecision, Option<crate::core::ram::CleanReport>, crate::core::ram::MemorySnapshot) {
+    use crate::core::ram::{auto_decide, running_excluded, AutoDecision, AutoInput};
+    let snapshot = backend.ram_snapshot();
+    let input = AutoInput { now_secs, last_clean_secs, available: snapshot.available, total: snapshot.total, excluded_running: None };
+    let mut decision = auto_decide(cfg, &input);
+    if matches!(decision, AutoDecision::Run(_)) && !cfg.excluded.is_empty() {
+        decision = match backend.ram_processes() {
+            Ok(procs) => {
+                let running = running_excluded(&procs, &cfg.excluded).map(|p| p.name.clone());
+                auto_decide(cfg, &AutoInput { excluded_running: running.as_deref(), ..input })
+            }
+            // Whether an excluded program runs is unknown: nothing is cleaned on a guess.
+            Err(_) => AutoDecision::NotMeasured,
+        };
+    }
+    let report = match &decision {
+        AutoDecision::Run(areas) => Some(crate::tools::ram_cleaner::run_clean(
+            backend,
+            areas,
+            &crate::tools::ram_cleaner::WorkingSetTarget::All,
+            &cfg.excluded,
+            true,
+        )),
+        _ => None,
+    };
+    (decision, report, snapshot)
+}
+
+#[cfg(test)]
+mod ram_auto_tests {
+    use super::ram_auto_step;
+    use crate::backend::SandboxEnv;
+    use crate::core::ram::{AutoDecision, MemoryArea, RamSettings};
+
+    fn cfg() -> RamSettings {
+        let mut c = RamSettings { auto: true, ..Default::default() };
+        c.set_selected(MemoryArea::WorkingSet, true);
+        c
+    }
+
+    #[test]
+    fn low_memory_cleans_the_ticked_areas_but_never_working_sets() {
+        let env = SandboxEnv::new();
+        // 8 GB: the limit is 10 % (819 MB), which is lower than 1 GB.
+        env.state_write().ram.available = 500 << 20;
+        let (d, report, _) = ram_auto_step(&env, &cfg(), 1000, None);
+        assert_eq!(d, AutoDecision::Run(vec![MemoryArea::StandbyLowPriority, MemoryArea::StandbyList]));
+        let r = report.unwrap();
+        assert!(r.automatic && r.after.available > r.before.available);
+        assert!(env.state_read().ram.trimmed.is_empty(), "no working set is trimmed automatically");
+    }
+
+    #[test]
+    fn enough_memory_spacing_and_pause() {
+        let env = SandboxEnv::new();
+        env.state_write().ram.available = 4 << 30;
+        assert_eq!(ram_auto_step(&env, &cfg(), 1000, None).0, AutoDecision::Enough);
+
+        env.state_write().ram.available = 300 << 20;
+        let (d, r, _) = ram_auto_step(&env, &cfg(), 1000, Some(1000 - 60));
+        assert_eq!(d, AutoDecision::TooSoon { wait_secs: 240 });
+        assert!(r.is_none());
+
+        let mut c = cfg();
+        let game = env.state_read().ram.processes.iter().find(|p| p.name == "game.exe").unwrap().exe_path.clone().unwrap();
+        c.set_excluded(&game, true);
+        let (d, r, _) = ram_auto_step(&env, &c, 1000, None);
+        assert_eq!(d, AutoDecision::Paused("game.exe".into()));
+        assert!(r.is_none());
+        assert!(env.state_read().ops.is_empty(), "nothing was cleaned");
     }
 }
 

@@ -15,6 +15,7 @@ pub mod logging;
 pub mod model;
 pub mod os_detect;
 pub mod process;
+pub mod ram;
 pub mod reg_helpers;
 pub mod risk;
 pub mod status_i18n;

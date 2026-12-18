@@ -252,6 +252,40 @@ mod sys {
         })
     }
 
+    /// XML of a task in the root folder; `Ok(None)` when there is none.
+    pub fn root_task_xml(name: &str) -> Result<Option<String>, String> {
+        with_root(|root| {
+            // SAFETY: COM call on a valid folder interface.
+            match unsafe { root.GetTask(&BSTR::from(name)) } {
+                // SAFETY: COM call on a valid task interface.
+                Ok(task) => Ok(Some(unsafe { task.Xml() }.map_err(|e| e.message())?.to_string())),
+                Err(e) if e.code().0 == HRESULT_FILE_NOT_FOUND || e.code().0 == HRESULT_PATH_NOT_FOUND => Ok(None),
+                Err(e) => Err(e.message()),
+            }
+        })
+    }
+
+    /// Register a task in the root folder from its XML, as the signed-in user.
+    pub fn register_root_task_xml(name: &str, xml: &str) -> Result<(), String> {
+        with_root(|root| {
+            let none = VARIANT::default();
+            // SAFETY: COM call on a valid folder interface; every argument outlives the call.
+            unsafe {
+                root.RegisterTask(
+                    &BSTR::from(name),
+                    &BSTR::from(xml),
+                    TASK_CREATE_OR_UPDATE.0,
+                    &none,
+                    &none,
+                    TASK_LOGON_INTERACTIVE_TOKEN,
+                    &none,
+                )
+            }
+            .map(|_| ())
+            .map_err(|e| e.message())
+        })
+    }
+
     pub fn disable() -> Result<(), String> {
         let name = task_name(&sid()?);
         with_root(|root| {
@@ -305,6 +339,18 @@ pub fn remove_all_tasks() -> Result<usize, String> {
 #[cfg(not(windows))]
 pub fn remove_all_tasks() -> Result<usize, String> {
     Ok(0)
+}
+
+/// XML of any task in the root folder of Task Scheduler (`Ok(None)` when it does not exist).
+#[cfg(windows)]
+pub fn root_task_xml(name: &str) -> Result<Option<String>, String> {
+    sys::root_task_xml(name)
+}
+
+/// Register a task in the root folder from XML (puts back a removed task, exactly as it was).
+#[cfg(windows)]
+pub fn register_root_task_xml(name: &str, xml: &str) -> Result<(), String> {
+    sys::register_root_task_xml(name, xml)
 }
 
 /// Read the task of the current user.

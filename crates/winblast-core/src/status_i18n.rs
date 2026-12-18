@@ -1324,7 +1324,7 @@ pub fn localize_ledger_action(lang: Language, action_type: &str) -> String {
         "RegistryDynamicDword" => I18n::translate(lang, TextKey::DiffActionRegDynamic),
         "PowerCfgSetting" | "PowerCfg" => I18n::translate(lang, TextKey::DiffActionPowerCfg),
         "ServiceState" => I18n::translate(lang, TextKey::DiffActionService),
-        "ScheduledTask" => I18n::translate(lang, TextKey::DiffActionTask),
+        "ScheduledTask" | "MaintenanceTask" => I18n::translate(lang, TextKey::DiffActionTask),
         "AppXPackage" | "AppXBatch" => I18n::translate(lang, TextKey::DiffActionAppx),
         "WindowsFeature" => I18n::translate(lang, TextKey::DiffActionWinFeature),
         "StartupApproved" | "Startup" => pick(
