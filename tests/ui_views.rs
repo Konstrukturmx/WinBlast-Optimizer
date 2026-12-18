@@ -1016,9 +1016,11 @@ fn automation_profiles_autotune_trim_health_and_maintenance() {
     assert!(st.get_has_result());
 
     st.invoke_trim_memory();
-    assert!(h.state.borrow().is_running_automation, "trim runs on a worker");
-    h.wait("trim", |s| !s.is_running_automation && s.last_memory_trim_result.is_some());
+    assert!(h.state.borrow().is_running_automation, "the RAM clean runs on a worker");
+    h.wait("ram clean", |s| !s.is_running_automation && s.last_ram_report.is_some());
+    h.bridge.sync();
     assert!(st.get_has_trim());
+    assert!(st.get_trim_text().contains('→'), "measured before → after: {}", st.get_trim_text());
 
     st.invoke_assess_health();
     h.wait("health", |s| !s.is_assessing_health && s.system_health_assessment.is_some());
@@ -1027,7 +1029,8 @@ fn automation_profiles_autotune_trim_health_and_maintenance() {
     st.invoke_refresh_maintenance();
     h.wait("maintenance list", |s| !s.maintenance_inflight);
     let rows: Vec<_> = st.get_maintenance().iter().collect();
-    assert_eq!(rows.len(), 3);
+    // The old daily memory task of 1.x is listed only while it is installed.
+    assert_eq!(rows.len(), 2);
     let first = rows[0].clone();
     st.invoke_toggle_maintenance(first.id.clone());
     h.wait("maintenance toggle", |s| !s.maintenance_inflight);

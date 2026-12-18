@@ -4,6 +4,10 @@
 import { ChipItem } from "common.slint";
 
 export struct MaintenanceRow { id: string, name: string, desc: string, schedule: string, installed: bool }
+// RAM cleaner rows (texts come from Rust).
+export struct RamAreaRow { id: string, title: string, cost: string, on: bool }
+export struct RamProcRow { pid: int, name: string, path: string, sizes: string, note: string, protected: bool, excluded: bool, can-exclude: bool }
+export struct RamCheckRow { text: string, tone: string }
 
 export global AutomationStore {
     in-out property <bool> running;
@@ -26,6 +30,27 @@ export global AutomationStore {
     in-out property <string> health-grade;
     in-out property <string> health-detail;
     in-out property <[MaintenanceRow]> maintenance: [];
+
+    // RAM cleaner
+    in-out property <[RamAreaRow]> ram-areas: [];
+    in-out property <[RamProcRow]> ram-procs: [];
+    in-out property <string> ram-procs-note;
+    in-out property <bool> ram-procs-loading;
+    in-out property <string> ram-now;
+    in-out property <bool> ram-auto;
+    in-out property <string> ram-auto-state;
+    in-out property <[ChipItem]> ram-mb-chips: [];   // id = MB, label in the UI language
+    in-out property <[ChipItem]> ram-pct-chips: [];  // id = percent
+    in-out property <[RamCheckRow]> ram-checks: [];
+    in-out property <bool> ram-checks-loading;
+    callback ram-toggle-area(string);
+    callback ram-refresh();
+    callback ram-exclude(int, bool);
+    callback ram-clean-process(int);
+    callback ram-toggle-auto();
+    callback ram-set-limit-mb(string);
+    callback ram-set-limit-pct(string);
+    callback ram-run-checks();
 
     callback run-auto-tune();
     callback trim-memory();

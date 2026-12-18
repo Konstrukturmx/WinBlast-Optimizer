@@ -4,13 +4,12 @@
 //! 1. 1-Click Auto-Tune across distinct user profiles (Gaming Low Latency, Maximum Privacy, Balanced Daily, Workstation).
 //! 2. System Health Auto-Assessment scoring performance, privacy, storage hygiene, and scheduler latency.
 //! 3. Scheduled Maintenance Task Generator via Windows Task Scheduler (`schtasks.exe`).
-//! 4. Automated Memory & Cache Trim (Working Set reduction & standby cache flushing).
+//! 4. Removal of the old daily memory task (the RAM cleaner is in `tools::ram_cleaner`).
 
 use crate::core::process::SilentCommand;
 use crate::core::risk::{RiskLevel, TweakDefinition};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::time::Instant;
 use winreg::enums::*;
 use winreg::RegKey;
 
@@ -461,7 +460,9 @@ pub fn assess_system_health() -> SystemHealthAssessment {
 /// Types of scheduled maintenance tasks that can be generated and installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MaintenanceTaskKind {
-    /// Daily purge of standby RAM and working set pages during idle hours.
+    /// Task of WinBlast 1.x that started PowerShell daily at 04:00. It freed no memory and is no
+    /// longer installed; an old copy can only be removed (replaced by the RAM cleaner's
+    /// automatic mode).
     DailyMemoryPurge,
     /// Weekly cleanup of crash dumps, system logs, and temporary caches.
     WeeklyTempCleaner,
@@ -489,7 +490,7 @@ impl MaintenanceTaskKind {
     pub fn description(&self) -> &'static str {
         match self {
             Self::DailyMemoryPurge => {
-                "Trims process working sets and flushes standby page caches daily at 04:00 AM."
+                "Old task from WinBlast 1.x: started PowerShell every day at 04:00 and freed no memory."
             }
             Self::WeeklyTempCleaner => {
                 "Cleans temporary user and system caches every Sunday at 03:00 AM."
@@ -645,101 +646,63 @@ pub fn query_all_maintenance_tasks() -> Vec<MaintenanceTaskStatus> {
 }
 
 // =============================================================================
-// 4. Automated Memory & Cache Trim Engine
+// 4. The old daily memory task
 // =============================================================================
 
-/// Result returned following an automated memory and cache trim operation.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MemoryTrimResult {
-    pub freed_mb_estimated: f64,
-    pub processes_trimmed: usize,
-    pub duration_ms: u64,
-    pub success: bool,
-    pub message: String,
-}
-
-/// Trims working sets of running user/system processes and requests GC/standby purge.
-pub fn trim_system_memory_and_cache() -> MemoryTrimResult {
-    let start = Instant::now();
-    let avail_before_kb = crate::hardware::sys_inventory::available_physical_ram_kb();
-
-    // Use PowerShell to iterate processes and invoke EmptyWorkingSet on accessible handles
-    let script = r#"
-        $count = 0
-        Get-Process | ForEach-Object {
-            try {
-                if ($_.Handle -ne $null -and $_.WorkingSet64 -gt 10485760) {
-                    $_.MinWorkingSet = [IntPtr]::Zero
-                    $_.MaxWorkingSet = [IntPtr]::Zero
-                    $count++
-                }
-            } catch {}
-        }
-        [System.GC]::Collect()
-        [System.GC]::WaitForPendingFinalizers()
-        Write-Output $count
-    "#;
-
-    let output = SilentCommand::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .output();
-
-    let duration_ms = start.elapsed().as_millis() as u64;
-
-    match output {
-        Ok(out) if out.status.success() => {
-            let trimmed_count: usize = String::from_utf8_lossy(&out.stdout)
-                .trim()
-                .lines()
-                .last()
-                .and_then(|l| l.trim().parse().ok())
-                .unwrap_or(0);
-
-            // Measured, not estimated: change in available physical RAM across the trim
-            // (v1.6.1 reported processes × 16.5 MB as "freed").
-            let avail_after_kb = crate::hardware::sys_inventory::available_physical_ram_kb();
-            let (freed_mb, ram_note) = match (avail_before_kb, avail_after_kb) {
-                (Some(b), Some(a)) => {
-                    let delta = (a as f64 - b as f64) / 1024.0;
-                    (
-                        delta.max(0.0),
-                        format!("Available RAM {:.0} MB → {:.0} MB ({:+.0} MB).", b as f64 / 1024.0, a as f64 / 1024.0, delta),
-                    )
-                }
-                _ => (0.0, "Available RAM could not be measured.".to_string()),
-            };
-
-            MemoryTrimResult {
-                freed_mb_estimated: freed_mb,
-                processes_trimmed: trimmed_count,
-                duration_ms,
-                success: true,
-                message: format!("Trimmed the working set of {trimmed_count} processes. {ram_note}"),
-            }
-        }
-        Ok(out) => MemoryTrimResult {
-            freed_mb_estimated: 0.0,
-            processes_trimmed: 0,
-            duration_ms,
-            success: false,
-            message: format!(
-                "PowerShell memory trim exited with code {}",
-                out.status.code().unwrap_or(-1)
-            ),
-        },
-        Err(e) => MemoryTrimResult {
-            freed_mb_estimated: 0.0,
-            processes_trimmed: 0,
-            duration_ms,
-            success: false,
-            message: format!("Failed to launch memory trimmer: {}", e),
-        },
-    }
+/// Remove a WinBlast maintenance task through the undo history: its Task Scheduler XML is
+/// recorded first, so undo registers it again exactly as it was. `Ok(false)` when it is not
+/// installed (nothing to do).
+pub fn remove_maintenance_task_recorded(
+    backend: &dyn crate::backend::SystemBackend,
+    ledger: Option<&crate::backup::state_ledger::StateLedger>,
+    kind: MaintenanceTaskKind,
+) -> Result<bool, String> {
+    let _lock = crate::executor::engine::mutation_guard();
+    let Some(xml) = backend.maintenance_task_xml(kind)? else { return Ok(false) };
+    crate::executor::engine::record_then_change(
+        ledger,
+        "maintenance_task_remove",
+        &format!("MaintenanceTask:{}", kind.task_name()),
+        &xml,
+        crate::executor::engine::ABSENT_SENTINEL,
+        || backend.set_maintenance_task(kind, false),
+    )?;
+    Ok(true)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_old_memory_task_is_removed_through_the_undo_history_and_undo_restores_it() {
+        use crate::backend::{SandboxEnv, SystemBackend};
+        use crate::backup::state_ledger::StateLedger;
+        let purge = MaintenanceTaskKind::DailyMemoryPurge;
+        let env = SandboxEnv::new();
+        let ledger = StateLedger::in_memory().unwrap();
+        // Not installed: nothing to do, nothing recorded.
+        assert_eq!(remove_maintenance_task_recorded(&env, Some(&ledger), purge), Ok(false));
+        assert!(ledger.get_history().unwrap().is_empty());
+        // As 1.x left it.
+        let xml = "<Task><Actions><Exec><Command>powershell.exe</Command></Exec></Actions></Task>";
+        env.restore_task_xml(purge.task_name(), xml).unwrap();
+        assert!(env.list_maintenance_tasks().iter().any(|t| t.kind == purge && t.is_installed));
+        // Without the undo history it is refused and stays.
+        assert!(remove_maintenance_task_recorded(&env, None, purge).is_err());
+        assert!(env.list_maintenance_tasks().iter().any(|t| t.kind == purge));
+
+        assert_eq!(remove_maintenance_task_recorded(&env, Some(&ledger), purge), Ok(true));
+        assert!(!env.list_maintenance_tasks().iter().any(|t| t.kind == purge), "removed");
+        let entry = ledger.get_history().unwrap().into_iter().next().unwrap();
+        assert_eq!(entry.action_type, "MaintenanceTask:WinBlast_Daily_MemoryPurge");
+        assert_eq!(entry.original_value, xml, "the exact prior task is recorded");
+        assert!(entry.is_reversible());
+        crate::executor::engine::rollback_entry_with(&entry, &ledger, &env).unwrap();
+        assert_eq!(env.maintenance_task_xml(purge).unwrap().as_deref(), Some(xml), "undo puts it back as it was");
+        // The old task cannot be installed again from WinBlast.
+        assert!(env.set_maintenance_task(purge, true).is_err());
+    }
+
     use crate::core::risk::{load_embedded_rules, RiskLevel};
 
     /// ISO 29119-3 / 29119-4 Test Case Specification:

@@ -67,6 +67,7 @@ cargo clippy --workspace --all-targets --features vm-tests -- -D warnings
 | `font_coverage`, `glyph_coverage` | Every UI character exists in the embedded fonts |
 | `i18n_files` | Language files `assets/i18n/*.toml`: no missing key in any language, no stale key, only known sections |
 | `real_windows_env` | Read-only checks against the real Windows APIs |
+| `vm_ram_cleaner` | **VM only** (`--features vm-tests`, `WINBLAST_VM_AGGRESSIVE=1`, elevated): every RAM cleaner area on real memory lists, one working set trimmed, csrss.exe refused, the old 1.x memory task removed through the undo history and put back by undo |
 | `vm_aggressive` | **VM only** (`--features vm-tests`, `WINBLAST_VM_AGGRESSIVE=1`): real-registry byte-exact round trips, hard-kill crash recovery, concurrency stress, ledger corruption |
 | `installer_sandbox` | Install and uninstall of WinBlast itself (`tools/installer.rs`) in the sandbox: uninstall entry, idempotence, exact removal, unsigned file refused, undo-all first, keep or delete data |
 | `vm_installer` | **VM only**: the same against real Program Files, HKLM, the Start menu and Task Scheduler, and the installed copy uninstalling itself (`uninstall /quiet`) |

@@ -2600,6 +2600,12 @@ pub(crate) fn rollback_entry_unchecked(
                 }
             }
         }
+        // A WinBlast task that was removed: registered again from its recorded XML.
+        "MaintenanceTask" => {
+            if entry.original_value != ABSENT_SENTINEL {
+                backend.restore_task_xml(target, &entry.original_value).map_err(WinBlastError::Rollback)?;
+            }
+        }
         "CleanTargets" | "DiskCleanup" | "AppXBatch" | "AppXPackage" | "App" => {
             return Err(WinBlastError::Rollback(format!(
                 "{} '{}' is non-reversible",

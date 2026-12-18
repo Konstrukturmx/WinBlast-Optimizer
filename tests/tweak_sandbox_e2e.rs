@@ -4371,7 +4371,7 @@ fn test_iso_29119_game_prerequisites_cascade_and_detection() {
 ///     1. Health assessment returns valid grade and non-empty recommended actions.
 ///     2. Auto-tune plan recommendations respect profile risk limits and non-empty recommendations.
 ///     3. Maintenance tasks query 3 scheduled items with valid timing and frequencies.
-///     4. Automated memory trim updates last_memory_trim_result without panicking.
+///     4. The RAM cleaner records a measured result in last_ram_report.
 /// - Expected Outcome: All automated workflows execute cleanly and record metrics in AppState.
 #[test]
 fn test_iso_29119_automation_engine_workflows() {
@@ -4444,27 +4444,22 @@ fn test_iso_29119_automation_engine_workflows() {
     // 3. Scheduled Maintenance Task Management Workflow
     state.refresh_maintenance_tasks();
     drain_until(&mut state, Duration::from_secs(20), "maintenance tasks", |s| !s.maintenance_inflight);
-    assert_eq!(
-        state.maintenance_tasks.len(),
-        3,
-        "Expected 3 scheduled maintenance tasks"
-    );
+    // The old daily memory task of 1.x is no longer offered; it is listed only while installed.
+    assert_eq!(state.maintenance_tasks.len(), 2, "Expected 2 scheduled maintenance tasks");
     let kinds: Vec<MaintenanceTaskKind> = state.maintenance_tasks.iter().map(|t| t.kind).collect();
-    assert!(kinds.contains(&MaintenanceTaskKind::DailyMemoryPurge));
+    assert!(!kinds.contains(&MaintenanceTaskKind::DailyMemoryPurge));
     assert!(kinds.contains(&MaintenanceTaskKind::WeeklyTempCleaner));
     assert!(kinds.contains(&MaintenanceTaskKind::TelemetryGuard));
 
-    // 4. Automated Memory & Cache Trim Workflow
-    state.execute_memory_trim();
-    drain_until(&mut state, Duration::from_secs(20), "memory trim", |s| {
-        !s.is_running_automation && s.last_memory_trim_result.is_some()
+    // 4. RAM cleaner: the ticked areas (standby lists by default), measured before and after.
+    state.clean_ram();
+    drain_until(&mut state, Duration::from_secs(20), "ram clean", |s| {
+        !s.is_running_automation && s.last_ram_report.is_some()
     });
-    assert!(!state.is_running_automation);
-    let trim_res = state
-        .last_memory_trim_result
-        .as_ref()
-        .expect("Memory trim result must be populated");
-    assert!(!trim_res.message.is_empty());
+    let report = state.last_ram_report.as_ref().expect("RAM clean result must be populated");
+    assert!(report.error.is_none());
+    assert_eq!(report.areas.len(), 2);
+    assert!(report.after.available > report.before.available);
 }
 
 /// ISO/IEC 25010 Test Case Specification:

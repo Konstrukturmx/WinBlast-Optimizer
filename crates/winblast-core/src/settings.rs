@@ -60,6 +60,8 @@ pub struct UserSettings {
     pub show_expert: bool,
     /// Settings Guard: tweaks the user chose to leave as Windows reset them.
     pub guard_ignored: Vec<String>,
+    /// RAM cleaner: ticked areas, excluded programs, automatic mode.
+    pub ram: crate::ram::RamSettings,
 }
 
 impl Default for UserSettings {
@@ -88,6 +90,7 @@ impl Default for UserSettings {
             pawnio_auto: true,
             show_expert: false,
             guard_ignored: Vec::new(),
+            ram: crate::ram::RamSettings::default(),
         }
     }
 }
@@ -108,6 +111,7 @@ impl UserSettings {
             1.0
         };
         self.telemetry_interval_ms = self.telemetry_interval_ms.clamp(250, 10_000);
+        self.ram = self.ram.sanitized();
         self
     }
 

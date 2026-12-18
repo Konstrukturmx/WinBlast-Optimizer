@@ -595,9 +595,47 @@ pub trait SystemBackend: Send + Sync + 'static {
         crate::tools::automation::assess_system_health()
     }
 
-    /// Trim process working sets and flush standby caches (mutating, reversible by nature).
-    fn trim_memory(&self) -> crate::tools::automation::MemoryTrimResult {
-        crate::tools::automation::trim_system_memory_and_cache()
+    /// RAM cleaner: total, available and the memory lists now (read-only; the lists need admin).
+    fn ram_snapshot(&self) -> crate::core::ram::MemorySnapshot {
+        crate::tools::ram_cleaner::snapshot()
+    }
+
+    /// RAM cleaner: running programs with their memory (read-only, no admin needed).
+    fn ram_processes(&self) -> std::result::Result<Vec<crate::core::ram::ProcessMemory>, String> {
+        crate::tools::ram_cleaner::processes()
+    }
+
+    /// Process id of the window in front (read-only).
+    fn ram_foreground_pid(&self) -> Option<u32> {
+        crate::tools::ram_cleaner::foreground_pid()
+    }
+
+    /// Empty one system-wide memory area (mutating; cannot be undone, Windows refills it).
+    fn ram_run_area(&self, area: crate::core::ram::MemoryArea) -> crate::core::ram::AreaRun {
+        crate::tools::ram_cleaner::run_area(area)
+    }
+
+    /// Empty one program's working set; `exe_path` is checked again first (mutating).
+    fn ram_trim_process(&self, pid: u32, exe_path: Option<&str>) -> std::result::Result<(), String> {
+        crate::tools::ram_cleaner::trim_process(pid, exe_path)
+    }
+
+    /// Facts for the read-only memory checks (WMI, process list).
+    fn ram_facts(&self) -> crate::core::ram::RamFacts {
+        crate::tools::ram_cleaner::facts()
+    }
+
+    /// Task Scheduler XML of a WinBlast maintenance task (`Ok(None)` when not installed).
+    fn maintenance_task_xml(
+        &self,
+        kind: crate::tools::automation::MaintenanceTaskKind,
+    ) -> std::result::Result<Option<String>, String> {
+        crate::tools::ram_cleaner::task_xml(kind.task_name())
+    }
+
+    /// Register a removed task again from its recorded XML (undo).
+    fn restore_task_xml(&self, name: &str, xml: &str) -> std::result::Result<(), String> {
+        crate::tools::ram_cleaner::restore_task_xml(name, xml)
     }
 
     /// Status of WinBlast scheduled maintenance tasks.
@@ -1422,6 +1460,10 @@ pub enum SandboxOp {
     UnparkCores,
     RestoreParking,
     CreateRestorePoint(String),
+    /// RAM cleaner: one system-wide area emptied.
+    RamArea(crate::core::ram::MemoryArea),
+    /// RAM cleaner: one program's working set emptied.
+    RamTrim(u32),
 }
 
 /// Auto-cleaning ephemeral directory backing sandbox SQLite ledgers and `.wb0` profiles.
@@ -1447,6 +1489,144 @@ impl Default for SandboxTempDir {
 impl Drop for SandboxTempDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+/// RAM cleaner fake inside [`SandboxState`]: lists in bytes that move like Windows moves them
+/// (trimmed pages go to the modified and standby lists, a purge frees the standby list).
+#[derive(Debug, Clone)]
+pub struct SandboxRam {
+    pub total: u64,
+    pub available: u64,
+    pub standby: u64,
+    pub standby_low: u64,
+    pub modified: u64,
+    pub file_cache: u64,
+    pub processes: Vec<crate::core::ram::ProcessMemory>,
+    pub foreground: Option<u32>,
+    pub unsupported: Vec<crate::core::ram::MemoryArea>,
+    /// As without administrator rights: the lists cannot be read or emptied.
+    pub no_privilege: bool,
+    pub facts: crate::core::ram::RamFacts,
+    /// Process ids whose working set was emptied, in order.
+    pub trimmed: Vec<u32>,
+}
+
+impl Default for SandboxRam {
+    fn default() -> Self {
+        use crate::core::ram::{MemoryModule, PageFile, ProcessMemory, RamFacts};
+        const MB: u64 = 1024 * 1024;
+        let p = |pid: u32, name: &str, path: Option<&str>, ws_mb: u64| ProcessMemory {
+            pid,
+            name: name.into(),
+            exe_path: path.map(str::to_string),
+            private_bytes: ws_mb * MB + 50 * MB,
+            working_set: ws_mb * MB,
+            private_working_set: Some(ws_mb * MB * 3 / 4),
+        };
+        Self {
+            total: 8 * 1024 * MB,
+            available: 900 * MB,
+            standby: 2048 * MB,
+            standby_low: 300 * MB,
+            modified: 200 * MB,
+            file_cache: 400 * MB,
+            processes: vec![
+                p(4, "System", None, 1),
+                p(500, "csrss.exe", Some(r"C:\Windows\System32\csrss.exe"), 6),
+                p(900, "explorer.exe", Some(r"C:\Windows\explorer.exe"), 120),
+                p(1200, "chrome.exe", Some(r"C:\Program Files\Google\Chrome\Application\chrome.exe"), 640),
+                p(1300, "game.exe", Some(r"C:\Games\Game\game.exe"), 3000),
+                p(1301, "game.exe", Some(r"C:\Users\Public\Downloads\game.exe"), 90),
+                p(1400, "EasyAntiCheat.exe", Some(r"C:\Program Files (x86)\EasyAntiCheat\EasyAntiCheat.exe"), 30),
+                p(1500, "notepad.exe", Some(r"C:\Windows\System32\notepad.exe"), 20),
+            ],
+            foreground: Some(1500),
+            unsupported: Vec::new(),
+            no_privilege: false,
+            facts: RamFacts {
+                modules: Some(vec![MemoryModule { rated_mts: Some(3200), configured_mts: Some(2133) }]),
+                slots: Some(2),
+                page_files: Some(vec![PageFile { name: r"C:\pagefile.sys".into(), allocated_mb: 4096 }]),
+                total_ram_mb: Some(8192),
+                compression: Some(true),
+            },
+            trimmed: Vec::new(),
+        }
+    }
+}
+
+impl SandboxRam {
+    pub fn snapshot(&self) -> crate::core::ram::MemorySnapshot {
+        let lists = !self.no_privilege;
+        crate::core::ram::MemorySnapshot {
+            total: Some(self.total),
+            available: Some(self.available),
+            standby: lists.then_some(self.standby),
+            standby_low: lists.then_some(self.standby_low),
+            modified: lists.then_some(self.modified),
+            file_cache: Some(self.file_cache),
+            lists_note: (!lists).then(|| "needs administrator rights".to_string()),
+        }
+    }
+
+    pub fn run_area(&mut self, area: crate::core::ram::MemoryArea) -> crate::core::ram::AreaRun {
+        use crate::core::ram::{AreaRun, MemoryArea};
+        if self.unsupported.contains(&area) {
+            return AreaRun::Unsupported("not supported by this Windows (sandbox)".into());
+        }
+        if self.no_privilege {
+            return AreaRun::NoPrivilege("needs administrator rights".into());
+        }
+        match area {
+            MemoryArea::WorkingSet => return AreaRun::Failed("the working set is trimmed per program".into()),
+            MemoryArea::StandbyList => {
+                self.available += self.standby;
+                self.standby = 0;
+                self.standby_low = 0;
+            }
+            MemoryArea::StandbyLowPriority => {
+                self.available += self.standby_low;
+                self.standby -= self.standby_low;
+                self.standby_low = 0;
+            }
+            MemoryArea::ModifiedList => {
+                self.standby += self.modified;
+                self.modified = 0;
+            }
+            MemoryArea::SystemFileCache => {
+                self.standby += self.file_cache;
+                self.file_cache = 0;
+            }
+            MemoryArea::CombinePages => {
+                self.available += 16 * 4096;
+                return AreaRun::Done { pages_combined: Some(16) };
+            }
+        }
+        AreaRun::Done { pages_combined: None }
+    }
+
+    pub fn trim(&mut self, pid: u32, exe_path: Option<&str>) -> std::result::Result<(), String> {
+        if self.no_privilege {
+            return Err("access denied".into());
+        }
+        let p = self
+            .processes
+            .iter_mut()
+            .find(|p| p.pid == pid)
+            .ok_or_else(|| format!("process {pid} is not running"))?;
+        if let Some(want) = exe_path {
+            if !p.exe_path.as_deref().is_some_and(|have| have.eq_ignore_ascii_case(want)) {
+                return Err("the process id now belongs to another program".into());
+            }
+        }
+        let private = p.private_working_set.unwrap_or(0);
+        self.modified += private;
+        self.standby += p.working_set - private;
+        p.working_set = 0;
+        p.private_working_set = Some(0);
+        self.trimmed.push(pid);
+        Ok(())
     }
 }
 
@@ -1525,6 +1705,8 @@ pub struct SandboxState {
     pub ops: Vec<SandboxOp>,
     /// Install and uninstall of WinBlast itself (real files under the sandbox folder).
     pub install: SandboxInstall,
+    /// RAM cleaner fake: memory lists, programs, unsupported areas.
+    pub ram: SandboxRam,
 }
 
 /// Sandbox side of [`SystemBackend::install_layout`] and the calls after it.
@@ -1897,6 +2079,7 @@ impl Default for SandboxState {
             inject_next_error: None,
             ops: Vec::new(),
             install: SandboxInstall::default(),
+            ram: SandboxRam::default(),
         }
     }
 }
@@ -3973,14 +4156,50 @@ impl SystemBackend for SandboxEnv {
         }
     }
 
-    fn trim_memory(&self) -> crate::tools::automation::MemoryTrimResult {
-        crate::tools::automation::MemoryTrimResult {
-            freed_mb_estimated: 0.0,
-            processes_trimmed: 0,
-            duration_ms: 0,
-            success: true,
-            message: "Sandbox: memory trim simulated".into(),
+    fn ram_snapshot(&self) -> crate::core::ram::MemorySnapshot {
+        self.state_read().ram.snapshot()
+    }
+
+    fn ram_processes(&self) -> std::result::Result<Vec<crate::core::ram::ProcessMemory>, String> {
+        Ok(self.state_read().ram.processes.clone())
+    }
+
+    fn ram_foreground_pid(&self) -> Option<u32> {
+        self.state_read().ram.foreground
+    }
+
+    fn ram_run_area(&self, area: crate::core::ram::MemoryArea) -> crate::core::ram::AreaRun {
+        let mut st = self.state_write();
+        let run = st.ram.run_area(area);
+        if matches!(run, crate::core::ram::AreaRun::Done { .. }) {
+            st.ops.push(SandboxOp::RamArea(area));
         }
+        run
+    }
+
+    fn ram_trim_process(&self, pid: u32, exe_path: Option<&str>) -> std::result::Result<(), String> {
+        let mut st = self.state_write();
+        st.ram.trim(pid, exe_path)?;
+        st.ops.push(SandboxOp::RamTrim(pid));
+        Ok(())
+    }
+
+    fn ram_facts(&self) -> crate::core::ram::RamFacts {
+        self.state_read().ram.facts.clone()
+    }
+
+    fn maintenance_task_xml(
+        &self,
+        kind: crate::tools::automation::MaintenanceTaskKind,
+    ) -> std::result::Result<Option<String>, String> {
+        let path = self.temp_dir.path.join("maintenance_tasks").join(kind.task_name());
+        Ok(std::fs::read_to_string(path).ok())
+    }
+
+    fn restore_task_xml(&self, name: &str, xml: &str) -> std::result::Result<(), String> {
+        let dir = self.temp_dir.path.join("maintenance_tasks");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join(name), xml).map_err(|e| e.to_string())
     }
 
     fn list_maintenance_tasks(&self) -> Vec<crate::tools::automation::MaintenanceTaskStatus> {
@@ -3995,6 +4214,8 @@ impl SystemBackend for SandboxEnv {
                 schedule: format!("{} {}", k.schedule_frequency(), k.trigger_time()),
                 last_run_result: None,
             })
+            // As on Windows: the old memory purge is listed only while it is installed.
+            .filter(|t| t.is_installed || t.kind != MaintenanceTaskKind::DailyMemoryPurge)
             .collect()
     }
 
@@ -4007,7 +4228,11 @@ impl SystemBackend for SandboxEnv {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let marker = dir.join(kind.task_name());
         if install {
-            std::fs::write(&marker, b"installed").map_err(|e| e.to_string())
+            if kind == crate::tools::automation::MaintenanceTaskKind::DailyMemoryPurge {
+                return Err("The daily memory purge is no longer installed.".into());
+            }
+            std::fs::write(&marker, format!("<Task><!-- sandbox {} --></Task>", kind.task_name()))
+                .map_err(|e| e.to_string())
         } else {
             match std::fs::remove_file(&marker) {
                 Ok(()) => Ok(()),
