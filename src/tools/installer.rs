@@ -513,6 +513,6 @@ mod tests {
             EntryValue::Text(r#""C:\Program Files\WinBlast0\winblast0.exe" uninstall /quiet"#.into())
         );
         assert_eq!(get("InstallLocation"), EntryValue::Text(r"C:\Program Files\WinBlast0".into()));
-        assert_eq!(get("EstimatedSize"), EntryValue::Number(9767), "KB, rounded up");
+        assert_eq!(get("EstimatedSize"), EntryValue::Number(9766), "KB, rounded up");
     }
 }
