@@ -626,6 +626,8 @@ pub enum WorkerEvent {
     ApplyCompleted(Result<usize, String>),
     /// Per-tweak outcome of the last batch (sent before `ApplyCompleted`).
     BatchReported(Box<crate::executor::engine::BatchReport>),
+    /// Preview: the value now of each pending action (index-aligned with `pending_items`).
+    PreviewNow { gen: u64, texts: Vec<String> },
     /// "Off" found no recorded earlier value for these tweaks and left them as they are.
     OffUnrecorded(Vec<String>),
     /// Settings Guard: the tweaks the undo history says are in effect (read after each scan).
@@ -902,6 +904,10 @@ pub struct AppState {
     last_synced_search: String,
     pub selected_category: Option<String>,
     pub show_diff_preview: bool,
+    /// Preview (2.0): what Windows has now for each of `pending_items`, read on a worker when the
+    /// preview opens. Empty while it is being read.
+    pub preview_now: Vec<String>,
+    preview_gen: u64,
     pub os_info: Option<WindowsInfo>,
     pub cpu_info: Option<CpuInfo>,
     pub gpus: Vec<DetectedGpu>,
@@ -1273,6 +1279,8 @@ impl AppState {
             last_synced_search: String::new(),
             selected_category: None,
             show_diff_preview: false,
+            preview_now: Vec::new(),
+            preview_gen: 0,
             os_info,
             cpu_info,
             gpus,
@@ -1945,6 +1953,11 @@ impl AppState {
                     }
                 }
                 self.last_batch_report = Some(*report);
+            }
+            WorkerEvent::PreviewNow { gen, texts } => {
+                if gen == self.preview_gen {
+                    self.preview_now = texts;
+                }
             }
             WorkerEvent::OffUnrecorded(ids) => {
                 let names: Vec<&str> = ids
@@ -4964,6 +4977,44 @@ impl AppState {
         self.inspected_tweak = None;
         self.refresh_pending_actions();
         self.show_diff_preview = true;
+        self.read_preview_now();
+    }
+
+    /// Read what Windows has now for each pending action, on a worker (services and power
+    /// settings start programs). Same order as `refresh_pending_actions`.
+    fn read_preview_now(&mut self) {
+        self.preview_gen += 1;
+        self.preview_now.clear();
+        let gen = self.preview_gen;
+        let mut work: Vec<(TweakAction, Option<String>)> = Vec::new();
+        for t in self.tweaks.iter() {
+            if self.staged_transitions.contains_key(&t.id) || self.selected_tweaks.contains(&t.id) {
+                work.extend(t.actions.iter().map(|a| (a.clone(), t.gpu_vendor.clone())));
+            }
+        }
+        if work.is_empty() {
+            return;
+        }
+        let lang = self.language;
+        let backend = Arc::clone(&self.backend);
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            |msg| WorkerEvent::StatusUpdate(format!("Preview reader stopped: {msg}")),
+            move |tx| {
+                let same = crate::core::extra_i18n::trf(lang, "CliPreviewSame", &[]);
+                let texts = work
+                    .iter()
+                    .map(|(a, vendor)| {
+                        let now = crate::scanner::evaluate_action_with(&*backend, a, vendor.as_deref());
+                        let text = crate::core::status_i18n::localize_scan_detail(lang, Some(&now.kind), &now.detail);
+                        let text = if now.at_target == Some(true) { format!("{text} ({same})") } else { text };
+                        crate::core::extra_i18n::trf(lang, "PreviewNow", &[&text])
+                    })
+                    .collect();
+                let _ = tx.send(WorkerEvent::PreviewNow { gen, texts });
+            },
+        );
     }
 
     /// Capture low-latency snapshot asynchronously.

@@ -1075,6 +1075,7 @@ GuardDetail = "Windows u otro programa restableció los valores anteriores: {0}.
 GuardRestore = "Restaurar"
 GuardIgnore = "Ignorar"
 OffNoRecord = "{0}: no se guardó ningún valor anterior, así que Desactivar no cambió nada. \"Restablecer valores de Windows\" aplica el valor propio de Windows."
+PreviewNow = "Ahora: {0}"
 PawnioAutoInstalled = "Se instaló PawnIO para leer la temperatura y la frecuencia del procesador. Puede quitarlo en Configuración → Controlador PawnIO."
 PawnioRemoved = "Se quitó PawnIO. La temperatura y la frecuencia del procesador ahora vienen de Windows, cuando Windows las informa."
 PawnioRemoveFailed = "No se pudo quitar PawnIO: {0}"

@@ -57,6 +57,7 @@ export component WbDiffModal inherits Rectangle {
                             padding: Scale.px(8px);
                             spacing: Scale.px(4px);
                             Text { text: r.header; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                            if r.now != "" : Text { text: r.now; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                             if r.is-pair : HorizontalLayout {
                                 spacing: Scale.px(10px);
                                 Text { text: r.left; font-size: Scale.font-xs; color: Theme.danger; wrap: word-wrap; horizontal-stretch: 1; }

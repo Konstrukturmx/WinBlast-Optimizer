@@ -240,6 +240,27 @@ fn matrix_inspect_opens_diff_and_category_toggle_selects() {
 }
 
 #[test]
+fn preview_shows_the_value_windows_has_now_for_each_change() {
+    let h = Harness::scanned();
+    h.goto(ActiveView::AdvancedMatrix);
+    let target = tweak_rows(&h)
+        .into_iter()
+        .find(|r| !r.not_applicable && !r.active && r.risk_level <= 1)
+        .expect("an applicable, inactive low-risk tweak");
+    let actions = h.state.borrow().tweaks.iter().find(|t| t.id == target.id.as_str()).unwrap().actions.len();
+    h.state.borrow_mut().selected_tweaks.insert(target.id.to_string());
+    h.window.global::<MatrixStore>().invoke_toggle_diff_preview();
+    h.wait("values now", |s| s.preview_now.len() == actions);
+    let rows = h.window.global::<AppStore>().get_diff_rows();
+    assert_eq!(rows.row_count(), actions);
+    for r in rows.iter() {
+        assert!(!r.now.is_empty(), "every row says what Windows has now: {}", r.header);
+    }
+    // Nothing was changed by looking.
+    assert!(!h.state.borrow().is_switch_active(target.id.as_str()));
+}
+
+#[test]
 fn matrix_presets_unknown_kind_is_ignored() {
     let h = Harness::scanned();
     h.goto(ActiveView::AdvancedMatrix);

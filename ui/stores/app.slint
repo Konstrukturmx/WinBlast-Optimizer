@@ -18,6 +18,7 @@ export struct DiffRowData {
     summary: string,
     tone: string,   // "success" | "warning" | "danger"
     is-pair: bool,
+    now: string,    // what Windows has now (preview only; may be empty)
 }
 
 // Command palette result (built in Rust by src/ui_slint/palette.rs).

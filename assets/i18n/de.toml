@@ -1075,6 +1075,7 @@ GuardDetail = "Windows oder ein anderes Programm hat die alten Werte wiederherge
 GuardRestore = "Wiederherstellen"
 GuardIgnore = "Ignorieren"
 OffNoRecord = "{0}: Es wurde kein früherer Wert gespeichert, daher hat Aus nichts geändert. \"Auf Windows-Standard zurücksetzen\" setzt den Windows-eigenen Wert."
+PreviewNow = "Jetzt: {0}"
 PawnioAutoInstalled = "PawnIO wurde installiert, um CPU-Temperatur und -Takt zu lesen. Sie können es unter Einstellungen → PawnIO-Treiber entfernen."
 PawnioRemoved = "PawnIO wurde entfernt. CPU-Temperatur und -Takt kommen jetzt von Windows, soweit Windows sie meldet."
 PawnioRemoveFailed = "PawnIO konnte nicht entfernt werden: {0}"

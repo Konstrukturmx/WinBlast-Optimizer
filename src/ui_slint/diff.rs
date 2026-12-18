@@ -40,14 +40,16 @@ pub struct DiffRow {
     pub summary: String,
     pub tone: Tone,
     pub is_pair: bool,
+    /// What Windows has now (preview of pending changes only; empty while it is read).
+    pub now: String,
 }
 
 fn diff_pair_card(_p: &Tones, header: String, left: String, right: String) -> DiffRow {
-    DiffRow { header, left, right, summary: String::new(), tone: Tone::Success, is_pair: true }
+    DiffRow { header, left, right, summary: String::new(), tone: Tone::Success, is_pair: true, now: String::new() }
 }
 
 fn diff_single_card(_p: &Tones, header: String, summary: String, accent: Tone) -> DiffRow {
-    DiffRow { header, left: String::new(), right: String::new(), summary, tone: accent, is_pair: false }
+    DiffRow { header, left: String::new(), right: String::new(), summary, tone: accent, is_pair: false, now: String::new() }
 }
 
 fn header_with_dir(s: &AppState, base: String, is_revert: bool) -> String {
@@ -81,7 +83,13 @@ pub fn diff_view(s: &AppState) -> (String, Vec<DiffRow>) {
         let items: Vec<(TweakAction, bool)> = actions.iter().map(|a| (a.clone(), false)).collect();
         (format!("{} — {}", s.tr(TextKey::DiffModalTitle), title), rows_for(&items, s))
     } else if !s.pending_items.is_empty() {
-        (s.tr(TextKey::DiffModalTitle).to_string(), rows_for(&s.pending_items, s))
+        let mut rows = rows_for(&s.pending_items, s);
+        if s.preview_now.len() == rows.len() {
+            for (row, now) in rows.iter_mut().zip(&s.preview_now) {
+                row.now = now.clone();
+            }
+        }
+        (s.tr(TextKey::DiffModalTitle).to_string(), rows)
     } else {
         let fallback: Vec<(TweakAction, bool)> =
             s.pending_actions.iter().map(|a| (a.clone(), false)).collect();

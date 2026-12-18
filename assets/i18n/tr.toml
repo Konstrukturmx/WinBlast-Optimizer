@@ -1075,6 +1075,7 @@ GuardDetail = "Windows veya başka bir program eski değerleri geri koydu: {0}. 
 GuardRestore = "Geri yükle"
 GuardIgnore = "Yok say"
 OffNoRecord = "{0}: daha önceki bir değer kaydedilmedi, bu yüzden Kapat hiçbir şeyi değiştirmedi. \"Windows varsayılanlarına sıfırla\" Windows'un kendi değerini ayarlar."
+PreviewNow = "Şu an: {0}"
 PawnioAutoInstalled = "İşlemci sıcaklığını ve saat hızını okumak için PawnIO kuruldu. Ayarlar → PawnIO sürücüsü bölümünden kaldırabilirsiniz."
 PawnioRemoved = "PawnIO kaldırıldı. İşlemci sıcaklığı ve saat hızı artık Windows bildiriyorsa Windows'tan okunuyor."
 PawnioRemoveFailed = "PawnIO kaldırılamadı: {0}"

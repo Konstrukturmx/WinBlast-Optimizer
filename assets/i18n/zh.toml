@@ -1075,6 +1075,7 @@ GuardDetail = "Windows 或其他程序恢复了旧值：{0}。“恢复”会重
 GuardRestore = "恢复"
 GuardIgnore = "保持不变"
 OffNoRecord = "{0}：没有记录之前的值，所以“关闭”没有改动。“重置为 Windows 默认值”会设置 Windows 自己的值。"
+PreviewNow = "当前：{0}"
 PawnioAutoInstalled = "已安装 PawnIO，用于读取处理器温度和频率。可在“设置 → PawnIO 驱动”中卸载。"
 PawnioRemoved = "已卸载 PawnIO。处理器温度和频率现在来自 Windows（如果 Windows 提供）。"
 PawnioRemoveFailed = "无法卸载 PawnIO：{0}"

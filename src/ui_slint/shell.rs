@@ -809,6 +809,7 @@ impl Shell {
                         summary: r.summary.into(),
                         tone: r.tone.as_str().into(),
                         is_pair: r.is_pair,
+                        now: r.now.into(),
                     })
                     .collect(),
             );
