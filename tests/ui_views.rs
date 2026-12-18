@@ -61,7 +61,9 @@ impl Harness {
             if pred(&self.state.borrow()) {
                 return;
             }
-            assert!(start.elapsed() < Duration::from_secs(10), "timed out waiting for {what}");
+            // Auto-Tune applies dozens of tweaks (about 9 s here when the machine is idle); 30 s keeps
+            // parallel builds from failing the wait without hiding a hang.
+            assert!(start.elapsed() < Duration::from_secs(30), "timed out waiting for {what}");
             std::thread::sleep(Duration::from_millis(5));
         }
     }

@@ -213,7 +213,7 @@ impl MatrixView {
         st.on_revert_defaults(move || {
             c.act(|s| {
                 if !s.is_applying && !s.is_rolling_back && !s.selected_tweaks.is_empty() {
-                    s.revert_selected();
+                    s.reset_selected_to_windows_default();
                 }
             });
         });

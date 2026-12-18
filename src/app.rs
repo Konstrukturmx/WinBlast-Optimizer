@@ -626,6 +626,8 @@ pub enum WorkerEvent {
     ApplyCompleted(Result<usize, String>),
     /// Per-tweak outcome of the last batch (sent before `ApplyCompleted`).
     BatchReported(Box<crate::executor::engine::BatchReport>),
+    /// "Off" found no recorded earlier value for these tweaks and left them as they are.
+    OffUnrecorded(Vec<String>),
     /// Settings Guard: the tweaks the undo history says are in effect (read after each scan).
     GuardActive(std::collections::BTreeSet<String>),
     RestorePointsLoaded(Vec<RestorePoint>),
@@ -1943,6 +1945,17 @@ impl AppState {
                     }
                 }
                 self.last_batch_report = Some(*report);
+            }
+            WorkerEvent::OffUnrecorded(ids) => {
+                let names: Vec<&str> = ids
+                    .iter()
+                    .map(|id| {
+                        let fallback = self.tweaks.iter().find(|t| &t.id == id).map_or(id.as_str(), |t| t.title.as_str());
+                        self.tweak_title(id, fallback)
+                    })
+                    .collect();
+                // Shown after the scan that follows, which replaces the status line.
+                self.live_note = Some(self.tr_x("OffNoRecord", &[&names.join(", ")]));
             }
             WorkerEvent::GuardActive(active) => {
                 self.guard_resets =
@@ -4307,15 +4320,22 @@ impl AppState {
                                 &tweak_def, &ledger, &*backend,
                             )
                         } else {
-                            // Undo restores the user's recorded values; only a tweak WinBlast
-                            // never changed falls back to the Windows default (A4).
+                            // Off restores the user's recorded values only (2.0: one meaning
+                            // for Off); "Reset to Windows defaults" is a separate action.
                             match crate::executor::engine::undo_tweak_with(
                                 &tweak_def.id, &ledger, &*backend,
                             ) {
                                 Ok(Some(n)) => Ok(n),
-                                Ok(None) => crate::executor::engine::revert_tweak_with(
-                                    &tweak_def, &ledger, &*backend,
-                                ),
+                                Ok(None) => {
+                                    let title = crate::core::tweak_i18n::localize_tweak(lang, &tweak_def.id)
+                                        .map_or(tweak_def.title.as_str(), |t| t.title);
+                                    let _ = tx.send(WorkerEvent::SingleTweakFailed {
+                                        epoch,
+                                        tweak_id: tweak_def.id.clone(),
+                                        error: crate::core::extra_i18n::trf(lang, "OffNoRecord", &[title]),
+                                    });
+                                    return;
+                                }
                                 Err(e) => Err(e),
                             }
                         };
@@ -4492,10 +4512,14 @@ impl AppState {
                         .map_err(|e| format!("Failed to open ledger: {}", e))?;
                     let mut count = 0usize;
                     if !to_revert.is_empty() {
-                        count += crate::executor::engine::undo_or_reset_tweaks_by_id_with(
-                            &to_revert, &tweaks, &ledger, &*backend,
-                        )
-                        .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+                        // Off puts back the recorded values only (2.0: one meaning for Off).
+                        let (n, unrecorded) =
+                            crate::executor::engine::undo_tweaks_by_id_with(&to_revert, &ledger, &*backend)
+                                .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+                        count += n;
+                        if !unrecorded.is_empty() {
+                            let _ = tx.send(WorkerEvent::OffUnrecorded(unrecorded));
+                        }
                     }
                     if !to_apply.is_empty() {
                         // Every tweak is tried and read back; one failure no longer stops the rest.
@@ -5352,6 +5376,39 @@ impl AppState {
     }
 
     /// Revert all currently selected tweaks back to Windows default values.
+    /// "Reset to Windows defaults": set the selected tweaks to the Windows defaults from the
+    /// catalog. Recorded in the history like any change, so it can be undone.
+    pub fn reset_selected_to_windows_default(&mut self) {
+        if self.is_applying || self.is_rolling_back || !self.in_flight_tweaks.is_empty() {
+            return;
+        }
+        let ids: Vec<String> = self.selected_tweaks.iter().cloned().collect();
+        if ids.is_empty() {
+            self.set_status_spec(StatusMessageSpec::NothingStaged);
+            return;
+        }
+        self.is_applying = true;
+        self.set_status_spec(StatusMessageSpec::BatchApplying { apply_count: 0, revert_count: ids.len() });
+        let lang = self.language;
+        let backend = Arc::clone(&self.backend);
+        let tweaks = Arc::clone(&self.tweaks);
+        let ledger_path = self.ledger_path.clone();
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            |msg| WorkerEvent::ApplyCompleted(Err(format!("Reset worker panic: {msg}"))),
+            move |tx| {
+                let res = StateLedger::new(&ledger_path)
+                    .and_then(|l| crate::executor::engine::reset_to_windows_default_with(&ids, &tweaks, &l, &*backend))
+                    .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang));
+                let changed: Vec<_> = tweaks.iter().filter(|t| ids.contains(&t.id)).collect();
+                let outcome = crate::executor::live_effect::refresh(&changed, &*backend);
+                let _ = tx.send(WorkerEvent::ApplyCompleted(res));
+                let _ = tx.send(WorkerEvent::LiveRefreshed { ids, outcome, skipped: 0 });
+            },
+        );
+    }
+
     pub fn revert_selected(&mut self) {
         if self.is_applying || self.is_rolling_back || !self.in_flight_tweaks.is_empty() {
             return;

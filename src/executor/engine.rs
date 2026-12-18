@@ -398,6 +398,48 @@ pub(crate) fn rollback_entries_since(
 
 /// Turn tweaks off: undo what WinBlast recorded, or — when nothing is recorded (the setting was
 /// already optimized before WinBlast) — reset it to the Windows default.
+/// "Off" (2.0: one meaning): put back the values recorded before WinBlast changed them, for
+/// several tweaks at once. Never falls back to the Windows default: the ids that have no recorded
+/// earlier value are returned unchanged, so the window can say so and offer "Windows default".
+pub fn undo_tweaks_by_id_with(
+    ids: &[String],
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> Result<(usize, Vec<String>)> {
+    let _lock = mutation_guard();
+    // All recorded rows together in one newest-first order: tweaks of the same batch that
+    // changed the same value must not block each other.
+    let rows: Vec<LedgerEntry> = ledger
+        .get_history()?
+        .into_iter()
+        .filter(|e| !e.rolled_back && e.is_reversible() && ids.contains(&e.tweak_id))
+        .collect();
+    let recorded: std::collections::HashSet<String> = rows.iter().map(|e| e.tweak_id.clone()).collect();
+    let count = undo_entries(rows, ledger, backend)?;
+    let unrecorded = ids.iter().filter(|id| !recorded.contains(*id)).cloned().collect();
+    Ok((count, unrecorded))
+}
+
+/// "Windows default": set each tweak's values to the Windows defaults from the catalog. A separate
+/// action from "Off"; recorded in the history like any change, so it can be undone too.
+pub fn reset_to_windows_default_with(
+    ids: &[String],
+    tweaks: &[TweakDefinition],
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> Result<usize> {
+    let _lock = mutation_guard();
+    let mut count = 0;
+    for id in ids {
+        if let Some(t) = tweaks.iter().find(|t| &t.id == id) {
+            count += revert_tweak_with(t, ledger, backend)?;
+        }
+    }
+    Ok(count)
+}
+
+/// Undo, falling back to the Windows default for tweaks without a recorded value. Kept for
+/// callers that ask for exactly that (thermal modes switching tweaks off).
 pub fn undo_or_reset_tweaks_by_id_with(
     ids: &[String],
     tweaks: &[TweakDefinition],
