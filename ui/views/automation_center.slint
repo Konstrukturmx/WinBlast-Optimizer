@@ -105,6 +105,7 @@ export component AutomationCenterView inherits Rectangle {
                     for p in AutomationStore.plan : WbPill { text: p.label; tone: p.active ? "success" : "accent"; }
                     if AutomationStore.plan-more > 0 : WbPill { text: "+" + AutomationStore.plan-more + " " + Tr.s("AutomationMoreSuffix"); tone: "muted"; }
                 }
+                if AutomationStore.plan-note != "" : Text { text: AutomationStore.plan-note; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
             }
 
             WbSection {

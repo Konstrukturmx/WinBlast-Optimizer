@@ -14,6 +14,7 @@ export global AutomationStore {
     in-out property <int> plan-count;
     in-out property <[ChipItem]> plan: [];          // id = tweak id, label, active = already optimized
     in-out property <int> plan-more;
+    in-out property <string> plan-note;     // why some tweaks are left out on this PC; "" = none
     in-out property <bool> has-result;
     in-out property <string> result-message;
     in-out property <string> result-duration;

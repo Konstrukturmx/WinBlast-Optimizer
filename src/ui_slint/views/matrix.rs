@@ -130,6 +130,8 @@ pub fn build_rows(s: &AppState) -> (Vec<MatrixRow>, usize) {
                 in_flight: s.in_flight_tweaks.contains(&sr.tweak_id),
                 not_applicable: sr.current_state == TweakState::NotApplicable,
                 restart: s.restart_label(&sr.tweak_id).unwrap_or_default().into(),
+                undo: s.undo_label(&sr.tweak_id).0.into(),
+                undo_tone: s.undo_label(&sr.tweak_id).1.into(),
                 locked: s.instant_skips(&sr.tweak_id),
                 explain: crate::core::tweak_explain::text(&sr.tweak_id, s.language).unwrap_or("").into(),
                 heat: crate::core::tweak_explain::impact(&sr.tweak_id).heat as i32,

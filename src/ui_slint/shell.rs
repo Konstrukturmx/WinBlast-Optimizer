@@ -544,6 +544,7 @@ impl Shell {
             c.act(|s| {
                 s.show_diff_preview = false;
                 s.inspected_tweak = None;
+                s.show_batch_report = false;
             });
         });
         store.on_nav_matches(|label, query| {
@@ -794,7 +795,7 @@ impl Shell {
         }
 
         // Diff modal
-        let diff_open = s.show_diff_preview || s.inspected_tweak.is_some();
+        let diff_open = s.show_diff_preview || s.inspected_tweak.is_some() || (s.show_batch_report && s.last_batch_report.is_some());
         store.set_diff_visible(diff_open);
         if diff_open {
             let (title, rows) = super::diff::diff_view(s);

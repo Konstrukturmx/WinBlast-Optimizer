@@ -92,6 +92,22 @@ pub struct AutoTunePlan {
     pub profile: AutoTuneProfile,
     pub recommended_tweak_ids: Vec<String>,
     pub total_tweaks_to_apply: usize,
+    /// Tweaks the profile would take on a desktop but leaves out on this PC (a laptop: they add
+    /// heat and battery drain). Shown so the user knows why they are missing.
+    pub skipped_on_this_pc: Vec<String>,
+}
+
+/// The facts about this PC the preset engine picks by (2.0: one engine for presets, Auto-Tune
+/// and the dashboard; measured, not asked).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Machine {
+    /// Runs on a battery (`GetSystemPowerStatus`).
+    pub laptop: bool,
+}
+
+impl Machine {
+    pub const DESKTOP: Machine = Machine { laptop: false };
+    pub const LAPTOP: Machine = Machine { laptop: true };
 }
 
 /// Execution outcome of an Auto-Tune run.
@@ -121,7 +137,20 @@ pub fn create_auto_tune_plan(
     catalog: &[TweakDefinition],
     profile: AutoTuneProfile,
 ) -> AutoTunePlan {
+    create_auto_tune_plan_for(catalog, profile, Machine::DESKTOP)
+}
+
+/// The one preset engine: which tweaks `profile` picks on `machine`.
+/// - never Expert tweaks, removed apps or Windows features, nothing above the profile's risk;
+/// - "Laptop battery" takes only tweaks that do not add heat (the measured impact numbers);
+/// - on a laptop every profile leaves out tweaks that add heat, Gaming only those that add a lot.
+pub fn create_auto_tune_plan_for(
+    catalog: &[TweakDefinition],
+    profile: AutoTuneProfile,
+    machine: Machine,
+) -> AutoTunePlan {
     let mut recommended = Vec::new();
+    let mut skipped_on_this_pc = Vec::new();
     let max_risk = profile.target_risk_level();
 
     for tweak in catalog {
@@ -166,12 +195,22 @@ pub fn create_auto_tune_plan(
                     || tweak.id.contains("irp")
             }
             AutoTuneProfile::LaptopBatterySaving => {
-                tweak.easy_mode_included || tweak.valuation.stability_risk == RiskLevel::Safe
+                (tweak.easy_mode_included || tweak.valuation.stability_risk == RiskLevel::Safe)
+                    && crate::core::tweak_explain::impact(&tweak.id).heat <= 0
             }
         };
 
         if matches {
-            recommended.push(tweak.id.clone());
+            let heat = crate::core::tweak_explain::impact(&tweak.id).heat;
+            let too_hot = match profile {
+                AutoTuneProfile::GamingLowLatency => heat >= 2,
+                _ => heat > 0,
+            };
+            if machine.laptop && too_hot {
+                skipped_on_this_pc.push(tweak.id.clone());
+            } else {
+                recommended.push(tweak.id.clone());
+            }
         }
     }
 
@@ -180,6 +219,7 @@ pub fn create_auto_tune_plan(
         profile,
         recommended_tweak_ids: recommended,
         total_tweaks_to_apply: count,
+        skipped_on_this_pc,
     }
 }
 

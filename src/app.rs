@@ -956,6 +956,11 @@ pub struct AppState {
     /// Clocks Automatic saw last and what it made of them (for the Thermal page).
     /// What the last "Apply" batch did to each tweak (applied and read back, unchanged, failed).
     pub last_batch_report: Option<crate::executor::engine::BatchReport>,
+    /// The report of the last batch is open (shown after a batch of two or more tweaks, or one
+    /// that failed).
+    pub show_batch_report: bool,
+    /// Laptop or desktop for the preset engine; `None` = measured (`HwProfile`). Tests set it.
+    pub laptop_override: Option<bool>,
     /// Settings Guard: applied tweaks whose values are no longer in place (Windows or another
     /// program set them back). Found after each scan; never changed without a click.
     pub guard_resets: Vec<String>,
@@ -1321,6 +1326,8 @@ impl AppState {
             thermal_governor: Default::default(),
             thermal_auto_clocks: None,
             last_batch_report: None,
+            show_batch_report: false,
+            laptop_override: None,
             guard_resets: Vec::new(),
             guard_ignored: Default::default(),
             thermal_clock_watch: Default::default(),
@@ -1952,6 +1959,8 @@ impl AppState {
                         self.guard_ignored.remove(id);
                     }
                 }
+                self.show_batch_report = report.results.len() >= 2
+                    || report.results.iter().any(|(_, o)| !matches!(o, crate::executor::engine::TweakOutcome::Applied { verified: true, .. }));
                 self.last_batch_report = Some(*report);
             }
             WorkerEvent::PreviewNow { gen, texts } => {
@@ -4155,6 +4164,18 @@ impl AppState {
     }
 
     /// Label of a tweak that does not work before a restart or sign-out.
+    /// "Can be undone" / "Needs the Store to undo" / "Cannot be undone", with its tone.
+    pub fn undo_label(&self, tweak_id: &str) -> (String, &'static str) {
+        use crate::core::risk::UndoKind;
+        let kind = self.tweaks.iter().find(|t| t.id == tweak_id).map_or(UndoKind::NotUndoable, |t| t.undo_kind());
+        let (key, tone) = match kind {
+            UndoKind::Undoable => ("UndoCan", "muted"),
+            UndoKind::NeedsStore => ("UndoNeedsStore", "warning"),
+            UndoKind::NotUndoable => ("UndoCannot", "danger"),
+        };
+        (self.tr_x(key, &[]), tone)
+    }
+
     pub fn restart_label(&self, tweak_id: &str) -> Option<String> {
         let key = if self.restart_pending.contains(tweak_id) {
             Some("WtRestartReboot")
@@ -5124,6 +5145,29 @@ impl AppState {
     /// The one rule for every planner that chooses tweaks for the user (presets, "select all",
     /// privacy selection, the goal planner): never an Expert tweak, only Easy-mode tweaks in Easy
     /// mode. Each planner adds its own risk limit and calls `is_tweak_compatible_and_applicable`.
+    /// The one preset engine as the window uses it: the profile's picks for this PC, minus what
+    /// the user may not be given without asking (Expert, Easy mode) or what does not fit here.
+    /// Presets, Auto-Tune and its plan list all show and apply exactly this list.
+    pub fn preset_plan(&self, profile: crate::tools::automation::AutoTuneProfile) -> crate::tools::automation::AutoTunePlan {
+        let mut plan = crate::tools::automation::create_auto_tune_plan_for(&self.tweaks, profile, self.machine());
+        plan.recommended_tweak_ids.retain(|id| {
+            self.tweaks
+                .iter()
+                .find(|t| &t.id == id)
+                .is_some_and(|t| self.may_pick_for_user(t) && self.is_tweak_compatible_and_applicable(t))
+        });
+        plan.total_tweaks_to_apply = plan.recommended_tweak_ids.len();
+        plan
+    }
+
+    /// This PC as the preset engine sees it.
+    pub fn machine(&self) -> crate::tools::automation::Machine {
+        let laptop = self.laptop_override.unwrap_or_else(|| {
+            crate::hardware::profile::HwProfile::get().form == crate::hardware::profile::FormFactor::Laptop
+        });
+        crate::tools::automation::Machine { laptop }
+    }
+
     pub(crate) fn may_pick_for_user(&self, t: &TweakDefinition) -> bool {
         !t.is_expert() && (self.mode != AppMode::Easy || t.easy_mode_included)
     }
@@ -5236,7 +5280,7 @@ impl AppState {
                 crate::tools::automation::AutoTuneProfile::LaptopBatterySaving
             }
         };
-        let plan = crate::tools::automation::create_auto_tune_plan(&self.tweaks, profile);
+        let plan = self.preset_plan(profile);
         for id in plan.recommended_tweak_ids {
             if let Some(t) = self.tweaks.iter().find(|t| t.id == id) {
                 if self.may_pick_for_user(t)
@@ -6939,7 +6983,7 @@ impl AppState {
 
     pub fn generate_auto_tune_plan(&mut self, profile: crate::tools::automation::AutoTuneProfile) {
         self.selected_auto_tune_profile = profile;
-        let plan = crate::tools::automation::create_auto_tune_plan(&self.tweaks, profile);
+        let plan = self.preset_plan(profile);
         self.auto_tune_plan = Some(plan);
         if let Some(ref w) = self.waker {
             w();
@@ -6958,7 +7002,7 @@ impl AppState {
             return;
         }
         self.is_running_automation = true;
-        let mut plan = crate::tools::automation::create_auto_tune_plan(&self.tweaks, profile);
+        let mut plan = self.preset_plan(profile);
         let skipped = self.drop_instant_skips(&mut plan.recommended_tweak_ids);
         let tweaks = self.tweaks.clone();
         let backend = Arc::clone(&self.backend);

@@ -8,7 +8,7 @@ use slint::{ComponentHandle, VecModel};
 use crate::app::AppState;
 use crate::core::i18n::TextKey;
 use crate::scanner::TweakState;
-use crate::tools::automation::{create_auto_tune_plan, AutoTuneProfile, MaintenanceTaskKind};
+use crate::tools::automation::{AutoTuneProfile, MaintenanceTaskKind};
 
 use super::super::ctx::Ctx;
 use super::super::models::{new_model, sync_vec};
@@ -81,14 +81,19 @@ impl AutomationView {
         st.set_profile(pid.into());
         st.set_profile_label(s.tr(plabel).into());
 
-        let plan = create_auto_tune_plan(&s.tweaks, s.selected_auto_tune_profile);
+        let plan = s.preset_plan(s.selected_auto_tune_profile);
         st.set_plan_count(plan.recommended_tweak_ids.len() as i32);
-        st.set_plan_more(plan.recommended_tweak_ids.len().saturating_sub(24) as i32);
+        // The whole list is shown (2.0: a preset always shows what it picks).
+        st.set_plan_more(0);
+        st.set_plan_note(if plan.skipped_on_this_pc.is_empty() {
+            Default::default()
+        } else {
+            s.tr_x("PresetSkippedLaptop", &[&plan.skipped_on_this_pc.len().to_string()]).into()
+        });
         sync_vec(
             &self.plan,
             plan.recommended_tweak_ids
                 .iter()
-                .take(24)
                 .filter_map(|id| s.tweaks.iter().find(|t| &t.id == id))
                 .map(|t| {
                     let opt = s.get_tweak_scan(&t.id).is_some_and(|r| r.current_state == TweakState::AlreadyOptimized);

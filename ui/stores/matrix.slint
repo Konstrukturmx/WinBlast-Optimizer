@@ -31,6 +31,8 @@ export struct MatrixRow {
     in-flight: bool,
     not-applicable: bool,
     restart: string,        // "Needs restart" / "Needs sign-out", empty when it works at once
+    undo: string,           // "Can be undone" / "Needs the Store to undo" / "Cannot be undone"
+    undo-tone: string,      // "muted" | "warning" | "danger"
     locked: bool,           // Instant Mode skips it
     // plain-language hover explanation + estimated impact (-3..3)
     explain: string,

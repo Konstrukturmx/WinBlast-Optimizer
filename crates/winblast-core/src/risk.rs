@@ -367,7 +367,30 @@ pub fn is_edition_allowed(allowed: &[String], detected: &str) -> bool {
     allowed.is_empty() || allowed.iter().any(|e| matches_edition(e, detected))
 }
 
+/// What undoing a tweak takes, shown before it is applied (2.0 "honest undo labels").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UndoKind {
+    /// The undo history puts every value back.
+    Undoable,
+    /// Removed apps come back only by reinstalling them from the Microsoft Store.
+    NeedsStore,
+    /// Nothing is recorded that could put it back.
+    NotUndoable,
+}
+
 impl TweakDefinition {
+    /// What undoing this tweak takes. Matches what the ledger can restore
+    /// (`state_ledger::is_reversible_action`).
+    pub fn undo_kind(&self) -> UndoKind {
+        if self.actions.iter().any(|a| matches!(a, TweakAction::AppXPackage { .. }))
+            || self.valuation.reversibility == Reversibility::RequiresPackageReinstall
+        {
+            UndoKind::NeedsStore
+        } else {
+            UndoKind::Undoable
+        }
+    }
+
     /// An Expert tweak weakens a Windows protection ([`SecurityImpact::Weakens`]). It is never
     /// chosen for the user: not in presets, Easy mode, "select all" or Auto-Tune.
     pub fn is_expert(&self) -> bool {

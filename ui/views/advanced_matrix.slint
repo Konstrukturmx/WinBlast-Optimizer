@@ -80,6 +80,12 @@ component MatrixTweakRow inherits Rectangle {
                 spacing: Scale.px(2px);
                 Text { text: data.title; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
                 if data.restart != "" && !data.locked && !data.not-applicable : Text { text: data.restart; font-size: Scale.font-2xs; font-weight: 600; color: Theme.warning; wrap: word-wrap; }
+                if data.undo != "" && !data.not-applicable : Text {
+                    text: data.undo;
+                    font-size: Scale.font-2xs;
+                    color: data.undo-tone == "danger" ? Theme.danger : data.undo-tone == "warning" ? Theme.warning : Theme.text-muted;
+                    wrap: word-wrap;
+                }
                 if data.broken != "" : Text { text: data.broken; font-size: Scale.font-2xs; color: Theme.warning; wrap: word-wrap; }
                 WbImpactDots { heat: data.heat; fan: data.fan; speed: data.speed; }
             }

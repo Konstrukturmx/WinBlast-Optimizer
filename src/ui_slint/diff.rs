@@ -79,6 +79,9 @@ fn directed_pair(
 
 /// Title and rows for the diff modal: the inspected tweak if any, else staged items, else pending actions.
 pub fn diff_view(s: &AppState) -> (String, Vec<DiffRow>) {
+    if let (true, Some(report)) = (s.show_batch_report, s.last_batch_report.as_ref()) {
+        return (s.tr_x("ReportTitle", &[]), report_rows(s, report));
+    }
     if let Some((ref title, ref actions)) = s.inspected_tweak {
         let items: Vec<(TweakAction, bool)> = actions.iter().map(|a| (a.clone(), false)).collect();
         (format!("{} — {}", s.tr(TextKey::DiffModalTitle), title), rows_for(&items, s))
@@ -95,6 +98,36 @@ pub fn diff_view(s: &AppState) -> (String, Vec<DiffRow>) {
             s.pending_actions.iter().map(|a| (a.clone(), false)).collect();
         (s.tr(TextKey::DiffModalTitle).to_string(), rows_for(&fallback, s))
     }
+}
+
+/// One line per tweak of the last batch: applied, already set, failed (why) or left out.
+pub fn report_rows(s: &AppState, report: &crate::executor::engine::BatchReport) -> Vec<DiffRow> {
+    use crate::executor::engine::TweakOutcome;
+    report
+        .results
+        .iter()
+        .map(|(id, outcome)| {
+            let fallback = s.tweaks.iter().find(|t| &t.id == id).map_or(id.as_str(), |t| t.title.as_str());
+            let header = s.tweak_title(id, fallback).to_string();
+            let (summary, tone) = match outcome {
+                TweakOutcome::Applied { verified: true, .. } => {
+                    let text = s.tr_x("ReportApplied", &[]);
+                    match s.restart_label(id) {
+                        Some(restart) => (format!("{text} · {restart}"), Tone::Warning),
+                        None => (text, Tone::Success),
+                    }
+                }
+                TweakOutcome::Applied { verified: false, .. } => (s.tr_x("ReportAppliedUnverified", &[]), Tone::Warning),
+                TweakOutcome::Unchanged => (s.tr_x("ReportUnchanged", &[]), Tone::Success),
+                TweakOutcome::Failed(why) => (
+                    s.tr_x("ReportFailed", &[&crate::core::status_i18n::localize_error_text(s.language, why)]),
+                    Tone::Danger,
+                ),
+                TweakOutcome::Conflict => (s.tr_x("ReportConflict", &[]), Tone::Warning),
+            };
+            diff_single_card(&TONES, header, summary, tone)
+        })
+        .collect()
 }
 
 fn rows_for(pending: &[(TweakAction, bool)], s: &AppState) -> Vec<DiffRow> {

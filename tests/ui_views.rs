@@ -261,6 +261,55 @@ fn preview_shows_the_value_windows_has_now_for_each_change() {
 }
 
 #[test]
+fn every_tweak_row_says_whether_it_can_be_undone() {
+    use winblast0::core::risk::{TweakAction, UndoKind};
+    let h = Harness::scanned();
+    h.goto(ActiveView::AdvancedMatrix);
+    let (can, store) = {
+        let s = h.state.borrow();
+        (s.tr_x("UndoCan", &[]), s.tr_x("UndoNeedsStore", &[]))
+    };
+    let tweaks = load_embedded_rules();
+    for r in tweak_rows(&h).into_iter().filter(|r| !r.not_applicable) {
+        let t = tweaks.iter().find(|t| t.id == r.id.as_str()).unwrap();
+        let removes_apps = t.actions.iter().any(|a| matches!(a, TweakAction::AppXPackage { .. }));
+        assert_eq!(t.undo_kind() == UndoKind::NeedsStore, removes_apps || t.valuation.reversibility == winblast0::core::risk::Reversibility::RequiresPackageReinstall);
+        let want = if t.undo_kind() == UndoKind::NeedsStore { &store } else { &can };
+        assert_eq!(r.undo.as_str(), want.as_str(), "{}", r.id);
+    }
+}
+
+#[test]
+fn after_a_batch_each_tweak_gets_a_result_line() {
+    let h = Harness::scanned();
+    h.goto(ActiveView::AdvancedMatrix);
+    let picks: Vec<String> = tweak_rows(&h)
+        .into_iter()
+        .filter(|r| !r.not_applicable && !r.active && r.risk_level <= 1)
+        .take(2)
+        .map(|r| r.id.to_string())
+        .collect();
+    assert_eq!(picks.len(), 2);
+    {
+        let mut s = h.state.borrow_mut();
+        s.selected_tweaks.extend(picks.iter().cloned());
+        s.apply_selected();
+    }
+    h.wait("batch report", |s| !s.is_applying && s.last_batch_report.is_some());
+    h.bridge.sync();
+    let app = h.window.global::<AppStore>();
+    assert!(app.get_diff_visible(), "the report opens after a batch");
+    let rows = app.get_diff_rows();
+    assert_eq!(rows.row_count(), 2, "one line per tweak");
+    for r in rows.iter() {
+        assert!(!r.summary.is_empty() && !r.is_pair);
+    }
+    app.invoke_close_diff();
+    h.bridge.sync();
+    assert!(!app.get_diff_visible());
+}
+
+#[test]
 fn matrix_presets_unknown_kind_is_ignored() {
     let h = Harness::scanned();
     h.goto(ActiveView::AdvancedMatrix);
@@ -954,8 +1003,9 @@ fn automation_profiles_autotune_trim_health_and_maintenance() {
         st.invoke_set_profile(p.into());
         h.bridge.sync();
         assert_eq!(st.get_profile().as_str(), p);
-        assert!(st.get_plan().row_count() <= 24);
-        assert_eq!(st.get_plan_more(), (st.get_plan_count() - 24).max(0));
+        // 2.0: the whole list is shown, exactly what the profile applies.
+        assert_eq!(st.get_plan().row_count() as i32, st.get_plan_count());
+        assert_eq!(st.get_plan_more(), 0);
     }
     st.invoke_set_profile("Nope".into());
     h.bridge.sync();
