@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use winblast0::app::{read_active_scheme_prior, record_history_row, AppState, EngineMode, StagedTransition};
 use winblast0::backup::state_ledger::StateLedger;
-use winblast0::core::backend::{SandboxEnv, SystemBackend};
+use winblast0::backend::{SandboxEnv, SystemBackend};
 use winblast0::core::risk::{load_embedded_rules, TweakAction, TweakDefinition};
 use winblast0::executor::engine::{
     apply_tweak_with, mutation_guard, plain_original, record_then_change, rollback_entry_with, undo_tweak_with, with_exact_priors,
@@ -446,7 +446,7 @@ fn malformed_flag_priors_are_refused() {
 /// while the system itself is unchanged, as the real backend can.
 mod probe_backend {
     use winblast0::backup::restore_point::RestorePoint;
-    use winblast0::core::backend::{MetricsSampler, SandboxEnv, SystemBackend};
+    use winblast0::backend::{MetricsSampler, SandboxEnv, SystemBackend};
     use winblast0::core::error::Result as BlastResult;
     use winblast0::core::os_detect::WindowsInfo;
     use winblast0::core::reg_helpers::{RegRawSnapshot, RegStringValue, RegTreeSnapshot};

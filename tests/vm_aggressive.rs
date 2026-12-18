@@ -10,7 +10,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use winblast0::backup::state_ledger::{LedgerEntry, StateLedger};
-use winblast0::core::backend::{RealBackend, SystemBackend};
+use winblast0::backend::{RealBackend, SystemBackend};
 use winblast0::core::risk::{load_embedded_rules, Reversibility, TweakAction, TweakDefinition};
 use winblast0::executor::engine::{apply_tweak_with, revert_tweak_with, rollback_entry_with};
 use winblast0::scanner::{scan_single_tweak_with, TweakState};

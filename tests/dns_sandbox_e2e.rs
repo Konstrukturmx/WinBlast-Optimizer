@@ -1,7 +1,7 @@
 //! DNS engine in the sandbox: exact undo, read-back, failures, foreign changes.
 
 use winblast0::backup::state_ledger::StateLedger;
-use winblast0::core::backend::{SandboxEnv, SystemBackend};
+use winblast0::backend::{SandboxEnv, SystemBackend};
 use winblast0::executor::dns_engine::{apply, undo, DnsError, DnsOutcome, DnsRequest};
 use winblast0::tools::dns_config::{DnsProblem, DnsState, DnsWanted, DohMode, LEDGER_ID};
 

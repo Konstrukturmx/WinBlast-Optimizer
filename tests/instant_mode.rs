@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use winblast0::app::{AppState, EngineMode};
-use winblast0::core::backend::{SandboxEnv, SandboxOp};
-use winblast0::core::live_effect::{live_steps, takes_effect, LiveStep, TakesEffect};
+use winblast0::backend::{SandboxEnv, SandboxOp};
+use winblast0::executor::live_effect::{live_steps, takes_effect, LiveStep, TakesEffect};
 use winblast0::core::risk::load_embedded_rules;
 use winblast0::scanner::TweakState;
 

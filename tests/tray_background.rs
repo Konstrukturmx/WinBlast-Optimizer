@@ -29,7 +29,7 @@ mod desktop {
 
     use slint::ComponentHandle;
     use winblast0::app::AppState;
-    use winblast0::core::backend::SandboxEnv;
+    use winblast0::backend::SandboxEnv;
     use winblast0::core::background;
     use winblast0::core::risk::load_embedded_rules;
     use winblast0::hardware::thermal_modes::ThermalMode;

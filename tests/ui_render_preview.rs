@@ -188,7 +188,7 @@ fn render_all_views() {
 #[ignore = "manual visual check; writes images to WINBLAST_PREVIEW_DIR"]
 fn render_wintune_page() {
     use winblast0::app::{ActiveView, AppState};
-    use winblast0::core::backend::{SandboxEnv, SystemBackend};
+    use winblast0::backend::{SandboxEnv, SystemBackend};
     use winblast0::ui_slint::{bridge::SlintBridge, WinTuneStore};
     let Some(dir) = std::env::var_os("WINBLAST_PREVIEW_DIR").map(std::path::PathBuf::from) else {
         eprintln!("WINBLAST_PREVIEW_DIR not set; nothing rendered");

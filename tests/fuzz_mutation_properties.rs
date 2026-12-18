@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use winblast0::backup::state_ledger::StateLedger;
-use winblast0::core::backend::{SandboxEnv, SystemBackend};
+use winblast0::backend::{SandboxEnv, SystemBackend};
 use winblast0::core::reg_helpers::format_pipe_reg_target;
 use winblast0::core::risk::{
     load_embedded_rules, OsRequirement, Reversibility, RiskLevel, RiskValuation, TweakAction,

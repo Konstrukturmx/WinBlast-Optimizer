@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 use winblast0::app::{AppState, EngineMode, PresetKind, StagedTransition, StartupStatusFilter};
-use winblast0::core::backend::SandboxEnv;
+use winblast0::backend::SandboxEnv;
 use winblast0::tools::automation::{create_auto_tune_plan, AutoTuneProfile};
 use winblast0::tools::cleaner::{CleanTargetKind, CleanTargetScan};
 use winblast0::tools::features_apps::{AppxSafetyTier, InstalledAppxPackage};

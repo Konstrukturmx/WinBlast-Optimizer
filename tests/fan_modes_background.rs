@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, Model};
 use winblast0::app::{run_thermal_mode, ActiveView, AppState, WorkerEvent};
-use winblast0::core::backend::{SandboxEnv, SystemBackend};
-use winblast0::core::live_effect::label_key;
+use winblast0::backend::{SandboxEnv, SystemBackend};
+use winblast0::executor::live_effect::label_key;
 use winblast0::core::risk::load_embedded_rules;
 use winblast0::hardware::fans::{FanKind, FanReading};
 use winblast0::hardware::parking::SUB_PROCESSOR;

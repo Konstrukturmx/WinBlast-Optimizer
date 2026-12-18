@@ -1,7 +1,7 @@
 //! D7: how long AppState::new() blocks the UI thread before the window appears.
 //! `cargo test --test startup_timing -- --ignored --nocapture`
 
-use winblast0::core::backend::{RealBackend, SystemBackend};
+use winblast0::backend::{RealBackend, SystemBackend};
 
 #[test]
 #[ignore = "manual timing on a real host"]

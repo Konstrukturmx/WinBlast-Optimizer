@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use slint::{ComponentHandle, Model};
 use winblast0::app::{ActiveView, AppState};
-use winblast0::core::backend::SandboxEnv;
+use winblast0::backend::SandboxEnv;
 use winblast0::core::settings::UserSettings;
 use winblast0::core::text_render::{self, RenderMode, UI_FONTS};
 use winblast0::ui_slint::bridge::SlintBridge;

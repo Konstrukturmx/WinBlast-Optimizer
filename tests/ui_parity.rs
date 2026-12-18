@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use slint::ComponentHandle;
 use winblast0::app::{ActiveView, AppMode, AppState};
-use winblast0::core::backend::SandboxEnv;
+use winblast0::backend::SandboxEnv;
 use winblast0::core::i18n::{I18n, Language, TextKey};
 use winblast0::core::theme::{ColorScheme, ThemeMode, ThemePalette, UiThemeStyle};
 use winblast0::ui_slint::bridge::SlintBridge;

@@ -8,7 +8,7 @@ use winblast0::backup::profile_io::{
     export_profile_with_settings, import_profile, import_profile_with_settings,
 };
 use winblast0::backup::state_ledger::StateLedger;
-use winblast0::core::backend::{SandboxEnv, SystemBackend};
+use winblast0::backend::{SandboxEnv, SystemBackend};
 use winblast0::core::reg_helpers::RegRawSnapshot;
 use winblast0::core::risk::{
     OsRequirement, Reversibility, RiskLevel, RiskValuation, TweakAction, TweakDefinition,

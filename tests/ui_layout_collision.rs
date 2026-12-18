@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use slint::{ComponentHandle, LogicalSize};
 use winblast0::app::{ActiveView, AppState};
-use winblast0::core::backend::SandboxEnv;
+use winblast0::backend::SandboxEnv;
 use winblast0::core::risk::load_embedded_rules;
 use winblast0::ui_slint::bridge::SlintBridge;
 use winblast0::ui_slint::{AppStore, MainWindow};

@@ -10,7 +10,7 @@ use uuid::Uuid;
 use winreg::enums::*;
 use winreg::{RegKey, RegValue};
 
-use winblast0::core::backend::{RealBackend, SystemBackend};
+use winblast0::backend::{RealBackend, SystemBackend};
 use winblast0::core::os_detect::WindowsInfo;
 use winblast0::core::reg_helpers::{is_known_numeric_reg_sz, RegRawSnapshot, RegTreeSnapshot};
 use winblast0::core::risk::{load_embedded_rules, TweakAction};
@@ -938,7 +938,7 @@ fn test_real_windows_disk_and_thermal_telemetry() {
 #[test]
 #[cfg_attr(not(feature = "vm-tests"), ignore = "reads the real host")]
 fn wintune_real_readers_are_consistent() {
-    use winblast0::core::backend::{RealBackend, SystemBackend};
+    use winblast0::backend::{RealBackend, SystemBackend};
     use winblast0::scanner::wintune_scanner::{scan_settings, SettingState};
     let b = RealBackend;
     println!("session user: {:?}", b.hkcu_is_session_user());
@@ -981,7 +981,7 @@ fn wintune_real_readers_are_consistent() {
 #[test]
 #[ignore = "reads this PC's DNS settings"]
 fn dns_and_system_protection_are_readable() {
-    use winblast0::core::backend::{RealBackend, SystemBackend};
+    use winblast0::backend::{RealBackend, SystemBackend};
     let b = RealBackend;
     let s = b.read_dns_state(None).unwrap();
     println!("{s:#?}");

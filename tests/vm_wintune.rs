@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use winblast0::backup::state_ledger::StateLedger;
-use winblast0::core::backend::{RealBackend, SystemBackend};
+use winblast0::backend::{RealBackend, SystemBackend};
 use winblast0::core::wintune_catalog::{
     catalog, split_key, Kind, SettingDefinition, SettingOp, SettingValue,
 };
@@ -537,7 +537,7 @@ fn running_values() -> BTreeMap<String, String> {
 #[test]
 #[cfg_attr(not(feature = "vm-tests"), ignore = "mutates Windows; run only inside the test VM")]
 fn vm_instant_tweaks_reach_the_running_system() {
-    use winblast0::core::live_effect::{live_steps, refresh, takes_effect};
+    use winblast0::executor::live_effect::{live_steps, refresh, takes_effect};
     use winblast0::executor::engine::{apply_tweak_with, undo_tweak_with};
     if !guard() {
         return;

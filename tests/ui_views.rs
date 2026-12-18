@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, Model};
 use winblast0::app::{ActiveView, AppState, MatrixSortMode};
-use winblast0::core::backend::SandboxEnv;
+use winblast0::backend::SandboxEnv;
 use winblast0::core::risk::load_embedded_rules;
 use winblast0::ui_slint::bridge::SlintBridge;
 use winblast0::ui_slint::{AppStore, AutomationStore, BackupStore, FaultStore, PerfStore, RepairStore, DiskStore, DriverStore, LatencyStore, PlannerStore, GpuStore, HardwareStore, ParkingStore, ThermalStore, PrivacyStore, CleanAppsStore, DashboardStore, MainWindow, MatrixStore, StartupStore, GamingStore, PrereqStore, NetworkStore, AboutStore, WinTuneRow, WinTuneStore};
@@ -1301,7 +1301,7 @@ const PWR: [(&str, &str, u32, u32); 4] = [
 ];
 
 fn wintune_ready() -> Harness {
-    use winblast0::core::backend::SystemBackend;
+    use winblast0::backend::SystemBackend;
     use winblast0::hardware::power::PowerSettingInfo;
     let h = Harness::scanned();
     for (sub, set, ac, dc) in PWR {
@@ -1720,7 +1720,7 @@ fn wintune_import_asks_one_by_one_and_leaving_the_page_drops_the_rest() {
 #[test]
 fn wintune_defaults_owners_and_cooling_lock_show_on_the_row() {
     use winblast0::backup::state_ledger::StateLedger;
-    use winblast0::core::backend::SystemBackend;
+    use winblast0::backend::SystemBackend;
     use winblast0::hardware::thermal_modes::{apply_lever, restore_originals, Lever, ThermalMode};
     let h = wintune_ready();
     let cpu = winblast0::hardware::parking::SUB_PROCESSOR;

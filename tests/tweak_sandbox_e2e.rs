@@ -13,7 +13,7 @@ use winreg::RegKey;
 use winblast0::app::{ActiveView, AppMode, AppState, EngineMode, PresetKind, StagedTransition};
 use winblast0::backup::restore_point::RestorePoint;
 use winblast0::backup::state_ledger::StateLedger;
-use winblast0::core::backend::{MetricsSampler, SandboxEnv, SystemBackend};
+use winblast0::backend::{MetricsSampler, SandboxEnv, SystemBackend};
 use winblast0::core::error::{Result as BlastResult, WinBlastError};
 use winblast0::core::os_detect::WindowsInfo;
 use winblast0::core::reg_helpers::{RegRawSnapshot, RegStringValue, RegTreeSnapshot};
@@ -1049,7 +1049,7 @@ fn test_app_state_instant_mode_error_unlocks_in_flight_tweaks() {
             t.actions
                 .iter()
                 .all(|a| matches!(a, TweakAction::RegistryDword { .. }))
-                && winblast0::core::live_effect::takes_effect(&t.id).is_live()
+                && winblast0::executor::live_effect::takes_effect(&t.id).is_live()
                 && state
                     .scan_results
                     .iter()
@@ -1347,7 +1347,7 @@ fn test_multi_gpu_0000_amd_and_0001_nvidia_isolation() {
         );
     }
 
-    let ledger_dir = winblast0::core::backend::SandboxTempDir::new();
+    let ledger_dir = winblast0::backend::SandboxTempDir::new();
     let ledger = StateLedger::new(&ledger_dir.path.join("multi_gpu.db")).unwrap();
 
     // Seed NVIDIA default onto 0001 only and apply NVIDIA tweak
@@ -3289,7 +3289,7 @@ fn test_worker_panic_recovery_releases_all_inflight_flags() {
             t.actions
                 .iter()
                 .all(|a| matches!(a, TweakAction::RegistryDword { .. }))
-                && winblast0::core::live_effect::takes_effect(&t.id).is_live()
+                && winblast0::executor::live_effect::takes_effect(&t.id).is_live()
                 && state
                     .get_tweak_scan(&t.id)
                     .is_some_and(|r| r.current_state == TweakState::NotOptimized)
@@ -3754,7 +3754,7 @@ fn test_epoch_and_stale_scan_fencing_preserves_instant_mutation() {
             t.actions
                 .iter()
                 .all(|a| matches!(a, TweakAction::RegistryDword { .. }))
-                && winblast0::core::live_effect::takes_effect(&t.id).is_live()
+                && winblast0::executor::live_effect::takes_effect(&t.id).is_live()
                 && state
                     .get_tweak_scan(&t.id)
                     .is_some_and(|r| r.current_state == TweakState::NotOptimized)
@@ -3846,7 +3846,7 @@ fn test_mode_transitions_select_all_and_diff_modal_separation() {
             t.actions
                 .iter()
                 .all(|a| matches!(a, TweakAction::RegistryDword { .. }))
-                && winblast0::core::live_effect::takes_effect(&t.id).is_live()
+                && winblast0::executor::live_effect::takes_effect(&t.id).is_live()
                 && state
                     .get_tweak_scan(&t.id)
                     .is_some_and(|r| r.current_state == TweakState::NotOptimized)

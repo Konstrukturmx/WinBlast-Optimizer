@@ -2,7 +2,7 @@
 #[test]
 #[ignore = "measurement"]
 fn perf_scan_real_system() {
-    use winblast0::core::backend::{RealBackend, SystemBackend};
+    use winblast0::backend::{RealBackend, SystemBackend};
     let b = RealBackend;
     let os = b.detect_os().unwrap();
     let tweaks = winblast0::core::risk::load_embedded_rules();
@@ -22,7 +22,7 @@ fn perf_scan_real_system() {
 #[test]
 #[ignore = "measurement"]
 fn perf_read_all_settings() {
-    use winblast0::core::backend::{RealBackend, SystemBackend};
+    use winblast0::backend::{RealBackend, SystemBackend};
     use winblast0::core::wintune_catalog::catalog;
     use winblast0::scanner::wintune_scanner::scan_settings;
     let b = RealBackend;

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use winblast0::backup::state_ledger::StateLedger;
-use winblast0::core::backend::RealBackend;
+use winblast0::backend::RealBackend;
 use winblast0::hardware::cpu_temp;
 use winblast0::hardware::thermal_modes::{apply_levers, ThermalMode};
 
@@ -101,7 +101,7 @@ fn load_run(label: &str, secs: u64, csv: &mut std::fs::File) -> (f32, f32, f64) 
 #[test]
 #[ignore]
 fn freq_cap_sweep() {
-    use winblast0::core::backend::SystemBackend;
+    use winblast0::backend::SystemBackend;
     use winblast0::hardware::parking::SUB_PROCESSOR;
     use winblast0::hardware::thermal_modes::{PERFBOOSTMODE, PERFEPP, PROCTHROTTLEMAX};
     const PROCFREQMAX: &str = "75b0ae3f-bce0-45a7-8c89-c9611c25e100";

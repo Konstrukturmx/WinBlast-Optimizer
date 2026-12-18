@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::thread;
 
 use winblast0::app::{ActiveView, AppState, EngineMode};
-use winblast0::core::backend::SandboxEnv;
+use winblast0::backend::SandboxEnv;
 use winblast0::core::i18n::Language;
 use winblast0::core::reg_helpers::{decode_hex, encode_hex};
 use winblast0::core::risk::load_embedded_rules;
