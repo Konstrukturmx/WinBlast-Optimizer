@@ -4033,6 +4033,11 @@ impl AppState {
         }
     }
 
+    /// Time since automatic mode last started a switch (clock peaks are measured anew from then).
+    pub fn thermal_since_switch(&self) -> std::time::Duration {
+        self.thermal_last_switch.elapsed()
+    }
+
     /// Automatic mode: one reading, and a switch when it asks for one.
     fn on_thermal_auto_sample(
         &mut self,

@@ -170,15 +170,25 @@ fn automatic_steps_cooler_when_the_graphics_driver_reports_throttling() {
     // Still busy, but now the driver slows the card for heat: one mode cooler once the readings
     // settled and the heat interval passed, without waiting for the load to drop.
     let start = Instant::now();
+    let mut since_switch = None;
     while s.thermal_mode == ThermalMode::Performance {
+        // Time since the switch to Performance, taken just before the reading that starts the
+        // next switch (a busy machine makes the wait above end late, so the test's own clock
+        // would start too late). The new mode shows once that switch has finished.
+        let before = s.thermal_since_switch();
         send_clocks(&mut s, 95.0, Some(95.0), gpu_clock(2300.0, Some(true)));
         s.poll_headless();
+        if since_switch.is_none() && s.thermal_since_switch() < before {
+            since_switch = Some(before);
+        }
         assert!(start.elapsed() < Duration::from_secs(20), "never stepped down: {:?}", s.thermal_auto_clocks);
         std::thread::sleep(Duration::from_millis(200));
     }
     assert_eq!(s.thermal_mode, ThermalMode::Balanced);
-    // Not before the readings settled (a fresh peak is needed first).
-    assert!(start.elapsed() >= Duration::from_secs(4), "{:?}", start.elapsed());
+    // Not before the readings settled since the switch (a fresh peak is needed first).
+    let settle = Duration::from_secs_f32(winblast0::modes::thermal_modes::ClockWatch::SETTLE_S);
+    let since_switch = since_switch.expect("the step down started a switch");
+    assert!(since_switch + Duration::from_millis(250) >= settle, "stepped down {since_switch:?} after the switch");
 }
 
 #[test]
