@@ -377,8 +377,7 @@ fn prove_rows(s: &AppState) -> Vec<TitledRow> {
     let mb = |x: String| s.tr_x("RamUnitMb", &[&x]);
     let sec = |x: String| s.tr_x("RamUnitSec", &[&x]);
     let plain = |x: String| x;
-    type Pick = fn(&crate::tools::prove::ProveSet) -> Option<Spread>;
-    let rows: [(&str, Pick, &dyn Fn(String) -> String, usize, f64); 4] = [
+    let rows: [ProveLine; 4] = [
         ("ProveTimer", |p| p.timer_us, &ms, 3, 1000.0),
         ("ProveMemory", |p| p.memory_mb, &mb, 0, 1.0),
         ("ProveProcesses", |p| p.processes, &plain, 0, 1.0),
