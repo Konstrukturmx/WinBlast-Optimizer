@@ -35,7 +35,15 @@ mod desktop {
     use winblast0::ui_slint::bridge::SlintBridge;
     use winblast0::ui_slint::MainWindow;
 
-    const PAGES: [ActiveView; 3] = [ActiveView::AdvancedMatrix, ActiveView::Settings, ActiveView::HardwareView];
+    /// (page, go to the tray first): the last two pages are drawn by a window made anew after
+    /// the old one was destroyed in the tray, with a new graphics device.
+    const PAGES: [(ActiveView, bool); 5] = [
+        (ActiveView::AdvancedMatrix, false),
+        (ActiveView::Settings, false),
+        (ActiveView::HardwareView, false),
+        (ActiveView::Settings, true),
+        (ActiveView::AdvancedMatrix, false),
+    ];
 
     pub fn run() {
         if std::env::var("WINBLAST_RENDERER").is_ok_and(|v| v.contains("software")) {
@@ -67,17 +75,30 @@ mod desktop {
                 return;
             }
             let (page, step) = (((n - 1) / 6) as usize, (n - 1) % 6);
-            let Some(view) = PAGES.get(page) else {
+            let Some((view, via_tray)) = PAGES.get(page) else {
                 let _ = slint::quit_event_loop();
                 return;
             };
             match step {
+                0 if *via_tray => {
+                    // As in the tray: hidden (the native window and its graphics device are
+                    // destroyed, see `tray_background`), then opened from the tray.
+                    b.window().hide().expect("hide");
+                    b.show_window();
+                    state.borrow_mut().navigate(*view);
+                    b.ctx().dirty.set(true);
+                }
                 0 => {
                     state.borrow_mut().navigate(*view);
                     b.ctx().dirty.set(true);
                 }
                 5 => {
                     let shot = b.window().window().take_snapshot().expect("snapshot");
+                    let first = shot.as_bytes().get(..4).unwrap_or_default();
+                    assert!(
+                        shot.as_bytes().chunks(4).any(|px| px != first),
+                        "{view:?} (after the tray: {via_tray}) is one colour: nothing was drawn"
+                    );
                     let mut hasher = DefaultHasher::new();
                     shot.as_bytes().hash(&mut hasher);
                     println!("{:?}: {}x{} hash {:016x}", view, shot.width(), shot.height(), hasher.finish());
@@ -89,11 +110,12 @@ mod desktop {
         bridge.run().expect("event loop");
         let hashes = hashes.borrow();
         assert_eq!(hashes.len(), PAGES.len(), "one snapshot per page");
+        // Different pages give different pictures, also when a new window drew one of them.
         for (i, a) in hashes.iter().enumerate() {
-            for b in &hashes[i + 1..] {
+            for b in hashes[i + 1..].iter().filter(|b| b.0 != a.0) {
                 assert_ne!(a.1, b.1, "{:?} and {:?} gave the same picture", a.0, b.0);
             }
         }
-        println!("window_snapshot: {} pages, {} different pictures", PAGES.len(), PAGES.len());
+        println!("window_snapshot: {} snapshots, different pages always differ, 2 after the tray", PAGES.len());
     }
 }

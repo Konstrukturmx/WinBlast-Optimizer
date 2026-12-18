@@ -65,6 +65,32 @@ pub struct SlintBridge {
     hidden_start: Cell<Option<std::time::Instant>>,
     /// When saving the settings last failed.
     save_failed: Cell<Option<std::time::Instant>>,
+    /// Where the window was when it went to the tray; the new window is put there.
+    placement: Cell<Option<crate::core::background::Placement>>,
+    /// The window was opened again and still has to be put back to `placement`.
+    placement_pending: Cell<bool>,
+    /// A component made a hidden native window (Slint makes one, with its graphics device, for
+    /// every component, also the tray icon's and the main window of a hidden start); the next
+    /// tick lets it go.
+    release_due: Cell<bool>,
+    /// The event loop was ended only to let hidden windows go; `run` starts it again.
+    releasing: Cell<bool>,
+    /// The user ended the program (tray "Exit", closing the window without the tray).
+    quitting: Rc<Cell<bool>>,
+}
+
+/// Slint destroys a hidden window together with its renderer (graphics device, surface, caches)
+/// when this is set, and makes it again on `show`; the component with its state, models and
+/// bindings stays. Without it the window of 1.9.x kept its graphics device in the tray.
+const DESTROY_ON_HIDE: &str = "SLINT_DESTROY_WINDOW_ON_HIDE";
+
+/// `WINBLAST_TRAY_WINDOW=keep` keeps the window and its graphics device in the tray, as 1.9.x
+/// did (to compare memory, or should a graphics driver not cope with a new window).
+const TRAY_WINDOW_ENV: &str = "WINBLAST_TRAY_WINDOW";
+
+/// Should the window be destroyed while it is hidden in the tray?
+pub fn release_window_in_tray(tray_window_env: Option<&str>) -> bool {
+    !tray_window_env.is_some_and(|v| v.trim().eq_ignore_ascii_case("keep"))
 }
 
 /// Wait this long before saving again after a failed save.
@@ -116,6 +142,11 @@ impl SlintBridge {
             efficient: Cell::new(false),
             hidden_start: Cell::new(None),
             save_failed: Cell::new(None),
+            placement: Cell::new(None),
+            placement_pending: Cell::new(false),
+            release_due: Cell::new(false),
+            releasing: Cell::new(false),
+            quitting: Rc::new(Cell::new(false)),
         });
         i18n::install(&bridge.window, &bridge.ctx);
         bridge.shell.bind(&bridge.window, &bridge.ctx);
@@ -193,6 +224,8 @@ impl SlintBridge {
         if self.icon_pending.get() && w.is_visible() && crate::core::window_icon::set_window_icon() {
             self.icon_pending.set(false);
         }
+        self.restore_placement();
+        self.release_hidden_windows();
         self.watch_tray();
         if let Some(since) = self.hidden_start.get() {
             if self.tray_seen.get() || w.is_visible() {
@@ -205,7 +238,7 @@ impl SlintBridge {
         }
         // Only with an icon to come back with; otherwise the window stays on the taskbar.
         if self.shell.tray_enabled() && self.tray_seen.get() && w.is_visible() && w.is_minimized() {
-            let _ = self.window.hide();
+            self.hide_to_tray();
         }
         self.set_background(!w.is_visible() || w.is_minimized());
     }
@@ -253,10 +286,71 @@ impl SlintBridge {
         self.background.get()
     }
 
-    fn show_window(&self) {
+    /// Note where the window is; it is about to be hidden (and, see `DESTROY_ON_HIDE`, destroyed).
+    fn remember_placement(&self) {
+        #[cfg(windows)]
+        if let Some(p) = crate::core::background::window_placement() {
+            self.placement.set(Some(p));
+        }
+    }
+
+    /// Hide the window in the tray. Slint destroys it with its graphics device; `show_window`
+    /// makes a new one where this one was.
+    fn hide_to_tray(&self) {
+        self.remember_placement();
+        let _ = self.window.hide();
+        self.release_due.set(true);
+    }
+
+    /// Put a new window where the old one was. Slint makes it with the next pass of its event
+    /// loop, so this is tried with every tick until the window is there.
+    fn restore_placement(&self) {
+        if !self.placement_pending.get() || !self.window.window().is_visible() {
+            return;
+        }
+        let Some(p) = self.placement.get() else {
+            self.placement_pending.set(false);
+            return;
+        };
+        #[cfg(windows)]
+        if crate::core::background::restore_window_placement(p) {
+            self.placement_pending.set(false);
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = p;
+            self.placement_pending.set(false);
+        }
+    }
+
+    /// Let hidden native windows and their graphics devices go. Slint makes a native window with
+    /// a renderer for every component as soon as its event loop runs, also for the tray icon and
+    /// for the main window of a hidden start, and keeps them while they stay hidden; it lets
+    /// hidden windows go when its event loop ends. So the loop is ended once and `run` starts it
+    /// again; timers, the tray icon and all state stay. A hidden window shown later is made anew.
+    fn release_hidden_windows(&self) {
+        if !self.release_due.replace(false) || !release_window_in_tray(std::env::var(TRAY_WINDOW_ENV).ok().as_deref()) {
+            return;
+        }
+        self.releasing.set(true);
+        let _ = slint::quit_event_loop();
+    }
+
+    /// Open the window, as the tray's "Open" and a second start do.
+    pub fn show_window(&self) {
         let w = self.window.window();
         if !w.is_visible() {
-            let _ = self.window.show();
+            if let Some(p) = self.placement.get() {
+                // A window destroyed while minimized would come back at Windows' parking place
+                // for minimized windows (-32000, -32000); start the new one at the old place.
+                w.set_position(slint::PhysicalPosition::new(p.normal.0, p.normal.1));
+                w.set_maximized(p.maximized);
+                self.placement_pending.set(true);
+            }
+            if let Err(e) = self.window.show() {
+                tracing::error!("could not open the window: {e}");
+            }
+            self.restore_placement();
         }
         if w.is_minimized() {
             w.set_minimized(false);
@@ -331,7 +425,9 @@ impl SlintBridge {
                 b.show_window();
             }
         });
-        tray.on_quit(|| {
+        let quitting = self.quitting.clone();
+        tray.on_quit(move || {
+            quitting.set(true);
             let _ = slint::quit_event_loop();
         });
         let c = self.ctx.clone();
@@ -345,6 +441,8 @@ impl SlintBridge {
             c.act(|s| s.set_thermal_auto(!s.thermal_auto));
         });
         *self.tray.borrow_mut() = Some(tray);
+        // Its hidden native window has a graphics device of its own.
+        self.release_due.set(true);
         self.sync_tray();
     }
 
@@ -467,6 +565,22 @@ impl SlintBridge {
     }
 
     pub fn run(self: &Rc<Self>) -> Result<(), slint::PlatformError> {
+        // In the tray only the icon is left: Slint reads this each time a window is hidden.
+        if release_window_in_tray(std::env::var(TRAY_WINDOW_ENV).ok().as_deref()) {
+            std::env::set_var(DESTROY_ON_HIDE, "1");
+            // Debug builds of wgpu switch on the Direct3D 12 debug layer, which ends the process
+            // when a window is torn down, now every time it goes to the tray. Release builds
+            // never have it; a value set by hand still wins.
+            #[cfg(debug_assertions)]
+            for var in ["WGPU_VALIDATION", "WGPU_DEBUG"] {
+                if std::env::var_os(var).is_none() {
+                    std::env::set_var(var, "0");
+                }
+            }
+        } else {
+            tracing::info!("{TRAY_WINDOW_ENV}=keep: the window keeps its graphics device in the tray");
+            std::env::remove_var(DESTROY_ON_HIDE);
+        }
         // Started by the sign-in task: stay next to the clock.
         let at_startup = std::env::args().any(|a| a == crate::core::autostart::STARTUP_ARG);
         if at_startup {
@@ -480,8 +594,18 @@ impl SlintBridge {
         let weak = Rc::downgrade(self);
         self.window.window().on_close_requested(move || {
             // Hiding the window does not end the loop; without the tray it has to end here.
-            if !weak.upgrade().is_some_and(|b| b.shell.tray_enabled() && b.tray.borrow().is_some()) {
-                let _ = slint::quit_event_loop();
+            match weak.upgrade() {
+                Some(b) if b.shell.tray_enabled() && b.tray.borrow().is_some() => {
+                    b.remember_placement();
+                    b.release_due.set(true);
+                }
+                Some(b) => {
+                    b.quitting.set(true);
+                    let _ = slint::quit_event_loop();
+                }
+                None => {
+                    let _ = slint::quit_event_loop();
+                }
             }
             slint::CloseRequestResponse::HideWindow
         });
@@ -494,7 +618,18 @@ impl SlintBridge {
         } else {
             self.window.show()?;
         }
-        let result = slint::run_event_loop_until_quit();
+        let result = loop {
+            let result = slint::run_event_loop_until_quit();
+            // Ended only to let hidden windows go (see `release_hidden_windows`): go on.
+            if result.is_err() || self.quitting.get() || !self.releasing.replace(false) {
+                break result;
+            }
+            // The freed graphics memory is still committed in the heap.
+            #[cfg(windows)]
+            if !self.window.window().is_visible() {
+                crate::core::background::release_free_heap();
+            }
+        };
         let _ = self.window.hide();
         result
     }
@@ -679,5 +814,19 @@ fn spawn_install(
         if let Some(w) = fallback.upgrade() {
             w.global::<AppStore>().set_install_busy(false);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::release_window_in_tray;
+
+    #[test]
+    fn the_tray_releases_the_window_unless_told_to_keep_it() {
+        assert!(release_window_in_tray(None));
+        assert!(release_window_in_tray(Some("")));
+        assert!(release_window_in_tray(Some("release")));
+        assert!(!release_window_in_tray(Some("keep")));
+        assert!(!release_window_in_tray(Some(" KEEP ")));
     }
 }

@@ -68,6 +68,8 @@ cargo clippy --workspace --all-targets --features vm-tests -- -D warnings
 | `i18n_files` | Language files `assets/i18n/*.toml`: no missing key in any language, no stale key, only known sections |
 | `real_windows_env` | Read-only checks against the real Windows APIs |
 | `vm_ram_cleaner` | **VM only** (`--features vm-tests`, `WINBLAST_VM_AGGRESSIVE=1`, elevated): every RAM cleaner area on real memory lists, one working set trimmed, csrss.exe refused, the old 1.x memory task removed through the undo history and put back by undo |
+| `tray_background -- --startup`, `window_snapshot -- --desktop` | **Desktop, opt-in** (real window and tray icon on the sandbox backend): hidden start, Automatic in the tray, icon after an Explorer restart, the window destroyed in the tray and made again at its old place and page |
+| `mem_profile -- --profile` (with `--release`) | **Desktop, opt-in**: private memory of every page and of three trips to the tray and back. `WINBLAST_TRAY_WINDOW=keep` keeps the window in the tray as 1.9.x did, to compare |
 | `vm_aggressive` | **VM only** (`--features vm-tests`, `WINBLAST_VM_AGGRESSIVE=1`): real-registry byte-exact round trips, hard-kill crash recovery, concurrency stress, ledger corruption |
 | `installer_sandbox` | Install and uninstall of WinBlast itself (`tools/installer.rs`) in the sandbox: uninstall entry, idempotence, exact removal, unsigned file refused, undo-all first, keep or delete data |
 | `vm_installer` | **VM only**: the same against real Program Files, HKLM, the Start menu and Task Scheduler, and the installed copy uninstalling itself (`uninstall /quiet`) |
