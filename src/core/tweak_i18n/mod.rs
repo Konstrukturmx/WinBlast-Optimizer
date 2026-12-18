@@ -253,7 +253,7 @@ pub fn tweak_description(id: &str) -> Option<&'static str> {
     }
 }
 
-static CATEGORY_TABLE: &[(&str, [&str; 7])] = &[
+pub(crate) static CATEGORY_TABLE: &[(&str, [&str; 7])] = &[
     (
         "Bloatware",
         [
@@ -417,7 +417,7 @@ pub fn localize_category(lang: Language, raw_category: &str) -> &str {
     lookup_text_table(lang, raw_category, CATEGORY_TABLE)
 }
 
-static SUB_CATEGORY_TABLE: &[(&str, [&str; 7])] = &[
+pub(crate) static SUB_CATEGORY_TABLE: &[(&str, [&str; 7])] = &[
     (
         "Power",
         [
@@ -560,7 +560,7 @@ const CAT_DIAGNOSTICS: [&str; 7] = [
     "診断",
 ];
 
-static WINGET_TABLE: &[(&str, [(&str, &str); 7])] = &[
+pub(crate) static WINGET_TABLE: &[(&str, [(&str, &str); 7])] = &[
     (
         "7zip.7zip",
         [
@@ -858,7 +858,7 @@ pub fn localize_winget(lang: Language, app_id: &str) -> Option<(&'static str, &'
     lookup_pair_table(lang, app_id, WINGET_TABLE)
 }
 
-static OPTIONAL_FEATURES_TABLE: &[(&str, [(&str, &str); 7])] = &[
+pub(crate) static OPTIONAL_FEATURES_TABLE: &[(&str, [(&str, &str); 7])] = &[
     (
         "Recall",
         [
@@ -1010,7 +1010,7 @@ const RAZER_SYNAPSE_LABELS: [&str; 7] = [
     "Razer Synapse テレメトリ",
 ];
 
-static TELEMETRY_SERVICE_TABLE: &[(&str, [&str; 7])] = &[
+pub(crate) static TELEMETRY_SERVICE_TABLE: &[(&str, [&str; 7])] = &[
     (
         "DiagTrack",
         [
@@ -1125,7 +1125,7 @@ pub fn localize_telemetry_service(lang: Language, service_name: &str) -> Option<
     None
 }
 
-static POWER_SCHEME_TABLE: &[(&str, [&str; 7])] = &[
+pub(crate) static POWER_SCHEME_TABLE: &[(&str, [&str; 7])] = &[
     (
         "Balanced",
         [
@@ -1193,7 +1193,7 @@ pub fn localize_power_scheme_name(lang: Language, raw_name: &str) -> &str {
     lookup_text_table(lang, raw_name, POWER_SCHEME_TABLE)
 }
 
-static LEDGER_TOKEN_TABLE: &[(&str, [&str; 8])] = &[
+pub(crate) static LEDGER_TOKEN_TABLE: &[(&str, [&str; 8])] = &[
     (
         "__ABSENT__",
         [

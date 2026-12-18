@@ -1,0 +1,44 @@
+# WinBlast0 texts in English (en). This file is the reference for every other language.
+#
+# One file per language: en, tr, de, fr, es, ru, zh, ja (.toml, UTF-8). The files are compiled
+# into the program. To translate, copy a section from here into your language's file and
+# translate the text on the right of "="; never change the key on the left. A key your file
+# lacks is shown in English. `cargo test --test i18n_files` lists every missing or unknown key.
+#
+# Rules for texts:
+# - Keep placeholders exactly: {0} {1} ... (extra) and {} (status, scan_detail) are filled in by
+#   the program, in that order.
+# - Write a quote as \" and a backslash as \\; \n is a line break.
+# - Keep symbols at the start of a text (such as ✓, ⚠, 🔍) unless they make no sense in your language.
+#
+# Sections:
+#   [ui], [view], [extra]   Texts of the user interface, looked up by name.
+#   [status]                Status bar messages; {} is a number, a name or an error text.
+#   [scan_detail]           What a scan found for one tweak.
+#   [service_start_mode], [feature_state], [task_state]
+#                           Names of Windows service start types, feature and task states.
+#   [ledger_action]         Kinds and targets of changes in the undo history.
+#   [error_prefix]          Error prefixes: the key is the English prefix the program writes.
+#   [error_text]            Parts of error messages that are replaced by a translation.
+#   [tweak_title], [tweak_desc], [tweak_broken]
+#                           Tweak titles, descriptions and the features a tweak breaks (a list),
+#                           by tweak id. The English texts of the tweaks are in assets/rules/*.toml;
+#                           this file only holds English titles that the program asks for by id.
+#                           Texts of tweaks that were taken out stay: the undo history names them.
+#   [category], [sub_category]
+#                           Tweak categories; the key is the English name in assets/rules.
+#   [winget_category], [winget_desc]
+#                           WinGet apps by package id (English is in the app list).
+#   [feature_name], [feature_desc]
+#                           Windows optional features by feature name (English is from Windows).
+#   [telemetry_service]     Telemetry services by service name.
+#   [power_scheme]          Windows power plan names; the key is the English name.
+#   [ledger_token]          Values shown in the undo history (Absent, Enabled, ...).
+#   [explain]               Plain explanation of a tweak, by tweak id (shown by the ⓘ button).
+#                           Its heat/fan/speed numbers are in assets/explain/impact.json.
+#   [wintune_group], [wintune_option], [wintune_title], [wintune_text], [wintune_warning]
+#                           Windows settings page: groups, shared option names, and per setting
+#                           its title, text and warning. English must match
+#                           the catalog in assets/wintune/*.toml.
+#   [wintune_setting_option], [wintune_option_warning]
+#                           Option names and option warnings of one setting: "setting/option".
