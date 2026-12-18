@@ -10,6 +10,7 @@ import { WbConfirmButton } from "../components/confirm_button.slint";
 import { WbToggle, WbPill, WbPanel } from "../components/toggle.slint";
 import { WbSection } from "../components/kv.slint";
 import { WbShimmer } from "../components/fx.slint";
+import { WbField } from "../components/field.slint";
 
 export component AutomationCenterView inherits Rectangle {
     in property <int> tier;
@@ -205,6 +206,86 @@ export component AutomationCenterView inherits Rectangle {
                             enabled: !AutomationStore.assessing;
                             loading: AutomationStore.assessing;
                             clicked => { AutomationStore.assess-health(); }
+                        }
+                    }
+                }
+            }
+
+            // ── Named profiles (also in the tray menu) ──
+            WbSection {
+                title: Tr.s("ProfilesTitle");
+                Text { text: Tr.s("ProfilesSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                FlexboxLayout {
+                    spacing: Scale.px(10px);
+                    alignment: stretch;
+                    cross-axis-alignment: end;
+                    WbField {
+                        min-width: root.fit(Scale.px(220px));
+                        horizontal-stretch: 1;
+                        label: Tr.s("ProfileNameLabel");
+                        placeholder: Tr.s("ProfileNamePlaceholder");
+                        text: AutomationStore.profile-name;
+                        enabled: !AutomationStore.profiles-busy;
+                        edited(t) => { AutomationStore.profile-name-edited(t); }
+                    }
+                }
+                FlexboxLayout {
+                    spacing: Scale.px(10px);
+                    alignment: stretch;
+                    cross-axis-alignment: center;
+                    WbToggle { on: AutomationStore.profile-with-mode; accessible-name: AutomationStore.profile-mode-text; clicked => { AutomationStore.profile-toggle-mode(); } }
+                    Text { horizontal-stretch: 1; min-width: root.fit(Scale.px(220px)); text: AutomationStore.profile-mode-text; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+                }
+                FlexboxLayout {
+                    spacing: Scale.px(8px);
+                    WbButton {
+                        variant: "primary";
+                        text: AutomationStore.profile-save-text;
+                        enabled: AutomationStore.profile-can-save && !AutomationStore.profiles-busy;
+                        clicked => { AutomationStore.profile-save-selection(); }
+                    }
+                    WbButton {
+                        variant: "secondary";
+                        text: AutomationStore.profile-preset-text;
+                        enabled: AutomationStore.profile-name != "" && !AutomationStore.profiles-busy;
+                        clicked => { AutomationStore.profile-save-preset(); }
+                    }
+                }
+                if AutomationStore.profiles-note != "" : Text { text: AutomationStore.profiles-note; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+                if AutomationStore.named-profiles.length == 0 : Text { text: Tr.s("ProfilesEmpty"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                for p in AutomationStore.named-profiles : Rectangle {
+                    border-radius: Scale.px(Theme.btn-radius);
+                    background: Theme.bg-primary;
+                    FlexboxLayout {
+                        padding: Scale.px(8px);
+                        spacing: Scale.px(8px);
+                        alignment: stretch;
+                        cross-axis-alignment: center;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            min-width: root.fit(Scale.px(220px));
+                            Text { text: p.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                            Text { text: p.detail; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
+                        }
+                        if p.active : WbPill { text: Tr.s("ProfileActive"); tone: "success"; }
+                        WbButton {
+                            variant: p.active ? "secondary" : "primary";
+                            text: Tr.s("ProfileSwitch");
+                            enabled: !AutomationStore.profiles-busy;
+                            clicked => { AutomationStore.profile-switch(p.id); }
+                        }
+                        WbButton {
+                            variant: "ghost";
+                            text: Tr.s("ProfileRename");
+                            enabled: AutomationStore.profile-name != "" && !AutomationStore.profiles-busy;
+                            clicked => { AutomationStore.profile-rename(p.id); }
+                        }
+                        WbConfirmButton {
+                            variant: "secondary";
+                            text: Tr.s("ProfileDelete");
+                            tooltip: Tr.s("ProfileDeleteTip");
+                            enabled: !AutomationStore.profiles-busy;
+                            confirmed => { AutomationStore.profile-delete(p.id); }
                         }
                     }
                 }

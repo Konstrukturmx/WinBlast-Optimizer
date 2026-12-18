@@ -12,7 +12,7 @@ use crate::tools::automation::{AutoTuneProfile, MaintenanceTaskKind};
 
 use super::super::ctx::Ctx;
 use super::super::models::{new_model, sync_vec};
-use super::super::{AutomationStore, ChipItem, MainWindow, MaintenanceRow, RamAreaRow, RamCheckRow, RamProcRow};
+use super::super::{AutomationStore, ChipItem, MainWindow, MaintenanceRow, NamedProfileRow, RamAreaRow, RamCheckRow, RamProcRow};
 use crate::core::ram::{fmt_bytes, protection, AutoDecision, CheckState, MemoryArea, Protection, ProtectionContext};
 
 /// Programs shown in the RAM cleaner list (largest private memory first).
@@ -36,6 +36,7 @@ pub struct AutomationView {
     ram_checks: Rc<VecModel<RamCheckRow>>,
     ram_mb_chips: Rc<VecModel<ChipItem>>,
     ram_pct_chips: Rc<VecModel<ChipItem>>,
+    named: Rc<VecModel<NamedProfileRow>>,
 }
 
 impl AutomationView {
@@ -48,6 +49,8 @@ impl AutomationView {
         let (ram_checks, e) = new_model();
         let (ram_mb_chips, f) = new_model();
         let (ram_pct_chips, g) = new_model();
+        let (named, h) = new_model();
+        st.set_named_profiles(h);
         st.set_ram_mb_chips(f);
         st.set_ram_pct_chips(g);
         st.set_plan(a);
@@ -55,7 +58,7 @@ impl AutomationView {
         st.set_ram_areas(c);
         st.set_ram_procs(d);
         st.set_ram_checks(e);
-        Self { plan, maintenance, ram_areas, ram_procs, ram_checks, ram_mb_chips, ram_pct_chips }
+        Self { plan, maintenance, ram_areas, ram_procs, ram_checks, ram_mb_chips, ram_pct_chips, named }
     }
 
     pub fn bind(&self, window: &MainWindow, ctx: &Ctx) {
@@ -140,6 +143,88 @@ impl AutomationView {
                 c.act(|s| s.toggle_maintenance_task(kind));
             }
         });
+        self.bind_profiles(&st, ctx);
+    }
+
+    /// Named profiles: typing, save, switch (through the confirmation), rename, delete.
+    fn bind_profiles(&self, st: &AutomationStore, ctx: &Ctx) {
+        let c = ctx.clone();
+        st.on_profile_name_edited(move |t| {
+            let t = t.to_string();
+            c.act(move |s| s.profiles.name_input = t);
+        });
+        let c = ctx.clone();
+        st.on_profile_toggle_mode(move || {
+            c.act(|s| s.profiles.with_mode = !s.profiles.with_mode);
+        });
+        let c = ctx.clone();
+        st.on_profile_save_selection(move || {
+            c.act(|s| s.save_selection_as_profile());
+        });
+        let c = ctx.clone();
+        st.on_profile_save_preset(move || {
+            c.act(|s| s.save_preset_as_profile());
+        });
+        let c = ctx.clone();
+        st.on_profile_switch(move |id| {
+            let id = id.to_string();
+            c.act(move |s| s.request_profile_switch(&id));
+        });
+        let c = ctx.clone();
+        st.on_profile_rename(move |id| {
+            let id = id.to_string();
+            c.act(move |s| s.rename_profile(&id));
+        });
+        let c = ctx.clone();
+        st.on_profile_delete(move |id| {
+            let id = id.to_string();
+            c.act(move |s| s.delete_profile(&id));
+        });
+    }
+
+    fn sync_profiles(&self, st: &AutomationStore, s: &AppState) {
+        let page = &s.profiles;
+        st.set_profile_name(page.name_input.as_str().into());
+        st.set_profile_with_mode(page.with_mode);
+        st.set_profile_mode_text(s.tr_x("ProfileWithMode", &[&s.mode_choice_name(s.current_mode_choice())]).into());
+        let picked = s.selection_for_profile().len();
+        st.set_profile_save_text(s.tr_x("ProfileSaveSelection", &[&picked.to_string()]).into());
+        let (_, _, plabel) = PROFILES.iter().find(|(p, _, _)| *p == s.selected_auto_tune_profile).copied().unwrap_or(PROFILES[0]);
+        st.set_profile_preset_text(s.tr_x("ProfileSavePreset", &[s.tr(plabel)]).into());
+        st.set_profile_can_save(!page.name_input.trim().is_empty() && (picked > 0 || page.with_mode));
+        st.set_profiles_busy(page.switching || page.load_error.is_some());
+        let note = match &page.load_error {
+            Some(e) => s.tr_x("ProfileLoadError", &[e]),
+            None => page.note.clone(),
+        };
+        st.set_profiles_note(note.into());
+        let active = page.store.active.as_deref();
+        sync_vec(
+            &self.named,
+            page.store
+                .profiles
+                .iter()
+                .map(|p| {
+                    let mut detail = match p.preset {
+                        Some(preset) => {
+                            let (_, _, k) = PROFILES.iter().find(|(x, _, _)| *x == preset).copied().unwrap_or(PROFILES[0]);
+                            s.tr_x("ProfileDetailPreset", &[s.tr(k)])
+                        }
+                        None => s.tr_x("ProfileDetailTweaks", &[&p.tweak_ids.len().to_string()]),
+                    };
+                    if let Some(m) = p.mode.as_deref().and_then(crate::app::profiles::ModeChoice::parse) {
+                        detail.push_str(" · ");
+                        detail.push_str(&s.tr_x("ProfileDetailMode", &[&s.mode_choice_name(m)]));
+                    }
+                    NamedProfileRow {
+                        id: p.id.as_str().into(),
+                        name: s.profile_name(p).into(),
+                        detail: detail.into(),
+                        active: active == Some(p.id.as_str()),
+                    }
+                })
+                .collect(),
+        );
     }
 
     pub fn sync(&self, window: &MainWindow, s: &AppState) {
@@ -206,6 +291,7 @@ impl AutomationView {
             None => st.set_has_trim(false),
         }
         self.sync_ram(&st, s);
+        self.sync_profiles(&st, s);
         match &s.system_health_assessment {
             Some(h) => {
                 st.set_has_health(true);

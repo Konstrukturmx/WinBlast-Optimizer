@@ -6,6 +6,8 @@
 
 #[path = "app_dns.rs"]
 pub mod dns;
+#[path = "app_profiles.rs"]
+pub mod profiles;
 #[path = "app_wintune.rs"]
 pub mod wintune;
 
@@ -761,6 +763,8 @@ pub enum WorkerEvent {
     NetworkActionDone(std::result::Result<String, String>),
     /// DNS settings read or changed.
     Dns(Box<dns::DnsReport>),
+    /// A named profile switch finished (`app::profiles`).
+    ProfileSwitched(Box<profiles::SwitchDone>),
     /// Running-game detection finished.
     GameTelemetryProbed(crate::tools::gaming_stats::LiveGameTelemetry),
     /// One repair routine finished (log line + whether the run is complete).
@@ -1140,6 +1144,8 @@ pub struct AppState {
     pub network_probe_inflight: bool,
     pub network_action_inflight: bool,
     pub dns: dns::DnsPage,
+    /// Named profiles (Automation page and the tray).
+    pub profiles: profiles::ProfilesPage,
     pub game_probe_inflight: bool,
     pub game_profiles: Vec<crate::tools::game_profiles::GameProfile>,
     pub game_overlay: crate::tools::game_overlay::GameOverlaySettings,
@@ -1241,6 +1247,7 @@ impl AppState {
 
         let ledger_path = backend.default_ledger_path();
         let profile_path = backend.default_profile_path();
+        let profiles_page = profiles::ProfilesPage::load(&profile_path);
         let prove_before = std::fs::read(prove_file(&ledger_path)).ok().and_then(|b| serde_json::from_slice(&b).ok());
 
         // A7 / F-11: a ledger that cannot be opened must not look like an empty history.
@@ -1498,6 +1505,7 @@ impl AppState {
             network_probe_inflight: false,
             network_action_inflight: false,
             dns: dns::DnsPage::default(),
+            profiles: profiles_page,
             game_probe_inflight: false,
             game_profiles: crate::tools::game_profiles::GameProfile::catalog(),
             game_profile_inflight: None,
@@ -2840,6 +2848,7 @@ impl AppState {
                 }
             }
             WorkerEvent::Dns(report) => self.on_dns_event(*report),
+            WorkerEvent::ProfileSwitched(done) => self.on_profile_switched(*done),
             WorkerEvent::GameTelemetryProbed(t) => {
                 self.game_probe_inflight = false;
                 self.game_telemetry = t;
@@ -5321,18 +5330,7 @@ impl AppState {
 
     /// Export currently selected forward tweaks (excluding `StageRevert`) to profile file.
     pub fn export_profile(&mut self) {
-        let mut selected_ids: Vec<String> = self
-            .selected_tweaks
-            .iter()
-            .filter(|id| self.staged_transitions.get(*id) != Some(&StagedTransition::StageRevert))
-            .cloned()
-            .collect();
-        for (id, tr) in &self.staged_transitions {
-            if *tr == StagedTransition::StageApply && !selected_ids.contains(id) {
-                selected_ids.push(id.clone());
-            }
-        }
-        selected_ids.sort();
+        let selected_ids = self.selection_for_profile();
         let path = self.profile_path.clone();
         match export_profile_with_settings(&path, &selected_ids, &self.changed_wintune_values()) {
             Ok(()) => {

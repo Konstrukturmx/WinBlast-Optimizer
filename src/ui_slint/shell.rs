@@ -545,7 +545,13 @@ impl Shell {
                 s.show_diff_preview = false;
                 s.inspected_tweak = None;
                 s.show_batch_report = false;
+                // Closing the confirmation of a profile switch is its "no".
+                s.cancel_profile_switch();
             });
+        });
+        let c = ctx.clone();
+        store.on_confirm_diff(move || {
+            c.act(|s| s.confirm_profile_switch());
         });
         store.on_nav_matches(|label, query| {
             let q = I18n::fold_search_str(query.trim());
@@ -796,8 +802,14 @@ impl Shell {
         }
 
         // Diff modal
-        let diff_open = s.show_diff_preview || s.inspected_tweak.is_some() || (s.show_batch_report && s.last_batch_report.is_some());
+        let confirm = s.profiles.pending.is_some();
+        let diff_open = confirm
+            || s.show_diff_preview
+            || s.inspected_tweak.is_some()
+            || (s.show_batch_report && s.last_batch_report.is_some());
         store.set_diff_visible(diff_open);
+        store.set_diff_confirm(if confirm { s.tr_x("ProfileSwitchYes", &[]) } else { String::new() }.into());
+        store.set_diff_cancel(if confirm { s.tr_x("ProfileSwitchNo", &[]) } else { String::new() }.into());
         if diff_open {
             let (title, rows) = super::diff::diff_view(s);
             store.set_diff_title(title.into());

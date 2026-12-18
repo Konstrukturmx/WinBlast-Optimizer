@@ -79,7 +79,15 @@ fn directed_pair(
 
 /// Title and rows for the diff modal: the inspected tweak if any, else staged items, else pending actions.
 pub fn diff_view(s: &AppState) -> (String, Vec<DiffRow>) {
+    if let Some(plan) = &s.profiles.pending {
+        return (s.tr_x("ProfileSwitchTitle", &[&plan.name]), profile_confirm_rows(s, plan));
+    }
     if let (true, Some(report)) = (s.show_batch_report, s.last_batch_report.as_ref()) {
+        if let Some(done) = s.profiles.last.as_ref().filter(|d| d.report.batch_id == report.batch_id) {
+            let mut rows = report_rows(s, report);
+            rows.extend(profile_result_rows(s, done));
+            return (s.tr_x("ProfileReportTitle", &[&done.plan.name]), rows);
+        }
         return (s.tr_x("ReportTitle", &[]), report_rows(s, report));
     }
     if let Some((ref title, ref actions)) = s.inspected_tweak {
@@ -128,6 +136,75 @@ pub fn report_rows(s: &AppState, report: &crate::executor::engine::BatchReport) 
             diff_single_card(&TONES, header, summary, tone)
         })
         .collect()
+}
+
+fn title_of<'a>(s: &'a AppState, id: &'a str) -> &'a str {
+    let fallback = s.tweaks.iter().find(|t| t.id == id).map_or(id, |t| t.title.as_str());
+    s.tweak_title(id, fallback)
+}
+
+fn titles(s: &AppState, ids: &[String]) -> String {
+    ids.iter().map(|id| title_of(s, id)).collect::<Vec<_>>().join(", ")
+}
+
+/// Rows about tweaks a switch leaves out, and where to undo it; shared by confirmation and result.
+fn profile_note_rows(s: &AppState, plan: &crate::app::profiles::SwitchPlan, rows: &mut Vec<DiffRow>) {
+    let groups: [(&[String], &str, Tone); 4] = [
+        (&plan.skipped_laptop, "ProfileSkippedLaptop", Tone::Warning),
+        (&plan.skipped_unknown, "ProfileSkippedUnknown", Tone::Warning),
+        (&plan.skipped_unfit, "ProfileSkippedUnfit", Tone::Warning),
+        (&plan.refused, "ProfileRefused", Tone::Danger),
+    ];
+    for (ids, key, tone) in groups {
+        if !ids.is_empty() {
+            // Retired ids have no title; they are shown as they are stored.
+            rows.push(diff_single_card(&TONES, s.tr_x(key, &[&ids.len().to_string()]), titles(s, ids), tone));
+        }
+    }
+    rows.push(diff_single_card(&TONES, s.tr_x("ProfileHistoryHeader", &[]), s.tr_x("ProfileUndoNote", &[]), Tone::Success));
+}
+
+/// The confirmation of a named profile switch: what will be applied, what will be undone, what is
+/// left out and why, and that everything can be undone from the history.
+pub fn profile_confirm_rows(s: &AppState, plan: &crate::app::profiles::SwitchPlan) -> Vec<DiffRow> {
+    let mut rows = Vec::new();
+    for id in &plan.sets.apply {
+        rows.push(diff_single_card(&TONES, title_of(s, id).to_string(), s.tr_x("ProfileWillApply", &[]), Tone::Success));
+    }
+    for (id, _) in &plan.sets.undo {
+        rows.push(diff_single_card(&TONES, title_of(s, id).to_string(), s.tr_x("ProfileWillUndo", &[]), Tone::Warning));
+    }
+    if !plan.sets.keep.is_empty() {
+        let head = s.tr_x("ProfileKeepCount", &[&plan.sets.keep.len().to_string()]);
+        rows.push(diff_single_card(&TONES, head, titles(s, &plan.sets.keep), Tone::Success));
+    }
+    if let Some(m) = plan.mode {
+        let head = s.tr_x("ThermalModesTitle", &[]);
+        rows.push(diff_single_card(&TONES, head, s.tr_x("ProfileModeSwitched", &[&s.mode_choice_name(m)]), Tone::Success));
+    }
+    profile_note_rows(s, plan, &mut rows);
+    rows
+}
+
+/// What a finished switch undid (the apply part is the batch's own rows).
+pub fn profile_result_rows(s: &AppState, done: &crate::app::profiles::SwitchDone) -> Vec<DiffRow> {
+    let mut rows = Vec::new();
+    if let Some(e) = &done.error {
+        let why = crate::core::status_i18n::localize_error_text(s.language, e);
+        rows.push(diff_single_card(&TONES, done.plan.name.clone(), s.tr_x("ReportFailed", &[&why]), Tone::Danger));
+    }
+    for id in &done.undo.undone {
+        rows.push(diff_single_card(&TONES, title_of(s, id).to_string(), s.tr_x("ProfileUndone", &[]), Tone::Success));
+    }
+    for id in &done.undo.gone {
+        rows.push(diff_single_card(&TONES, title_of(s, id).to_string(), s.tr_x("ProfileUndoGone", &[]), Tone::Success));
+    }
+    for (id, why) in &done.undo.failed {
+        let why = crate::core::status_i18n::localize_error_text(s.language, why);
+        rows.push(diff_single_card(&TONES, title_of(s, id).to_string(), s.tr_x("ProfileUndoFailed", &[&why]), Tone::Danger));
+    }
+    profile_note_rows(s, &done.plan, &mut rows);
+    rows
 }
 
 fn rows_for(pending: &[(TweakAction, bool)], s: &AppState) -> Vec<DiffRow> {

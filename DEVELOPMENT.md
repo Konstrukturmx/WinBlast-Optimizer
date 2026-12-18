@@ -30,7 +30,8 @@ graph TD
 | `src/cli.rs` | The command line (`winblast0 cli scan\|apply\|undo\|export\|help`): one function `run(args, backend, ledger_path, lang, out, err) -> exit code`, so it is tested with `SandboxEnv` in `tests/cli.rs`. `main.rs` routes the first argument `cli` to it before the single-instance check and attaches to the parent console (`AttachConsole`), because the release exe has the Windows subsystem. Texts are `Cli…` keys in `[extra]` (8 languages); `--json` carries ids and English names only. Apply uses `apply_batch_with`, undo uses `undo_tweak_with` per tweak (newest change first), `--dry-run` reads with `scanner::evaluate_action_with` and never opens a ledger. Exit codes 0 / 1 failed / 2 usage / 3 needs administrator (`SystemBackend::is_elevated`, no UAC prompt) |
 | `src/scanner/` | Reads current state for each tweak (registry, services, tasks, AppX, power) |
 | `src/executor/` | `engine.rs` (apply, undo, write-ahead, mutation lock), `reg_mutator.rs`, service and power mutators |
-| `src/backup/` | `state_ledger.rs` (SQLite ledger, schema v2, crash reconciliation) and restore points |
+| `src/backup/` | `state_ledger.rs` (SQLite ledger, schema v2, crash reconciliation), restore points, `.wb0` profile export, `named_profiles.rs` (named profiles file `winblast0_named_profiles.json` next to the ledger: profiles, active one, `owned` = tweak → ledger batch of the switch that applied it, switch log) |
+| `src/app_profiles.rs` | `AppState` side of named profiles: save/rename/delete, `plan_profile_switch` (laptop rule, Expert refusal, retired ids), `request_profile_switch` (tray and window: mode at once, tweak changes wait for the confirmation in the diff modal), `confirm_profile_switch` (worker: `undo_tweaks_of_batches_with` then `apply_batch_with`). The tray's *Profiles* submenu is `bridge::tray_profile_items` |
 | `src/hardware/` | CPU, GPU, thermal, disks (`disks.rs` SMART/NVMe, `tbw.rs` SATA unit table), drivers. Reads and sets hardware only; may not use the engine (`tests/layering.rs`) |
 | `src/modes/` | Thermal and fan modes, heat guard (`thermal_modes.rs`) and Calibrate; they record changes in the undo ledger |
 | `src/tools/` | Cleaner, AppX, WinGet, startup, repair, network, benchmarks, automation, Windows Setup file |
@@ -63,6 +64,7 @@ cargo clippy --workspace --all-targets --features vm-tests -- -D warnings
 | `tweak_sandbox_e2e` | Apply → scan → re-apply → undo for all 215 tweaks, checked byte-for-byte |
 | `fuzz_mutation_properties` | proptest reversibility and idempotence (`PROPTEST_CASES=400` for a deeper run) |
 | `edge_cases_unorthodox`, `selection_automation_e2e` | Edge cases, selection and automation flows |
+| `named_profiles` | Named profiles: save/rename/delete, switching A → B undoes only what switches applied, retired ids, Expert refused, laptop skip, newer file left alone |
 | `ui_views`, `ui_parity`, `ui_layout_collision`, `nav_labels`, `ui_render_preview` | Headless UI: every view renders, every callback is wired, labels and layout |
 | `font_coverage`, `glyph_coverage` | Every UI character exists in the embedded fonts |
 | `i18n_files` | Language files `assets/i18n/*.toml`: no missing key in any language, no stale key, only known sections |
