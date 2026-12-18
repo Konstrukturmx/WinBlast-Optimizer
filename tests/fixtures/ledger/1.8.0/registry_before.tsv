@@ -1,0 +1,346 @@
+HKCU	control panel\accessibility\highcontrast	flags	1	3100320036000000
+HKCU	control panel\accessibility\keyboard response	flags	1	3100320036000000
+HKCU	control panel\accessibility\mousekeys	flags	1	3100320036000000
+HKCU	control panel\accessibility\stickykeys	flags	1	3500310030000000
+HKCU	control panel\accessibility\togglekeys	flags	1	360032000000
+HKCU	control panel\desktop	autoendtasks	1	30000000
+HKCU	control panel\desktop	hungapptimeout	1	35003000300030000000
+HKCU	control panel\desktop	jpegimportquality	4	55000000
+HKCU	control panel\desktop	menushowdelay	1	3400300030000000
+HKCU	control panel\desktop	userpreferencesmask	3	9e3e078012000000
+HKCU	control panel\desktop	waittokillapptimeout	1	320030003000300030000000
+HKCU	control panel\desktop\windowmetrics	minanimate	1	31000000
+HKCU	control panel\international\user profile	httpacceptlanguageoptout	4	00000000
+HKCU	control panel\keyboard	keyboarddelay	1	31000000
+HKCU	control panel\mouse	mousehovertime	1	3400300030000000
+HKCU	control panel\mouse	mousespeed	1	31000000
+HKCU	control panel\mouse	mousethreshold1	1	36000000
+HKCU	control panel\mouse	mousethreshold2	1	310030000000
+HKCU	software\classes\clsid\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}	system.ispinnedtonamespacetree	4	01000000
+HKCU	software\classes\clsid\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}	system.ispinnedtonamespacetree	4	01000000
+HKCU	software\microsoft\directx\usergpupreferences	directxuserglobalsettings	1	5300770061007000450066006600650063007400550070006700720061006400650045006e00610062006c0065003d0030003b005600520052004f007000740069006d0069007a00650045006e00610062006c0065003d0030003b000000
+HKCU	software\microsoft\gamebar	allowautogamemode	4	00000000
+HKCU	software\microsoft\gamebar	autogamemodeenabled	4	00000000
+HKCU	software\microsoft\gamebar	showstartuppanel	4	01000000
+HKCU	software\microsoft\gamebar	usenexusforgamebarenabled	4	01000000
+HKCU	software\microsoft\input\settings	insightsenabled	4	01000000
+HKCU	software\microsoft\input\tipc	enabled	4	01000000
+HKCU	software\microsoft\inputpersonalization	restrictimplicitinkcollection	4	00000000
+HKCU	software\microsoft\inputpersonalization	restrictimplicittextcollection	4	00000000
+HKCU	software\microsoft\inputpersonalization\traineddatastore	harvestcontacts	4	01000000
+HKCU	software\microsoft\multimedia\audio	userduckingpreference	4	01000000
+HKCU	software\microsoft\narrator\noroam	winenterlaunchenabled	4	01000000
+HKCU	software\microsoft\office\16.0\excel\options	enablecopilot	4	01000000
+HKCU	software\microsoft\office\16.0\onenote\options\other	enablecopilot	4	01000000
+HKCU	software\microsoft\office\16.0\onenote\options\other	enablecopilotnotebooks	4	01000000
+HKCU	software\microsoft\office\16.0\onenote\options\other	enablecopilotskittle	4	01000000
+HKCU	software\microsoft\office\16.0\word\options	enablecopilot	4	01000000
+HKCU	software\microsoft\personalization\settings	acceptedprivacypolicy	4	01000000
+HKCU	software\microsoft\siuf\rules	numberofsiufinperiod	4	01000000
+HKCU	software\microsoft\siuf\rules	periodinnanoseconds	4	01000000
+HKCU	software\microsoft\speech_onecore\settings\onlinespeechprivacy	hasaccepted	4	01000000
+HKCU	software\microsoft\windows\currentversion\advertisinginfo	enabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\backgroundaccessapplications	globaluserdisabled	4	00000000
+HKCU	software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\microphone\microsoft.copilot_8wekyb3d8bbwe	value	1	41006c006c006f0077000000
+HKCU	software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\microphone\microsoft.microsoftofficehub_8wekyb3d8bbwe	value	1	41006c006c006f0077000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	contentdeliveryallowed	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	featuremanagementenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	oempreinstalledappsenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	preinstalledappsenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	preinstalledappseverenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	rotatinglockscreenenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	rotatinglockscreenoverlayenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	silentinstalledappsenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	softlandingenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	subscribedcontent-310093enabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	subscribedcontent-338387enabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	subscribedcontent-338388enabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	subscribedcontent-338389enabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	subscribedcontent-338393enabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	subscribedcontent-353694enabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	subscribedcontent-353696enabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	subscribedcontent-353698enabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	subscribedcontentenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\contentdeliverymanager	systempanesuggestionsenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\cpss\store\advertisinginfo	value	4	01000000
+HKCU	software\microsoft\windows\currentversion\cpss\store\improveinkingandtyping	value	4	01000000
+HKCU	software\microsoft\windows\currentversion\cpss\store\inkingandtypingpersonalization	value	4	01000000
+HKCU	software\microsoft\windows\currentversion\diagnostics\diagtrack	showedtoastatlevel	4	03000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	disallowshaking	4	00000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	hidden	4	02000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	hidefileext	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	launchto	4	02000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	listviewalphaselect	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	listviewshadow	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	showcopilotbutton	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	showcopilotnudges	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	showcortanabutton	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	showsecondsinsystemclock	4	00000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	showsyncprovidernotifications	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	showtaskviewbutton	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	start_irisrecommendations	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	start_showmorepins	4	00000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	start_trackdocs	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	start_trackprogs	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	taskbaral	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	taskbaranimations	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	taskbarda	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	taskbarendtask	4	00000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced	usecompactmode	4	00000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced\people	peopleband	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\advanced\taskbardevelopersettings	taskbarendtask	4	00000000
+HKCU	software\microsoft\windows\currentversion\explorer\autoplayhandlers	disableautoplay	4	00000000
+HKCU	software\microsoft\windows\currentversion\explorer\cabinetstate	fullpath	4	00000000
+HKCU	software\microsoft\windows\currentversion\explorer\hidedesktopicons\newstartpanel	{20d04fe0-3aea-1069-a2d8-08002b30309d}	4	01000000
+HKCU	software\microsoft\windows\currentversion\explorer\serialize	startupdelayinmsec	4	10270000
+HKCU	software\microsoft\windows\currentversion\gamedvr	appcaptureenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\gamedvr	historicalcaptureenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\internet settings	maxconnectionsper1_0server	4	04000000
+HKCU	software\microsoft\windows\currentversion\internet settings	maxconnectionsperserver	4	04000000
+HKCU	software\microsoft\windows\currentversion\policies\explorer	hidescameetnow	4	00000000
+HKCU	software\microsoft\windows\currentversion\privacy	tailoredexperienceswithdiagnosticdataenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\search	allowsearchtouselocation	4	01000000
+HKCU	software\microsoft\windows\currentversion\search	backgroundappglobaltoggle	4	01000000
+HKCU	software\microsoft\windows\currentversion\search	bingsearchenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\search	cancortanabeenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\search	cortanaconsent	4	01000000
+HKCU	software\microsoft\windows\currentversion\search	searchboxtaskbarmode	4	02000000
+HKCU	software\microsoft\windows\currentversion\searchsettings	isaadcloudsearchenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\searchsettings	isdevicesearchhistoryenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\searchsettings	isdynamicsearchboxenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\searchsettings	ismsacloudsearchenabled	4	01000000
+HKCU	software\microsoft\windows\currentversion\systemsettings\accountnotifications	enableaccountnotifications	4	01000000
+HKCU	software\microsoft\windows\currentversion\themes\personalize	appsuselighttheme	4	01000000
+HKCU	software\microsoft\windows\currentversion\themes\personalize	enabletransparency	4	01000000
+HKCU	software\microsoft\windows\currentversion\themes\personalize	systemuseslighttheme	4	01000000
+HKCU	software\microsoft\windows\currentversion\userprofileengagement	scoobesystemsettingenabled	4	01000000
+HKCU	software\microsoft\windows\dwm	enableaeropeek	4	01000000
+HKCU	software\microsoft\windows\shell\copilot	iscopilotavailable	4	01000000
+HKCU	software\microsoft\windows\shell\copilot\bingchat	isusereligible	4	01000000
+HKCU	software\policies\microsoft\office\16.0\common\ai	contentsafetyserviceenabled	4	01000000
+HKCU	software\policies\microsoft\office\16.0\common\ai\training	optionalconnectedexperiencesenabled	4	01000000
+HKCU	software\policies\microsoft\office\16.0\common\feedback	usercontentfeedback	4	01000000
+HKCU	software\policies\microsoft\office\16.0\common\privacy	controllerconnectedservicesenabled	4	00000000
+HKCU	software\policies\microsoft\office\16.0\common\privacy	usercontentdisabled	4	00000000
+HKCU	software\policies\microsoft\office\common\feedback	usercontentfeedback	4	01000000
+HKCU	software\policies\microsoft\onedrive	kfmblockoptin	4	00000000
+HKCU	software\policies\microsoft\windows\cloudcontent	disabletailoredexperienceswithdiagnosticdata	4	00000000
+HKCU	software\policies\microsoft\windows\explorer	hiderecentlyaddedapps	4	00000000
+HKCU	software\policies\microsoft\windows\explorer	hiderecommendedsection	4	00000000
+HKCU	software\policies\microsoft\windows\windowsai	disableaidataanalysis	4	00000000
+HKCU	software\policies\microsoft\windows\windowsai	disableclicktodo	4	00000000
+HKCU	software\policies\microsoft\windows\windowsai	turnoffsavingsnapshots	4	00000000
+HKCU	software\policies\microsoft\windows\windowscopilot	turnoffwindowscopilot	4	00000000
+HKCU	system\gameconfigstore	gamedvr_dxgihonorfsewindowscompatible	4	00000000
+HKCU	system\gameconfigstore	gamedvr_enabled	4	01000000
+HKCU	system\gameconfigstore	gamedvr_fsebehavior	4	00000000
+HKCU	system\gameconfigstore	gamedvr_fsebehaviormode	4	00000000
+HKCU	system\gameconfigstore	gamedvr_honoruserfsebehaviormode	4	00000000
+HKLM	software\microsoft\msmq\parameters	tcpnodelay	4	00000000
+HKLM	software\microsoft\wcmsvc\wifinetworkmanager\config	autoconnectallowedoem	4	01000000
+HKLM	software\microsoft\windows nt\currentversion\multimedia\systemprofile	alwayson	4	00000000
+HKLM	software\microsoft\windows nt\currentversion\multimedia\systemprofile	networkthrottlingindex	4	0a000000
+HKLM	software\microsoft\windows nt\currentversion\multimedia\systemprofile	nolazymode	4	00000000
+HKLM	software\microsoft\windows nt\currentversion\multimedia\systemprofile	systemresponsiveness	4	14000000
+HKLM	software\microsoft\windows nt\currentversion\multimedia\systemprofile\tasks\games	priority	4	02000000
+HKLM	software\microsoft\windows nt\currentversion\multimedia\systemprofile\tasks\games	scheduling category	1	4d0065006400690075006d000000
+HKLM	software\microsoft\windows nt\currentversion\multimedia\systemprofile\tasks\games	sfio priority	1	4e006f0072006d0061006c000000
+HKLM	software\microsoft\windows nt\currentversion\multimedia\systemprofile\tasks\pro audio	priority	4	01000000
+HKLM	software\microsoft\windows nt\currentversion\multimedia\systemprofile\tasks\pro audio	scheduling category	1	4d0065006400690075006d000000
+HKLM	software\microsoft\windows nt\currentversion\multimedia\systemprofile\tasks\pro audio	sfio priority	1	4e006f0072006d0061006c000000
+HKLM	software\microsoft\windows\currentversion\appmodelunlock	allowdevelopmentwithoutdevlicense	4	00000000
+HKLM	software\microsoft\windows\currentversion\authentication\logonui\bootanimation	disablestartupsound	4	00000000
+HKLM	software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\appdiagnostics	value	1	41006c006c006f0077000000
+HKLM	software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\generativeai	value	1	41006c006c006f0077000000
+HKLM	software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\location	value	1	41006c006c006f0077000000
+HKLM	software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\microphone	value	1	41006c006c006f0077000000
+HKLM	software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\systemaimodels	recordusagedata	4	01000000
+HKLM	software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\systemaimodels	value	1	41006c006c006f0077000000
+HKLM	software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\useraccountinformation	value	1	41006c006c006f0077000000
+HKLM	software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\webcam	value	1	41006c006c006f0077000000
+HKLM	software\microsoft\windows\currentversion\diagnostics\diagtrack\eventtranscriptkey	enableeventtranscript	4	01000000
+HKLM	software\microsoft\windows\currentversion\driversearching	searchorderconfig	4	01000000
+HKLM	software\microsoft\windows\currentversion\editionoverrides	usersetting_disablestartupsound	4	00000000
+HKLM	software\microsoft\windows\currentversion\policies\datacollection	allowtelemetry	4	03000000
+HKLM	software\microsoft\windows\currentversion\policies\datacollection	maxtelemetryallowed	4	03000000
+HKLM	software\microsoft\windows\currentversion\policies\explorer	hidescameetnow	4	00000000
+HKLM	software\microsoft\windows\currentversion\policies\explorer	nodrivetypeautorun	4	91000000
+HKLM	software\microsoft\windows\currentversion\policies\paint	disablecocreator	4	00000000
+HKLM	software\microsoft\windows\currentversion\policies\paint	disablegenerativeerase	4	00000000
+HKLM	software\microsoft\windows\currentversion\policies\paint	disablegenerativefill	4	00000000
+HKLM	software\microsoft\windows\currentversion\policies\paint	disableimagecreator	4	00000000
+HKLM	software\microsoft\windows\currentversion\policies\paint	disableremovebackground	4	00000000
+HKLM	software\microsoft\windows\currentversion\policies\system	hidefastuserswitching	4	00000000
+HKLM	software\microsoft\windows\currentversion\policies\system	verbosestatus	4	00000000
+HKLM	software\microsoft\windows\dwm	animationsshiftkey	4	00000000
+HKLM	software\microsoft\windows\dwm	desktopcompositionthrottle	4	01000000
+HKLM	software\microsoft\windows\dwm	disallowanimations	4	00000000
+HKLM	software\microsoft\windows\dwm	overlayminfps	4	02000000
+HKLM	software\microsoft\windows\dwm	overlaytestmode	4	00000000
+HKLM	software\microsoft\windows\windows error reporting	disabled	4	00000000
+HKLM	software\microsoft\windowsupdate\ux\settings	flightsettingsmaxpausedays	4	23000000
+HKLM	software\nvidia corporation\global\fts	enablegr535	4	01000000
+HKLM	software\nvidia corporation\global\ngxcore	showdlssindicator	4	00000000
+HKLM	software\policies\microsoft\dsh	allownewsandinterests	4	01000000
+HKLM	software\policies\microsoft\edge	aigenthemesenabled	4	01000000
+HKLM	software\policies\microsoft\edge	builtinaiapisenabled	4	01000000
+HKLM	software\policies\microsoft\edge	composeinlineenabled	4	01000000
+HKLM	software\policies\microsoft\edge	copilotcdppagecontext	4	01000000
+HKLM	software\policies\microsoft\edge	copilotpagecontext	4	01000000
+HKLM	software\policies\microsoft\edge	devtoolsgenaisettings	4	00000000
+HKLM	software\policies\microsoft\edge	edgeentracopilotpagecontext	4	01000000
+HKLM	software\policies\microsoft\edge	edgehistoryaisearchenabled	4	01000000
+HKLM	software\policies\microsoft\edge	genailocalfoundationalmodelsettings	4	00000000
+HKLM	software\policies\microsoft\edge	hubssidebarenabled	4	01000000
+HKLM	software\policies\microsoft\edge	microsoft365copilotchaticonenabled	4	01000000
+HKLM	software\policies\microsoft\edge	sharebrowsinghistorywithcopilotsearchallowed	4	01000000
+HKLM	software\policies\microsoft\findmydevice	allowfindmydevice	4	01000000
+HKLM	software\policies\microsoft\inputpersonalization	allowinputpersonalization	4	01000000
+HKLM	software\policies\microsoft\onedrive	kfmblockoptin	4	00000000
+HKLM	software\policies\microsoft\sqmclient\windows	ceipenable	4	01000000
+HKLM	software\policies\microsoft\windows nt\dnsclient	disablesmartnameresolution	4	00000000
+HKLM	software\policies\microsoft\windows nt\dnsclient	enablemulticast	4	01000000
+HKLM	software\policies\microsoft\windows nt\terminal services\client	fclientdisableudp	4	00000000
+HKLM	software\policies\microsoft\windows\advertisinginfo	disabledbygrouppolicy	4	00000000
+HKLM	software\policies\microsoft\windows\appcompat	aitenable	4	01000000
+HKLM	software\policies\microsoft\windows\appcompat	disableinventory	4	00000000
+HKLM	software\policies\microsoft\windows\appcompat	disableuar	4	00000000
+HKLM	software\policies\microsoft\windows\appprivacy	letappsaccessgenerativeai	4	00000000
+HKLM	software\policies\microsoft\windows\appprivacy	letappsaccesssystemaimodels	4	00000000
+HKLM	software\policies\microsoft\windows\appprivacy	letappsruninbackground	4	00000000
+HKLM	software\policies\microsoft\windows\cloudcontent	blockthirdpartyhardwaresoftware	4	00000000
+HKLM	software\policies\microsoft\windows\cloudcontent	disableconsumeraccountstatecontent	4	00000000
+HKLM	software\policies\microsoft\windows\cloudcontent	disablewindowsconsumerfeatures	4	00000000
+HKLM	software\policies\microsoft\windows\datacollection	allowtelemetry	4	03000000
+HKLM	software\policies\microsoft\windows\datacollection	donotshowfeedbacknotifications	4	00000000
+HKLM	software\policies\microsoft\windows\deliveryoptimization	dodownloadmode	4	01000000
+HKLM	software\policies\microsoft\windows\explorer	disablesearchboxsuggestions	4	00000000
+HKLM	software\policies\microsoft\windows\gamedvr	allowgamedvr	4	01000000
+HKLM	software\policies\microsoft\windows\locationandsensors	disablelocation	4	00000000
+HKLM	software\policies\microsoft\windows\locationandsensors	disablelocationscripting	4	00000000
+HKLM	software\policies\microsoft\windows\oobe	disableprivacyexperience	4	00000000
+HKLM	software\policies\microsoft\windows\personalization	nolockscreen	4	00000000
+HKLM	software\policies\microsoft\windows\storagesense	allowstoragesenseglobal	4	01000000
+HKLM	software\policies\microsoft\windows\system	allowclipboardhistory	4	01000000
+HKLM	software\policies\microsoft\windows\system	allowcrossdeviceclipboard	4	01000000
+HKLM	software\policies\microsoft\windows\system	enableactivityfeed	4	01000000
+HKLM	software\policies\microsoft\windows\system	publishuseractivities	4	01000000
+HKLM	software\policies\microsoft\windows\system	uploaduseractivities	4	01000000
+HKLM	software\policies\microsoft\windows\windows error reporting	disabled	4	00000000
+HKLM	software\policies\microsoft\windows\windows error reporting	dontsendadditionaldata	4	00000000
+HKLM	software\policies\microsoft\windows\windows search	allowcloudsearch	4	01000000
+HKLM	software\policies\microsoft\windows\windows search	allowcortana	4	01000000
+HKLM	software\policies\microsoft\windows\windows search	allowcortanaabovelock	4	01000000
+HKLM	software\policies\microsoft\windows\windows search	connectedsearchuseweb	4	01000000
+HKLM	software\policies\microsoft\windows\windowsai	allowcopilotruntime	4	01000000
+HKLM	software\policies\microsoft\windows\windowsai	allowrecallenablement	4	01000000
+HKLM	software\policies\microsoft\windows\windowsai	disableagentconnectors	4	00000000
+HKLM	software\policies\microsoft\windows\windowsai	disableagentworkspaces	4	00000000
+HKLM	software\policies\microsoft\windows\windowsai	disableaidataanalysis	4	00000000
+HKLM	software\policies\microsoft\windows\windowsai	disableclicktodo	4	00000000
+HKLM	software\policies\microsoft\windows\windowsai	disableremoteagentconnectors	4	00000000
+HKLM	software\policies\microsoft\windows\windowsai	disablesettingsagent	4	00000000
+HKLM	software\policies\microsoft\windows\windowsai	turnoffsavingsnapshots	4	00000000
+HKLM	software\policies\microsoft\windows\windowscopilot	turnoffwindowscopilot	4	00000000
+HKLM	software\policies\microsoft\windows\windowsupdate	excludewudriversinqualityupdate	4	00000000
+HKLM	software\policies\microsoft\windows\windowsupdate\au	noautorebootwithloggedonusers	4	00000000
+HKLM	software\policies\microsoft\windows\workplacejoin	blockaadworkplacejoin	4	00000000
+HKLM	software\policies\microsoft\windowsstore	autodownload	4	04000000
+HKLM	software\wow6432node\razer\synapse3\analytics	enabled	4	01000000
+HKLM	system\currentcontrolset\control	servicespipetimeout	4	30750000
+HKLM	system\currentcontrolset\control	svchostsplitthresholdinkb	4	00003800
+HKLM	system\currentcontrolset\control	waittokillservicetimeout	1	320030003000300030000000
+HKLM	system\currentcontrolset\control\bitlocker	preventdeviceencryption	4	00000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000	disableasyncpstates	4	00000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000	disabledynamicpstate	4	00000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000	perflevelsrc	4	33330000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000	powermizerlevel	4	02000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000	powermizerlevelac	4	02000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0001	disablepowergating	4	00000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0001	disablevceclockgating	4	00000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0001	disablevcepowergating	4	00000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0001	enableaspml0s	4	01000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0001	enableaspml1	4	01000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0001	enableulps	4	01000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0001	enableuvdclockgating	4	01000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0001	enablevceswclockgating	4	01000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0001	pp_gpupowerdownenabled	4	01000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0002	adaptivevsyncenable	4	01000000
+HKLM	system\currentcontrolset\control\class\{4d36e968-e325-11ce-bfc1-08002be10318}\0002	display1_disableasyncflips	4	00000000
+HKLM	system\currentcontrolset\control\deviceguard	enablevirtualizationbasedsecurity	4	01000000
+HKLM	system\currentcontrolset\control\deviceguard	requireplatformsecurityfeatures	4	01000000
+HKLM	system\currentcontrolset\control\deviceguard\scenarios\hypervisorenforcedcodeintegrity	enabled	4	01000000
+HKLM	system\currentcontrolset\control\filesystem	longpathsenabled	4	00000000
+HKLM	system\currentcontrolset\control\filesystem	ntfsallowextendedcharacterin8dot3name	4	01000000
+HKLM	system\currentcontrolset\control\filesystem	ntfsdisable8dot3namecreation	4	02000000
+HKLM	system\currentcontrolset\control\filesystem	ntfsdisableencryption	4	00000000
+HKLM	system\currentcontrolset\control\filesystem	ntfsdisablelastaccessupdate	4	02000080
+HKLM	system\currentcontrolset\control\filesystem	ntfsmemoryusage	4	01000000
+HKLM	system\currentcontrolset\control\filesystem	ntfsmftzonereservation	4	01000000
+HKLM	system\currentcontrolset\control\graphicsdrivers	disableoverlays	4	00000000
+HKLM	system\currentcontrolset\control\graphicsdrivers	hwschmode	4	01000000
+HKLM	system\currentcontrolset\control\graphicsdrivers	tdrdelay	4	02000000
+HKLM	system\currentcontrolset\control\graphicsdrivers\scheduler	gpupreemptionlevel	4	02000000
+HKLM	system\currentcontrolset\control\lsa\kerberos\parameters	maxtokensize	4	80bb0000
+HKLM	system\currentcontrolset\control\power\powersettings\54533251-82be-4824-96c1-47b60b740d00\4b92d758-5a24-4851-a470-815d78aee119	idledemotethreshold	4	3c000000
+HKLM	system\currentcontrolset\control\power\powersettings\54533251-82be-4824-96c1-47b60b740d00\4b92d758-5a24-4851-a470-815d78aee119	idlepromotethreshold	4	3c000000
+HKLM	system\currentcontrolset\control\power\powerthrottling	powerthrottlingoff	4	00000000
+HKLM	system\currentcontrolset\control\prioritycontrol	win32priorityseparation	4	02000000
+HKLM	system\currentcontrolset\control\remote assistance	fallowtogethelp	4	01000000
+HKLM	system\currentcontrolset\control\session manager	disablewpbtexecution	4	00000000
+HKLM	system\currentcontrolset\control\session manager\executive	additionalcriticalworkerthreads	4	00000000
+HKLM	system\currentcontrolset\control\session manager\executive	additionaldelayedworkerthreads	4	00000000
+HKLM	system\currentcontrolset\control\session manager\kernel	disabledynamictick	4	00000000
+HKLM	system\currentcontrolset\control\session manager\kernel	distributetimers	4	00000000
+HKLM	system\currentcontrolset\control\session manager\kernel	globaltimerresolutionrequests	4	00000000
+HKLM	system\currentcontrolset\control\session manager\kernel	interruptsteeringdisabled	4	01000000
+HKLM	system\currentcontrolset\control\session manager\kernel	mitigationauditoptions	1	0000
+HKLM	system\currentcontrolset\control\session manager\kernel	threaddpcenable	4	01000000
+HKLM	system\currentcontrolset\control\session manager\memory management	clearpagefileatshutdown	4	01000000
+HKLM	system\currentcontrolset\control\session manager\memory management	disablecompression	4	00000000
+HKLM	system\currentcontrolset\control\session manager\memory management	disablepagingencryption	4	00000000
+HKLM	system\currentcontrolset\control\session manager\memory management	disablepagingexecutive	4	00000000
+HKLM	system\currentcontrolset\control\session manager\memory management	featuresettingsoverride	4	00000000
+HKLM	system\currentcontrolset\control\session manager\memory management	featuresettingsoverridemask	4	00000000
+HKLM	system\currentcontrolset\control\session manager\memory management	iopagelocklimit	4	00000000
+HKLM	system\currentcontrolset\control\session manager\memory management	largesystemcache	4	00000000
+HKLM	system\currentcontrolset\control\session manager\memory management	nonpagedpoolquota	4	01000000
+HKLM	system\currentcontrolset\control\session manager\memory management	sessionpoolsize	4	20000000
+HKLM	system\currentcontrolset\control\session manager\memory management\prefetchparameters	enableprefetcher	4	03000000
+HKLM	system\currentcontrolset\control\session manager\power	hiberbootenabled	4	01000000
+HKLM	system\currentcontrolset\control\usb\automaticsurpriseremoval	attemptrecoveryfromusbpowerdrain	4	01000000
+HKLM	system\currentcontrolset\control\wmi\autologger\appmodel	start	4	01000000
+HKLM	system\currentcontrolset\control\wmi\autologger\cellcore	start	4	01000000
+HKLM	system\currentcontrolset\control\wmi\autologger\cloudexperiencehostoobe	start	4	01000000
+HKLM	system\currentcontrolset\control\wmi\autologger\datamarket	start	4	01000000
+HKLM	system\currentcontrolset\control\wmi\autologger\diaglog	start	4	01000000
+HKLM	system\currentcontrolset\control\wmi\autologger\diagtrack-listener	start	4	01000000
+HKLM	system\currentcontrolset\control\wmi\autologger\lwtnetlog	start	4	01000000
+HKLM	system\currentcontrolset\control\wmi\autologger\sqmlogger	start	4	01000000
+HKLM	system\currentcontrolset\control\wmi\autologger\wdicontextlog	start	4	01000000
+HKLM	system\currentcontrolset\control\wmi\autologger\wifisession	start	4	01000000
+HKLM	system\currentcontrolset\services\dnscache\parameters	maxcacheentryttllimit	4	40380000
+HKLM	system\currentcontrolset\services\dnscache\parameters	maxnegativecachettl	4	84030000
+HKLM	system\currentcontrolset\services\kbdclass\parameters	keyboarddataqueuesize	4	64000000
+HKLM	system\currentcontrolset\services\lanmanserver\parameters	irpstacksize	4	0f000000
+HKLM	system\currentcontrolset\services\mouclass\parameters	mousedataqueuesize	4	64000000
+HKLM	system\currentcontrolset\services\ndis\parameters	pnpcapabilities	4	00000000
+HKLM	system\currentcontrolset\services\ndis\parameters	rssbasecpu	4	00000000
+HKLM	system\currentcontrolset\services\ndu	start	4	04000000
+HKLM	system\currentcontrolset\services\netbt\parameters	enablelmhosts	4	01000000
+HKLM	system\currentcontrolset\services\netbt\parameters	netbiosoptions	4	00000000
+HKLM	system\currentcontrolset\services\scardsvr	start	4	03000000
+HKLM	system\currentcontrolset\services\scdeviceenum	start	4	03000000
+HKLM	system\currentcontrolset\services\scpolicysvc	start	4	03000000
+HKLM	system\currentcontrolset\services\tcpip6\parameters	disabledcomponents	4	00000000
+HKLM	system\currentcontrolset\services\tcpip\parameters	defaultttl	4	80000000
+HKLM	system\currentcontrolset\services\tcpip\parameters	disableipsourcerouting	4	01000000
+HKLM	system\currentcontrolset\services\tcpip\parameters	disabletaskoffload	4	01000000
+HKLM	system\currentcontrolset\services\tcpip\parameters	enablewsd	4	01000000
+HKLM	system\currentcontrolset\services\tcpip\parameters	synattackprotect	4	00000000
+HKLM	system\currentcontrolset\services\tcpip\parameters	tcp1323opts	4	00000000
+HKLM	system\currentcontrolset\services\tcpip\parameters\interfaces\{00000000-0000-0000-0000-000000000000}	tcpackfrequency	4	02000000
+HKLM	system\currentcontrolset\services\tcpip\parameters\interfaces\{00000000-0000-0000-0000-000000000000}	tcpnodelay	4	00000000
+HKLM	system\currentcontrolset\services\usb	disableselectivesuspend	4	00000000
+HKLM	system\currentcontrolset\services\webclient\parameters	filesizelimitinbytes	4	80f0fa02
+HKLM	system\maps	autoupdateenabled	4	01000000

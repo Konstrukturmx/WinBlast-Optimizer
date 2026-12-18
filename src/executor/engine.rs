@@ -1380,18 +1380,144 @@ pub fn apply_tweak_with(
     }
 }
 
-/// Apply multiple tweaks by ID using an explicit `SystemBackend`.
-/// Uses `DijkstraScheduler` to resolve prerequisite dependencies and sequence execution
-/// to minimize service disruptions and reboot requirements, and checks `RavenEngine` for conflict filtering.
+/// What happened to one tweak of a batch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TweakOutcome {
+    /// Changed. `verified` = reading it back from Windows shows the new state.
+    Applied { actions: usize, verified: bool },
+    /// Already as wanted: nothing was written.
+    Unchanged,
+    /// Not changed, with the reason. Earlier and later tweaks of the batch are not affected.
+    Failed(String),
+    /// Left out because it conflicts with another selected tweak.
+    Conflict,
+}
+
+/// Result of [`apply_batch_with`]: one line per requested tweak, in the order they ran.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BatchReport {
+    /// Ledger batch id shared by every change of this batch.
+    pub batch_id: String,
+    pub results: Vec<(String, TweakOutcome)>,
+}
+
+impl BatchReport {
+    pub fn count(&self, f: impl Fn(&TweakOutcome) -> bool) -> usize {
+        self.results.iter().filter(|(_, o)| f(o)).count()
+    }
+
+    pub fn applied(&self) -> usize {
+        self.count(|o| matches!(o, TweakOutcome::Applied { .. }))
+    }
+
+    pub fn failed(&self) -> Vec<(&str, &str)> {
+        self.results
+            .iter()
+            .filter_map(|(id, o)| match o {
+                TweakOutcome::Failed(why) => Some((id.as_str(), why.as_str())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Applied tweaks whose new state Windows did not confirm when read back.
+    pub fn unverified(&self) -> Vec<&str> {
+        self.results
+            .iter()
+            .filter(|(_, o)| matches!(o, TweakOutcome::Applied { verified: false, .. }))
+            .map(|(id, _)| id.as_str())
+            .collect()
+    }
+
+    pub fn total_actions(&self) -> usize {
+        self.results
+            .iter()
+            .map(|(_, o)| match o {
+                TweakOutcome::Applied { actions, .. } => *actions,
+                _ => 0,
+            })
+            .sum()
+    }
+}
+
+/// Apply one tweak of a batch and read it back: the scan must show it as optimized. The result is
+/// written to each ledger row the tweak added.
+fn apply_and_verify(
+    tweak: &TweakDefinition,
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+    os: Option<&crate::core::os_detect::WindowsInfo>,
+) -> TweakOutcome {
+    use crate::backup::state_ledger::Readback;
+    let first_new = ledger.last_id().unwrap_or(0) + 1;
+    match apply_tweak_with(tweak, ledger, backend) {
+        Ok(0) => TweakOutcome::Unchanged,
+        Ok(actions) => {
+            let (build, edition) = os.map_or((0, "Pro"), |o| (o.build_number, o.edition.as_str()));
+            let scan = crate::scanner::scan_single_tweak_with(backend, tweak, build, edition);
+            let verified = scan.current_state == crate::scanner::TweakState::AlreadyOptimized;
+            let readback = if verified {
+                Readback::Matches
+            } else {
+                Readback::Differs(format!("{:?}: {}", scan.current_state, scan.status_detail))
+            };
+            let mut ids = Vec::new();
+            let _ = ledger.for_each_history_by_tweak(&tweak.id, |v| {
+                if v.id >= first_new {
+                    ids.push(v.id);
+                    true
+                } else {
+                    false
+                }
+            });
+            for id in ids {
+                if let Err(e) = ledger.set_readback(id, &readback) {
+                    tracing::warn!("read-back of {} not recorded: {e}", tweak.id);
+                }
+            }
+            TweakOutcome::Applied { actions, verified }
+        }
+        Err(e) => TweakOutcome::Failed(e.to_string()),
+    }
+}
+
+/// Apply multiple tweaks by ID using an explicit `SystemBackend`; stops at the first failure.
+/// Prefer [`apply_batch_with`], which goes on and reports every tweak.
 pub fn apply_tweaks_by_id_with(
     tweak_ids: &[String],
     all_tweaks: &[TweakDefinition],
     ledger: &StateLedger,
     backend: &dyn SystemBackend,
 ) -> Result<usize> {
+    let report = apply_batch_with(tweak_ids, all_tweaks, ledger, backend);
+    match report.failed().first() {
+        Some((id, why)) => Err(WinBlastError::TweakFailed(format!("{id}: {why}"))),
+        None => Ok(report.total_actions()),
+    }
+}
+
+/// Apply several tweaks as one batch. Uses `DijkstraScheduler` for the order and `RavenEngine` to
+/// leave out conflicting tweaks. A failing tweak no longer stops the rest: every tweak gets its own
+/// outcome, and each applied one is read back. All changes share one ledger batch id.
+pub fn apply_batch_with(
+    tweak_ids: &[String],
+    all_tweaks: &[TweakDefinition],
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> BatchReport {
+    let (batch_id, results) = StateLedger::in_batch(|| apply_batch_inner(tweak_ids, all_tweaks, ledger, backend));
+    BatchReport { batch_id, results }
+}
+
+fn apply_batch_inner(
+    tweak_ids: &[String],
+    all_tweaks: &[TweakDefinition],
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> Vec<(String, TweakOutcome)> {
     let _lock = mutation_guard();
     if tweak_ids.is_empty() {
-        return Ok(0);
+        return Vec::new();
     }
 
     // Automated pre-flight VSS restore point check (within last 24 hours)
@@ -1457,28 +1583,33 @@ pub fn apply_tweaks_by_id_with(
 
     let execution_order = scheduler.schedule_execution(tweak_tuples, &active_ids);
 
-    // 3. Sequentially apply tweaks in scheduled order
-    let mut total = 0usize;
-    let mut applied_set = std::collections::HashSet::new();
-
-    for step in &execution_order.steps {
-        if let Some(tweak) = by_id.get(step.tweak_id.as_str()) {
-            total += apply_tweak_with(tweak, ledger, backend)?;
-            applied_set.insert(step.tweak_id.clone());
+    // 3. Apply in scheduled order; one tweak's failure does not stop the others.
+    let os = backend.detect_os().ok();
+    let mut results: Vec<(String, TweakOutcome)> = Vec::new();
+    let mut done = std::collections::HashSet::new();
+    let order = execution_order.steps.iter().map(|s| s.tweak_id.clone()).chain(active_ids.iter().cloned());
+    for id in order {
+        if !done.insert(id.clone()) {
+            continue;
+        }
+        if let Some(tweak) = by_id.get(id.as_str()) {
+            results.push((id, apply_and_verify(tweak, ledger, backend, os.as_ref())));
         }
     }
-
-    // Apply any unmapped IDs remaining
-    for id in &active_ids {
-        if !applied_set.contains(id) {
-            if let Some(tweak) = by_id.get(id.as_str()) {
-                total += apply_tweak_with(tweak, ledger, backend)?;
-                applied_set.insert(id.clone());
-            }
+    // Requested but left out by the conflict check, and ids not in the catalog.
+    for id in tweak_ids {
+        if done.contains(id) {
+            continue;
         }
+        let outcome = if by_id.contains_key(id.as_str()) {
+            TweakOutcome::Conflict
+        } else {
+            TweakOutcome::Failed("not in the catalog".into())
+        };
+        done.insert(id.clone());
+        results.push((id.clone(), outcome));
     }
-
-    Ok(total)
+    results
 }
 
 /// Revert a single tweak definition back to Windows defaults using an explicit `SystemBackend`.

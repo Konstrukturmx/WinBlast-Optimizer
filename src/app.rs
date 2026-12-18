@@ -624,6 +624,8 @@ pub enum WorkerEvent {
         error: String,
     },
     ApplyCompleted(Result<usize, String>),
+    /// Per-tweak outcome of the last batch (sent before `ApplyCompleted`).
+    BatchReported(Box<crate::executor::engine::BatchReport>),
     RestorePointsLoaded(Vec<RestorePoint>),
     RestorePointCreated(Result<(), String>),
     RollbackCompleted(Result<RollbackRefreshData, String>),
@@ -942,6 +944,8 @@ pub struct AppState {
     pub thermal_governor: crate::modes::thermal_modes::AutoGovernor,
     pub thermal_auto_input: Option<crate::modes::thermal_modes::AutoInput>,
     /// Clocks Automatic saw last and what it made of them (for the Thermal page).
+    /// What the last "Apply" batch did to each tweak (applied and read back, unchanged, failed).
+    pub last_batch_report: Option<crate::executor::engine::BatchReport>,
     pub thermal_auto_clocks: Option<(crate::hardware::clocks::Clocks, crate::modes::thermal_modes::ClockVerdict)>,
     thermal_clock_watch: crate::modes::thermal_modes::ClockWatch,
     /// Holds the CPU in a cooler mode while it is too hot (every manual mode).
@@ -1296,6 +1300,7 @@ impl AppState {
             thermal_reverted_tweaks: Vec::new(),
             thermal_governor: Default::default(),
             thermal_auto_clocks: None,
+            last_batch_report: None,
             thermal_clock_watch: Default::default(),
             thermal_auto_input: None,
             thermal_guard: Default::default(),
@@ -1916,6 +1921,9 @@ impl AppState {
                 // Also after a scan started meanwhile: the user has to learn about a failure.
                 let _ = epoch;
                 self.set_status_spec(StatusMessageSpec::InstantFailed { tweak_id, err: error });
+            }
+            WorkerEvent::BatchReported(report) => {
+                self.last_batch_report = Some(*report);
             }
             WorkerEvent::ApplyCompleted(res) => {
                 self.is_applying = false;
@@ -4430,10 +4438,23 @@ impl AppState {
                         .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
                     }
                     if !to_apply.is_empty() {
-                        count += crate::executor::engine::apply_tweaks_by_id_with(
-                            &to_apply, &tweaks, &ledger, &*backend,
-                        )
-                        .map_err(|e| format!("Apply error: {}", e))?;
+                        // Every tweak is tried and read back; one failure no longer stops the rest.
+                        let report =
+                            crate::executor::engine::apply_batch_with(&to_apply, &tweaks, &ledger, &*backend);
+                        count += report.total_actions();
+                        let failed: Vec<String> = report
+                            .failed()
+                            .iter()
+                            .map(|(id, why)| {
+                                let fallback = tweaks.iter().find(|t| t.id == *id).map_or(*id, |t| t.title.as_str());
+                                let title = crate::core::tweak_i18n::localize_tweak(lang, id).map_or(fallback, |t| t.title);
+                                format!("{title}: {why}")
+                            })
+                            .collect();
+                        let _ = tx.send(WorkerEvent::BatchReported(Box::new(report)));
+                        if !failed.is_empty() {
+                            return Err(failed.join("\n"));
+                        }
                     }
                     Ok(count)
                 })();

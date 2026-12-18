@@ -93,6 +93,49 @@ pub fn is_reversible_action(action_type: &str) -> bool {
     )
 }
 
+/// Facts recorded with each change since ledger version 3 (2.0). Rows written by 1.x have none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LedgerMeta {
+    /// Windows build the change was made on.
+    pub windows_build: Option<u32>,
+    /// [`crate::core::risk::catalog_version`] of the program that made it.
+    pub catalog_version: Option<String>,
+    /// Changes made by one click share a batch id.
+    pub batch_id: Option<String>,
+    /// What reading the value back right after the change showed.
+    pub readback: Option<Readback>,
+}
+
+/// Result of reading a changed value back from Windows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Readback {
+    /// Windows reports the new value.
+    Matches,
+    /// Windows reports something else (what it reported).
+    Differs(String),
+}
+
+impl Readback {
+    fn to_column(&self) -> String {
+        match self {
+            Readback::Matches => "match".into(),
+            Readback::Differs(v) => format!("differs:{v}"),
+        }
+    }
+
+    fn from_column(s: &str) -> Option<Self> {
+        match s {
+            "match" => Some(Readback::Matches),
+            _ => s.strip_prefix("differs:").map(|v| Readback::Differs(v.to_string())),
+        }
+    }
+}
+
+thread_local! {
+    /// Batch of the changes this thread is making ([`StateLedger::in_batch`]).
+    static BATCH: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
 /// A recorded system performance and utilization baseline for before/after comparison.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SystemBaseline {
@@ -165,8 +208,68 @@ impl StateLedger {
         Ok(Self { conn })
     }
 
-    /// Schema version written to `PRAGMA user_version`.
-    pub const SCHEMA_VERSION: i64 = 2;
+    /// Schema version written to `PRAGMA user_version`. 3 (2.0) adds the Windows build, the
+    /// catalog version, the batch id and the read-back result; older rows keep them empty.
+    pub const SCHEMA_VERSION: i64 = 3;
+
+    /// Run `f` with every change this thread records sharing one new batch id; returns the id and
+    /// `f`'s result. Nested calls join the outer batch.
+    pub fn in_batch<R>(f: impl FnOnce() -> R) -> (String, R) {
+        let outer = BATCH.with(|b| b.borrow().clone());
+        if let Some(id) = outer {
+            return (id, f());
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        BATCH.with(|b| *b.borrow_mut() = Some(id.clone()));
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                BATCH.with(|b| *b.borrow_mut() = None);
+            }
+        }
+        let _reset = Reset;
+        (id, f())
+    }
+
+    fn current_batch() -> Option<String> {
+        BATCH.with(|b| b.borrow().clone())
+    }
+
+    /// Record what reading the value back after change `entry_id` showed.
+    pub fn set_readback(&self, entry_id: i64, readback: &Readback) -> crate::core::error::Result<()> {
+        self.conn.execute(
+            "UPDATE ledger SET readback = ?2 WHERE id = ?1",
+            params![entry_id, readback.to_column()],
+        )?;
+        Ok(())
+    }
+
+    /// The version 3 facts of one row (`None` when the row does not exist).
+    pub fn entry_meta(&self, entry_id: i64) -> crate::core::error::Result<Option<LedgerMeta>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT windows_build, catalog_version, batch_id, readback FROM ledger WHERE id = ?1",
+        )?;
+        let mut rows = stmt.query(params![entry_id])?;
+        let Some(row) = rows.next()? else { return Ok(None) };
+        Ok(Some(LedgerMeta {
+            windows_build: row.get::<_, Option<i64>>(0)?.and_then(|b| u32::try_from(b).ok()),
+            catalog_version: row.get(1)?,
+            batch_id: row.get(2)?,
+            readback: row.get::<_, Option<String>>(3)?.as_deref().and_then(Readback::from_column),
+        }))
+    }
+
+    /// Ids of the rows of one batch, oldest first.
+    pub fn batch_entries(&self, batch_id: &str) -> crate::core::error::Result<Vec<i64>> {
+        let mut stmt = self.conn.prepare("SELECT id FROM ledger WHERE batch_id = ?1 ORDER BY id")?;
+        let ids = stmt.query_map(params![batch_id], |r| r.get(0))?.collect::<std::result::Result<Vec<i64>, _>>()?;
+        Ok(ids)
+    }
+
+    /// Windows build and catalog version written with each new row.
+    fn context() -> (Option<i64>, &'static str) {
+        (crate::core::os_detect::WindowsInfo::current_build().map(i64::from), crate::core::risk::catalog_version())
+    }
 
     /// Bring an existing ledger up to [`Self::SCHEMA_VERSION`] and refuse foreign tables, so a
     /// file that only looks like a ledger never accepts writes it cannot read back (F-11).
@@ -196,8 +299,15 @@ impl StateLedger {
         if !cols.iter().any(|c| c == "committed") {
             conn.execute_batch("ALTER TABLE ledger ADD COLUMN committed INTEGER NOT NULL DEFAULT 1;")?;
         }
+        // Version 3: nullable, so every 1.x row stays valid and undoable as it is.
+        for (col, ty) in [("windows_build", "INTEGER"), ("catalog_version", "TEXT"), ("batch_id", "TEXT"), ("readback", "TEXT")] {
+            if !cols.iter().any(|c| c == col) {
+                conn.execute_batch(&format!("ALTER TABLE ledger ADD COLUMN {col} {ty};"))?;
+            }
+        }
         conn.execute_batch(&format!(
-            "CREATE INDEX IF NOT EXISTS idx_ledger_tweak ON ledger (tweak_id, id);
+            "CREATE INDEX IF NOT EXISTS idx_ledger_batch ON ledger (batch_id);
+             CREATE INDEX IF NOT EXISTS idx_ledger_tweak ON ledger (tweak_id, id);
              CREATE INDEX IF NOT EXISTS idx_ledger_rolled_back ON ledger (rolled_back);
              PRAGMA user_version = {};",
             Self::SCHEMA_VERSION
@@ -215,10 +325,12 @@ impl StateLedger {
         new_value: &str,
     ) -> crate::core::error::Result<i64> {
         let now = Utc::now().to_rfc3339();
+        let (build, catalog) = Self::context();
         self.conn.execute(
-            "INSERT INTO ledger (tweak_id, action_type, original_value, new_value, timestamp, committed)
-             VALUES (?1, ?2, ?3, ?4, ?5, 0)",
-            params![tweak_id, action_type, original_value, new_value, now],
+            "INSERT INTO ledger (tweak_id, action_type, original_value, new_value, timestamp, committed,
+                                 windows_build, catalog_version, batch_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8)",
+            params![tweak_id, action_type, original_value, new_value, now, build, catalog, Self::current_batch()],
         )?;
         Ok(self.conn.last_insert_rowid())
     }
@@ -269,10 +381,12 @@ impl StateLedger {
         new_value: &str,
     ) -> crate::core::error::Result<i64> {
         let now = Utc::now().to_rfc3339();
+        let (build, catalog) = Self::context();
         self.conn.execute(
-            "INSERT INTO ledger (tweak_id, action_type, original_value, new_value, timestamp)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![tweak_id, action_type, original_value, new_value, now],
+            "INSERT INTO ledger (tweak_id, action_type, original_value, new_value, timestamp,
+                                 windows_build, catalog_version, batch_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![tweak_id, action_type, original_value, new_value, now, build, catalog, Self::current_batch()],
         )?;
         Ok(self.conn.last_insert_rowid())
     }
@@ -565,6 +679,77 @@ impl StateLedger {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A version 2 file (1.7.0 to 1.9.4 wrote this layout) opens as version 3, keeps its rows and
+    /// their values exactly, and new rows carry the new facts.
+    #[test]
+    fn a_version_2_ledger_is_upgraded_in_place_and_keeps_every_row() {
+        let dir = std::env::temp_dir().join(format!("wb0-ledger-v2-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("winblast0_ledger.db");
+        {
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch(
+                "CREATE TABLE ledger (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, tweak_id TEXT NOT NULL, action_type TEXT NOT NULL,
+                    original_value TEXT NOT NULL, new_value TEXT NOT NULL, timestamp TEXT NOT NULL,
+                    rolled_back INTEGER NOT NULL DEFAULT 0, committed INTEGER NOT NULL DEFAULT 1);
+                 INSERT INTO ledger (tweak_id, action_type, original_value, new_value, timestamp)
+                    VALUES ('t1', 'RegistryDword', '{\"v\":\"a\\\\b\"}', '1', '2026-11-25T10:00:00+00:00');
+                 PRAGMA user_version = 2;",
+            )
+            .unwrap();
+        }
+        let ledger = StateLedger::new(&path).unwrap();
+        let v: i64 = ledger.conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(v, 3);
+        let old = ledger.get_history().unwrap();
+        assert_eq!(old.len(), 1);
+        assert_eq!(old[0].original_value, r#"{"v":"a\\b"}"#);
+        assert_eq!(ledger.entry_meta(old[0].id).unwrap(), Some(LedgerMeta::default()), "1.x rows have no facts");
+        let (batch, id) = StateLedger::in_batch(|| ledger.record_change("t2", "RegistryDword", "0", "1").unwrap());
+        let meta = ledger.entry_meta(id).unwrap().unwrap();
+        assert_eq!(meta.batch_id.as_deref(), Some(batch.as_str()));
+        assert_eq!(meta.catalog_version.as_deref(), Some(crate::core::risk::catalog_version()));
+        assert!(meta.windows_build.is_some_and(|b| b > 10_000));
+        drop(ledger);
+        // Opening again changes nothing.
+        let ledger = StateLedger::new(&path).unwrap();
+        assert_eq!(ledger.get_history().unwrap().len(), 2);
+        drop(ledger);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn one_batch_groups_its_rows_and_ends_with_the_call() {
+        let ledger = StateLedger::in_memory().unwrap();
+        let (batch, ids) = StateLedger::in_batch(|| {
+            let a = ledger.begin_change("a", "RegistryDword", "0", "1").unwrap();
+            ledger.commit_change(a).unwrap();
+            // A nested call joins the outer batch.
+            let (inner, b) = StateLedger::in_batch(|| ledger.record_change("b", "RegistryDword", "0", "1").unwrap());
+            (a, b, inner)
+        });
+        assert_eq!(ids.2, batch);
+        assert_eq!(ledger.batch_entries(&batch).unwrap(), vec![ids.0, ids.1]);
+        let after = ledger.record_change("c", "RegistryDword", "0", "1").unwrap();
+        assert_eq!(ledger.entry_meta(after).unwrap().unwrap().batch_id, None);
+    }
+
+    #[test]
+    fn readback_is_stored_and_read_exactly() {
+        let ledger = StateLedger::in_memory().unwrap();
+        let a = ledger.record_change("a", "RegistryDword", "0", "1").unwrap();
+        let b = ledger.record_change("b", "RegistryDword", "0", "1").unwrap();
+        ledger.set_readback(a, &Readback::Matches).unwrap();
+        ledger.set_readback(b, &Readback::Differs("0x0 (policy wins)".into())).unwrap();
+        assert_eq!(ledger.entry_meta(a).unwrap().unwrap().readback, Some(Readback::Matches));
+        assert_eq!(
+            ledger.entry_meta(b).unwrap().unwrap().readback,
+            Some(Readback::Differs("0x0 (policy wins)".into()))
+        );
+        assert_eq!(ledger.entry_meta(999).unwrap(), None);
+    }
 
     #[test]
     fn test_ledger_crud() {

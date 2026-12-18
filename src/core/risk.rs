@@ -454,6 +454,23 @@ pub const EMBEDDED_CATALOGS: &[&str] = &[
 ];
 
 /// Load all embedded rule catalogs compiled directly into the binary.
+/// Version of the built-in tweak catalog: the program version plus the first 12 hex digits of the
+/// SHA-256 of the rule files. Recorded with every ledger row (ledger version 3), so a change can be
+/// traced to the exact rules that made it.
+pub fn catalog_version() -> &'static str {
+    static V: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    V.get_or_init(|| {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        for c in EMBEDDED_CATALOGS {
+            h.update(c.as_bytes());
+            h.update([0u8]);
+        }
+        let hex: String = h.finalize().iter().take(6).map(|b| format!("{b:02x}")).collect();
+        format!("{}+{hex}", env!("CARGO_PKG_VERSION"))
+    })
+}
+
 pub fn load_embedded_rules() -> Vec<TweakDefinition> {
     let mut all_tweaks = Vec::new();
     for toml_str in EMBEDDED_CATALOGS {

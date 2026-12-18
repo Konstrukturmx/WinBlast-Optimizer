@@ -22,6 +22,12 @@ pub struct WindowsInfo {
 
 impl WindowsInfo {
     /// Detect the current Windows version from the registry.
+    /// Build number of the running Windows, read once (`None` when it cannot be read).
+    pub fn current_build() -> Option<u32> {
+        static B: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+        *B.get_or_init(|| Self::detect().ok().map(|w| w.build_number))
+    }
+
     pub fn detect() -> crate::core::error::Result<Self> {
         let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
         let subkey_path = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
