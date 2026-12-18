@@ -701,20 +701,6 @@ impl SlintBridge {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::release_window_in_tray;
-
-    #[test]
-    fn the_tray_releases_the_window_unless_told_to_keep_it() {
-        assert!(release_window_in_tray(None));
-        assert!(release_window_in_tray(Some("")));
-        assert!(release_window_in_tray(Some("release")));
-        assert!(!release_window_in_tray(Some("keep")));
-        assert!(!release_window_in_tray(Some(" KEEP ")));
-    }
-}
-
 /// 32-bit top-down BMP from RGBA8 pixels (no image crate needed for the docs screenshots).
 fn write_bmp(path: &std::path::Path, width: u32, height: u32, rgba: &[u8]) -> std::io::Result<()> {
     let data_len = width * height * 4;
@@ -828,5 +814,19 @@ fn spawn_install(
         if let Some(w) = fallback.upgrade() {
             w.global::<AppStore>().set_install_busy(false);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::release_window_in_tray;
+
+    #[test]
+    fn the_tray_releases_the_window_unless_told_to_keep_it() {
+        assert!(release_window_in_tray(None));
+        assert!(release_window_in_tray(Some("")));
+        assert!(release_window_in_tray(Some("release")));
+        assert!(!release_window_in_tray(Some("keep")));
+        assert!(!release_window_in_tray(Some(" KEEP ")));
     }
 }
