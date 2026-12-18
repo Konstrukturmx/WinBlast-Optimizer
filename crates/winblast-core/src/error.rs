@@ -131,6 +131,10 @@ pub enum WinBlastError {
     /// A ledger entry cannot be automatically rolled back.
     #[error("Rollback unavailable: {0}")]
     Rollback(String),
+
+    /// Installing or uninstalling WinBlast itself failed; the text says what and why.
+    #[error("{0}")]
+    Install(String),
 }
 
 impl WinBlastError {

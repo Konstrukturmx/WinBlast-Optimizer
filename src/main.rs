@@ -242,6 +242,11 @@ fn main() {
     let _single_instance = match acquire_single_instance_or_wait() {
         Some(handle) => handle,
         None => {
+            // Uninstall (`winblast0.exe uninstall`) while WinBlast0 runs: that one must close first.
+            if winblast0::ui_slint::uninstall::requested() {
+                winblast0::ui_slint::uninstall::already_running();
+                std::process::exit(1);
+            }
             if !winblast0::core::background::show_first_instance() {
                 show_already_running();
             }
@@ -254,6 +259,11 @@ fn main() {
         tracing::warn!("Process is not elevated. Running in inspection mode.");
     } else {
         tracing::info!("Running with Administrator privileges");
+    }
+
+    // Uninstall: a few dialogs, no main window (see `ui_slint::uninstall`).
+    if winblast0::ui_slint::uninstall::requested() {
+        std::process::exit(winblast0::ui_slint::uninstall::run());
     }
 
     run_slint();

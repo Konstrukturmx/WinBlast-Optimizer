@@ -376,6 +376,63 @@ impl SlintBridge {
         });
     }
 
+    /// "Install on this PC": read the uninstall entry (and after an update of the installed copy,
+    /// write its new version), install from the button, and hand Uninstall over to
+    /// `winblast0.exe uninstall`, which asks in Windows dialogs before it changes anything.
+    fn start_install(self: &Rc<Self>) {
+        let store = self.window.global::<AppStore>();
+        store.set_install_admin(crate::core::elevation::is_elevated());
+        store.set_install_busy(true);
+        let lang = self.ctx.state.try_borrow().map(|s| s.language).unwrap_or_default();
+        spawn_install(self.window.as_weak(), lang, |backend, layout, running| {
+            if backend.is_elevated() {
+                crate::tools::installer::refresh_entry(backend, layout, running, env!("CARGO_PKG_VERSION"))
+                    .map_err(|e| e.to_string())?;
+            }
+            Ok(String::new())
+        });
+        let weak = Rc::downgrade(self);
+        store.on_install_app(move || {
+            let Some(b) = weak.upgrade() else { return };
+            let store = b.window.global::<AppStore>();
+            if store.get_install_busy() {
+                return;
+            }
+            store.set_install_busy(true);
+            store.set_install_error("".into());
+            store.set_install_message("".into());
+            let lang = b.ctx.state.try_borrow().map(|s| s.language).unwrap_or_default();
+            spawn_install(b.window.as_weak(), lang, move |backend, layout, running| {
+                let report = crate::tools::installer::install(backend, layout, running, env!("CARGO_PKG_VERSION"))
+                    .map_err(|e| e.to_string())?;
+                let dir = report.exe.parent().unwrap_or(&report.exe).display().to_string();
+                Ok(crate::core::extra_i18n::trf(lang, "InstallDone", &[&dir]))
+            });
+        });
+        let weak = Rc::downgrade(self);
+        store.on_uninstall_app(move || {
+            let Some(b) = weak.upgrade() else { return };
+            let store = b.window.global::<AppStore>();
+            let lang = b.ctx.state.try_borrow().map(|s| s.language).unwrap_or_default();
+            // The uninstall waits until this process has let go of the single-instance lock.
+            let started = std::env::current_exe().and_then(|exe| {
+                crate::core::process::SilentCommand::new(exe)
+                    .args([crate::core::install::UNINSTALL_ARG, crate::core::background::RESTARTED_ARG])
+                    .spawn()
+            });
+            match started {
+                Ok(_) => {
+                    tracing::info!("uninstall started; closing");
+                    let _ = slint::quit_event_loop();
+                }
+                Err(e) => {
+                    let text = crate::core::extra_i18n::trf(lang, "UninstallFailed", &[&e.to_string()]);
+                    store.set_install_error(text.into());
+                }
+            }
+        });
+    }
+
     fn persist_if_changed(&self, snapshot: UserSettings) {
         if !self.persist || *self.saved.borrow() == snapshot {
             return;
@@ -417,6 +474,7 @@ impl SlintBridge {
         self.start_ticking();
         self.start_tray();
         self.start_autostart();
+        self.start_install();
         let weak = Rc::downgrade(self);
         self.window.window().on_close_requested(move || {
             // Hiding the window does not end the loop; without the tray it has to end here.
@@ -566,6 +624,58 @@ fn spawn_autostart(
         tracing::warn!("start-up task: no worker thread");
         if let Some(w) = fallback.upgrade() {
             w.global::<AppStore>().set_autostart_busy(false);
+        }
+    }
+}
+
+/// Run an install step off the UI thread (copying the program file takes a moment), then show the
+/// install state read back from the uninstall entry, with `job`'s message or error.
+fn spawn_install(
+    window: slint::Weak<MainWindow>,
+    lang: crate::core::i18n::Language,
+    job: impl FnOnce(&dyn crate::backend::SystemBackend, &crate::tools::installer::InstallLayout, &std::path::Path) -> Result<String, String>
+        + Send
+        + 'static,
+) {
+    use crate::backend::SystemBackend;
+    use crate::tools::installer::{self, InstallState};
+    let fallback = window.clone();
+    let spawned = std::thread::Builder::new().name("wb0-install".into()).spawn(move || {
+        let backend = crate::backend::RealBackend;
+        let running = std::env::current_exe()
+            .map(|p| std::path::PathBuf::from(crate::core::updater::clean_exe_path(&p.to_string_lossy())))
+            .unwrap_or_default();
+        let (result, state) = match backend.install_layout() {
+            Some(layout) => {
+                let result = job(&backend, &layout, &running);
+                (result, Some(installer::state(&backend, &layout, &running)))
+            }
+            None => (Err("the Program Files or Start menu folder could not be located".to_string()), None),
+        };
+        if let Err(e) = &result {
+            tracing::warn!("install: {e}");
+        }
+        let path = backend
+            .reg_get_string(installer::HIVE, installer::UNINSTALL_KEY, "InstallLocation", None)
+            .map(|v| v.value)
+            .unwrap_or_default();
+        let _ = window.upgrade_in_event_loop(move |w| {
+            let store = w.global::<AppStore>();
+            store.set_install_busy(false);
+            store.set_installed(matches!(state, Some(InstallState::Installed { .. })));
+            store.set_install_path(path.into());
+            match result {
+                Ok(message) => store.set_install_message(message.into()),
+                Err(e) => {
+                    store.set_install_error(crate::core::extra_i18n::trf(lang, "InstallFailed", &[e.trim()]).into())
+                }
+            }
+        });
+    });
+    if spawned.is_err() {
+        tracing::warn!("install: no worker thread");
+        if let Some(w) = fallback.upgrade() {
+            w.global::<AppStore>().set_install_busy(false);
         }
     }
 }

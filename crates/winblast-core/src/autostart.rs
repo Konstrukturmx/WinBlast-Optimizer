@@ -172,7 +172,7 @@ mod sys {
     use windows::Win32::Foundation::{RPC_E_CHANGED_MODE, S_FALSE, S_OK};
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
     use windows::Win32::System::TaskScheduler::{
-        ITaskFolder, ITaskService, TaskScheduler, TASK_CREATE_OR_UPDATE, TASK_LOGON_INTERACTIVE_TOKEN,
+        ITaskFolder, ITaskService, TaskScheduler, TASK_CREATE_OR_UPDATE, TASK_ENUM_HIDDEN, TASK_LOGON_INTERACTIVE_TOKEN,
     };
     use windows::Win32::System::Variant::VARIANT;
 
@@ -263,6 +263,48 @@ mod sys {
             }
         })
     }
+
+    /// Delete the start-up tasks of every account on this PC (they all start the copy under
+    /// Program Files). Returns how many there were.
+    pub fn remove_all() -> Result<usize, String> {
+        let prefix = task_name("");
+        with_root(|root| {
+            // SAFETY: COM calls on valid interfaces; the index VARIANT outlives each call.
+            let names = unsafe {
+                let tasks = root.GetTasks(TASK_ENUM_HIDDEN.0).map_err(|e| e.message())?;
+                let count = tasks.Count().map_err(|e| e.message())?;
+                let mut names = Vec::new();
+                for i in 1..=count {
+                    let task = tasks.get_Item(&VARIANT::from(i)).map_err(|e| e.message())?;
+                    let name = task.Name().map_err(|e| e.message())?.to_string();
+                    if name.starts_with(&prefix) {
+                        names.push(name);
+                    }
+                }
+                names
+            };
+            for name in &names {
+                // SAFETY: COM call on a valid folder interface.
+                match unsafe { root.DeleteTask(&BSTR::from(name.as_str()), 0) } {
+                    Ok(()) => {}
+                    Err(e) if e.code().0 == HRESULT_FILE_NOT_FOUND || e.code().0 == HRESULT_PATH_NOT_FOUND => {}
+                    Err(e) => return Err(format!("{name}: {}", e.message())),
+                }
+            }
+            Ok(names.len())
+        })
+    }
+}
+
+/// Uninstall: delete the start-up tasks of every account (see [`sys::remove_all`]).
+#[cfg(windows)]
+pub fn remove_all_tasks() -> Result<usize, String> {
+    sys::remove_all()
+}
+
+#[cfg(not(windows))]
+pub fn remove_all_tasks() -> Result<usize, String> {
+    Ok(0)
 }
 
 /// Read the task of the current user.

@@ -203,6 +203,16 @@ export global AppStore {
     // Program file the start-up task runs.
     in-out property <string> autostart-path;
     callback toggle-autostart();
+    // Setting "Install on this PC": read from the uninstall entry; busy while installing.
+    in-out property <bool> installed;
+    in-out property <bool> install-admin;
+    in-out property <bool> install-busy;
+    // Install folder (from the uninstall entry), result and error texts.
+    in-out property <string> install-path;
+    in-out property <string> install-message;
+    in-out property <string> install-error;
+    callback install-app();
+    callback uninstall-app();
     callback set-ui-font(int);
     callback set-text-mode(string);
     callback set-text-contrast(int);
