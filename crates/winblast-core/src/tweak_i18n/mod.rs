@@ -359,8 +359,8 @@ mod tests {
 
     #[test]
     fn test_all_deep_opt_tweaks_localized_all_7_languages() {
-        let deep_opt_toml = include_str!("../../../../assets/rules/system_deep_opt.toml");
-        let catalog = toml::from_str::<crate::risk::TweakCatalog>(deep_opt_toml)
+        let deep_opt_toml = include_str!("../../../../assets/catalog/system_deep_opt.toml");
+        let catalog = crate::catalog::parse(&[("system_deep_opt.toml", deep_opt_toml)])
             .expect("system_deep_opt.toml should parse cleanly");
         assert_eq!(
             catalog.tweaks.len(),
@@ -423,8 +423,8 @@ mod tests {
 
     #[test]
     fn test_all_11_gaming_latency_ultra_tweaks_localized_all_7_languages() {
-        let ultra_toml = include_str!("../../../../assets/rules/gaming_latency_ultra.toml");
-        let catalog = toml::from_str::<crate::risk::TweakCatalog>(ultra_toml)
+        let ultra_toml = include_str!("../../../../assets/catalog/gaming_latency_ultra.toml");
+        let catalog = crate::catalog::parse(&[("gaming_latency_ultra.toml", ultra_toml)])
             .expect("gaming_latency_ultra.toml should parse cleanly");
         assert_eq!(
             catalog.tweaks.len(),

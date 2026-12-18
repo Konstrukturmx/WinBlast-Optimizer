@@ -6,7 +6,7 @@ description = "WinBlast0 core: shared types, settings, texts, tweak catalog, upd
 publish = false
 
 [features]
-# Development only: load tweak rules from assets/rules on disk (never in a release).
+# Development only: load tweak rules from assets/catalog on disk (never in a release).
 dev-rules = []
 
 [dependencies]
@@ -62,6 +62,10 @@ thiserror = "2"
 chrono = { version = "0.4", features = ["serde"] }
 tracing = "0.1"
 tracing-subscriber = "0.3"
+
+[build-dependencies]
+# Catalog 2.0: build.rs stops the build on a catalog file that is not valid TOML.
+toml = "0.8"
 
 [dev-dependencies]
 ttf-parser = "0.25"

@@ -1,0 +1,779 @@
+# Windows settings catalog (wintune): power. Allowed values, ranges and units come from Windows.
+# A recommendation is only given where one value suits nearly every PC. `also` lists the P-core
+# variants Windows has on hybrid CPUs; they get the same value.
+
+[[entry]]
+id = "power_display_off"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Turn off the display after"
+description = "How long the PC waits without input before the screen turns off."
+page = "power"
+group = "display"
+[entry.power]
+subgroup = "7516b95f-f776-4464-8c53-06167f40cc99"
+setting = "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e"
+time = true
+
+[[entry]]
+id = "power_slideshow"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Desktop background slide show"
+description = "Whether changing desktop pictures keep changing or pause to save power."
+page = "power"
+group = "display"
+[entry.power]
+subgroup = "0d7dbae2-4294-402a-ba8e-26777e8488cd"
+setting = "309dce9b-bef4-4119-9921-a851fb12f0f4"
+
+[[entry]]
+id = "power_sleep_after"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Put the computer to sleep after"
+description = "How long the PC waits without input before it goes to sleep."
+page = "power"
+group = "sleep"
+requires = { sleep = true }
+[entry.power]
+subgroup = "238c9fa8-0aad-41ed-83f4-97be242c8f20"
+setting = "29f6c1db-86da-48c5-9fdb-f2b67b1f44da"
+time = true
+
+[[entry]]
+id = "power_hibernate_after"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Hibernate after"
+description = "How long the PC waits before it saves everything to disk and switches off."
+page = "power"
+group = "sleep"
+requires = { hibernate = true }
+[entry.power]
+subgroup = "238c9fa8-0aad-41ed-83f4-97be242c8f20"
+setting = "9d7815a6-7ee4-497e-8888-515a05f02364"
+time = true
+
+[[entry]]
+id = "power_hybrid_sleep"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Hybrid sleep"
+description = "Sleeps and also saves everything to disk, so nothing is lost if the power goes out."
+page = "power"
+group = "sleep"
+requires = { s3 = true, hibernate = true }
+[entry.power]
+subgroup = "238c9fa8-0aad-41ed-83f4-97be242c8f20"
+setting = "94ac6d29-73ce-41a6-809f-6363ba21b47e"
+
+[[entry]]
+id = "power_wake_timers"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Wake timers"
+description = "Whether scheduled tasks and programs may wake the PC from sleep."
+page = "power"
+group = "sleep"
+requires = { sleep = true }
+[entry.power]
+subgroup = "238c9fa8-0aad-41ed-83f4-97be242c8f20"
+setting = "bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d"
+
+[[entry]]
+id = "power_button_action"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Power button"
+description = "What happens when you press the power button."
+page = "power"
+group = "buttons"
+requires = { power_button = true }
+[entry.power]
+subgroup = "4f971e89-eebd-4455-a8de-9e59040e7347"
+setting = "7648efa3-dd9c-4e3e-b566-50f929386280"
+
+[[entry]]
+id = "power_sleep_button"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Sleep button"
+description = "What happens when you press the sleep button."
+page = "power"
+group = "buttons"
+requires = { sleep_button = true }
+[entry.power]
+subgroup = "4f971e89-eebd-4455-a8de-9e59040e7347"
+setting = "96996bc0-ad50-47ec-923b-6f41874dd9eb"
+
+[[entry]]
+id = "power_lid"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Closing the lid"
+description = "What happens when you close the laptop lid."
+page = "power"
+group = "buttons"
+requires = { lid = true }
+[entry.power]
+subgroup = "4f971e89-eebd-4455-a8de-9e59040e7347"
+setting = "5ca83367-6e45-459f-a27b-476b1d01c936"
+
+[[entry]]
+id = "power_menu_hibernate"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Hibernate in the Start power menu"
+description = "Shows or hides Hibernate in the Start power menu."
+page = "power"
+group = "buttons"
+default = "off"
+unattend_safe = true
+requires = { hibernate = true }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FlyoutMenuSettings'
+name = "ShowHibernateOption"
+value = 1
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FlyoutMenuSettings'
+name = "ShowHibernateOption"
+value = 0
+flags = { absent_ok = true }
+
+[[entry]]
+id = "power_menu_sleep"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Sleep in the Start power menu"
+description = "Shows or hides Sleep in the Start power menu."
+page = "power"
+group = "buttons"
+default = "on"
+unattend_safe = true
+requires = { sleep = true }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FlyoutMenuSettings'
+name = "ShowSleepOption"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FlyoutMenuSettings'
+name = "ShowSleepOption"
+value = 0
+
+[[entry]]
+id = "power_menu_lock"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Lock in the account menu"
+description = "Shows or hides Lock in the Start account menu."
+page = "power"
+group = "buttons"
+default = "on"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FlyoutMenuSettings'
+name = "ShowLockOption"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FlyoutMenuSettings'
+name = "ShowLockOption"
+value = 0
+
+[[entry]]
+id = "power_disk_off"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Turn off the hard disk after"
+description = "How long a hard disk may idle before Windows stops it. SSDs do not spin, so this matters only for hard disks."
+page = "power"
+group = "disk"
+[entry.power]
+subgroup = "0012ee47-9041-4b5d-9b77-535fba8b1442"
+setting = "6738e2c4-e8a5-4a42-b16a-e040e769756e"
+time = true
+
+[[entry]]
+id = "power_wifi_saving"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Wi-Fi power saving"
+description = "How much the Wi-Fi adapter may save power. More saving can make Wi-Fi slower and less steady."
+page = "power"
+group = "wireless"
+impact = { heat = 0, fan = 0, speed = 1 }
+[entry.power]
+subgroup = "19cbb8fa-5279-450e-9fac-8a3d5fedd0c1"
+setting = "12bbebe6-58d6-4636-95bb-3217ef867c1a"
+recommended_ac = 0
+
+[[entry]]
+id = "power_usb_suspend"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "USB selective suspend"
+description = "Lets Windows put idle USB devices to sleep. Off avoids dropouts but uses a little more power."
+page = "power"
+group = "usb"
+[entry.power]
+subgroup = "2a737441-1930-4402-8d77-b2bebba308a3"
+setting = "48e6b7a6-50f5-4782-a5d4-53bb8f07e226"
+
+[[entry]]
+id = "power_usb3_link"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "USB 3 link power saving"
+description = "How much the USB 3 connection may save power when idle."
+page = "power"
+group = "usb"
+[entry.power]
+subgroup = "2a737441-1930-4402-8d77-b2bebba308a3"
+setting = "d4e98f31-5ffe-4ce1-be31-1b38b384c009"
+
+[[entry]]
+id = "power_usb_hub_timeout"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "USB hub suspend timeout"
+description = "How long a USB hub may idle before Windows puts it to sleep. Too short a time can make USB devices drop out."
+warning = "A wrong value can make mice, keyboards or drives disconnect for a moment. Undo puts the old value back."
+page = "power"
+group = "usb"
+risk = "expert"
+[entry.power]
+subgroup = "2a737441-1930-4402-8d77-b2bebba308a3"
+setting = "0853a681-27c8-4100-a2fd-82013e970683"
+
+[[entry]]
+id = "power_pcie"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "PCI Express link power saving"
+description = "How much graphics cards and NVMe drives may save power on their link. Off reduces delays."
+page = "power"
+group = "graphics_power"
+[entry.power]
+subgroup = "501a4d13-42af-4429-9fd1-a8218c268e20"
+setting = "ee12f906-d277-404b-b6da-e5fa1a576df5"
+
+[[entry]]
+id = "power_intel_gpu"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Intel graphics power plan"
+description = "Trades battery life against speed for Intel graphics."
+page = "power"
+group = "graphics_power"
+[entry.power]
+subgroup = "44f3beca-a7c0-460e-9df2-bb8b99e0cba6"
+setting = "3619c3f2-afb2-4afc-b0e9-e7fef372de36"
+
+[[entry]]
+id = "power_amd_slider"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "AMD power slider"
+description = "Power mode of AMD chips that offer it."
+page = "power"
+group = "graphics_power"
+[entry.power]
+subgroup = "c763b4ec-0e50-4b6b-9bed-2b92a6ee884e"
+setting = "7ec1751b-60ed-4588-afb5-9819d3d77d90"
+
+[[entry]]
+id = "power_ati_powerplay"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "ATI PowerPlay"
+description = "Power saving of older AMD Radeon graphics cards."
+page = "power"
+group = "graphics_power"
+[entry.power]
+subgroup = "f693fb01-e858-4f00-b20f-f30e12ac06d6"
+setting = "191f65b5-d45c-4a4f-8aae-1ab8bfd980e6"
+
+[[entry]]
+id = "power_switchable_gpu"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Switchable graphics"
+description = "Which graphics chip laptops with two of them prefer."
+page = "power"
+group = "graphics_power"
+[entry.power]
+subgroup = "e276e160-7cb0-43c6-b20b-73f5dce39954"
+setting = "a1662ab2-9d34-4e53-ba8b-2639b9e20857"
+
+[[entry]]
+id = "power_cpu_min"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Minimum processor state"
+description = "The lowest speed the processor may drop to. Higher stays fast but uses more power."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "893dee8e-2bef-41e0-89c6-b55d0929964c"
+also = ["893dee8e-2bef-41e0-89c6-b55d0929964d"]
+
+[[entry]]
+id = "power_cpu_max"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Maximum processor state"
+description = "The highest speed the processor may reach. Below 100 it stays cooler but slower."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "bc5038f7-23e0-4960-96da-33abaf5935ec"
+also = ["bc5038f7-23e0-4960-96da-33abaf5935ed"]
+
+[[entry]]
+id = "power_cpu_boost"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Processor boost mode"
+description = "How strongly the processor may exceed its base speed."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "be337238-0d82-4146-a960-4f3749d470c7"
+
+[[entry]]
+id = "power_cpu_epp"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Speed or efficiency (EPP)"
+description = "Hint to the processor: 0 is full speed, 100 is most efficient."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "36687f9e-e3a5-4dbf-b1dc-15eb381c6863"
+also = ["36687f9e-e3a5-4dbf-b1dc-15eb381c6864"]
+
+[[entry]]
+id = "power_cpu_cooling"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "System cooling policy"
+description = "When it gets hot: first speed up the fans (active) or first slow the processor (passive)."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "94d3a615-a899-4ac5-ae2b-e4d8f634367f"
+
+[[entry]]
+id = "power_parking_min"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Cores kept awake, minimum"
+description = "Core parking: the smallest share of cores that must stay awake."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "0cc5b647-c1df-4637-891a-dec35c318583"
+also = ["0cc5b647-c1df-4637-891a-dec35c318584"]
+
+[[entry]]
+id = "power_parking_max"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Cores allowed, maximum"
+description = "Core parking: the largest share of cores that may be awake."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "ea062031-0e34-4ff1-9b6d-eb1059334028"
+also = ["ea062031-0e34-4ff1-9b6d-eb1059334029"]
+
+[[entry]]
+id = "power_cpu_inc_policy"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "How fast the processor speeds up"
+description = "Only for older processors that Windows itself controls."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "465e1f50-b610-473a-ab58-00d1077dc418"
+also = ["465e1f50-b610-473a-ab58-00d1077dc419"]
+
+[[entry]]
+id = "power_cpu_dec_policy"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "How fast the processor slows down"
+description = "Only for older processors that Windows itself controls."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "40fbefc7-2e9d-4d25-a185-0cfd8574bac6"
+also = ["40fbefc7-2e9d-4d25-a185-0cfd8574bac7"]
+
+[[entry]]
+id = "power_cpu_inc_threshold"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Load that speeds the processor up"
+description = "How busy the processor must be before it speeds up. Lower reacts sooner. For older processors."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "06cadf0e-64ed-448a-8927-ce7bf90eb35d"
+also = ["06cadf0e-64ed-448a-8927-ce7bf90eb35e"]
+
+[[entry]]
+id = "power_cpu_dec_threshold"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Load that slows the processor down"
+description = "How idle the processor must be before it slows down. Lower stays fast longer. For older processors."
+warning = "A wrong value can make the PC slow, hot or unstable. Undo puts the old value back."
+page = "power"
+group = "processor"
+risk = "expert"
+[entry.power]
+subgroup = "54533251-82be-4824-96c1-47b60b740d00"
+setting = "12a0ab44-fe28-4fa9-b3bd-4b64f44960a6"
+also = ["12a0ab44-fe28-4fa9-b3bd-4b64f44960a7"]
+
+[[entry]]
+id = "power_js_timer"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "JavaScript timer frequency"
+description = "An old Internet Explorer setting that some power plans still have."
+page = "power"
+group = "media"
+[entry.power]
+subgroup = "02f815b5-a5cf-4c84-bf20-649d1f75d3d8"
+setting = "4c793e7d-a264-42e1-87d3-7a0d2f523ccd"
+
+[[entry]]
+id = "power_media_sharing"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "When sharing media"
+description = "What the PC does while other devices play media from it."
+page = "power"
+group = "media"
+[entry.power]
+subgroup = "9596fb26-9850-41fd-ac3e-f7c3c00afd4b"
+setting = "03680956-93bc-4294-bba6-4e0f09bb717f"
+
+[[entry]]
+id = "power_video_bias"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Video playback quality bias"
+description = "Whether video playback favors quality or saving power."
+page = "power"
+group = "media"
+[entry.power]
+subgroup = "9596fb26-9850-41fd-ac3e-f7c3c00afd4b"
+setting = "10778347-1370-4ee0-8bbd-33bdacaade49"
+
+[[entry]]
+id = "power_video_playing"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "When playing video"
+description = "Best picture, balanced, or least power while a video plays."
+page = "power"
+group = "media"
+[entry.power]
+subgroup = "9596fb26-9850-41fd-ac3e-f7c3c00afd4b"
+setting = "34c7b99f-9a6d-4b3c-8dc7-b6693b78cef4"
+
+[[entry]]
+id = "power_bat_low_level"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Low battery level"
+description = "At this charge the battery counts as low."
+page = "power"
+group = "battery"
+requires = { battery = true }
+[entry.power]
+subgroup = "e73a048d-bf27-4f12-9731-8b2076e8891f"
+setting = "8183ba9a-e910-48da-8769-14ae6dc1170a"
+at_least = "power_bat_reserve_level"
+
+[[entry]]
+id = "power_bat_low_notify"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Low battery notification"
+description = "Whether Windows tells you that the battery is low."
+page = "power"
+group = "battery"
+requires = { battery = true }
+[entry.power]
+subgroup = "e73a048d-bf27-4f12-9731-8b2076e8891f"
+setting = "bcded951-187b-4d05-bccc-f7e51960c258"
+
+[[entry]]
+id = "power_bat_low_action"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Low battery action"
+description = "What the PC does when the battery is low."
+page = "power"
+group = "battery"
+requires = { battery = true }
+[entry.power]
+subgroup = "e73a048d-bf27-4f12-9731-8b2076e8891f"
+setting = "d8742dcb-3e6a-4b3c-b3fe-374623cdcf06"
+
+[[entry]]
+id = "power_bat_reserve_level"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Reserve battery level"
+description = "The last warning before the critical level."
+page = "power"
+group = "battery"
+requires = { battery = true }
+[entry.power]
+subgroup = "e73a048d-bf27-4f12-9731-8b2076e8891f"
+setting = "f3c5027d-cd16-4930-aa6b-90db844a8f00"
+at_least = "power_bat_critical_level"
+at_most = "power_bat_low_level"
+
+[[entry]]
+id = "power_bat_critical_level"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Critical battery level"
+description = "At this charge the critical battery action runs."
+page = "power"
+group = "battery"
+requires = { battery = true }
+[entry.power]
+subgroup = "e73a048d-bf27-4f12-9731-8b2076e8891f"
+setting = "9a66d8d7-4ff7-4ef9-b5a2-5a326ca2a469"
+at_most = "power_bat_reserve_level"
+
+[[entry]]
+id = "power_bat_critical_notify"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Critical battery notification"
+description = "Whether Windows tells you that the battery is almost empty."
+page = "power"
+group = "battery"
+requires = { battery = true }
+[entry.power]
+subgroup = "e73a048d-bf27-4f12-9731-8b2076e8891f"
+setting = "5dbb7c9f-38e9-40d2-9749-4f8a0e9f640f"
+
+[[entry]]
+id = "power_bat_critical_action"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Critical battery action"
+description = "What the PC does when the battery is almost empty."
+warning = "If the PC does nothing when the battery is nearly empty, it can switch off without warning and unsaved work is lost."
+page = "power"
+group = "battery"
+risk = "expert"
+requires = { battery = true }
+[entry.power]
+subgroup = "e73a048d-bf27-4f12-9731-8b2076e8891f"
+setting = "637ea02f-bbcb-4015-8e2c-a1c7b9c0b546"
+
+[[entry]]
+id = "power_es_level"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Energy Saver battery level"
+description = "At this charge Energy Saver turns on by itself."
+page = "power"
+group = "energy_saver"
+requires = { battery = true }
+[entry.power]
+subgroup = "de830923-a562-41af-a086-e3a2c6bad2da"
+setting = "e69653ca-cf7f-4f05-aa73-cb833fa90ad4"
+
+[[entry]]
+id = "power_es_brightness"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Energy Saver screen brightness"
+description = "Screen brightness in percent of the normal value while Energy Saver is on."
+page = "power"
+group = "energy_saver"
+requires = { battery = true }
+[entry.power]
+subgroup = "de830923-a562-41af-a086-e3a2c6bad2da"
+setting = "13d09884-f74e-474a-a852-b6bde8ad03a8"
+
+[[entry]]
+id = "power_es_policy"
+kind = "power"
+source = []
+tested_on = []
+security = "None"
+title = "Energy Saver policy"
+description = "Whether Energy Saver follows your choice or saves as much as possible."
+page = "power"
+group = "energy_saver"
+requires = { battery = true }
+[entry.power]
+subgroup = "de830923-a562-41af-a086-e3a2c6bad2da"
+setting = "5c5bb349-ad29-4ee2-9d0b-2b25270f7a81"

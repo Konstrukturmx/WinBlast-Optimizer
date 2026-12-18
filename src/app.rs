@@ -1367,7 +1367,7 @@ impl AppState {
         let (tx_events, rx_events) = crossbeam_channel::unbounded();
         let monitor_kick = crossbeam_channel::bounded(1);
 
-        let rules_dir = std::path::Path::new("assets/rules");
+        let rules_dir = std::path::Path::new("assets/catalog");
         let tweaks = load_rules_with_fallback(Some(rules_dir));
         tracing::info!(
             "Loaded {} tweak definitions into state machine",

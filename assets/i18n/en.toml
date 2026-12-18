@@ -22,11 +22,11 @@
 #   [error_text]            Parts of error messages that are replaced by a translation.
 #   [tweak_title], [tweak_desc], [tweak_broken]
 #                           Tweak titles, descriptions and the features a tweak breaks (a list),
-#                           by tweak id. The English texts of the tweaks are in assets/rules/*.toml;
+#                           by tweak id. The English texts of the tweaks are in assets/catalog/*.toml;
 #                           this file only holds English titles that the program asks for by id.
 #                           Texts of tweaks that were taken out stay: the undo history names them.
 #   [category], [sub_category]
-#                           Tweak categories; the key is the English name in assets/rules.
+#                           Tweak categories; the key is the English name in assets/catalog.
 #   [winget_category], [winget_desc]
 #                           WinGet apps by package id (English is in the app list).
 #   [feature_name], [feature_desc]
@@ -39,7 +39,7 @@
 #   [wintune_group], [wintune_option], [wintune_title], [wintune_text], [wintune_warning]
 #                           Windows settings page: groups, shared option names, and per setting
 #                           its title, text and warning. English must match
-#                           the catalog in assets/wintune/*.toml.
+#                           the catalog in assets/catalog/settings_*.toml.
 #   [wintune_setting_option], [wintune_option_warning]
 #                           Option names and option warnings of one setting: "setting/option".
 
@@ -1122,6 +1122,8 @@ PreviewNow = "Now: {0}"
 UndoCan = "Can be undone"
 UndoNeedsStore = "Undo needs the Microsoft Store (apps are reinstalled from there)"
 UndoCannot = "Cannot be undone"
+CatalogNotTested = "Not tested on a real Windows yet"
+CatalogTestedOn = "Tested on Windows builds: {0}"
 ReportTitle = "Result of the last apply"
 ReportApplied = "Applied; Windows shows the new value"
 ReportAppliedUnverified = "Written, but reading it back does not show the new value yet"

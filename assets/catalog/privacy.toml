@@ -1,0 +1,769 @@
+# =============================================================================
+# WinBlast0 — Privacy Settings Tweaks
+# =============================================================================
+
+[[entry]]
+id = "disable_advertising_id"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Advertising ID"
+category = "Privacy"
+description = "Disables the per-user advertising ID that Windows provides to apps for targeted advertising and cross-app tracking."
+easy_mode_included = true
+fallbacks = [
+    [
+        { type = "RegistryDword", hive = "HKCU", path = "Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", name = "Enabled", optimized_value = 0, default_value = 1 }
+    ]
+]
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 0
+privacy_gain = 5
+reversibility = "Instant"
+broken_features = ["Apps will not receive a unique advertising ID"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo"
+name = "Enabled"
+optimized_value = 0
+default_value = 1
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\AdvertisingInfo"
+name = "DisabledByGroupPolicy"
+optimized_value = 1
+default_value = 0
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\CPSS\\Store\\AdvertisingInfo"
+name = "Value"
+optimized_value = 0
+default_value = 1
+only_if_key_exists = true
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_cortana"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Cortana"
+category = "Privacy"
+description = "Disables Cortana via Group Policy, preventing it from running, listening, and sending data to Microsoft cloud services."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+max_build = 21999
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 5
+reversibility = "Instant"
+broken_features = ["Cortana voice assistant will be disabled"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search"
+name = "AllowCortana"
+optimized_value = 0
+default_value = 1
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search"
+name = "AllowCortanaAboveLock"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_activity_history"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Activity History / Timeline"
+category = "Privacy"
+description = "Disables the Windows Activity History (Timeline) feature, preventing Windows from collecting and storing a history of your activities, websites visited, and documents opened."
+easy_mode_included = true
+fallbacks = [
+    [
+        { type = "RegistryDword", hive = "HKCU", path = "Software\\Policies\\Microsoft\\Windows\\System", name = "EnableActivityFeed", optimized_value = 0, default_value = 1 }
+    ]
+]
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 5
+reversibility = "Instant"
+broken_features = ["Timeline/Activity History in Task View will be empty"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\System"
+name = "EnableActivityFeed"
+optimized_value = 0
+default_value = 1
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\System"
+name = "PublishUserActivities"
+optimized_value = 0
+default_value = 1
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\System"
+name = "UploadUserActivities"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_online_speech_recognition"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Online Speech Recognition"
+category = "Privacy"
+description = "Disables the cloud-based online speech recognition service. Voice data will not be sent to Microsoft servers for processing."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 0
+privacy_gain = 5
+reversibility = "Instant"
+broken_features = ["Cloud-based speech recognition will not work; local/offline recognition is unaffected"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy"
+name = "HasAccepted"
+optimized_value = 0
+default_value = 1
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\InputPersonalization"
+name = "AllowInputPersonalization"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_tailored_experiences"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Tailored Experiences"
+category = "Privacy"
+description = "Prevents Microsoft from using diagnostic data to offer personalized tips, ads, and recommendations in Windows."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 0
+privacy_gain = 4
+reversibility = "Instant"
+broken_features = ["Personalized Windows suggestions and tips will be disabled"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Policies\\Microsoft\\Windows\\CloudContent"
+name = "DisableTailoredExperiencesWithDiagnosticData"
+optimized_value = 1
+default_value = 0
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\Privacy"
+name = "TailoredExperiencesWithDiagnosticDataEnabled"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_windows_recall"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Windows Recall (AI Snapshot)"
+category = "Privacy"
+description = "Disables the Windows Recall feature introduced in Windows 11 24H2, which periodically takes AI-indexed screenshots of your activity. Requires build 26100+."
+easy_mode_included = true
+fallbacks = [
+    [
+        { type = "RegistryDword", hive = "HKCU", path = "Software\\Policies\\Microsoft\\Windows\\WindowsAI", name = "DisableAIDataAnalysis", optimized_value = 1, default_value = 0 }
+    ]
+]
+
+[entry.os_req]
+min_build = 26100
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 5
+reversibility = "Instant"
+broken_features = ["Windows Recall AI snapshot feature will be disabled"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Policies\\Microsoft\\Windows\\WindowsAI"
+name = "DisableAIDataAnalysis"
+optimized_value = 1
+default_value = 0
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI"
+name = "DisableAIDataAnalysis"
+optimized_value = 1
+default_value = 0
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_cloud_content_spotlight"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Suggested Content in Settings"
+category = "Privacy"
+description = "Turns off the suggested content Windows downloads for the Settings app. Lock screen tips and general Windows tips have their own tweaks."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 4
+reversibility = "Instant"
+broken_features = ["Suggested content in Settings will not appear"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "SubscribedContent-353694Enabled"
+optimized_value = 0
+default_value = 1
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "SubscribedContent-353696Enabled"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_location_tracking"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Location Tracking"
+category = "Privacy"
+description = "Disables the Windows location service globally, preventing apps and the OS from accessing your geographic location."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 0
+privacy_gain = 5
+reversibility = "Instant"
+broken_features = ["Apps requiring location (Maps, Weather) will not have access to your position"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors"
+name = "DisableLocation"
+optimized_value = 1
+default_value = 0
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors"
+name = "DisableLocationScripting"
+optimized_value = 1
+default_value = 0
+
+[[entry.actions]]
+type = "ServiceState"
+service_name = "lfsvc"
+target_start_type = 4
+default_start_type = 3
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_activity_cloud_sync"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Cloud Clipboard & Cross-Device Sync"
+category = "Privacy"
+description = "Disables Windows Clipboard History persistence and cross-device cloud clipboard synchronization via Group Policy so copied passwords and sensitive data stay strictly local."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 5
+reversibility = "Instant"
+broken_features = ["Win+V Clipboard History and cross-device paste sync will be disabled"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\System"
+name = "AllowCrossDeviceClipboard"
+optimized_value = 0
+default_value = 1
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\System"
+name = "AllowClipboardHistory"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_cdp_service"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Connected Devices Platform Service"
+category = "Privacy"
+description = "Disables the Connected Devices Platform Service (CDPUserSvc), preventing cross-device telemetry, app synchronization broadcasts, and background activity beacons."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 4
+reversibility = "Instant"
+broken_features = ["Nearby sharing and cross-device sync with mobile devices will be disabled"]
+
+[[entry.actions]]
+type = "ServiceState"
+service_name = "CDPUserSvc"
+target_start_type = 4
+default_start_type = 2
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "spotlight_desktop_disable"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Windows Spotlight Lock Screen Downloads"
+category = "Privacy"
+description = "Disables automatic background fetching of Windows Spotlight lockscreen wallpapers and Microsoft promotional imagery."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 3
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "RotatingLockScreenEnabled"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_settings_ads"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Settings App Recommendations & Ads"
+category = "Privacy"
+description = "Disables promotional suggestions, cloud storage upsells, and feature banners in Windows Settings."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "Instant"
+broken_features = ["Promotional recommendations and tips in Settings app will be hidden"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "SubscribedContent-353698Enabled"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_start_menu_suggested_apps"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Start Menu Suggested & Promoted Apps"
+category = "Privacy"
+description = "Prevents Windows from automatically inserting suggested apps and ads into the Start Menu."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "Instant"
+broken_features = ["Sponsored consumer apps and games will not be automatically installed into the Start Menu"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "SubscribedContent-338388Enabled"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_hardware_companion_software"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Block Hardware Companion Software Auto-Install"
+category = "Privacy"
+description = "Blocks Windows from automatically downloading OEM companion apps and promotional software when peripheral devices are connected."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 2
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "Software\\Policies\\Microsoft\\Windows\\CloudContent"
+name = "BlockThirdPartyHardwareSoftware"
+optimized_value = 1
+default_value = 0
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_ms_office_telemetry"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Microsoft Office Telemetry & Feedback"
+category = "Privacy"
+description = "Disables diagnostic data logging, Customer Experience Improvement Program participation, and feedback prompts in Microsoft Office."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 3
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Policies\\Microsoft\\Office\\Common\\Feedback"
+name = "UserContentFeedback"
+optimized_value = 0
+default_value = 1
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Policies\\Microsoft\\Office\\16.0\\Common\\Feedback"
+name = "UserContentFeedback"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_background_apps_global"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Background Apps Execution Globally"
+category = "Privacy"
+description = "Prevents Windows Store and UWP applications from running background tasks, fetching notifications, and consuming CPU/RAM when closed."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 3
+privacy_gain = 2
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "Software\\Policies\\Microsoft\\Windows\\AppPrivacy"
+name = "LetAppsRunInBackground"
+optimized_value = 2
+default_value = 0
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_finish_setup_ads"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable 'Finish Setting Up Your PC' Fullscreen Prompts"
+category = "Privacy"
+description = "Disables the recurring fullscreen nag screens prompting users to subscribe to Microsoft 365, OneDrive, or Windows Hello after reboots."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement"
+name = "ScoobeSystemSettingEnabled"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_lockscreen_spotlight_ads"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Lock Screen Tips, Tricks & Spotlight Advertisements"
+category = "Privacy"
+description = "Suppresses dynamic advertising overlays, promotional tips, and web trivia pushed onto the Windows lock screen."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "RotatingLockScreenOverlayEnabled"
+optimized_value = 0
+default_value = 1
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "SubscribedContent-338387Enabled"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_welcome_experience_ads"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Windows Welcome Experience Promotional Screens"
+category = "Privacy"
+description = "Blocks the post-update 'What's New' and Welcome Experience browser popups showcasing Microsoft Edge and Copilot marketing content."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "SubscribedContent-310093Enabled"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_general_tips_ads"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Windows Suggestions, Tips & Trick Banners"
+category = "Privacy"
+description = "Disables generic Windows desktop tips, feature recommendations, and notification tray advice pushed by ContentDeliveryManager."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "SubscribedContent-338389Enabled"
+optimized_value = 0
+default_value = 1
+
+
+

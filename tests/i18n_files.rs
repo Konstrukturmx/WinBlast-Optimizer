@@ -9,7 +9,7 @@ use winblast0::core::lang_files::{self, SECTIONS};
 use winblast0::core::tweak_i18n::RETIRED_TWEAK_IDS;
 use winblast0::core::view_i18n::ViewTextKey;
 
-/// Sections whose English text is not in `en.toml` (tweak texts are in assets/rules, app, feature
+/// Sections whose English text is not in `en.toml` (tweak texts are in assets/catalog, app, feature
 /// and service names come from their lists or from Windows). Every other language must have what
 /// any of them has.
 const NO_ENGLISH: &[&str] = &[

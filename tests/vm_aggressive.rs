@@ -669,7 +669,7 @@ fn vm_foreign_prior_types_survive_round_trip() {
     assert!(fail.is_empty(), "FOREIGN-TYPE FAILURES ({}):\n{}", fail.len(), fail.join("\n"));
 }
 
-/// G. A rules file planted by a standard user in the working directory (or C:\assets\rules for
+/// G. A catalog file planted by a standard user in the working directory (or C:\assets\catalog for
 /// an exe under Program Files) must not replace the embedded catalog of an elevated app.
 #[test]
 #[cfg_attr(not(feature = "vm-tests"), ignore = "changes the working directory; VM only")]
@@ -678,26 +678,30 @@ fn vm_planted_rules_file_is_not_loaded() {
         return;
     }
     let dir = std::env::temp_dir().join(format!("wb_planted_{}", uuid::Uuid::new_v4()));
-    let rules = dir.join("assets").join("rules");
+    let rules = dir.join("assets").join("catalog");
     std::fs::create_dir_all(&rules).expect("dir");
     std::fs::write(
         rules.join("planted.toml"),
-        r#"[[tweaks]]
+        r#"[[entry]]
 id = "planted_probe"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
 title = "PLANTED"
 category = "Privacy"
 description = "planted by the VM test"
 easy_mode_included = true
-[tweaks.os_req]
+[entry.os_req]
 min_build = 0
 editions = ["Home", "Pro", "Enterprise", "Education"]
-[tweaks.valuation]
+[entry.valuation]
 broken_features = []
 performance_gain = 1
 privacy_gain = 1
 stability_risk = "Safe"
 reversibility = "Instant"
-[[tweaks.actions]]
+[[entry.actions]]
 type = "RegistryDword"
 hive = "HKCU"
 path = "Software\\WinBlastPlantedProbe"
@@ -709,7 +713,7 @@ default_value = 0
     .expect("write");
     let old = std::env::current_dir().expect("cwd");
     std::env::set_current_dir(&dir).expect("cd");
-    let loaded = winblast0::core::risk::load_rules_with_fallback(Some(Path::new("assets/rules")));
+    let loaded = winblast0::core::risk::load_rules_with_fallback(Some(Path::new("assets/catalog")));
     std::env::set_current_dir(old).expect("cd back");
     let planted = loaded.iter().any(|t| t.id == "planted_probe");
     // the planted file must itself be a valid catalog, otherwise this test proves nothing

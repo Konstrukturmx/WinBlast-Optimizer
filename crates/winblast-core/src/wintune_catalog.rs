@@ -2,18 +2,18 @@
 //! "optimized" state. Kept apart from the tweak catalog so Easy Mode, Select All and Auto-Tune
 //! never change personal preferences.
 //!
-//! The catalog is compiled into the exe for the same reason as the tweak rules (F-1).
+//! The settings are entries of kind `choice` and `power` in `assets/catalog/settings_*.toml`
+//! (format: `crate::catalog`), compiled into the exe for the same reason as the tweaks (F-1).
 
 use std::collections::{BTreeMap, HashSet};
-use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Result, WinBlastError};
 use crate::reg_helpers::{decode_hex, validate_registry_mutation_path};
 use crate::risk::{
-    normalize_reg_value_name, OsRequirement, Reversibility, RiskLevel, RiskValuation, TweakAction,
-    TweakDefinition,
+    normalize_reg_value_name, OsRequirement, Reversibility, RiskLevel, RiskValuation,
+    SecurityImpact, TweakAction, TweakDefinition,
 };
 
 /// Ledger owner prefix of a setting (`setting:<id>`).
@@ -465,6 +465,19 @@ impl SettingDefinition {
         }
     }
 
+    /// [`SecurityImpact::Weakens`] when the setting or one of its options has risk `security`
+    /// (UAC, SmartScreen, execution policy...). Such choices need a confirm dialog and are never
+    /// made for the user (bulk actions skip them), as Expert tweaks are never picked for the user.
+    pub fn security(&self) -> SecurityImpact {
+        let weakens = self.risk == SettingRisk::Security
+            || self.options.iter().any(|o| o.risk == Some(SettingRisk::Security));
+        if weakens {
+            SecurityImpact::Weakens
+        } else {
+            SecurityImpact::None
+        }
+    }
+
     /// Recommended value, if there is one.
     pub fn recommended_value(&self) -> Option<SettingValue> {
         match (&self.recommended, &self.power) {
@@ -731,25 +744,36 @@ struct SettingFile {
     settings: Vec<SettingDefinition>,
 }
 
-/// Parse and validate catalog text. Any problem rejects the whole text.
+/// Problems of a set of settings, as `(setting id, problem)`: each definition's own problems,
+/// duplicate ids and `at_least` / `at_most` naming no power setting. Empty = valid.
+pub fn setting_problems(all: &[SettingDefinition]) -> Vec<(String, String)> {
+    let mut seen = HashSet::new();
+    let mut problems = Vec::new();
+    for s in all {
+        for other in s.power.iter().flat_map(|p| [&p.at_least, &p.at_most]).flatten() {
+            if !all.iter().any(|o| &o.id == other && o.kind == Kind::Power) {
+                problems.push((s.id.clone(), format!("unknown setting '{other}'")));
+            }
+        }
+        if !seen.insert(s.id.as_str()) {
+            problems.push((s.id.clone(), "duplicate id".into()));
+        }
+        problems.extend(s.problems().into_iter().map(|p| (s.id.clone(), p)));
+    }
+    problems
+}
+
+/// Parse and validate settings written in the 1.x form (`[[settings]]` tables, the fields of
+/// [`SettingDefinition`]). The built-in catalog uses the 2.0 form (`crate::catalog`); this form
+/// is kept for tests and for the 1.x copies in `tests/fixtures/catalog_1x`. Any problem rejects
+/// the whole text.
 pub fn parse_catalog(texts: &[&str]) -> Result<Vec<SettingDefinition>> {
     let mut all = Vec::new();
     for t in texts {
         all.extend(toml::from_str::<SettingFile>(t)?.settings);
     }
-    let mut seen = HashSet::new();
-    let mut problems = Vec::new();
-    for s in &all {
-        for other in s.power.iter().flat_map(|p| [&p.at_least, &p.at_most]).flatten() {
-            if !all.iter().any(|o| &o.id == other && o.kind == Kind::Power) {
-                problems.push(format!("{}: unknown setting '{other}'", s.id));
-            }
-        }
-        if !seen.insert(s.id.as_str()) {
-            problems.push(format!("{}: duplicate id", s.id));
-        }
-        problems.extend(s.problems().into_iter().map(|p| format!("{}: {p}", s.id)));
-    }
+    let problems: Vec<String> =
+        setting_problems(&all).into_iter().map(|(id, p)| format!("{id}: {p}")).collect();
     if problems.is_empty() {
         Ok(all)
     } else {
@@ -757,26 +781,10 @@ pub fn parse_catalog(texts: &[&str]) -> Result<Vec<SettingDefinition>> {
     }
 }
 
-/// Compiled-in catalog texts.
-pub const EMBEDDED: &[&str] = &[
-    include_str!("../../../assets/wintune/update.toml"),
-    include_str!("../../../assets/wintune/power.toml"),
-    include_str!("../../../assets/wintune/privacy.toml"),
-    include_str!("../../../assets/wintune/notify.toml"),
-    include_str!("../../../assets/wintune/sound.toml"),
-    include_str!("../../../assets/wintune/gaming.toml"),
-    include_str!("../../../assets/wintune/members.toml"),
-];
-
-/// The compiled-in settings catalog. An invalid catalog is empty (and fails the tests).
+/// The compiled-in settings catalog (`assets/catalog/settings_*.toml`). An invalid catalog is
+/// empty (and fails the tests).
 pub fn catalog() -> &'static [SettingDefinition] {
-    static C: OnceLock<Vec<SettingDefinition>> = OnceLock::new();
-    C.get_or_init(|| {
-        parse_catalog(EMBEDDED).unwrap_or_else(|e| {
-            tracing::error!("settings catalog rejected: {e}");
-            Vec::new()
-        })
-    })
+    &crate::catalog::embedded().settings
 }
 
 pub fn find(id: &str) -> Option<&'static SettingDefinition> {

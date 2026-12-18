@@ -1,0 +1,480 @@
+# =============================================================================
+# WinBlast0 — Windows OS Telemetry Tweaks
+# =============================================================================
+
+[[entry]]
+id = "disable_diagtrack"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable DiagTrack (Connected User Experiences and Telemetry)"
+category = "Telemetry (OS)"
+description = "Disables the Connected User Experiences and Telemetry service (DiagTrack / diagsvc), which is the primary Windows telemetry collection service."
+easy_mode_included = true
+fallbacks = [
+    [
+        { type = "RegistryDword", hive = "HKLM", path = "SYSTEM\\CurrentControlSet\\Services\\DiagTrack", name = "Start", optimized_value = 4, default_value = 2 }
+    ]
+]
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Low"
+performance_gain = 2
+privacy_gain = 5
+reversibility = "Instant"
+broken_features = ["Diagnostic data will not be sent to Microsoft"]
+
+[[entry.actions]]
+type = "ServiceState"
+service_name = "DiagTrack"
+target_start_type = 4
+default_start_type = 2
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_dmwappushservice"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable dmwappushservice (WAP Push Message Routing)"
+category = "Telemetry (OS)"
+description = "Disables the Device Management Wireless Application Protocol (WAP) Push message routing service, used for telemetry data routing."
+easy_mode_included = true
+fallbacks = [
+    [
+        { type = "RegistryDword", hive = "HKLM", path = "SYSTEM\\CurrentControlSet\\Services\\dmwappushservice", name = "Start", optimized_value = 4, default_value = 3 }
+    ]
+]
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Low"
+performance_gain = 1
+privacy_gain = 4
+reversibility = "Instant"
+broken_features = ["MDM push messages will not be received"]
+
+[[entry.actions]]
+type = "ServiceState"
+service_name = "dmwappushservice"
+target_start_type = 4
+default_start_type = 3
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_telemetry_registry"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Telemetry via AllowTelemetry Registry"
+category = "Telemetry (OS)"
+description = "Sets the AllowTelemetry policy to 0 (Security/Off), the lowest telemetry level. On Enterprise and Education editions this fully disables telemetry; on Home and Pro it reduces it to the minimum required level."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Low"
+performance_gain = 1
+privacy_gain = 5
+reversibility = "Instant"
+broken_features = ["Some Windows Insider and diagnostic features may not work"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection"
+name = "AllowTelemetry"
+optimized_value = 0
+default_value = 3
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection"
+name = "AllowTelemetry"
+optimized_value = 0
+default_value = 3
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\Diagnostics\\DiagTrack"
+name = "ShowedToastAtLevel"
+optimized_value = 1
+default_value = 3
+only_if_key_exists = true
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_compat_telrunner"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Application Compatibility Appraiser Tasks"
+category = "Telemetry (OS)"
+description = "Disables the Microsoft Compatibility Appraiser and ProgramDataUpdater scheduled tasks that run CompatTelRunner.exe, which scans installed software and sends compatibility telemetry."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Low"
+performance_gain = 3
+privacy_gain = 4
+reversibility = "Instant"
+broken_features = ["Windows upgrade compatibility checks will not run automatically"]
+
+[[entry.actions]]
+type = "ScheduledTask"
+task_path = "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser"
+enable = false
+
+[[entry.actions]]
+type = "ScheduledTask"
+task_path = "\\Microsoft\\Windows\\Application Experience\\ProgramDataUpdater"
+enable = false
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_ceip"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Customer Experience Improvement Program (CEIP)"
+category = "Telemetry (OS)"
+description = "Disables CEIP scheduled tasks (Consolidator, UsbCeip, KernelCeipTask) and the CEIP policy registry key."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 4
+reversibility = "Instant"
+broken_features = ["CEIP telemetry data will not be collected"]
+
+[[entry.actions]]
+type = "ScheduledTask"
+task_path = "\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator"
+enable = false
+
+[[entry.actions]]
+type = "ScheduledTask"
+task_path = "\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip"
+enable = false
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\SQMClient\\Windows"
+name = "CEIPEnable"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_wer_service"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Windows Error Reporting Service"
+category = "Telemetry (OS)"
+description = "Disables the Windows Error Reporting service (WerSvc), preventing crash reports and error telemetry from being uploaded to Microsoft."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Low"
+performance_gain = 1
+privacy_gain = 3
+reversibility = "Instant"
+broken_features = ["Crash reports will not be sent to Microsoft", "Problem Reports history will not be updated"]
+
+[[entry.actions]]
+type = "ServiceState"
+service_name = "WerSvc"
+target_start_type = 4
+default_start_type = 3
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_connected_user_experiences"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Connected User Experiences and Suggestions"
+category = "Telemetry (OS)"
+description = "Disables suggestions in the Settings app, Start menu, and lock screen driven by cloud-based content and telemetry feedback."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 4
+reversibility = "Instant"
+broken_features = ["Windows suggestions and tips will not appear"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "SystemPaneSuggestionsEnabled"
+optimized_value = 0
+default_value = 1
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKCU"
+path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+name = "SoftLandingEnabled"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_diagnostic_data_viewer"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Diagnostic Data Viewer"
+category = "Telemetry (OS)"
+description = "Disables the Diagnostic Data Viewer event logging, which stores a local copy of diagnostic data sent to Microsoft. Frees disk I/O and storage."
+easy_mode_included = false
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "Instant"
+broken_features = ["Cannot view diagnostic data locally via the Diagnostic Data Viewer app"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Diagnostics\\DiagTrack\\EventTranscriptKey"
+name = "EnableEventTranscript"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_delivery_optimization_p2p"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Delivery Optimization P2P Upload Bandwidth Stealing"
+category = "Telemetry (OS)"
+description = "Restricts Windows Delivery Optimization (DODownloadMode = 0), stopping Windows from using your upload bandwidth to seed Windows updates to random PCs across the internet."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 4
+privacy_gain = 3
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization"
+name = "DODownloadMode"
+optimized_value = 0
+default_value = 1
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_diagnostic_execution_service"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Diagnostic Execution Service (diagsvc)"
+category = "Telemetry (OS)"
+description = "Disables the Diagnostic Execution Service (diagsvc), which performs scheduled background diagnostics and telemetry package executions."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 4
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "ServiceState"
+service_name = "diagsvc"
+target_start_type = 4
+default_start_type = 3
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "wersvc_service_disable"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Diagnostics Hub Standard Collector"
+category = "Telemetry (OS)"
+description = "Disables the Visual Studio / Windows Diagnostics Hub Standard Collector Service, stopping background ETW tracing collectors when idle."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 4
+reversibility = "Instant"
+broken_features = ["VS/Windows Diagnostics Hub trace collection requires manual start"]
+
+[[entry.actions]]
+type = "ServiceState"
+service_name = "diagnosticshub.standardcollector.service"
+target_start_type = 4
+default_start_type = 3
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_remote_registry"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Remote Registry Service"
+category = "Telemetry (OS)"
+description = "Disables the RemoteRegistry service, preventing remote users and external network entities from querying or modifying local registry keys."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 4
+reversibility = "Instant"
+broken_features = ["Remote administrative management of registry over local LAN will be disabled"]
+
+[[entry.actions]]
+type = "ServiceState"
+service_name = "RemoteRegistry"
+target_start_type = 4
+default_start_type = 3
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_disk_diagnostic_task"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Disk Diagnostic Telemetry Task"
+category = "Telemetry (OS)"
+description = "Disables the scheduled task collecting disk usage metrics and hardware diagnostics for telemetry reporting."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 3
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "ScheduledTask"
+task_path = "\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector"
+enable = false
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_winsat_task"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable WinSAT Background Benchmark Task"
+category = "Telemetry (OS)"
+description = "Disables the scheduled Windows System Assessment Tool task from running unprompted disk and GPU benchmark stress tests during system idle."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 3
+privacy_gain = 1
+reversibility = "Instant"
+broken_features = []
+
+[[entry.actions]]
+type = "ScheduledTask"
+task_path = "\\Microsoft\\Windows\\Maintenance\\WinSAT"
+enable = false
+
+

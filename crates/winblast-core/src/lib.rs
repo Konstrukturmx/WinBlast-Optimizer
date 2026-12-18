@@ -4,6 +4,7 @@
 
 pub mod autostart;
 pub mod background;
+pub mod catalog;
 pub mod data_dir;
 pub mod elevation;
 pub mod error;

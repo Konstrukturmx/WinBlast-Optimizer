@@ -1,6 +1,6 @@
 //! Examples in the documents must match what the program reads.
 
-use winblast0::core::risk::TweakCatalog;
+use winblast0::core::catalog::parse;
 
 /// The ```toml blocks of a Markdown file.
 fn toml_blocks(md: &str) -> Vec<String> {
@@ -22,15 +22,18 @@ fn toml_blocks(md: &str) -> Vec<String> {
 }
 
 #[test]
-fn the_documented_tweak_format_parses() {
+fn the_documented_catalog_format_parses() {
     let md = include_str!("../DEVELOPMENT.md");
     let blocks = toml_blocks(md);
-    let tweak_blocks: Vec<_> = blocks.iter().filter(|b| b.contains("[[tweaks]]")).collect();
-    assert!(!tweak_blocks.is_empty(), "DEVELOPMENT.md shows a tweak example");
-    for block in tweak_blocks {
-        let catalog: TweakCatalog =
-            toml::from_str(block).unwrap_or_else(|e| panic!("DEVELOPMENT.md tweak example does not parse: {e}\n{block}"));
-        assert_eq!(catalog.tweaks.len(), 1);
-        assert!(!catalog.tweaks[0].actions.is_empty(), "the example has an action");
+    let entries: Vec<_> = blocks.iter().filter(|b| b.contains("[[entry]]")).collect();
+    assert!(entries.len() >= 2, "DEVELOPMENT.md shows a toggle and a choice example");
+    let (mut tweaks, mut settings) = (0, 0);
+    for block in entries {
+        let c = parse(&[("DEVELOPMENT.md", block)])
+            .unwrap_or_else(|e| panic!("DEVELOPMENT.md catalog example does not parse: {e:?}\n{block}"));
+        assert!(c.tweaks.iter().all(|t| !t.actions.is_empty()), "the example has an action");
+        tweaks += c.tweaks.len();
+        settings += c.settings.len();
     }
+    assert_eq!((tweaks, settings), (1, 1));
 }

@@ -260,7 +260,8 @@ impl WinTuneView {
             (row.heat, row.fan, row.speed) = (i.heat.into(), i.fan.into(), i.speed.into());
         }
         if expanded {
-            row.writes = writes_text(s, def).into();
+            let tested = crate::core::catalog::tested_text(lang, &def.id);
+            row.writes = format!("{}\n{tested}", writes_text(s, def)).into();
         }
         if let Some(v) = def.recommended_value() {
             row.recommended_text = trf(lang, "WtRecommended", &[&s.wintune_value_text(def, &v)]).into();

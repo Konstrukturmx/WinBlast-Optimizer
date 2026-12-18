@@ -1,0 +1,786 @@
+# =============================================================================
+# WinBlast0 — Bloatware AppX Package Removal
+# =============================================================================
+
+[[entry]]
+id = "remove_bing_weather"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Bing Weather"
+category = "Bloatware"
+description = "Removes the Microsoft Bing Weather UWP app. Weather can be accessed via browser instead."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Bing Weather app will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.BingWeather_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_bing_news"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Bing News"
+category = "Bloatware"
+description = "Removes the Microsoft Bing News (Microsoft News) UWP app."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Bing News / Microsoft News app will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.BingNews_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_get_help"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Get Help"
+category = "Bloatware"
+description = "Removes the Microsoft Get Help UWP app. Users can still access support via the web."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Get Help app will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.GetHelp_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_getstarted_tips"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Tips (Get Started)"
+category = "Bloatware"
+description = "Removes the Microsoft Tips / Get Started UWP app."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Tips / Get Started app will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.Getstarted_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_solitaire"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Microsoft Solitaire Collection"
+category = "Bloatware"
+description = "Removes the Microsoft Solitaire Collection UWP app, which contains ads and telemetry."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Solitaire Collection will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.MicrosoftSolitaireCollection_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_people"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove People App"
+category = "Bloatware"
+description = "Removes the Microsoft People UWP app."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresPackageReinstall"
+broken_features = ["People app will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.People_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_windows_maps"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Windows Maps"
+category = "Bloatware"
+description = "Removes the Microsoft Windows Maps UWP app."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Windows Maps app will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.WindowsMaps_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_groove_music"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Groove Music (Zune Music)"
+category = "Bloatware"
+description = "Removes the Groove Music (ZuneMusic) UWP app. Media Player or third-party players can be used instead."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Groove Music app will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.ZuneMusic_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_zune_video"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Movies & TV (Zune Video)"
+category = "Bloatware"
+description = "Removes the Movies & TV (ZuneVideo) UWP app. VLC or other players can be used instead."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Movies & TV app will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.ZuneVideo_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_clipchamp"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Clipchamp"
+category = "Bloatware"
+description = "Removes the Clipchamp video editor UWP app pre-installed on Windows 11."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 22000
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Clipchamp video editor will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Clipchamp.Clipchamp_yxz26nhyzhsrt"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_todos"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Microsoft To Do"
+category = "Bloatware"
+description = "Removes the Microsoft To Do UWP app."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Microsoft To Do app will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.Todos_8wekyb3d8bbwe"
+
+
+# -----------------------------------------------------------------------------
+# Extended Safe & AI Bloatware Packages (Winhance + optimizerDuck)
+# Protected Core OS components (Store, Terminal, WebView, VCLibs, etc.) never included.
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_bing_search_appx"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Microsoft Bing Search AppX Extension"
+category = "Bloatware"
+description = "Removes the Microsoft.BingSearch Store package that powers web widgets and Windows Search web integrations."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 22000
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 3
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Bing Search AppX integration removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.BingSearch_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_feedback_hub"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Microsoft Feedback Hub"
+category = "Bloatware"
+description = "Removes the preinstalled Windows Feedback Hub telemetry/survey application."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Feedback Hub app removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.WindowsFeedbackHub_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_copilot_appx"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Microsoft Copilot UWP Package"
+category = "Bloatware"
+description = "Uninstalls the standalone Microsoft.Copilot Store package."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 22000
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 5
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Copilot app removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.Copilot_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_edge_game_assist"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Microsoft Edge Game Assist Overlay"
+category = "Bloatware"
+description = "Removes the Edge Game Assist in-game browser overlay AppX package."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 22000
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Edge Game Assist widget removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.Edge.GameAssist_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_dev_home"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Windows Dev Home App"
+category = "Bloatware"
+description = "Removes the Microsoft.Windows.DevHome dashboard package pre-installed on Windows 11."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 22000
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Dev Home dashboard removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.Windows.DevHome_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_power_automate_desktop"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Microsoft Power Automate Desktop"
+category = "Bloatware"
+description = "Removes the Microsoft Power Automate Desktop RPA package."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 22000
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Power Automate desktop flows app removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.PowerAutomateDesktop_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_office_hub"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Microsoft 365 Copilot (OfficeHub)"
+category = "Bloatware"
+description = "Removes the preinstalled Microsoft 365 Office Hub promo launcher app."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Office promo launcher removed (does not uninstall desktop Office)"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_family_safety"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Microsoft Family Safety App"
+category = "Bloatware"
+description = "Removes the Microsoft Family Safety consumer UWP app."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Family Safety UWP app removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "MicrosoftCorporationII.MicrosoftFamily_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_3d_viewer_and_mixed_reality"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove 3D Viewer & Mixed Reality Portal"
+category = "Bloatware"
+description = "Removes legacy Microsoft 3D Viewer and Mixed Reality Portal packages."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Legacy 3D Viewer & Windows Mixed Reality Portal removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.Microsoft3DViewer_8wekyb3d8bbwe"
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.MixedReality.Portal_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_outlook_for_windows"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove New Outlook for Windows (WebView Client)"
+category = "Bloatware"
+description = "Removes the preinstalled Microsoft.OutlookForWindows web wrapper app."
+easy_mode_included = false
+
+[entry.os_req]
+min_build = 22000
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["New Outlook UWP client removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.OutlookForWindows_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_your_phone_link"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Phone Link (YourPhone)"
+category = "Bloatware"
+description = "Uninstalls the Microsoft.YourPhone mobile syncing companion app."
+easy_mode_included = false
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 3
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Android/iOS Phone Link desktop syncing removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.YourPhone_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_sound_recorder_and_sticky_notes"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Windows Sound Recorder & Sticky Notes"
+category = "Bloatware"
+description = "Removes Sound Recorder and Sticky Notes Store packages."
+easy_mode_included = false
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Built-in Sound Recorder & Sticky Notes apps removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe"
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_ms_teams_and_quick_assist"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove Consumer Microsoft Teams & Quick Assist"
+category = "Bloatware"
+description = "Removes consumer MSTeams personal chat and Quick Assist support apps."
+easy_mode_included = false
+
+[entry.os_req]
+min_build = 22000
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Personal Teams & Quick Assist support tool removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "MSTeams_8wekyb3d8bbwe"
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "MicrosoftCorporationII.QuickAssist_8wekyb3d8bbwe"
+
+# -----------------------------------------------------------------------------
+# Windows Optional Features / Capabilities Bloat Removal (DISM Native Action)
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "disable_recall_optional_feature"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Uninstall Windows Recall Optional Feature (DISM)"
+category = "Bloatware"
+description = "Disables the optional 'Recall' Windows feature package at the OS servicing level."
+easy_mode_included = true
+
+[entry.os_req]
+min_build = 26100
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 2
+privacy_gain = 5
+reversibility = "RequiresReboot"
+broken_features = ["Windows Recall feature binaries disabled cleanly"]
+
+[[entry.actions]]
+type = "WindowsFeature"
+feature_name = "Recall"
+kind = "OptionalFeature"
+enable = false
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_legacy_steps_recorder_ie_wordpad"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Disable Legacy Steps Recorder & Internet Explorer 11 Capability"
+category = "Bloatware"
+description = "Removes legacy Steps Recorder (App.StepsRecorder) and Internet Explorer mode capability via DISM."
+easy_mode_included = false
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 1
+reversibility = "RequiresReboot"
+broken_features = ["Steps Recorder (psr.exe) and IE11 Mode removed"]
+
+[[entry.actions]]
+type = "WindowsFeature"
+feature_name = "App.StepsRecorder~~~~0.0.1.0"
+kind = "Capability"
+enable = false
+
+[[entry.actions]]
+type = "WindowsFeature"
+feature_name = "Browser.InternetExplorer~~~~0.0.11.0"
+kind = "Capability"
+enable = false
+
+# -----------------------------------------------------------------------------
+
+[[entry]]
+id = "remove_webexperience_package"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Remove WebExperienceHost (Taskbar Widgets)"
+category = "Bloatware"
+description = "Deprovisions MicrosoftWindows.Client.WebExperience AppX package systemwide, eliminating background Edge WebView widget processes."
+easy_mode_included = false
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Safe"
+performance_gain = 3
+privacy_gain = 2
+reversibility = "RequiresPackageReinstall"
+broken_features = ["Taskbar Widgets and news feeds will be removed"]
+
+[[entry.actions]]
+type = "AppXPackage"
+package_family = "MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy"
+

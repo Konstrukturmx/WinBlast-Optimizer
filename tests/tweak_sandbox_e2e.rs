@@ -20,7 +20,7 @@ use winblast0::core::reg_helpers::{RegRawSnapshot, RegStringValue, RegTreeSnapsh
 use winblast0::core::risk::{
     load_embedded_rules, load_rules_from_dir, DynamicDwordFormula, OptionalFeatureKind,
     OsRequirement, PowerTargetScope, Reversibility, RiskLevel, RiskValuation, TweakAction,
-    TweakCatalog, TweakDefinition, EMBEDDED_CATALOGS,
+    TweakDefinition,
 };
 use winblast0::executor::engine::{apply_tweak_with, revert_tweak_with, rollback_entry_with};
 use winblast0::executor::reg_mutator;
@@ -103,19 +103,19 @@ impl Drop for HkcuScratchGuard {
 #[test]
 fn test_all_embedded_tweaks_full_sandbox_lifecycle() {
     let mut parsed_count = 0usize;
-    for (idx, catalog_toml) in EMBEDDED_CATALOGS.iter().enumerate() {
-        let catalog = toml::from_str::<TweakCatalog>(catalog_toml).unwrap_or_else(|e| {
-            panic!("Embedded catalog #{} failed to parse: {}", idx, e);
+    for (name, catalog_toml) in winblast0::core::catalog::EMBEDDED {
+        let catalog = winblast0::core::catalog::parse(&[(*name, *catalog_toml)]).unwrap_or_else(|e| {
+            panic!("Embedded catalog {} failed to parse: {:?}", name, e);
         });
         parsed_count += catalog.tweaks.len();
     }
 
     let mut raw_tweak_headers = 0usize;
-    for entry in std::fs::read_dir("assets/rules").expect("read assets/rules failed") {
+    for entry in std::fs::read_dir("assets/catalog").expect("read assets/catalog failed") {
         let path = entry.expect("dir entry failed").path();
         if path.extension().and_then(|e| e.to_str()) == Some("toml") {
             let txt = std::fs::read_to_string(&path).expect("read toml failed");
-            raw_tweak_headers += txt.lines().filter(|l| l.trim() == "[[tweaks]]").count();
+            raw_tweak_headers += txt.lines().filter(|l| l.trim() == "kind = \"toggle\"").count();
         }
     }
 
@@ -128,18 +128,18 @@ fn test_all_embedded_tweaks_full_sandbox_lifecycle() {
     assert_eq!(
         tweaks.len(),
         raw_tweak_headers,
-        "load_embedded_rules() ({}) dropped tweaks relative to raw [[tweaks]] headers ({})",
+        "load_embedded_rules() ({}) dropped tweaks relative to raw toggle entries ({})",
         tweaks.len(),
         raw_tweak_headers
     );
 
     // Ensure on-disk TOMLs match embedded catalogs 1:1
-    let disk_tweaks = load_rules_from_dir(Path::new("assets/rules"))
-        .expect("Failed to load assets/rules from workspace");
+    let disk_tweaks = load_rules_from_dir(Path::new("assets/catalog"))
+        .expect("Failed to load assets/catalog from workspace");
     assert_eq!(
         tweaks.len(),
         disk_tweaks.len(),
-        "Embedded catalog count ({}) differs from assets/rules ({})",
+        "Embedded catalog count ({}) differs from assets/catalog ({})",
         tweaks.len(),
         disk_tweaks.len()
     );

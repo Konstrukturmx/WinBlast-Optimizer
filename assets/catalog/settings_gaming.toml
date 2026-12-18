@@ -1,0 +1,1915 @@
+# Windows settings catalog (wintune): gaming and performance.
+# Left out on purpose (docs/winhance-parity-plan.md): GPU Priority, CompositionPolicy, WebView2 in
+# Search. Visual effects bits are SystemParametersInfo flags (0x1000 + 2 * bit).
+
+[[entry]]
+id = "storage_temp"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Clean up temporary files"
+description = "Storage Sense deletes files that apps no longer use. Works only while Storage Sense is on."
+page = "gaming"
+group = "storage"
+default = "on"
+unattend_safe = true
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\StorageSense', name = "AllowStorageSenseGlobal", value = 0 }, { key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\StorageSense', name = "AllowStorageSenseGlobal", value = 0 }]
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "04"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "04"
+value = 0
+
+[[entry]]
+id = "storage_schedule"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "When Storage Sense runs"
+description = "How often Windows frees up space by itself. Works only while Storage Sense is on."
+page = "gaming"
+group = "storage"
+default = "low_space"
+unattend_safe = true
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\StorageSense', name = "AllowStorageSenseGlobal", value = 0 }, { key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\StorageSense', name = "AllowStorageSenseGlobal", value = 0 }]
+
+[[entry.options]]
+id = "low_space"
+title = "When space is low"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "2048"
+value = 0
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "daily"
+title = "Every day"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "2048"
+value = 1
+
+[[entry.options]]
+id = "weekly"
+title = "Every week"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "2048"
+value = 7
+
+[[entry.options]]
+id = "monthly"
+title = "Every month"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "2048"
+value = 30
+
+[[entry]]
+id = "storage_recycle"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Empty the Recycle Bin"
+description = "Deletes files that have been in the Recycle Bin for this long. Works only while Storage Sense is on."
+page = "gaming"
+group = "storage"
+default = "d30"
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\StorageSense', name = "AllowStorageSenseGlobal", value = 0 }, { key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\StorageSense', name = "AllowStorageSenseGlobal", value = 0 }]
+
+[[entry.options]]
+id = "never"
+title = "Never"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "08"
+value = 0
+
+[[entry.options]]
+id = "d1"
+title = "1 day"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "08"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "256"
+value = 1
+
+[[entry.options]]
+id = "d14"
+title = "14 days"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "08"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "256"
+value = 14
+
+[[entry.options]]
+id = "d30"
+title = "30 days"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "08"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "256"
+value = 30
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "d60"
+title = "60 days"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "08"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "256"
+value = 60
+
+[[entry]]
+id = "storage_downloads"
+kind = "choice"
+source = []
+tested_on = []
+security = "Weakens"
+title = "Clean up Downloads"
+description = "Deletes files in Downloads that have not been opened for this long. Works only while Storage Sense is on."
+page = "gaming"
+group = "storage"
+default = "never"
+recommended = "never"
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\StorageSense', name = "AllowStorageSenseGlobal", value = 0 }, { key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\StorageSense', name = "AllowStorageSenseGlobal", value = 0 }]
+
+[[entry.options]]
+id = "never"
+title = "Never"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "32"
+value = 0
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "d1"
+title = "1 day"
+risk = "security"
+warning = "Windows deletes your own files in Downloads that you have not opened for this long. They cannot be brought back by undo."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "32"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "512"
+value = 1
+
+[[entry.options]]
+id = "d14"
+title = "14 days"
+risk = "security"
+warning = "Windows deletes your own files in Downloads that you have not opened for this long. They cannot be brought back by undo."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "32"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "512"
+value = 14
+
+[[entry.options]]
+id = "d30"
+title = "30 days"
+risk = "security"
+warning = "Windows deletes your own files in Downloads that you have not opened for this long. They cannot be brought back by undo."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "32"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "512"
+value = 30
+
+[[entry.options]]
+id = "d60"
+title = "60 days"
+risk = "security"
+warning = "Windows deletes your own files in Downloads that you have not opened for this long. They cannot be brought back by undo."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "32"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
+name = "512"
+value = 60
+
+[[entry]]
+id = "storage_archive"
+kind = "choice"
+source = ["AppxPackageManager.admx", "docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Archive unused apps"
+description = "Windows removes the files of Store apps you rarely use and downloads them again when you open them."
+page = "gaming"
+group = "storage"
+default = "on"
+unattend_safe = true
+requires = { builds = [{ min = 22000 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\Appx'
+name = "AllowAutomaticAppArchiving"
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\Appx'
+name = "AllowAutomaticAppArchiving"
+value = 0
+
+[[entry]]
+id = "system_protection"
+kind = "choice"
+source = []
+tested_on = []
+security = "Weakens"
+title = "System Protection (drive C)"
+description = "Lets Windows and WinBlast make restore points, so a broken change can be taken back."
+page = "gaming"
+group = "storage"
+default = "on"
+recommended = "on"
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "protection"
+on = true
+
+[[entry.options]]
+id = "off"
+title = "Off"
+risk = "security"
+warning = "All restore points of drive C are deleted. Undo turns the protection on again, but the restore points are gone."
+[[entry.options.ops]]
+type = "protection"
+on = false
+
+[[entry]]
+id = "search_whole_fs"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Search everywhere in File Explorer"
+description = "File Explorer does not use the search index and looks through every file, which is slower."
+page = "gaming"
+group = "shell"
+default = "off"
+recommended = "off"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Search\Preferences'
+name = "WholeFileSystem"
+value = 1
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Search\Preferences'
+name = "WholeFileSystem"
+value = 0
+flags = { absent_ok = true }
+
+[[entry]]
+id = "alt_tab_tabs"
+kind = "choice"
+default = "unknown"
+source = []
+tested_on = []
+security = "None"
+title = "App tabs in Alt+Tab"
+description = "How many recent browser tabs appear as windows in Alt+Tab."
+page = "gaming"
+group = "shell"
+recommended = "none"
+unattend_safe = true
+
+[[entry.options]]
+id = "max"
+title = "As many as possible"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "MultiTaskingAltTabFilter"
+value = 0
+
+[[entry.options]]
+id = "five"
+title = "5 tabs"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "MultiTaskingAltTabFilter"
+value = 1
+
+[[entry.options]]
+id = "three"
+title = "3 tabs"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "MultiTaskingAltTabFilter"
+value = 2
+
+[[entry.options]]
+id = "none"
+title = "None"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "MultiTaskingAltTabFilter"
+value = 3
+
+[[entry]]
+id = "scrollbars"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Always show scroll bars"
+description = "In Windows apps, scroll bars stay visible instead of hiding."
+page = "gaming"
+group = "shell"
+default = "off"
+restart = "signout"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "DynamicScrollbars"
+value = 0
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "DynamicScrollbars"
+value = 1
+flags = { absent_ok = true }
+
+[[entry]]
+id = "search_webview"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Web content in Windows Search"
+description = "Off uses an undocumented switch that stops Edge processes of the search box. A Windows update can make it ineffective."
+page = "gaming"
+group = "shell"
+default = "on"
+restart = "reboot"
+requires = { builds = [{ min = 22000 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "EnabledState"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "EnabledStateOptions"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "Variant"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "VariantPayload"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "VariantPayloadKind"
+
+[[entry.options]]
+id = "off"
+title = "Off"
+risk = "expert"
+warning = "The switch is not documented by Microsoft. Search can look different or stop working after a Windows update."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "EnabledState"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "EnabledStateOptions"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "Variant"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "VariantPayload"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\1694661260'
+name = "VariantPayloadKind"
+value = 0
+
+[[entry]]
+id = "auto_hdr"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Auto HDR"
+description = "Gives older games HDR colors. Works only with a display that has HDR turned on."
+page = "gaming"
+group = "picture"
+default = "off"
+requires = { builds = [{ min = 22000 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "entry"
+key = 'HKCU\Software\Microsoft\DirectX\UserGpuPreferences'
+name = "DirectXUserGlobalSettings"
+entry = "AutoHDREnable"
+value = "1"
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "entry"
+key = 'HKCU\Software\Microsoft\DirectX\UserGpuPreferences'
+name = "DirectXUserGlobalSettings"
+entry = "AutoHDREnable"
+value = "0"
+flags = { absent_ok = true }
+
+[[entry]]
+id = "auto_color"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Automatic color management"
+description = "Windows corrects colors for every connected display. Needs a supported display and graphics card."
+page = "gaming"
+group = "picture"
+default = "off"
+restart = "reboot"
+requires = { builds = [{ min = 22621 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MonitorDataStore\<MONITOR_DATA_STORE>'
+name = "AutoColorManagementEnabled"
+value = 1
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MonitorDataStore\<MONITOR_DATA_STORE>'
+name = "AutoColorManagementEnabled"
+value = 0
+flags = { absent_ok = true }
+
+[[entry]]
+id = "games_gpu_priority"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "GPU priority of games"
+description = "A value of the multimedia scheduler. Microsoft describes it as not used yet, so expect no difference."
+page = "gaming"
+group = "picture"
+default = "high"
+recommended = "high"
+restart = "reboot"
+
+[[entry.options]]
+id = "high"
+title = "High (Windows default)"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
+name = "GPU Priority"
+value = 8
+
+[[entry.options]]
+id = "low"
+title = "Low"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
+name = "GPU Priority"
+value = 2
+
+[[entry]]
+id = "visual_preset"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "All visual effects"
+description = "Sets animations, shadows, thumbnails and smooth fonts together. Best performance also makes text look jagged."
+page = "gaming"
+group = "visual"
+default = "windows"
+restart = "signout"
+
+[[entry.options]]
+id = "windows"
+title = "Windows standard"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects'
+name = "VisualFXSetting"
+value = 0
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 0
+min_length = 8
+mask = 14
+bits = 14
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 1
+min_length = 8
+mask = 44
+bits = 12
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 2
+min_length = 8
+mask = 4
+bits = 4
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 4
+min_length = 8
+mask = 2
+bits = 2
+template = "9e1e078012000000"
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop\WindowMetrics'
+name = "MinAnimate"
+value = "1"
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop'
+name = "DragFullWindows"
+value = "1"
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop'
+name = "FontSmoothing"
+value = "2"
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "TaskbarAnimations"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewAlphaSelect"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewShadow"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "IconsOnly"
+value = 0
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "EnableAeroPeek"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "AlwaysHibernateThumbnails"
+value = 0
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "appearance"
+title = "Best appearance"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects'
+name = "VisualFXSetting"
+value = 1
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 0
+min_length = 8
+mask = 14
+bits = 14
+template = "9e1e078012000000"
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 1
+min_length = 8
+mask = 44
+bits = 44
+template = "9e1e078012000000"
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 2
+min_length = 8
+mask = 4
+bits = 4
+template = "9e1e078012000000"
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 4
+min_length = 8
+mask = 2
+bits = 2
+template = "9e1e078012000000"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop\WindowMetrics'
+name = "MinAnimate"
+value = "1"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop'
+name = "DragFullWindows"
+value = "1"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop'
+name = "FontSmoothing"
+value = "2"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "TaskbarAnimations"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewAlphaSelect"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewShadow"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "IconsOnly"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "EnableAeroPeek"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "AlwaysHibernateThumbnails"
+value = 1
+
+[[entry.options]]
+id = "performance"
+title = "Best performance"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects'
+name = "VisualFXSetting"
+value = 2
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 0
+min_length = 8
+mask = 14
+bits = 0
+template = "9e1e078012000000"
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 1
+min_length = 8
+mask = 44
+bits = 0
+template = "9e1e078012000000"
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 2
+min_length = 8
+mask = 4
+bits = 0
+template = "9e1e078012000000"
+[[entry.options.ops]]
+type = "bit"
+key = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+byte = 4
+min_length = 8
+mask = 2
+bits = 0
+template = "9e1e078012000000"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop\WindowMetrics'
+name = "MinAnimate"
+value = "0"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop'
+name = "DragFullWindows"
+value = "0"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop'
+name = "FontSmoothing"
+value = "0"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "TaskbarAnimations"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewAlphaSelect"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewShadow"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "IconsOnly"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "EnableAeroPeek"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "AlwaysHibernateThumbnails"
+value = 0
+
+[[entry]]
+id = "thumb_cache"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Save taskbar previews"
+description = "Keeps the preview pictures of windows so they appear at once."
+page = "gaming"
+group = "visual"
+default = "off"
+restart = "signout"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "AlwaysHibernateThumbnails"
+value = 1
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "AlwaysHibernateThumbnails"
+value = 0
+flags = { absent_ok = true }
+
+[[entry]]
+id = "thumbnails"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Thumbnails instead of icons"
+description = "File Explorer shows pictures and videos as small previews."
+page = "gaming"
+group = "visual"
+default = "on"
+restart = "explorer"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "IconsOnly"
+value = 0
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "IconsOnly"
+value = 1
+
+[[entry]]
+id = "drag_contents"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Window contents while dragging"
+description = "Shows the whole window while you move it, not just an outline."
+page = "gaming"
+group = "visual"
+default = "on"
+restart = "signout"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop'
+name = "DragFullWindows"
+value = "1"
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop'
+name = "DragFullWindows"
+value = "0"
+
+[[entry]]
+id = "font_smoothing"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Smooth screen fonts"
+description = "Smooths the edges of letters. Without it text looks jagged."
+page = "gaming"
+group = "visual"
+default = "on"
+recommended = "on"
+restart = "signout"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop'
+name = "FontSmoothing"
+value = "2"
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\Control Panel\Desktop'
+name = "FontSmoothing"
+value = "0"
+
+[[entry]]
+id = "desktop_composition"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Desktop composition effects"
+description = "A value from older Windows versions. No part of current Windows was found that reads it, so it probably does nothing."
+page = "gaming"
+group = "visual"
+default = "on"
+recommended = "on"
+restart = "signout"
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "CompositionPolicy"
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "CompositionPolicy"
+value = 0
+
+[[entry]]
+id = "svc_spooler"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Printing (Print Spooler)"
+description = "Sends documents to printers, also to PDF printers."
+page = "gaming"
+group = "services"
+default = "automatic"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "You can no longer print, not even to PDF."
+[[entry.options.ops]]
+type = "service"
+service = "Spooler"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "Spooler"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "Spooler"
+start = 2
+
+[[entry]]
+id = "svc_cdp"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Connected devices (CDPSvc)"
+description = "Connects this PC with phones and other PCs."
+page = "gaming"
+group = "services"
+default = "automatic"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Phone Link and Nearby Sharing stop working."
+[[entry.options.ops]]
+type = "service"
+service = "CDPSvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "CDPSvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "CDPSvc"
+start = 2
+
+[[entry]]
+id = "svc_pca"
+kind = "choice"
+default = "unknown"
+source = []
+tested_on = []
+security = "None"
+title = "Program Compatibility Assistant"
+description = "Watches older programs and suggests compatibility settings."
+page = "gaming"
+group = "services"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Windows gives no compatibility hints for old programs."
+[[entry.options.ops]]
+type = "service"
+service = "PcaSvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "PcaSvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "PcaSvc"
+start = 2
+
+[[entry]]
+id = "svc_insider"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Windows Insider"
+description = "Delivers preview builds of Windows."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "This PC gets no Insider builds."
+[[entry.options.ops]]
+type = "service"
+service = "wisvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "wisvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "wisvc"
+start = 2
+
+[[entry]]
+id = "svc_phone"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Phone service"
+description = "Manages the phone state for calling apps."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Phone features of calling apps may not work."
+[[entry.options.ops]]
+type = "service"
+service = "PhoneSvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "PhoneSvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "PhoneSvc"
+start = 2
+
+[[entry]]
+id = "svc_openxr"
+kind = "choice"
+default = "unknown"
+source = []
+tested_on = []
+security = "None"
+title = "VR headsets (Mixed Reality OpenXR)"
+description = "Used by VR headsets."
+page = "gaming"
+group = "services"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "VR headsets may not work."
+[[entry.options.ops]]
+type = "service"
+service = "MixedRealityOpenXRSvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "MixedRealityOpenXRSvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "MixedRealityOpenXRSvc"
+start = 2
+
+[[entry]]
+id = "svc_hotspot"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Mobile hotspot"
+description = "Shares this PC's internet connection with other devices."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Mobile hotspot no longer works."
+[[entry.options.ops]]
+type = "service"
+service = "icssvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "icssvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "icssvc"
+start = 2
+
+[[entry]]
+id = "svc_sms"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "SMS router"
+description = "Passes on text messages on PCs with a mobile connection."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Text messages no longer arrive on this PC."
+[[entry.options.ops]]
+type = "service"
+service = "SmsRouter"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "SmsRouter"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "SmsRouter"
+start = 2
+
+[[entry]]
+id = "svc_family"
+kind = "choice"
+source = []
+tested_on = []
+security = "Weakens"
+title = "Parental controls"
+description = "Enforces the family rules of child accounts."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "security"
+warning = "Family limits for child accounts no longer apply on this PC."
+[[entry.options.ops]]
+type = "service"
+service = "WpcMonSvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "WpcMonSvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "WpcMonSvc"
+start = 2
+
+[[entry]]
+id = "svc_nfc"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Payments and NFC"
+description = "Used for contactless payments with this PC."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Contactless payments and NFC no longer work."
+[[entry.options.ops]]
+type = "service"
+service = "SEMgrSvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "SEMgrSvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "SEMgrSvc"
+start = 2
+
+[[entry]]
+id = "svc_spot"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Disk spot check (Spot Verifier)"
+description = "Checks suspected damage in the file system."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Damage in the file system may be noticed later."
+[[entry.options.ops]]
+type = "service"
+service = "svsvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "svsvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "svsvc"
+start = 2
+
+[[entry]]
+id = "svc_rasman"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "VPN connections (RasMan)"
+description = "Manages Windows VPN and dial-up connections."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "VPN and dial-up connections no longer work."
+[[entry.options.ops]]
+type = "service"
+service = "RasMan"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "RasMan"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "RasMan"
+start = 2
+
+[[entry]]
+id = "svc_rasauto"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Automatic dialing (RasAuto)"
+description = "Connects by itself when a program needs a remote network."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "VPN and dial-up connections no longer start by themselves."
+[[entry.options.ops]]
+type = "service"
+service = "RasAuto"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "RasAuto"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "RasAuto"
+start = 2
+
+[[entry]]
+id = "svc_rdp"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Remote Desktop"
+description = "Lets others connect to this PC over the network."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+local_only = true
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Nobody can connect to this PC with Remote Desktop."
+[[entry.options.ops]]
+type = "service"
+service = "TermService"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "TermService"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "TermService"
+start = 2
+
+[[entry]]
+id = "svc_rdp_config"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Remote Desktop configuration"
+description = "Sets up Remote Desktop sessions and certificates."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+local_only = true
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Nobody can connect to this PC with Remote Desktop."
+[[entry.options.ops]]
+type = "service"
+service = "SessionEnv"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "SessionEnv"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "SessionEnv"
+start = 2
+
+[[entry]]
+id = "svc_rdp_ports"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Remote Desktop devices"
+description = "Passes printers and drives to Remote Desktop sessions."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+local_only = true
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Printers and drives are not available in Remote Desktop sessions."
+[[entry.options.ops]]
+type = "service"
+service = "UmRdpService"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "UmRdpService"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "UmRdpService"
+start = 2
+
+[[entry]]
+id = "svc_biometric"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Fingerprint and face sign-in"
+description = "Used by Windows Hello."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "You can no longer sign in with fingerprint or face. Make sure you know your password or PIN."
+[[entry.options.ops]]
+type = "service"
+service = "WbioSrvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "WbioSrvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "WbioSrvc"
+start = 2
+
+[[entry]]
+id = "svc_text_input"
+kind = "choice"
+default = "unknown"
+source = []
+tested_on = []
+security = "None"
+title = "Text input and touch keyboard"
+description = "Needed for typing in Start and Settings, the emoji panel and the touch keyboard."
+page = "gaming"
+group = "services"
+recommended = "automatic"
+restart = "reboot"
+requires = { builds = [{ min = 22000 }] }
+impact = { heat = 0, fan = 0, speed = 0 }
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Typing in Start, Search and Settings may stop working."
+[[entry.options.ops]]
+type = "service"
+service = "TabletInputService"
+start = 4
+[[entry.options.ops]]
+type = "service"
+service = "TextInputManagementService"
+start = 4
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\input'
+name = "IsInputAppPreloadEnabled"
+value = 0
+flags = { write_only = true }
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "TabletInputService"
+start = 3
+[[entry.options.ops]]
+type = "service"
+service = "TextInputManagementService"
+start = 3
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\input'
+name = "IsInputAppPreloadEnabled"
+value = 1
+flags = { write_only = true }
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "TabletInputService"
+start = 2
+[[entry.options.ops]]
+type = "service"
+service = "TextInputManagementService"
+start = 2
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\input'
+name = "IsInputAppPreloadEnabled"
+value = 1
+flags = { write_only = true }
+
+[[entry]]
+id = "svc_telephony"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Telephony (TapiSrv)"
+description = "Used by modems, fax and some VPN connections."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Modems, fax and some VPN connections no longer work."
+[[entry.options.ops]]
+type = "service"
+service = "TapiSrv"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "TapiSrv"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "TapiSrv"
+start = 2
+
+[[entry]]
+id = "svc_sensor_monitor"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Sensor monitoring"
+description = "Watches light and motion sensors."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Automatic brightness and screen rotation no longer work."
+[[entry.options.ops]]
+type = "service"
+service = "SensrSvc"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "SensrSvc"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "SensrSvc"
+start = 2
+
+[[entry]]
+id = "svc_sensor_data"
+kind = "choice"
+source = []
+tested_on = []
+security = "None"
+title = "Sensor data"
+description = "Passes data of sensors to apps."
+page = "gaming"
+group = "services"
+default = "manual"
+restart = "reboot"
+
+[[entry.options]]
+id = "disabled"
+title = "Disabled"
+risk = "expert"
+warning = "Automatic brightness and screen rotation no longer work."
+[[entry.options.ops]]
+type = "service"
+service = "SensorDataService"
+start = 4
+
+[[entry.options]]
+id = "manual"
+title = "Manual (when needed)"
+[[entry.options.ops]]
+type = "service"
+service = "SensorDataService"
+start = 3
+
+[[entry.options]]
+id = "automatic"
+title = "Automatic"
+[[entry.options.ops]]
+type = "service"
+service = "SensorDataService"
+start = 2

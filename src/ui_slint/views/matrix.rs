@@ -133,7 +133,7 @@ pub fn build_rows(s: &AppState) -> (Vec<MatrixRow>, usize) {
                 undo: s.undo_label(&sr.tweak_id).0.into(),
                 undo_tone: s.undo_label(&sr.tweak_id).1.into(),
                 locked: s.instant_skips(&sr.tweak_id),
-                explain: crate::core::tweak_explain::text(&sr.tweak_id, s.language).unwrap_or("").into(),
+                explain: explain_text(s, &sr.tweak_id).into(),
                 heat: crate::core::tweak_explain::impact(&sr.tweak_id).heat as i32,
                 fan: crate::core::tweak_explain::impact(&sr.tweak_id).fan as i32,
                 speed: crate::core::tweak_explain::impact(&sr.tweak_id).speed as i32,
@@ -142,6 +142,15 @@ pub fn build_rows(s: &AppState) -> (Vec<MatrixRow>, usize) {
         }
     }
     (rows, filtered)
+}
+
+/// The tweak's plain explanation and whether it was tested on a real Windows (catalog 2.0).
+fn explain_text(s: &AppState, id: &str) -> String {
+    let tested = crate::core::catalog::tested_text(s.language, id);
+    match crate::core::tweak_explain::text(id, s.language) {
+        Some(e) if !e.is_empty() => format!("{e}\n\n{tested}"),
+        _ => tested,
+    }
 }
 
 fn sort_label(s: &AppState) -> &'static str {

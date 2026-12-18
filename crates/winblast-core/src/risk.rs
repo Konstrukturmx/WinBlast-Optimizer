@@ -1,8 +1,8 @@
 //! Risk calculation matrix, tweak definitions, and the declarative TOML rule loader.
 //!
 //! Every optimization in WinBlast0 is modelled as a [`TweakDefinition`] scored by
-//! a multi-axis [`RiskValuation`].  Tweaks are stored in TOML catalog files under
-//! `assets/rules/` and loaded at startup via [`load_rules_from_dir`].
+//! a multi-axis [`RiskValuation`]. Tweaks are `toggle` entries of the catalog files in
+//! `assets/catalog/` (format and loader: `crate::catalog`), compiled into the exe.
 
 use serde::{Deserialize, Serialize};
 
@@ -314,7 +314,9 @@ pub struct TweakDefinition {
     pub conflicts_with: Vec<String>,
 }
 
-/// Container for deserializing TOML rule files.
+/// A rule file in the 1.x form (`[[tweaks]]` tables, the fields of [`TweakDefinition`]). The
+/// built-in catalog uses the 2.0 form (`crate::catalog`); this form is kept to read the 1.x copies
+/// in `tests/fixtures/catalog_1x` and in tests.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TweakCatalog {
@@ -487,85 +489,39 @@ impl TweakDefinition {
     }
 }
 
-/// Load all tweak definitions from TOML files in the given directory.
-///
-/// Each `.toml` file is expected to deserialize into a [`TweakCatalog`].
-/// Files that are not `.toml` are silently skipped.
+/// Load the tweaks of the catalog files (2.0 format, `*.toml`) in a directory, in file-name order.
+/// Development only (`dev-rules`). A file that does not parse, or any other catalog problem,
+/// rejects the whole directory with every problem listed.
 pub fn load_rules_from_dir(
     dir: &std::path::Path,
 ) -> crate::error::Result<Vec<TweakDefinition>> {
-    let mut all_tweaks = Vec::new();
+    let mut files = Vec::new();
     if dir.is_dir() {
         for entry in std::fs::read_dir(dir)? {
-            let entry = entry?;
-            let path = entry.path();
+            let path = entry?.path();
             if path.extension().and_then(|e| e.to_str()) == Some("toml") {
-                if let Ok(mut reader) = std::fs::File::open(&path).map(std::io::BufReader::new) {
-                    let mut content = String::new();
-                    use std::io::Read;
-                    if reader.read_to_string(&mut content).is_ok() {
-                        match toml::from_str::<TweakCatalog>(&content) {
-                            Ok(catalog) => all_tweaks.extend(catalog.tweaks),
-                            Err(e) => {
-                                tracing::error!("Failed to parse rule file {:?}: {}", path, e)
-                            }
-                        }
-                    } else {
-                        tracing::error!("Failed to read rule file {:?}", path);
-                    }
-                } else {
-                    tracing::error!("Failed to open rule file {:?}", path);
-                }
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                files.push((name, std::fs::read_to_string(&path)?));
             }
         }
     }
-    Ok(all_tweaks)
+    files.sort();
+    let refs: Vec<(&str, &str)> = files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect();
+    crate::catalog::parse(&refs).map(|c| c.tweaks).map_err(|errors| {
+        let text: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        crate::error::WinBlastError::invalid_input(text.join("; "))
+    })
 }
 
-const EMBEDDED_CATALOG_APPX: &str = include_str!("../../../assets/rules/bloatware_appx.toml");
-const EMBEDDED_CATALOG_HARDWARE: &str = include_str!("../../../assets/rules/hardware_tuning.toml");
-const EMBEDDED_CATALOG_OS_SETTINGS: &str = include_str!("../../../assets/rules/os_settings.toml");
-const EMBEDDED_CATALOG_PRIVACY: &str = include_str!("../../../assets/rules/privacy.toml");
-const EMBEDDED_CATALOG_REGISTRY_LAG: &str = include_str!("../../../assets/rules/registry_lag.toml");
-const EMBEDDED_CATALOG_TELEMETRY_APPS: &str =
-    include_str!("../../../assets/rules/telemetry_apps.toml");
-const EMBEDDED_CATALOG_TELEMETRY_OS: &str = include_str!("../../../assets/rules/telemetry_os.toml");
-const EMBEDDED_CATALOG_AI_PRIVACY_EXT: &str =
-    include_str!("../../../assets/rules/ai_privacy_ext.toml");
-const EMBEDDED_CATALOG_PERF_POWER_EXT: &str =
-    include_str!("../../../assets/rules/perf_power_ext.toml");
-const EMBEDDED_CATALOG_UX_CUSTOMIZATION: &str =
-    include_str!("../../../assets/rules/ux_customization.toml");
-const EMBEDDED_CATALOG_SYSTEM_DEEP_OPT: &str =
-    include_str!("../../../assets/rules/system_deep_opt.toml");
-const EMBEDDED_CATALOG_GAMING_LATENCY_ULTRA: &str =
-    include_str!("../../../assets/rules/gaming_latency_ultra.toml");
-
-pub const EMBEDDED_CATALOGS: &[&str] = &[
-    EMBEDDED_CATALOG_APPX,
-    EMBEDDED_CATALOG_HARDWARE,
-    EMBEDDED_CATALOG_OS_SETTINGS,
-    EMBEDDED_CATALOG_PRIVACY,
-    EMBEDDED_CATALOG_REGISTRY_LAG,
-    EMBEDDED_CATALOG_TELEMETRY_APPS,
-    EMBEDDED_CATALOG_TELEMETRY_OS,
-    EMBEDDED_CATALOG_AI_PRIVACY_EXT,
-    EMBEDDED_CATALOG_PERF_POWER_EXT,
-    EMBEDDED_CATALOG_UX_CUSTOMIZATION,
-    EMBEDDED_CATALOG_SYSTEM_DEEP_OPT,
-    EMBEDDED_CATALOG_GAMING_LATENCY_ULTRA,
-];
-
-/// Load all embedded rule catalogs compiled directly into the binary.
-/// Version of the built-in tweak catalog: the program version plus the first 12 hex digits of the
-/// SHA-256 of the rule files. Recorded with every ledger row (ledger version 3), so a change can be
-/// traced to the exact rules that made it.
+/// Version of the built-in catalog: the program version plus the first 12 hex digits of the
+/// SHA-256 of the catalog files. Recorded with every ledger row (ledger version 3), so a change can
+/// be traced to the exact rules that made it.
 pub fn catalog_version() -> &'static str {
     static V: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     V.get_or_init(|| {
         use sha2::{Digest, Sha256};
         let mut h = Sha256::new();
-        for c in EMBEDDED_CATALOGS {
+        for (_, c) in crate::catalog::EMBEDDED {
             h.update(c.as_bytes());
             h.update([0u8]);
         }
@@ -574,15 +530,9 @@ pub fn catalog_version() -> &'static str {
     })
 }
 
+/// The tweaks of the catalog compiled into the binary (`assets/catalog`).
 pub fn load_embedded_rules() -> Vec<TweakDefinition> {
-    let mut all_tweaks = Vec::new();
-    for toml_str in EMBEDDED_CATALOGS {
-        match toml::from_str::<TweakCatalog>(toml_str) {
-            Ok(catalog) => all_tweaks.extend(catalog.tweaks),
-            Err(e) => tracing::error!("Failed to parse embedded catalog: {}", e),
-        }
-    }
-    all_tweaks
+    crate::catalog::embedded().tweaks.clone()
 }
 
 /// English title of an embedded tweak.
@@ -622,9 +572,9 @@ pub fn load_rules_with_fallback(preferred_dir: Option<&std::path::Path>) -> Vec<
 
     // 2. Candidate relative paths
     let candidates = [
-        std::path::PathBuf::from("assets/rules"),
-        std::path::PathBuf::from("../assets/rules"),
-        std::path::PathBuf::from("../../assets/rules"),
+        std::path::PathBuf::from("assets/catalog"),
+        std::path::PathBuf::from("../assets/catalog"),
+        std::path::PathBuf::from("../../assets/catalog"),
     ];
 
     for candidate in &candidates {
@@ -646,9 +596,9 @@ pub fn load_rules_with_fallback(preferred_dir: Option<&std::path::Path>) -> Vec<
     if let Ok(exe_path) = std::env::current_exe() {
         if let Some(exe_dir) = exe_path.parent() {
             let exe_candidates = [
-                exe_dir.join("assets").join("rules"),
-                exe_dir.join("..").join("assets").join("rules"),
-                exe_dir.join("..").join("..").join("assets").join("rules"),
+                exe_dir.join("assets").join("catalog"),
+                exe_dir.join("..").join("assets").join("catalog"),
+                exe_dir.join("..").join("..").join("assets").join("catalog"),
             ];
             for candidate in &exe_candidates {
                 if candidate.is_dir() {
@@ -717,7 +667,7 @@ mod tests {
 
     #[test]
     fn test_load_all_rules() {
-        let rules_dir = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/rules"));
+        let rules_dir = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/catalog"));
         let tweaks = load_rules_from_dir(rules_dir).expect("Failed to load rules");
         assert!(!tweaks.is_empty(), "Expected non-empty tweaks catalog");
         assert!(tweaks.len() >= 80, "Expected at least 80 tweaks loaded");

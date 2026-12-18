@@ -34,7 +34,7 @@ graph TD
 | `src/hardware/` | CPU, GPU, thermal, disks (`disks.rs` SMART/NVMe, `tbw.rs` SATA unit table), drivers. Reads and sets hardware only; may not use the engine (`tests/layering.rs`) |
 | `src/modes/` | Thermal and fan modes, heat guard (`thermal_modes.rs`) and Calibrate; they record changes in the undo ledger |
 | `src/tools/` | Cleaner, AppX, WinGet, startup, repair, network, benchmarks, automation, Windows Setup file |
-| `assets/rules/*.toml` | The tweak catalog (215 tweaks), built into the exe |
+| `assets/catalog/*.toml` | The catalog (catalog 2.0): 215 tweak entries (`toggle`) and 176 Windows settings (`choice`, `power`), built into the exe; format below |
 | `crates/winblast-text/` | The text engine: outlines and hinting (skrifa), exact-area rasterizer, contrast curve, pixel placement, atlas packer. `cargo test -p winblast-text` |
 | `vendor/i-slint-renderer-femtovg/` | Slint 1.19 GPU renderer, patched in via `[patch.crates-io]`; `winblast_glyphs.rs` routes text through the engine. See `vendor/README.md` before updating Slint |
 | `crates/winblast-core/src/text_render.rs` | UI font catalog and text settings (Settings → Text); Chinese always uses the embedded Noto Sans SC |
@@ -84,6 +84,7 @@ cargo clippy --workspace --all-targets --features vm-tests -- -D warnings
 | Suite | Covers |
 |---|---|
 | `--lib` | Unit tests, including raw SMART hex-dump fixtures in `tests/fixtures/smart/` |
+| `catalog_2` | Catalog 2.0: every `assets/catalog` file parses strictly and is compiled in; every tweak and setting equals its 1.x copy in `tests/fixtures/catalog_1x` field by field; a broken real file is rejected with file and line; prints the source coverage (`-- --nocapture`) |
 | `tweak_sandbox_e2e` | Apply → scan → re-apply → undo for all 215 tweaks, checked byte-for-byte |
 | `fuzz_mutation_properties` | proptest reversibility and idempotence (`PROPTEST_CASES=400` for a deeper run) |
 | `edge_cases_unorthodox`, `selection_automation_e2e` | Edge cases, selection and automation flows |
@@ -121,30 +122,52 @@ Install and uninstall are system changes outside the undo ledger: Install adds t
 
 ---
 
-## ➕ Adding a New Declarative Tweak
+## ➕ The catalog: tweaks and Windows settings
 
-All tweaks are defined declaratively in TOML files under `assets/rules/`. A tweak definition requires:
+Every tweak and every Windows setting is an `[[entry]]` in a TOML file under `assets/catalog/` (catalog 2.0, loader `crates/winblast-core/src/catalog.rs`). The files are compiled into the exe; the loader maps each entry onto the types the program uses (`TweakDefinition` for a toggle, `SettingDefinition` for a choice or power setting), so the scanner, executor, undo history and window do not see the file format. Tweak files keep their 1.x names (`privacy.toml`, `system_deep_opt.toml`, ...); the Windows settings pages are `settings_<page>.toml`, and `settings_members.toml` holds the single switches of bundled tweaks.
+
+An entry has three kinds:
+
+| `kind` | Is | Fields of its own |
+|---|---|---|
+| `toggle` | a tweak: on writes the optimized values, off the Windows defaults | `category`, `sub_category`, `easy_mode_included`, `gpu_vendor`, `prerequisites`, `conflicts_with`, `fallbacks`, `[entry.os_req]`, `[entry.valuation]`, `[[entry.actions]]` |
+| `choice` | a Windows setting with two or more options | `page`, `group`, `default`, `recommended`, `risk`, `warning`, `restart`, `requires`, `exclusive`, `read_only`, `local_only`, `open`, `member_of`, `policies`, `impact`, `[[entry.options]]` with `[[entry.options.ops]]` |
+| `power` | a power plan value (plugged in / on battery) | as `choice`, but `[entry.power]` instead of options and no `default` |
+
+Fields every entry has:
+
+- `id`: unique across the whole catalog and never changed or reused (the undo history and the language files refer to it).
+- `kind`, `title`, `description` (English; the other languages are in `assets/i18n`), `unattend_safe` (may be left out: false).
+- `source`: where the keys and values are documented: `https://` links, `.admx` file names, or `docs/*.md` documents. **Never invent a link**: leave it `[]` when nothing names one. `cargo test --test catalog_2 -- --nocapture` prints how many entries have none.
+- `tested_on`: Windows builds on which apply, check and undo were run on a real Windows (rising, each once). `[]` means only the sandbox has run it; the window then says "Not tested on a real Windows yet". Add a build only when a VM run that applied and undid this entry is recorded in `PROGRESS.md`.
+- `security`: `"None"`, or `"Weakens"` when it turns off or weakens a protection. A `Weakens` toggle is an Expert tweak: never in presets, Easy mode, "select all" or Auto-Tune, and listed only with the Expert area on. A setting is `Weakens` exactly when it or one of its options has `risk = "security"` (the loader checks both agree): such a choice needs a confirm dialog and bulk actions skip it.
+
+The Windows default is always written out. A toggle's actions carry it (`default_value`, `default_start_type`, `default_ac`/`default_dc`, ...; `"__ABSENT__"` with `absent_is_default` for a string value Windows does not have). A choice names it in `default`: the option Windows uses, or `"unknown"`. A power setting's default comes from Windows itself. Stability is `valuation.stability_risk` (toggle) or `risk` (setting), apart from `security`; whether and how it is undone is `valuation.reversibility` (toggle) or `restart` (setting); what it breaks is `valuation.broken_features` (toggle) or `warning` (setting).
 
 ```toml
-[[tweaks]]
+[[entry]]
 id = "custom_tweak_identifier"
+kind = "toggle"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
 title = "Disable Unwanted Feature"
 category = "OS Settings"
 description = "Disables background data indexing to reduce idle CPU cycles."
 easy_mode_included = false
 
-[tweaks.os_req]
+[entry.os_req]
 min_build = 19041
 editions = ["Home", "Pro", "Enterprise", "Education"]
 
-[tweaks.valuation]
+[entry.valuation]
 stability_risk = "Safe"          # Safe, Low, Moderate, High, Extreme
 performance_gain = 1             # 0-5
 privacy_gain = 0
-reversibility = "Instant"        # Instant, RequiresLogoff, RequiresReboot
+reversibility = "Instant"        # Instant, RequiresLogoff, RequiresReboot, RequiresPackageReinstall
 broken_features = []
 
-[[tweaks.actions]]
+[[entry.actions]]
 type = "RegistryDword"
 hive = "HKLM"
 path = "SOFTWARE\\Policies\\Microsoft\\Windows\\Example"
@@ -153,12 +176,47 @@ optimized_value = 1
 default_value = 0
 ```
 
-### Checklist for Adding Tweaks:
-1. **Catalog Integrity**: Ensure `id` is unique and matches UUID format or snake_case format.
+```toml
+[[entry]]
+id = "custom_choice"
+kind = "choice"
+default = "on"                   # the option Windows uses, or "unknown"
+source = []
+tested_on = []
+security = "None"
+title = "Example choice"
+description = "What the setting does."
+page = "privacy"                 # update, power, privacy, notify, sound, gaming
+group = "example"
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Example'
+name = "Value"
+value = 1
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Example'
+name = "Value"
+value = 0
+```
+
+**Strict.** Unknown fields, a field of the wrong kind, a missing required field or a value of the wrong type reject the file. `cargo build` checks the TOML syntax of every catalog file (`build.rs`) and stops at the file and line; the catalog tests (`cargo test --test catalog_2`, also `-p winblast-core catalog`) check everything else and name the file and line too. `tests/fixtures/catalog_1x/` keeps the 1.x files (`assets/rules`, `assets/wintune`) as they were before the move; `catalog_2` compares every tweak and setting field by field with them, so a conversion mistake cannot change what the program writes.
+
+### Checklist for adding or changing a tweak
+1. **Catalog Integrity**: `id` is unique in the whole catalog, snake_case, and never reused. A retired tweak keeps its texts for the undo history.
 2. **Build Guards**: Specify `min_build` or `max_build` if the tweak is exclusive to Windows 10 or Windows 11.
 3. **Vendor Guards**: For GPU tweaks, specify `gpu_vendor = "NVIDIA"` (or `"AMD"`, `"Intel"`).
-4. **Localization**: The English title, description and `broken_features` are in the rule itself. In each of the other seven language files (`assets/i18n/tr.toml`, `de`, `fr`, `es`, `ru`, `zh`, `ja`) add the tweak id under `[tweak_title]`, `[tweak_desc]` and, if it breaks features, `[tweak_broken]` (a list, same length as in the rule); add its plain explanation to `[explain]` in all eight files including `en.toml`, and its heat/fan/speed estimate to `assets/explain/impact.json`. No Rust code changes. `cargo test --test i18n_files` lists every missing or stale key.
-5. **Validation**: Run `cargo test --test tweak_sandbox_e2e` to verify parsing and execution in the sandbox.
+4. **Ratings**: honest `valuation` (stability, gains, reversibility, broken features) and `security`; `source` only from a real document, `tested_on` only from a recorded VM run.
+5. **Localization**: The English title, description and `broken_features` are in the entry itself. In each of the other seven language files (`assets/i18n/tr.toml`, `de`, `fr`, `es`, `ru`, `zh`, `ja`) add the tweak id under `[tweak_title]`, `[tweak_desc]` and, if it breaks features, `[tweak_broken]` (a list, same length as in the entry); add its plain explanation to `[explain]` in all eight files including `en.toml`, and its heat/fan/speed estimate to `assets/explain/impact.json`. No Rust code changes. `cargo test --test i18n_files` lists every missing or stale key.
+6. **Validation**: Run `cargo test --test catalog_2 --test tweak_sandbox_e2e` (parse, then apply, scan, re-apply and undo byte for byte in the sandbox).
 
 ### Texts and languages
 

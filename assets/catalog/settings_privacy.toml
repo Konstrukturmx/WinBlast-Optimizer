@@ -1,0 +1,1004 @@
+# Windows settings catalog (wintune): privacy and security.
+# Sources: CloudContent, CtrlAltDel, SmartScreen, ControlPanel and PowerShellExecutionPolicy .admx
+# (build 26300); value names found in the Windows component that reads them, see
+# docs/winhance-parity-plan.md. Smart App Control is shown only: Microsoft documents changing its
+# value from the recovery environment, together with two protected values.
+
+[[entry]]
+id = "uac_level"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "Weakens"
+title = "User Account Control"
+description = "When Windows asks before a program gets administrator rights."
+page = "privacy"
+group = "security"
+default = "default"
+recommended = "default"
+risk = "security"
+warning = "This changes how Windows protects administrator rights."
+policies = [{ key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', name = "EnableLUA", value = 0 }, { key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', name = "TypeOfAdminApprovalMode", value = 2 }]
+
+[[entry.options]]
+id = "password"
+title = "Always ask for the password"
+risk = "normal"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "ConsentPromptBehaviorAdmin"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "PromptOnSecureDesktop"
+value = 1
+
+[[entry.options]]
+id = "always"
+title = "Always ask"
+risk = "normal"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "ConsentPromptBehaviorAdmin"
+value = 2
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "PromptOnSecureDesktop"
+value = 1
+
+[[entry.options]]
+id = "default"
+title = "Ask when programs make changes"
+risk = "security"
+warning = "Windows does not ask when you change Windows settings yourself. If it asked every time before, this is less strict."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "ConsentPromptBehaviorAdmin"
+value = 5
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "PromptOnSecureDesktop"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "no_dim"
+title = "Ask, but do not dim the screen"
+risk = "security"
+warning = "Without the dimmed screen, another program can imitate or click the question."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "ConsentPromptBehaviorAdmin"
+value = 5
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "PromptOnSecureDesktop"
+value = 0
+
+[[entry.options]]
+id = "never"
+title = "Never ask"
+risk = "security"
+warning = "Any program you start, including malware, gets administrator rights without asking you."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "ConsentPromptBehaviorAdmin"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "PromptOnSecureDesktop"
+value = 0
+
+[[entry]]
+id = "smart_app_control"
+kind = "choice"
+default = "unknown"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Smart App Control"
+description = "Blocks untrusted apps. Windows protects this, so it can only be changed in Windows Security. Once off, it may not be possible to turn it on again."
+page = "privacy"
+group = "security"
+open = "windowsdefender://appbrowser"
+read_only = true
+requires = { builds = [{ min = 22621 }] }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy'
+name = "VerifiedAndReputablePolicyState"
+value = 0
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy'
+name = "VerifiedAndReputablePolicyState"
+value = 1
+
+[[entry.options]]
+id = "evaluation"
+title = "Evaluation"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy'
+name = "VerifiedAndReputablePolicyState"
+value = 2
+
+[[entry]]
+id = "app_source"
+kind = "choice"
+source = ["SmartScreen.admx", "docs/winhance-parity-plan.md"]
+tested_on = []
+security = "Weakens"
+title = "Where apps may come from"
+description = "Whether Windows warns about or blocks apps that do not come from the Microsoft Store."
+page = "privacy"
+group = "security"
+default = "anywhere"
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\SmartScreen', name = "ConfigureAppInstallControl" }]
+
+[[entry.options]]
+id = "anywhere"
+title = "Anywhere"
+risk = "security"
+warning = "Windows no longer points out apps that do not come from the Store. This is the Windows default."
+[[entry.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+name = "AicEnabled"
+value = "Anywhere"
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "recommendations"
+title = "Anywhere, but suggest a similar Store app"
+[[entry.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+name = "AicEnabled"
+value = "Recommendations"
+
+[[entry.options]]
+id = "prefer_store"
+title = "Anywhere, but warn first"
+[[entry.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+name = "AicEnabled"
+value = "PreferStore"
+
+[[entry.options]]
+id = "store_only"
+title = "Microsoft Store only"
+risk = "expert"
+warning = "Programs from other places can no longer be installed, including new versions of WinBlast."
+[[entry.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+name = "AicEnabled"
+value = "StoreOnly"
+
+[[entry]]
+id = "lock_workstation"
+kind = "choice"
+source = ["CtrlAltDel.admx", "docs/winhance-parity-plan.md"]
+tested_on = []
+security = "Weakens"
+title = "Locking the PC (Win+L)"
+description = "Whether you can lock the PC with Win+L or from the Start menu."
+page = "privacy"
+group = "security"
+default = "on"
+recommended = "on"
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "DisableLockWorkstation"
+value = 0
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+risk = "security"
+warning = "You can no longer lock the PC when you walk away, so others can use your account."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System'
+name = "DisableLockWorkstation"
+value = 1
+
+[[entry]]
+id = "wifi_hotspot_defaults"
+kind = "choice"
+default = "unknown"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Wi-Fi Sense: device defaults"
+description = "Sharing and automatic connection of open hotspots in the device management defaults. A Windows update can reset them."
+page = "privacy"
+group = "security"
+recommended = "off"
+restart = "reboot"
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\default\WiFi\AllowWiFiHotSpotReporting'
+name = "value"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\default\WiFi\AllowAutoConnectToWiFiSenseHotspots'
+name = "value"
+value = 1
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\default\WiFi\AllowWiFiHotSpotReporting'
+name = "value"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\PolicyManager\default\WiFi\AllowAutoConnectToWiFiSenseHotspots'
+name = "value"
+value = 0
+
+[[entry]]
+id = "vbs_locks"
+kind = "choice"
+default = "unknown"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "Weakens"
+title = "Locks of VBS and memory integrity"
+description = "Values that say that these protections are locked or who turned them on. Clearing them does not release a lock in the firmware."
+page = "privacy"
+group = "security"
+restart = "reboot"
+
+[[entry.options]]
+id = "cleared"
+title = "Cleared"
+risk = "security"
+warning = "Windows may no longer protect these settings against being turned off."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard'
+name = "Locked"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+name = "Locked"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+name = "WasEnabledBy"
+value = 0
+
+[[entry.options]]
+id = "absent"
+title = "Not set"
+risk = "security"
+warning = "Windows may no longer protect these settings against being turned off."
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard'
+name = "Locked"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+name = "Locked"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+name = "WasEnabledBy"
+
+[[entry]]
+id = "ps_policy_machine"
+kind = "choice"
+source = ["PowerShellExecutionPolicy.admx", "docs/winhance-parity-plan.md"]
+tested_on = []
+security = "Weakens"
+title = "PowerShell scripts: all users"
+description = "Which scripts Windows PowerShell 5.1 runs. The choice for your account wins over this one. PowerShell 7 has its own setting."
+page = "privacy"
+group = "scripts"
+default = "not_set"
+recommended = "remote_signed"
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell', name = "EnableScripts" }, { key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\PowerShell', name = "EnableScripts" }]
+
+[[entry.options]]
+id = "not_set"
+title = "Not set"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+
+[[entry.options]]
+id = "restricted"
+title = "No scripts"
+[[entry.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Restricted"
+
+[[entry.options]]
+id = "all_signed"
+title = "Only signed scripts"
+[[entry.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "AllSigned"
+
+[[entry.options]]
+id = "remote_signed"
+title = "Own scripts, downloaded ones only signed"
+risk = "expert"
+warning = "Scripts made on this PC run without a signature; downloaded ones need one. This is less strict than blocking all scripts."
+[[entry.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "RemoteSigned"
+
+[[entry.options]]
+id = "unrestricted"
+title = "All scripts, ask before downloaded ones"
+risk = "security"
+warning = "Scripts may be harmful, and Windows no longer stops any of them here."
+[[entry.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Unrestricted"
+
+[[entry.options]]
+id = "bypass"
+title = "All scripts without asking"
+risk = "security"
+warning = "Scripts may be harmful, and Windows no longer stops any of them here."
+[[entry.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Bypass"
+
+[[entry]]
+id = "ps_policy_user"
+kind = "choice"
+source = ["PowerShellExecutionPolicy.admx", "docs/winhance-parity-plan.md"]
+tested_on = []
+security = "Weakens"
+title = "PowerShell scripts: your account"
+description = "Which scripts Windows PowerShell 5.1 runs for you. Not set means the choice for all users counts."
+page = "privacy"
+group = "scripts"
+default = "not_set"
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell', name = "EnableScripts" }, { key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\PowerShell', name = "EnableScripts" }]
+
+[[entry.options]]
+id = "not_set"
+title = "Not set"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+
+[[entry.options]]
+id = "restricted"
+title = "No scripts"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Restricted"
+
+[[entry.options]]
+id = "all_signed"
+title = "Only signed scripts"
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "AllSigned"
+
+[[entry.options]]
+id = "remote_signed"
+title = "Own scripts, downloaded ones only signed"
+risk = "expert"
+warning = "Scripts made on this PC run without a signature; downloaded ones need one. This is less strict than blocking all scripts."
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "RemoteSigned"
+
+[[entry.options]]
+id = "unrestricted"
+title = "All scripts, ask before downloaded ones"
+risk = "security"
+warning = "Scripts may be harmful, and Windows no longer stops any of them here."
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Unrestricted"
+
+[[entry.options]]
+id = "bypass"
+title = "All scripts without asking"
+risk = "security"
+warning = "Scripts may be harmful, and Windows no longer stops any of them here."
+[[entry.options.ops]]
+type = "text"
+key = 'HKCU\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+name = "ExecutionPolicy"
+value = "Bypass"
+
+[[entry]]
+id = "ads_suggestions"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Ads and suggestions, all together"
+description = "Tips, promoted apps and apps Windows installs by itself, in Start, Settings, notifications, the lock screen and the welcome page. Hiding also removes the Windows Spotlight pictures from the lock screen."
+page = "privacy"
+group = "suggestions"
+default = "show"
+recommended = "hide"
+restart = "signout"
+
+[[entry.options]]
+id = "show"
+title = "Show"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "ContentDeliveryAllowed"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContentEnabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SoftLandingEnabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "OemPreInstalledAppsEnabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "PreInstalledAppsEnabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "PreInstalledAppsEverEnabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SilentInstalledAppsEnabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "RotatingLockScreenEnabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "RotatingLockScreenOverlayEnabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-310093Enabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338387Enabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338388Enabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338389Enabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338393Enabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353694Enabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353696Enabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353698Enabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested'
+name = "Enabled"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "Start_IrisRecommendations"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "hide"
+title = "Hide all"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "ContentDeliveryAllowed"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContentEnabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SoftLandingEnabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "OemPreInstalledAppsEnabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "PreInstalledAppsEnabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "PreInstalledAppsEverEnabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SilentInstalledAppsEnabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "RotatingLockScreenEnabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "RotatingLockScreenOverlayEnabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-310093Enabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338387Enabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338388Enabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338389Enabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338393Enabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353694Enabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353696Enabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353698Enabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested'
+name = "Enabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "Start_IrisRecommendations"
+value = 0
+
+[[entry]]
+id = "store_suggestions"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Store suggestions in search"
+description = "Windows Search also shows apps from the Microsoft Store that are not installed."
+page = "privacy"
+group = "suggestions"
+default = "on"
+recommended = "off"
+unattend_safe = true
+requires = { builds = [{ min = 26100, max = 26100 }, { min = 26200, max = 26200 }, { min = 26300 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+name = "IsStoreSuggestionsEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+name = "IsStoreSuggestionsEnabled"
+value = 0
+
+[[entry]]
+id = "share_suggestions"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Suggested apps when sharing"
+description = "The Share window also shows apps that are not installed."
+page = "privacy"
+group = "suggestions"
+default = "on"
+recommended = "off"
+unattend_safe = true
+requires = { builds = [{ min = 26100, max = 26100 }, { min = 26200, max = 26200 }, { min = 26300 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\CDP'
+name = "EnablePromotionalAppsForShare"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\CDP'
+name = "EnablePromotionalAppsForShare"
+value = 0
+
+[[entry]]
+id = "get_started"
+kind = "choice"
+source = ["CloudContent.admx", "docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Get Started app"
+description = "The Windows Get Started app may open by itself after sign-in. Off also closes it when you open it yourself."
+page = "privacy"
+group = "suggestions"
+default = "on"
+recommended = "off"
+unattend_safe = true
+requires = { builds = [{ min = 22000 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent'
+name = "DisableGetStarted"
+value = 0
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent'
+name = "DisableGetStarted"
+value = 1
+
+[[entry]]
+id = "settings_home"
+kind = "choice"
+source = ["ControlPanel.admx", "docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Home page in Settings"
+description = "The first page of Windows Settings, with suggestions and offers. Other hidden pages are left alone."
+page = "privacy"
+group = "suggestions"
+default = "show"
+requires = { builds = [{ min = 22621 }] }
+policies = [{ key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer', name = "SettingsPageVisibility" }]
+
+[[entry.options]]
+id = "show"
+title = "Show"
+[[entry.options.ops]]
+type = "item"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer'
+name = "SettingsPageVisibility"
+prefix = "hide:"
+item = "home"
+present = false
+
+[[entry.options]]
+id = "hide"
+title = "Hide"
+[[entry.options.ops]]
+type = "item"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer'
+name = "SettingsPageVisibility"
+prefix = "hide:"
+item = "home"
+present = true
+
+[[entry]]
+id = "copilot_key_pc"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Copilot key, whole PC"
+description = "Whether the Copilot key opens Copilot for all users. The Copilot tweak sets it for your user."
+page = "privacy"
+group = "suggestions"
+default = "on"
+recommended = "off"
+restart = "signout"
+requires = { builds = [{ min = 22000 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "absent"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\CopilotKey'
+name = "SetCopilotHardwareKey"
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "text"
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\CopilotKey'
+name = "SetCopilotHardwareKey"
+value = ""
+
+[[entry]]
+id = "notepad_ai"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "AI in Notepad"
+description = "Writing, rewriting and summarizing with AI in Notepad."
+page = "privacy"
+group = "apps_access"
+default = "on"
+recommended = "off"
+unattend_safe = true
+requires = { builds = [{ min = 22000 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\WindowsNotepad'
+name = "DisableAIFeatures"
+value = 0
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\WindowsNotepad'
+name = "DisableAIFeatures"
+value = 1
+
+[[entry]]
+id = "narrator_online"
+kind = "choice"
+default = "unknown"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Narrator: online services"
+description = "Narrator sends pictures and links to Microsoft to describe them. Turning this off removes those descriptions."
+page = "privacy"
+group = "apps_access"
+recommended = "off"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "OnlineServicesEnabled"
+value = 1
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "OnlineServicesEnabled"
+value = 0
+
+[[entry]]
+id = "narrator_scripting"
+kind = "choice"
+default = "unknown"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Narrator: scripting"
+description = "Lets Narrator use scripts for better support of some programs."
+page = "privacy"
+group = "apps_access"
+recommended = "off"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "ScriptingEnabled"
+value = 1
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "ScriptingEnabled"
+value = 0
+
+[[entry]]
+id = "auto_maintenance"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Automatic maintenance"
+description = "Windows cleans up, checks and optimizes the PC while you are not using it."
+page = "privacy"
+group = "maintenance"
+default = "on"
+recommended = "on"
+restart = "reboot"
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'
+name = "MaintenanceDisabled"
+value = 0
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+risk = "expert"
+warning = "Virus scans, disk trim and other upkeep may run less often or not at all."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'
+name = "MaintenanceDisabled"
+value = 1

@@ -1,0 +1,501 @@
+# Windows settings catalog (wintune): notifications.
+# Each value name was found in the Windows component that reads it, see
+# docs/winhance-parity-plan.md.
+
+[[entry]]
+id = "notify_all"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "All notifications"
+description = "Whether apps and Windows may show notifications at all."
+page = "notify"
+group = "notif_show"
+default = "on"
+restart = "signout"
+unattend_safe = true
+policies = [{ key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\PushNotifications', name = "NoToastApplicationNotification", value = 1 }]
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
+name = "ToastEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
+name = "ToastEnabled"
+value = 0
+
+[[entry]]
+id = "notify_sound"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Notification sounds"
+description = "Plays a sound when a notification appears."
+page = "notify"
+group = "notif_show"
+default = "on"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
+name = "NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
+name = "NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND"
+value = 0
+
+[[entry]]
+id = "notify_lock_screen"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Notifications on the lock screen"
+description = "Others can read notifications on the lock screen without signing in."
+page = "notify"
+group = "notif_show"
+default = "on"
+unattend_safe = true
+policies = [{ key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\PushNotifications', name = "NoToastApplicationNotificationOnLockScreen", value = 1 }]
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
+name = "NOC_GLOBAL_SETTING_ALLOW_TOASTS_ABOVE_LOCK"
+value = 1
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
+name = "LockScreenToastEnabled"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
+name = "NOC_GLOBAL_SETTING_ALLOW_TOASTS_ABOVE_LOCK"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
+name = "LockScreenToastEnabled"
+value = 0
+
+[[entry]]
+id = "notify_lock_calls"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Reminders and calls on the lock screen"
+description = "Shows reminders and incoming internet calls while the PC is locked."
+page = "notify"
+group = "notif_show"
+default = "on"
+unattend_safe = true
+policies = [{ key = 'HKCU\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\PushNotifications', name = "NoToastApplicationNotificationOnLockScreen", value = 1 }]
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
+name = "NOC_GLOBAL_SETTING_ALLOW_CRITICAL_TOASTS_ABOVE_LOCK"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
+name = "NOC_GLOBAL_SETTING_ALLOW_CRITICAL_TOASTS_ABOVE_LOCK"
+value = 0
+
+[[entry]]
+id = "notify_bell"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Bell icon in the taskbar"
+description = "The bell beside the clock that opens the notification center."
+page = "notify"
+group = "notif_show"
+default = "on"
+restart = "explorer"
+unattend_safe = true
+requires = { builds = [{ min = 22621 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ShowNotificationIcon"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ShowNotificationIcon"
+value = 0
+
+[[entry]]
+id = "notify_duration"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "How long notifications stay"
+description = "Time before a notification disappears by itself."
+page = "notify"
+group = "notif_show"
+default = "s5"
+restart = "signout"
+unattend_safe = true
+
+[[entry.options]]
+id = "s5"
+title = "5 seconds"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "MessageDuration"
+value = 5
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "s7"
+title = "7 seconds"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "MessageDuration"
+value = 7
+
+[[entry.options]]
+id = "s15"
+title = "15 seconds"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "MessageDuration"
+value = 15
+
+[[entry.options]]
+id = "s30"
+title = "30 seconds"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "MessageDuration"
+value = 30
+
+[[entry.options]]
+id = "s60"
+title = "1 minute"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "MessageDuration"
+value = 60
+
+[[entry.options]]
+id = "s300"
+title = "5 minutes"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "MessageDuration"
+value = 300
+
+[[entry]]
+id = "notify_usb"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "USB problems"
+description = "Tells you when a USB device does not work properly."
+page = "notify"
+group = "notif_source"
+default = "on"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Shell\USB'
+name = "NotifyOnUsbErrors"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Shell\USB'
+name = "NotifyOnUsbErrors"
+value = 0
+
+[[entry]]
+id = "notify_capability"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "App access requests"
+description = "Tells you when an app wants to use something protected, such as the camera."
+page = "notify"
+group = "notif_source"
+default = "on"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.CapabilityAccess'
+name = "Enabled"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.CapabilityAccess'
+name = "Enabled"
+value = 0
+
+[[entry]]
+id = "notify_startup"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "New startup apps"
+description = "Tells you when an app adds itself to startup."
+page = "notify"
+group = "notif_source"
+default = "off"
+unattend_safe = true
+requires = { builds = [{ min = 22000 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.StartupApp'
+name = "Enabled"
+value = 1
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.StartupApp'
+name = "Enabled"
+value = 0
+flags = { absent_ok = true }
+
+[[entry]]
+id = "notify_maintenance"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Security and maintenance"
+description = "Warns about problems such as a switched-off firewall or a failing disk."
+page = "notify"
+group = "notif_source"
+default = "on"
+recommended = "on"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.SecurityAndMaintenance'
+name = "Enabled"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.SecurityAndMaintenance'
+name = "Enabled"
+value = 0
+
+[[entry]]
+id = "notify_clock"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Clock changes"
+description = "Tells you before the clock changes for daylight saving time."
+page = "notify"
+group = "notif_source"
+default = "on"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\TimeDate'
+name = "DstNotification"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\TimeDate'
+name = "DstNotification"
+value = 0
+
+[[entry]]
+id = "notify_location"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Location requests"
+description = "Asks you when an app wants to know where you are. Without the question you may not notice such requests."
+page = "notify"
+group = "notif_source"
+default = "on"
+recommended = "on"
+unattend_safe = true
+requires = { builds = [{ min = 22000 }] }
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location'
+name = "ShowGlobalPrompts"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location'
+name = "ShowGlobalPrompts"
+value = 0
+
+[[entry]]
+id = "notify_defender"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "Weakens"
+title = "Windows Security"
+description = "What Windows Security tells you about threats and protection."
+page = "notify"
+group = "notif_source"
+default = "all"
+recommended = "all"
+policies = []
+
+[[entry.options]]
+id = "all"
+title = "Show all"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Notifications'
+name = "DisableNotifications"
+value = 0
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Notifications'
+name = "DisableEnhancedNotifications"
+value = 0
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "critical"
+title = "Only critical ones"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Notifications'
+name = "DisableNotifications"
+value = 0
+flags = { absent_ok = true }
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Notifications'
+name = "DisableEnhancedNotifications"
+value = 1
+
+[[entry.options]]
+id = "none"
+title = "Hide all"
+risk = "security"
+warning = "Windows no longer tells you when it finds a virus or when protection is off."
+[[entry.options.ops]]
+type = "dword"
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Notifications'
+name = "DisableNotifications"
+value = 1

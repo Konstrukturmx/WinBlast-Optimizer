@@ -1,0 +1,197 @@
+# Windows settings catalog (wintune): sound.
+# Each value name was found in the Windows component that reads it, see
+# docs/winhance-parity-plan.md.
+
+[[entry]]
+id = "sound_ducking"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Other sounds during calls"
+description = "What Windows does with the volume of other programs while you are in a call."
+page = "sound"
+group = "sound_system"
+default = "less_80"
+member_of = "disable_startup_sound_and_audio_ducking"
+unattend_safe = true
+
+[[entry.options]]
+id = "mute"
+title = "Mute"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Multimedia\Audio'
+name = "UserDuckingPreference"
+value = 0
+
+[[entry.options]]
+id = "less_80"
+title = "80% quieter"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Multimedia\Audio'
+name = "UserDuckingPreference"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "less_50"
+title = "50% quieter"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Multimedia\Audio'
+name = "UserDuckingPreference"
+value = 2
+
+[[entry.options]]
+id = "nothing"
+title = "Do nothing"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Multimedia\Audio'
+name = "UserDuckingPreference"
+value = 3
+
+[[entry]]
+id = "sound_voice_activation"
+kind = "choice"
+default = "unknown"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Voice activation of apps"
+description = "Lets apps listen for their keyword with the microphone, even when they are not open."
+page = "sound"
+group = "sound_system"
+recommended = "off"
+unattend_safe = true
+policies = [{ key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy', name = "LetAppsActivateWithVoice", value = 1 }, { key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy', name = "LetAppsActivateWithVoice", value = 2 }]
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps'
+name = "AgentActivationEnabled"
+value = 1
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps'
+name = "AgentActivationLastUsed"
+value = 1
+flags = { write_only = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps'
+name = "AgentActivationEnabled"
+value = 0
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps'
+name = "AgentActivationLastUsed"
+value = 0
+flags = { write_only = true }
+
+[[entry]]
+id = "sound_narrator_duck"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Narrator lowers other sounds"
+description = "Other programs become quieter while Narrator speaks."
+page = "sound"
+group = "sound_access"
+default = "on"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "DuckAudio"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Software\Microsoft\Narrator\NoRoam'
+name = "DuckAudio"
+value = 0
+
+[[entry]]
+id = "sound_access_activation"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Sound when an accessibility feature is turned on"
+description = "Plays a sound when a feature such as Sticky Keys is turned on or off by keyboard."
+page = "sound"
+group = "sound_access"
+default = "on"
+restart = "signout"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "Sound on Activation"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "Sound on Activation"
+value = 0
+
+[[entry]]
+id = "sound_access_warning"
+kind = "choice"
+source = ["docs/winhance-parity-plan.md"]
+tested_on = []
+security = "None"
+title = "Warning when an accessibility feature is about to turn on"
+description = "Asks first when a keyboard shortcut would turn on a feature such as Sticky Keys."
+page = "sound"
+group = "sound_access"
+default = "on"
+restart = "signout"
+unattend_safe = true
+
+[[entry.options]]
+id = "on"
+title = "On"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "Warning Sounds"
+value = 1
+flags = { absent_ok = true }
+
+[[entry.options]]
+id = "off"
+title = "Off"
+[[entry.options.ops]]
+type = "dword"
+key = 'HKCU\Control Panel\Accessibility'
+name = "Warning Sounds"
+value = 0

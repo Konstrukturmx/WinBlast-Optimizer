@@ -15,7 +15,7 @@ use winblast0::core::risk::{
 };
 use winblast0::core::wintune_catalog::{
     catalog, ledger_title, parse_catalog, split_known, Kind, SettingDefinition, SettingValue,
-    SettingValues, EMBEDDED,
+    SettingValues,
 };
 use winblast0::executor::engine::{
     apply_tweak_with, rollback_entry_with, undo_or_reset_tweaks_by_id_with, undo_tweak_with,
@@ -180,7 +180,9 @@ fn tweak(id: &str, name: &str, v: u32) -> TweakDefinition {
 
 #[test]
 fn embedded_catalog_is_valid() {
-    let c = parse_catalog(EMBEDDED).expect("embedded settings catalog");
+    let c = winblast0::core::catalog::parse(winblast0::core::catalog::EMBEDDED)
+        .expect("embedded settings catalog")
+        .settings;
     assert!(!c.is_empty());
     assert_eq!(catalog().len(), c.len());
     for s in &c {
