@@ -853,6 +853,7 @@ mod tests {
                 privacy_gain: 1,
                 reversibility: Reversibility::Instant,
                 broken_features: vec![],
+                security: Default::default(),
             },
             actions,
             gpu_vendor: None,

@@ -136,7 +136,7 @@ pub fn create_auto_tune_plan(
 
     for tweak in catalog {
         // Only include tweaks up to the profile's allowed risk level
-        if tweak.valuation.stability_risk > max_risk {
+        if tweak.is_expert() || tweak.valuation.stability_risk > max_risk {
             continue;
         }
 

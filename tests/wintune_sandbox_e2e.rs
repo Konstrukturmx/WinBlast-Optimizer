@@ -156,6 +156,7 @@ fn tweak(id: &str, name: &str, v: u32) -> TweakDefinition {
             privacy_gain: 0,
             reversibility: Reversibility::Instant,
             broken_features: vec![],
+            security: Default::default(),
         },
         actions: vec![TweakAction::RegistryDword {
             hive: "HKCU".into(),

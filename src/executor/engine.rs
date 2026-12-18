@@ -2764,6 +2764,7 @@ mod tests {
                 privacy_gain: 0,
                 reversibility: crate::core::risk::Reversibility::Instant,
                 broken_features: vec![],
+                security: Default::default(),
             },
             actions: vec![TweakAction::RegistryDword {
                 hive: "HKCU".into(),
@@ -2826,6 +2827,7 @@ mod tests {
                 privacy_gain: 0,
                 reversibility: Reversibility::Instant,
                 broken_features: vec![],
+                security: Default::default(),
             },
             actions,
             gpu_vendor: gpu_vendor.map(str::to_string),
@@ -3255,6 +3257,7 @@ mod tests {
                 privacy_gain: 0,
                 reversibility: Reversibility::Instant,
                 broken_features: vec![],
+                security: Default::default(),
             },
             actions: vec![primary_failing_action],
             gpu_vendor: None,

@@ -1133,6 +1133,7 @@ performance_gain = 1
 privacy_gain = 1
 reversibility = "Instant"
 broken_features = ["Automatic zero-touch BitLocker drive encryption will not activate"]
+security = "Weakens"
 
 [[tweaks.actions]]
 type = "RegistryDword"

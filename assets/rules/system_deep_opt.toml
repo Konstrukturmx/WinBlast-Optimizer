@@ -25,6 +25,7 @@ performance_gain = 5
 privacy_gain = 0
 reversibility = "RequiresReboot"
 broken_features = ["System is vulnerable to Spectre and Meltdown CPU side-channel attacks"]
+security = "Weakens"
 
 [[tweaks.actions]]
 type = "RegistryDword"
@@ -117,6 +118,7 @@ performance_gain = 1
 privacy_gain = 0
 reversibility = "RequiresReboot"
 broken_features = ["Exploit mitigation audit events will not be logged"]
+security = "Weakens"
 
 [[tweaks.actions]]
 type = "RegistryString"

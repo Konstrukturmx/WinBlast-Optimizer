@@ -80,6 +80,7 @@ performance_gain = 1
 privacy_gain = 3
 reversibility = "Instant"
 broken_features = ["Adobe products will not auto-update; update manually"]
+security = "Weakens"
 
 [[tweaks.actions]]
 type = "ServiceState"
@@ -112,6 +113,7 @@ performance_gain = 1
 privacy_gain = 3
 reversibility = "Instant"
 broken_features = ["Microsoft Edge will not auto-update; security patches must be applied manually"]
+security = "Weakens"
 
 [[tweaks.actions]]
 type = "ServiceState"
@@ -154,6 +156,7 @@ performance_gain = 1
 privacy_gain = 3
 reversibility = "Instant"
 broken_features = ["Google Chrome will not auto-update; security patches must be applied manually"]
+security = "Weakens"
 
 [[tweaks.actions]]
 type = "ServiceState"

@@ -144,6 +144,7 @@ impl GameProfile {
                 privacy_gain: 0,
                 reversibility: Reversibility::Instant,
                 broken_features: Vec::new(),
+                security: Default::default(),
             },
             actions: vec![TweakAction::RegistryDword {
                 hive: "HKLM".to_string(),

@@ -721,6 +721,7 @@ performance_gain = 5
 privacy_gain = 0
 reversibility = "RequiresReboot"
 broken_features = ["Disables VBS security isolation; anti-cheat / Windows Security warning may appear", "If it is locked in the firmware (UEFI lock), it stays on and Windows cannot turn it off"]
+security = "Weakens"
 
 [[tweaks.actions]]
 type = "RegistryDword"
@@ -758,6 +759,7 @@ performance_gain = 4
 privacy_gain = 0
 reversibility = "RequiresReboot"
 broken_features = ["Windows Security Core Isolation / Memory Integrity shows Off warning", "If it is locked in the firmware (UEFI lock), it stays on and Windows cannot turn it off"]
+security = "Weakens"
 
 [[tweaks.actions]]
 type = "RegistryDword"

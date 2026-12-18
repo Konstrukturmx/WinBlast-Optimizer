@@ -569,6 +569,7 @@ mod tests {
                 privacy_gain: 5,
                 reversibility: Reversibility::Instant,
                 broken_features: vec![],
+                security: Default::default(),
             },
             actions: vec![
                 TweakAction::RegistryDword {

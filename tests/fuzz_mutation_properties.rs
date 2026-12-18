@@ -129,6 +129,7 @@ proptest! {
                 privacy_gain: 0,
                 reversibility: Reversibility::Instant,
                 broken_features: Vec::new(),
+                security: Default::default(),
             },
             actions: vec![TweakAction::RegistryDword {
                 hive: "HKLM".to_string(),
@@ -210,6 +211,7 @@ fn test_compound_mutation_atomic_rollback_on_partial_failure() {
             privacy_gain: 0,
             reversibility: Reversibility::Instant,
             broken_features: Vec::new(),
+            security: Default::default(),
         },
         actions: vec![
             TweakAction::RegistryDword {

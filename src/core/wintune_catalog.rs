@@ -711,6 +711,7 @@ impl SettingDefinition {
                     Restart::None | Restart::Explorer => Reversibility::Instant,
                 },
                 broken_features: Vec::new(),
+                security: Default::default(),
             },
             actions,
             gpu_vendor: self.requires.gpu.clone(),

@@ -989,6 +989,8 @@ fn test_app_state_normal_mode_low_build_select_all_and_batch_apply() {
         .filter(|r| {
             r.current_state != TweakState::NotApplicable
                 && r.risk.stability_risk < winblast0::core::risk::RiskLevel::High
+                // Expert tweaks (they weaken a protection) are never selected for the user.
+                && r.risk.security != winblast0::core::risk::SecurityImpact::Weakens
         })
         .count();
     assert_eq!(expected_selected_count, expected_applicable_count);
@@ -1015,7 +1017,9 @@ fn test_app_state_normal_mode_low_build_select_all_and_batch_apply() {
     for sr in &state.scan_results {
         if win11_ids.contains(&sr.tweak_id) {
             assert_eq!(sr.current_state, TweakState::NotApplicable);
-        } else if sr.risk.stability_risk < winblast0::core::risk::RiskLevel::High {
+        } else if sr.risk.stability_risk < winblast0::core::risk::RiskLevel::High
+            && sr.risk.security != winblast0::core::risk::SecurityImpact::Weakens
+        {
             assert_eq!(
                 sr.current_state,
                 TweakState::AlreadyOptimized,
@@ -1755,6 +1759,7 @@ fn test_wave1_ledger_rollback_and_concurrency_regressions() {
             privacy_gain: 0,
             reversibility: Reversibility::RequiresLogoff,
             broken_features: vec![],
+            security: Default::default(),
         },
         actions: vec![TweakAction::RegistryBinaryBit {
             hive: "HKCU".to_string(),
@@ -2144,6 +2149,7 @@ fn make_synth_tweak(id: &str, rev: Reversibility, actions: Vec<TweakAction>) -> 
             privacy_gain: 0,
             reversibility: rev,
             broken_features: vec![],
+            security: Default::default(),
         },
         actions,
         gpu_vendor: None,

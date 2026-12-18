@@ -34,8 +34,21 @@ pub enum Reversibility {
     RequiresPackageReinstall,
 }
 
+/// What a tweak does to the protection Windows gives (catalog 2.0), rated apart from stability.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SecurityImpact {
+    /// No effect on protection, or it improves it.
+    #[default]
+    None,
+    /// Turns off or weakens a protection (exploit mitigations, virtualization-based security,
+    /// security updates, disk encryption). Such tweaks are Expert tweaks: never in presets, Easy
+    /// mode, "select all" or Auto-Tune, and shown only when the Expert area is switched on.
+    Weakens,
+}
+
 /// Multi-axis risk assessment attached to every tweak.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RiskValuation {
     /// Stability impact severity.
     pub stability_risk: RiskLevel,
@@ -47,10 +60,14 @@ pub struct RiskValuation {
     pub reversibility: Reversibility,
     /// List of Windows features that will stop working.
     pub broken_features: Vec<String>,
+    /// Effect on Windows' protection, rated apart from `stability_risk`.
+    #[serde(default)]
+    pub security: SecurityImpact,
 }
 
 /// Minimum OS requirements for a tweak to be applicable.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct OsRequirement {
     /// Minimum NT build number (e.g., 19041 for Win10 2004).
     pub min_build: u32,
@@ -127,7 +144,7 @@ pub fn display_reg_value_name(name: &str) -> &str {
 
 /// A single atomic mutation that a tweak performs on the system.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type")]
+#[serde(tag = "type", deny_unknown_fields)]
 pub enum TweakAction {
     /// Set (or restore) a DWORD registry value.
     RegistryDword {
@@ -253,8 +270,10 @@ pub enum TweakAction {
     },
 }
 
-/// Complete definition of a single optimization tweak.
+/// Complete definition of a single optimization tweak. Unknown fields are refused (catalog 2.0),
+/// so a misspelled field fails the build's catalog test instead of being ignored.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TweakDefinition {
     /// Unique identifier (e.g., "win32_priority_separation_short_fixed").
     pub id: String,
@@ -297,6 +316,7 @@ pub struct TweakDefinition {
 
 /// Container for deserializing TOML rule files.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TweakCatalog {
     /// All tweak definitions in this catalog file.
     pub tweaks: Vec<TweakDefinition>,
@@ -348,6 +368,12 @@ pub fn is_edition_allowed(allowed: &[String], detected: &str) -> bool {
 }
 
 impl TweakDefinition {
+    /// An Expert tweak weakens a Windows protection ([`SecurityImpact::Weakens`]). It is never
+    /// chosen for the user: not in presets, Easy mode, "select all" or Auto-Tune.
+    pub fn is_expert(&self) -> bool {
+        self.valuation.security == SecurityImpact::Weakens
+    }
+
     /// Check if this tweak is compatible with the given OS build and edition.
     pub fn is_compatible(&self, build: u32, edition: &str) -> bool {
         if build < self.os_req.min_build {
@@ -636,6 +662,7 @@ mod tests {
             privacy_gain: 1,
             reversibility: Reversibility::Instant,
             broken_features: vec![],
+            security: Default::default(),
         };
         assert_eq!(risk.stability_risk, RiskLevel::Safe);
         assert_eq!(risk.performance_gain, 4);
@@ -663,6 +690,7 @@ mod tests {
                 privacy_gain: 1,
                 reversibility: Reversibility::Instant,
                 broken_features: vec![],
+                security: Default::default(),
             },
             actions: vec![],
             gpu_vendor: None,
@@ -823,6 +851,7 @@ mod tests {
                 privacy_gain: 0,
                 reversibility: Reversibility::Instant,
                 broken_features: vec![],
+                security: Default::default(),
             },
             actions: vec![],
             gpu_vendor: Some("NVIDIA".into()),

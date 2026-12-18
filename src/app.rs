@@ -5097,6 +5097,7 @@ impl AppState {
         for id in plan.recommended_tweak_ids {
             if let Some(t) = self.tweaks.iter().find(|t| t.id == id) {
                 if (self.mode != AppMode::Easy || t.easy_mode_included)
+                    && !t.is_expert()
                     && self.is_tweak_compatible_and_applicable(t)
                 {
                     self.selected_tweaks.insert(id.clone());
@@ -5143,6 +5144,7 @@ impl AppState {
                 crate::core::tweak_i18n::is_privacy_or_telemetry_category(&t.category)
                     && t.valuation.stability_risk < RiskLevel::High
                     && (self.mode != AppMode::Easy || t.easy_mode_included)
+                    && !t.is_expert()
                     && self.is_tweak_compatible_and_applicable(t)
                     && self.get_tweak_scan(&t.id).is_some_and(|r| r.current_state != TweakState::NotApplicable)
             })
@@ -5211,6 +5213,7 @@ impl AppState {
                 }
                 t.valuation.stability_risk < RiskLevel::High
                     && (self.mode != AppMode::Easy || t.easy_mode_included)
+                    && !t.is_expert()
                     && self.is_tweak_compatible_and_applicable(t)
             })
             .map(|t| t.id.clone())
@@ -5351,6 +5354,7 @@ impl AppState {
             .filter(|t| {
                 t.valuation.stability_risk < RiskLevel::High
                     && (self.mode != AppMode::Easy || t.easy_mode_included)
+                    && !t.is_expert()
                     && self.is_tweak_compatible_and_applicable(t)
             })
             .map(|t| t.id.clone())
@@ -6447,7 +6451,7 @@ impl AppState {
         let selected_refs: Vec<&TweakDefinition> = if self.selected_tweaks.is_empty() {
             self.tweaks
                 .iter()
-                .filter(|t| t.unattend_safe && t.valuation.stability_risk < RiskLevel::High)
+                .filter(|t| t.unattend_safe && !t.is_expert() && t.valuation.stability_risk < RiskLevel::High)
                 .collect()
         } else {
             self.tweaks
