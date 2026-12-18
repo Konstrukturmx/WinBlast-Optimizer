@@ -1450,6 +1450,10 @@ AgentErrNotAgent = "Another program holds the WinBlast helper's connection. Noth
 AgentErrRefused = "The WinBlast helper refused the request: {0}"
 AgentErrVersion = "The running WinBlast helper is another version. Close WinBlast, wait a minute and start it again."
 AgentErrIo = "The connection to the WinBlast helper failed: {0}"
+AgentErrExpert = "Not changed: {0}. Expert tweaks weaken a Windows protection, so the WinBlast helper never makes them. Restart WinBlast as administrator (Windows asks for permission) to change them. Nothing was changed."
+AgentErrOtherProfile = "Not changed: {0}. The WinBlast helper runs under another Windows account, and these tweaks change your own settings and the computer's at the same time, so neither part can make them correctly. Restart WinBlast as administrator to change them. Nothing was changed."
+AgentErrNotAdmin = "Your Windows account is not an administrator, so the WinBlast helper does not make changes for it. Sign in with an administrator account to change these settings."
+AgentErrNotInstalled = "The window without administrator rights works only with the installed WinBlast ({0}). Turn on \"Run at start-up\" once as administrator to install it, then start WinBlast from there."
 
 [status]
 NothingStaged = "No tweaks staged to apply or revert."

@@ -1407,6 +1407,10 @@ AgentErrNotAgent = "WinBlast yardımcı işleminin bağlantısını başka bir p
 AgentErrRefused = "WinBlast yardımcı işlemi isteği reddetti: {0}"
 AgentErrVersion = "Çalışan WinBlast yardımcı işlemi farklı bir sürüm. WinBlast'ı kapatın, bir dakika bekleyin ve yeniden başlatın."
 AgentErrIo = "WinBlast yardımcı işlemine bağlantı başarısız oldu: {0}"
+AgentErrExpert = "Değiştirilmedi: {0}. Uzman ayarları bir Windows korumasını zayıflatır, bu yüzden WinBlast yardımcı işlemi bunları hiçbir zaman yapmaz. Bunları değiştirmek için WinBlast'ı yönetici olarak yeniden başlat (Windows izin ister). Hiçbir şey değiştirilmedi."
+AgentErrOtherProfile = "Değiştirilmedi: {0}. WinBlast yardımcı işlemi başka bir Windows hesabıyla çalışıyor ve bu ayarlar hem kendi ayarlarını hem de bilgisayarınkini aynı anda değiştiriyor; bu yüzden iki taraftan hiçbiri bunları doğru yapamaz. Bunları değiştirmek için WinBlast'ı yönetici olarak yeniden başlat. Hiçbir şey değiştirilmedi."
+AgentErrNotAdmin = "Windows hesabın yönetici değil, bu yüzden WinBlast yardımcı işlemi onun için değişiklik yapmaz. Bu ayarları değiştirmek için bir yönetici hesabıyla oturum aç."
+AgentErrNotInstalled = "Yönetici hakları olmayan pencere yalnızca kurulu WinBlast ile çalışır ({0}). Kurmak için bir kez yönetici olarak \"Başlangıçta çalıştır\" ayarını aç, sonra WinBlast'ı oradan başlat."
 
 [status]
 NothingStaged = "Uygulanacak veya geri alınacak bekleyen ayar yok."

@@ -1407,6 +1407,10 @@ AgentErrNotAgent = "Ein anderes Programm belegt die Verbindung des WinBlast-Hilf
 AgentErrRefused = "Der WinBlast-Hilfsprozess hat die Anfrage abgelehnt: {0}"
 AgentErrVersion = "Der laufende WinBlast-Hilfsprozess hat eine andere Version. Schließe WinBlast, warte eine Minute und starte es erneut."
 AgentErrIo = "Die Verbindung zum WinBlast-Hilfsprozess ist fehlgeschlagen: {0}"
+AgentErrExpert = "Nicht geändert: {0}. Experten-Tweaks schwächen einen Windows-Schutz, deshalb nimmt der WinBlast-Hilfsprozess sie nie vor. Starte WinBlast als Administrator neu (Windows fragt um Erlaubnis), um sie zu ändern. Nichts wurde geändert."
+AgentErrOtherProfile = "Nicht geändert: {0}. Der WinBlast-Hilfsprozess läuft unter einem anderen Windows-Konto, und diese Tweaks ändern zugleich deine eigenen Einstellungen und die des Computers, deshalb kann keiner der beiden Teile sie richtig vornehmen. Starte WinBlast als Administrator neu, um sie zu ändern. Nichts wurde geändert."
+AgentErrNotAdmin = "Dein Windows-Konto ist kein Administrator, deshalb nimmt der WinBlast-Hilfsprozess dafür keine Änderungen vor. Melde dich mit einem Administratorkonto an, um diese Einstellungen zu ändern."
+AgentErrNotInstalled = "Das Fenster ohne Administratorrechte funktioniert nur mit dem installierten WinBlast ({0}). Schalte einmal als Administrator \"Beim Start ausführen\" ein, um es zu installieren, und starte WinBlast dann von dort."
 
 [status]
 NothingStaged = "Keine Tweaks zum Anwenden oder Zurücksetzen vorgemerkt."

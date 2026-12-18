@@ -1407,6 +1407,10 @@ AgentErrNotAgent = "Otro programa ocupa la conexión del proceso auxiliar de Win
 AgentErrRefused = "El proceso auxiliar de WinBlast rechazó la solicitud: {0}"
 AgentErrVersion = "El proceso auxiliar de WinBlast en ejecución es de otra versión. Cierre WinBlast, espere un minuto y vuelva a abrirlo."
 AgentErrIo = "Falló la conexión con el proceso auxiliar de WinBlast: {0}"
+AgentErrExpert = "Sin cambios: {0}. Los ajustes Experto debilitan una protección de Windows, por eso el proceso auxiliar de WinBlast nunca los aplica. Reinicia WinBlast como administrador (Windows pide permiso) para cambiarlos. No se cambió nada."
+AgentErrOtherProfile = "Sin cambios: {0}. El proceso auxiliar de WinBlast se ejecuta con otra cuenta de Windows, y estos ajustes cambian a la vez tu propia configuración y la del equipo, así que ninguna de las dos partes puede aplicarlos correctamente. Reinicia WinBlast como administrador para cambiarlos. No se cambió nada."
+AgentErrNotAdmin = "Tu cuenta de Windows no es de administrador, por eso el proceso auxiliar de WinBlast no hace cambios para ella. Inicia sesión con una cuenta de administrador para cambiar esta configuración."
+AgentErrNotInstalled = "La ventana sin derechos de administrador solo funciona con WinBlast instalado ({0}). Activa una vez \"Ejecutar al iniciar\" como administrador para instalarlo y luego inicia WinBlast desde allí."
 
 [status]
 NothingStaged = "No hay ajustes preparados para aplicar o revertir."
