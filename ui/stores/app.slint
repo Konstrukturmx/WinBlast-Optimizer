@@ -160,6 +160,9 @@ export global AppStore {
     in-out property <bool> diff-visible: false;
     in-out property <string> diff-title: "";
     in-out property <[DiffRowData]> diff-rows: [];
+    // A confirmation (named profile switch): texts of its two buttons; "" = a plain dialog.
+    in-out property <string> diff-confirm: "";
+    in-out property <string> diff-cancel: "";
 
     // ---- Callbacks (handled in Rust) ----
     callback navigate(string);
@@ -183,6 +186,7 @@ export global AppStore {
     callback open-bug-report();
     callback dismiss-hud();
     callback close-diff();
+    callback confirm-diff();
     callback palette-search(string);
     callback dismiss-toast(int);
     callback toggle-reduced-motion();

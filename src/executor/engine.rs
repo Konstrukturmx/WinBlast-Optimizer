@@ -420,6 +420,81 @@ pub fn undo_tweaks_by_id_with(
     Ok((count, unrecorded))
 }
 
+/// What [`undo_tweaks_of_batches_with`] did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BatchUndo {
+    /// Tweaks whose rows of their batch were undone.
+    pub undone: Vec<String>,
+    /// Tweaks whose rows of their batch were already undone (or never written): nothing to do.
+    pub gone: Vec<String>,
+    /// Tweaks that could not be undone, with the reason (they stay as they are).
+    pub failed: Vec<(String, String)>,
+}
+
+/// Undo only the rows that one batch recorded for one tweak, for each `(tweak id, batch id)` pair
+/// (named profiles: a switch takes back what an earlier switch applied, never a change the user
+/// made otherwise, even to the same tweak). Like [`undo_tweaks_by_id_with`] the rows are undone
+/// together, newest first; a value changed again later is refused. When the rows can't all be
+/// undone together, each tweak is tried alone so one refusal does not keep the others.
+pub fn undo_tweaks_of_batches_with(
+    pairs: &[(String, String)],
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> Result<BatchUndo> {
+    let _lock = mutation_guard();
+    let mut out = BatchUndo::default();
+    if pairs.is_empty() {
+        return Ok(out);
+    }
+    let mut rows_of: std::collections::HashMap<i64, &str> = std::collections::HashMap::new();
+    for (_, batch) in pairs {
+        for id in ledger.batch_entries(batch)? {
+            rows_of.insert(id, batch.as_str());
+        }
+    }
+    let wanted: std::collections::HashSet<(&str, &str)> = pairs.iter().map(|(t, b)| (t.as_str(), b.as_str())).collect();
+    let rows: Vec<LedgerEntry> = ledger
+        .get_history()?
+        .into_iter()
+        .filter(|e| {
+            !e.rolled_back
+                && e.is_reversible()
+                && rows_of.get(&e.id).is_some_and(|b| wanted.contains(&(e.tweak_id.as_str(), *b)))
+        })
+        .collect();
+    let mut tweaks: Vec<String> = Vec::new();
+    for (t, _) in pairs {
+        if !tweaks.contains(t) {
+            tweaks.push(t.clone());
+        }
+    }
+    let has_rows = |t: &str| rows.iter().any(|e| e.tweak_id == t);
+    out.gone = tweaks.iter().filter(|t| !has_rows(t)).cloned().collect();
+    let with_rows: Vec<String> = tweaks.into_iter().filter(|t| has_rows(t)).collect();
+    if with_rows.is_empty() {
+        return Ok(out);
+    }
+    if undo_entries(rows.clone(), ledger, backend).is_ok() {
+        out.undone = with_rows;
+        return Ok(out);
+    }
+    // Together failed: part may be undone already; the history says what is left.
+    let left: std::collections::HashSet<i64> =
+        ledger.get_history()?.into_iter().filter(|e| !e.rolled_back).map(|e| e.id).collect();
+    for t in with_rows {
+        let mine: Vec<LedgerEntry> = rows.iter().filter(|e| e.tweak_id == t && left.contains(&e.id)).cloned().collect();
+        if mine.is_empty() {
+            out.undone.push(t);
+            continue;
+        }
+        match undo_entries(mine, ledger, backend) {
+            Ok(_) => out.undone.push(t),
+            Err(e) => out.failed.push((t, e.to_string())),
+        }
+    }
+    Ok(out)
+}
+
 /// "Windows default": set each tweak's values to the Windows defaults from the catalog. A separate
 /// action from "Off"; recorded in the history like any change, so it can be undone too.
 pub fn reset_to_windows_default_with(

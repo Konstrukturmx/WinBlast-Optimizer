@@ -1864,3 +1864,96 @@ fn matrix_lists_expert_tweaks_with_the_setting_on() {
     h.bridge.sync();
     assert_eq!(tweak_rows(&h).len(), total, "the setting lists every tweak");
 }
+
+// ───────────────────────────── Named profiles (tray → confirm → apply) ─────────────────────────────
+
+/// A tweak the sandbox scan shows as not applied, plain registry, allowed in a profile.
+fn profile_candidate(h: &Harness) -> String {
+    let s = h.state.borrow();
+    s.tweaks
+        .iter()
+        .find(|t| {
+            !t.is_expert()
+                && t.easy_mode_included
+                && winblast0::tools::automation::fits_a_profile(t)
+                && winblast0::core::tweak_explain::impact(&t.id).heat <= 0
+                && t.actions.iter().all(|a| matches!(a, winblast0::core::risk::TweakAction::RegistryDword { .. }))
+                && s.get_tweak_scan(&t.id).is_some_and(|r| r.current_state == winblast0::scanner::TweakState::NotOptimized)
+        })
+        .expect("a candidate tweak")
+        .id
+        .clone()
+}
+
+#[test]
+fn tray_profile_opens_a_confirmation_and_applies_only_on_yes() {
+    let h = Harness::scanned();
+    let tweak = profile_candidate(&h);
+    let id = h.state.borrow_mut().profiles.store.add("Gaming night".into(), vec![tweak.clone()], None, None);
+
+    // The tray menu lists it, unchecked.
+    let items = winblast0::ui_slint::bridge::tray_profile_items(&h.state.borrow().tray_profiles());
+    let item = items.iter().find(|p| p.id.as_str() == id).expect("in the tray menu");
+    assert_eq!(item.name.as_str(), "Gaming night");
+    assert!(!item.active);
+
+    // Picking it (what the tray's callback does) asks for the window and shows the confirmation.
+    assert!(h.state.borrow_mut().request_profile_switch(&id));
+    h.bridge.sync();
+    let store = h.window.global::<AppStore>();
+    assert!(store.get_diff_visible());
+    assert!(!store.get_diff_confirm().is_empty(), "a yes button");
+    assert!(store.get_diff_title().contains("Gaming night"));
+    let rows = store.get_diff_rows();
+    let will_apply = h.state.borrow().tr_x("ProfileWillApply", &[]);
+    assert!(rows.iter().any(|r| r.summary.as_str() == will_apply), "lists what will be applied");
+    let undo_note = h.state.borrow().tr_x("ProfileUndoNote", &[]);
+    assert!(rows.iter().any(|r| r.summary.as_str() == undo_note), "says it can be undone");
+    assert!(h.state.borrow().profiles.store.active.is_none(), "nothing switched yet");
+
+    // "No" closes it and changes nothing.
+    store.invoke_close_diff();
+    h.bridge.sync();
+    assert!(!store.get_diff_visible());
+    assert!(h.state.borrow().profiles.pending.is_none());
+
+    // Again, then "yes": applied on a worker, result dialog shown.
+    assert!(h.state.borrow_mut().request_profile_switch(&id));
+    h.bridge.sync();
+    store.invoke_confirm_diff();
+    h.wait("profile switch", |s| !s.profiles.switching && s.profiles.last.is_some());
+    h.bridge.sync();
+    assert!(store.get_diff_visible(), "result dialog");
+    assert!(store.get_diff_confirm().is_empty(), "no yes button on the result");
+    let applied = h.state.borrow().tr_x("ReportApplied", &[]);
+    assert!(store.get_diff_rows().iter().any(|r| r.summary.as_str().starts_with(applied.as_str())), "the batch result");
+    assert_eq!(h.state.borrow().profiles.store.active.as_deref(), Some(id.as_str()));
+    assert!(h.state.borrow().profiles.store.owned.contains_key(&tweak));
+    let items = winblast0::ui_slint::bridge::tray_profile_items(&h.state.borrow().tray_profiles());
+    assert!(items.iter().any(|p| p.id.as_str() == id && p.active), "checked in the tray");
+}
+
+#[test]
+fn automation_page_saves_and_lists_named_profiles() {
+    let h = Harness::scanned();
+    h.goto(ActiveView::AutomationCenter);
+    let tweak = profile_candidate(&h);
+    h.state.borrow_mut().selected_tweaks.insert(tweak);
+    let st = h.window.global::<AutomationStore>();
+    st.invoke_profile_name_edited("Work".into());
+    h.bridge.sync();
+    assert!(st.get_profile_can_save());
+    st.invoke_profile_save_selection();
+    h.bridge.sync();
+    let rows = st.get_named_profiles();
+    assert!(rows.iter().any(|r| r.name.as_str() == "Work"), "listed");
+    assert!(st.get_profile_name().is_empty(), "the field is cleared");
+    let id = rows.iter().find(|r| r.name.as_str() == "Work").unwrap().id.clone();
+    st.invoke_profile_name_edited("Office".into());
+    st.invoke_profile_rename(id.clone());
+    h.bridge.sync();
+    assert!(st.get_named_profiles().iter().any(|r| r.name.as_str() == "Office"));
+    st.invoke_profile_delete(id);
+    h.bridge.sync();
+    assert!(!st.get_named_profiles().iter().any(|r| r.name.as_str() == "Office"));
+}

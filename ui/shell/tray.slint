@@ -2,6 +2,8 @@
 // Notification area icon (setting "Keep running in the tray"). Texts and state come from Rust.
 
 export struct TrayMode { index: int, name: string, active: bool }
+// Named profile (id from Rust); the active one is checked.
+export struct TrayProfile { id: string, name: string, active: bool }
 
 export component AppTray inherits SystemTrayIcon {
     // Mode and CPU temperature, so the tray shows that the sensors are still read.
@@ -12,10 +14,14 @@ export component AppTray inherits SystemTrayIcon {
     in property <string> auto-text;
     in property <bool> auto;
     in property <[TrayMode]> modes: [];
+    in property <string> profiles-text;
+    in property <[TrayProfile]> profiles: [];
     callback open();
     callback quit();
     callback select-mode(int);
     callback toggle-auto();
+    // A switch that changes tweaks opens the window on a confirmation first.
+    callback select-profile(string);
 
     icon: @image-url("../../winblast.png");
     tooltip: root.tip;
@@ -39,6 +45,15 @@ export component AppTray inherits SystemTrayIcon {
                 checkable: true;
                 checked: m.active;
                 activated => { root.select-mode(m.index); }
+            }
+        }
+        if root.profiles.length > 0 : Menu {
+            title: root.profiles-text;
+            for p in root.profiles : MenuItem {
+                title: p.name;
+                checkable: true;
+                checked: p.active;
+                activated => { root.select-profile(p.id); }
             }
         }
         MenuSeparator {}

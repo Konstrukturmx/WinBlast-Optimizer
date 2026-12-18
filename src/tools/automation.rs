@@ -121,7 +121,7 @@ pub struct AutoTuneResult {
 
 /// A profile only changes settings. Removed apps and Windows features cannot be put back from the
 /// undo history, so they always take a choice of their own.
-fn fits_a_profile(tweak: &TweakDefinition) -> bool {
+pub fn fits_a_profile(tweak: &TweakDefinition) -> bool {
     use crate::core::risk::TweakAction::{AppXPackage, WindowsFeature};
     // Expert tweaks (they take protection or updates away) are caught by `is_expert` in the caller.
     !tweak
@@ -129,6 +129,16 @@ fn fits_a_profile(tweak: &TweakDefinition) -> bool {
             .iter()
             .chain(tweak.fallbacks.iter().flatten())
             .any(|a| matches!(a, AppXPackage { .. } | WindowsFeature { .. }))
+}
+
+/// The laptop rule of the preset engine: a tweak adds too much heat for a laptop. Gaming leaves
+/// out only tweaks that add a lot; every other preset, and a named profile (`None`), any that add heat.
+pub fn too_hot_for_a_laptop(tweak_id: &str, preset: Option<AutoTuneProfile>) -> bool {
+    let heat = crate::core::tweak_explain::impact(tweak_id).heat;
+    match preset {
+        Some(AutoTuneProfile::GamingLowLatency) => heat >= 2,
+        _ => heat > 0,
+    }
 }
 
 /// Evaluates the tweak catalog and creates a tailored auto-tune plan for the given profile.
@@ -200,12 +210,7 @@ pub fn create_auto_tune_plan_for(
         };
 
         if matches {
-            let heat = crate::core::tweak_explain::impact(&tweak.id).heat;
-            let too_hot = match profile {
-                AutoTuneProfile::GamingLowLatency => heat >= 2,
-                _ => heat > 0,
-            };
-            if machine.laptop && too_hot {
+            if machine.laptop && too_hot_for_a_laptop(&tweak.id, Some(profile)) {
                 skipped_on_this_pc.push(tweak.id.clone());
             } else {
                 recommended.push(tweak.id.clone());
