@@ -210,7 +210,7 @@ pub fn unblock_telemetry_hosts_in_content(existing: &str) -> (String, bool) {
 
 /// Remove WinBlast0's telemetry blocklist section via [`SystemBackend::read_hosts_file`] / `write_hosts_file`.
 pub fn unblock_telemetry_hosts_with(
-    backend: &dyn crate::core::backend::SystemBackend,
+    backend: &dyn crate::backend::SystemBackend,
 ) -> crate::core::error::Result<bool> {
     let Some(existing) = backend.read_hosts_file() else {
         return Ok(false);

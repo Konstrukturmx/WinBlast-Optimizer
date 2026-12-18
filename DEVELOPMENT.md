@@ -25,7 +25,8 @@ graph TD
 | `ui/` | Slint markup: `shell/` (window, sidebar, header), `views/` (one file per page or tab), `components/`, `stores/` (globals such as `nav.slint`), `tokens/` (theme), `fonts/` (embedded Inter and JetBrains Mono) |
 | `src/ui_slint/` | The bridge between Slint and `AppState`: `bridge.rs` (UI tick, settings, screenshot tour), `shell.rs`, `views/<page>.rs` binders, `i18n.rs` |
 | `src/app.rs` | `AppState`, navigation (`ActiveView`, 28 views on 17 pages) and worker events |
-| `src/core/` | `SystemBackend` trait with `RealBackend` and `SandboxEnv`, i18n catalogs (`i18n.rs`, `view_i18n.rs`), `process.rs` (`SilentCommand`/`TimedCommand` with timeouts, System32 resolution), `updater.rs` (signed updates), settings, elevation |
+| `src/backend.rs` | `SystemBackend` trait with `RealBackend` and `SandboxEnv` |
+| `src/core/` | Lowest layer: `model.rs` (shared plain types and pure helpers), i18n catalogs (`i18n.rs`, `view_i18n.rs`), `process.rs` (`SilentCommand`/`TimedCommand` with timeouts, System32 resolution), `updater.rs` (signed updates), settings, elevation |
 | `src/scanner/` | Reads current state for each tweak (registry, services, tasks, AppX, power) |
 | `src/executor/` | `engine.rs` (apply, undo, write-ahead, mutation lock), `reg_mutator.rs`, service and power mutators |
 | `src/backup/` | `state_ledger.rs` (SQLite ledger, schema v2, crash reconciliation) and restore points |

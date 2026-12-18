@@ -1,4 +1,4 @@
-//! Runs the live steps of [`crate::core::live_effect`] on this PC.
+//! Runs the live steps of [`crate::executor::live_effect`] on this PC.
 //!
 //! `SystemParametersInfoW` is called without `SPIF_UPDATEINIFILE`: the registry already holds the
 //! value (recorded in the ledger) and must not be written a second time.
@@ -13,7 +13,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::core::error::{Result, WinBlastError};
-use crate::core::live_effect::{ui_effect_action, LiveStep};
+use crate::executor::live_effect::{ui_effect_action, LiveStep};
 use crate::executor::svc_mutator;
 
 /// `STICKYKEYS` and `TOGGLEKEYS` have the same layout.

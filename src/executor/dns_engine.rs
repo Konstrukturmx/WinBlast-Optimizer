@@ -2,7 +2,7 @@
 //! change is read back; what Windows does not keep is put back.
 
 use crate::backup::state_ledger::StateLedger;
-use crate::core::backend::SystemBackend;
+use crate::backend::SystemBackend;
 use crate::core::error::{Result, SettingError, WinBlastError};
 use crate::executor::engine::{mutation_guard, rollback_entries_since, undo_tweak_with};
 use crate::tools::dns_config::{DnsProblem, DnsSnapshot, DnsWanted, ACTION, LEDGER_ID};

@@ -47,7 +47,7 @@ pub struct UserSettings {
     /// Catalog tweaks a cooling mode switched off; switched back on when leaving it.
     pub thermal_reverted_tweaks: Vec<String>,
     /// Boost caps measured by Calibrate on this PC (used while the processor still matches).
-    pub freq_calibration: Option<crate::hardware::thermal_modes::FreqCalibration>,
+    pub freq_calibration: Option<crate::core::model::FreqCalibration>,
     /// "Not now" on the PawnIO card.
     pub pawnio_dismissed: bool,
     /// Set once reduced motion has been switched on by 1.9.4's safe default. A settings file

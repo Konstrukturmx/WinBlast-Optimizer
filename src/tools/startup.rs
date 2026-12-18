@@ -16,64 +16,7 @@ use crate::core::error::{Result, WinBlastError};
 use crate::core::process::SilentCommand;
 use crate::scanner::task_scanner::TaskCache;
 
-/// Immutable list of Windows core services that must NEVER be disabled or stopped blindly.
-pub const CRITICAL_CORE_SERVICES: &[&str] = &[
-    "rpcss",
-    "dcomlaunch",
-    "rpceptmapper",
-    "lsm",
-    "samss",
-    "wininit",
-    "plugplay",
-    "power",
-    "bfe",
-    "mpssvc",
-    "profsvc",
-    "cryptsvc",
-    "winmgmt",
-    "eventlog",
-    "schedule",
-    "dhcp",
-    "dnscache",
-    "nsi",
-    "coremessagingregistrar",
-    "brokerinfrastructure",
-    "systemeventsbroker",
-    "windefend",
-    "wdnissvc",
-    "sense",
-    "securityhealthservice",
-    "wscsvc",
-    "trustedinstaller",
-    "wuauserv",
-    "usosvc",
-    "waasmedicsvc",
-    "gpsvc",
-    "vaultsvc",
-    "keyiso",
-    "usermanager",
-    "appinfo",
-    "themes",
-    "audiosrv",
-    "audioendpointbuilder",
-    "staterepository",
-    "appxsvc",
-    "camsvc",
-    "timebrokersvc",
-    "nlasvc",
-    "netprofm",
-    "deviceinstall",
-    "sppsvc",
-    "clipsvc",
-    "bits",
-];
-
-pub fn is_protected_core_service(service_name: &str) -> bool {
-    let lower = service_name.trim().to_ascii_lowercase();
-    CRITICAL_CORE_SERVICES
-        .iter()
-        .any(|c| c.eq_ignore_ascii_case(&lower))
-}
+pub use crate::core::model::{is_protected_core_service, CRITICAL_CORE_SERVICES};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum StartupSource {

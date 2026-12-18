@@ -17,8 +17,8 @@ const MARK: &str = "motion-trial";
 
 /// WinBlast0's data folder (next to the undo ledger).
 pub fn data_dir() -> Option<PathBuf> {
-    use crate::core::backend::SystemBackend;
-    crate::core::backend::RealBackend.default_ledger_path().parent().map(Path::to_path_buf)
+    use crate::backend::SystemBackend;
+    crate::backend::RealBackend.default_ledger_path().parent().map(Path::to_path_buf)
 }
 
 /// The mark's path in WinBlast0's data folder.

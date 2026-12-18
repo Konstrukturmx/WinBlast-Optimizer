@@ -2,6 +2,7 @@
 //! backup state ledger, isolated test sandbox, and the Slint 1.19 desktop UI.
 
 pub mod app;
+pub mod backend;
 pub mod backup;
 pub mod core;
 pub mod executor;

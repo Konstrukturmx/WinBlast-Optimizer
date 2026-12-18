@@ -40,51 +40,7 @@ pub struct HibernationStatus {
     pub modern_standby_s0ix: bool,
 }
 
-/// Normalize a GUID string (handles optional `{}` braces and casing) to lowercase dashed format.
-pub fn normalize_guid_str(s: &str) -> String {
-    s.trim()
-        .trim_start_matches('{')
-        .trim_end_matches('}')
-        .to_ascii_lowercase()
-}
-
-/// Parse a dashed GUID string (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` with optional `{}`).
-pub fn parse_guid(s: &str) -> Result<GUID> {
-    let clean = normalize_guid_str(s);
-    let parts: Vec<&str> = clean.split('-').collect();
-    if parts.len() != 5
-        || parts[0].len() != 8
-        || parts[1].len() != 4
-        || parts[2].len() != 4
-        || parts[3].len() != 4
-        || parts[4].len() != 12
-        // Segments are sliced by byte offset below: only ASCII hex digits are valid
-        // (a non-ASCII char of the right byte length used to panic).
-        || !clean.chars().all(|c| c == '-' || c.is_ascii_hexdigit())
-    {
-        return Err(WinBlastError::Hardware(format!(
-            "Invalid GUID format: {}",
-            s
-        )));
-    }
-    let data1 = u32::from_str_radix(parts[0], 16)
-        .map_err(|_| WinBlastError::Hardware(format!("Invalid GUID segment: {}", s)))?;
-    let data2 = u16::from_str_radix(parts[1], 16)
-        .map_err(|_| WinBlastError::Hardware(format!("Invalid GUID segment: {}", s)))?;
-    let data3 = u16::from_str_radix(parts[2], 16)
-        .map_err(|_| WinBlastError::Hardware(format!("Invalid GUID segment: {}", s)))?;
-    let d4_hi = u16::from_str_radix(parts[3], 16)
-        .map_err(|_| WinBlastError::Hardware(format!("Invalid GUID segment: {}", s)))?;
-    let mut data4 = [0u8; 8];
-    data4[0] = (d4_hi >> 8) as u8;
-    data4[1] = (d4_hi & 0xFF) as u8;
-    for i in 0..6 {
-        let byte_str = &parts[4][i * 2..i * 2 + 2];
-        data4[2 + i] = u8::from_str_radix(byte_str, 16)
-            .map_err(|_| WinBlastError::Hardware(format!("Invalid GUID hex byte: {}", s)))?;
-    }
-    Ok(GUID::from_values(data1, data2, data3, data4))
-}
+pub use crate::core::model::{normalize_guid_str, parse_guid};
 
 /// Format a Win32 `GUID` to lowercase canonical string.
 pub fn format_guid(g: &GUID) -> String {
@@ -814,7 +770,7 @@ pub fn create_and_activate_performance_plan() -> Result<String> {
 
     for &(sub, set, ac, dc, unhide) in tuned_settings {
         if let Err(err) = write_power_setting_index(Some(&scheme), sub, set, ac, dc, unhide) {
-            if !crate::core::backend::is_unsupported_power_guid_error(&err) {
+            if !crate::backend::is_unsupported_power_guid_error(&err) {
                 tracing::warn!(
                     "Failed to apply tuned setting {}/{} on scheme {}: {}",
                     sub,
@@ -994,7 +950,7 @@ pub fn set_usb_root_hub_power_saving(disable_power_saving: bool) -> Result<usize
         None,
         true,
     ) {
-        if !crate::core::backend::is_unsupported_power_guid_error(&err) {
+        if !crate::backend::is_unsupported_power_guid_error(&err) {
             tracing::warn!("Failed to align USB selective suspend index: {}", err);
         }
     }

@@ -7,25 +7,7 @@ use serde::{Deserialize, Serialize};
 use winreg::enums::*;
 use winreg::RegKey;
 
-/// Hardware GPU silicon vendor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum GpuVendor {
-    Nvidia,
-    Amd,
-    Intel,
-    Unknown,
-}
-
-impl GpuVendor {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            GpuVendor::Nvidia => "NVIDIA",
-            GpuVendor::Amd => "AMD",
-            GpuVendor::Intel => "Intel",
-            GpuVendor::Unknown => "Unknown",
-        }
-    }
-}
+pub use crate::core::model::GpuVendor;
 
 /// Detect if a standalone alphanumeric token matches `target` (avoids false positives like `"STATION"` matching `"ATI"`).
 fn has_ascii_token(haystack_upper: &str, token: &str) -> bool {

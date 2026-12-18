@@ -16,7 +16,7 @@ use std::sync::Arc;
 use crate::backup::profile_io::{export_profile_with_settings, import_profile_with_settings};
 use crate::backup::restore_point::RestorePoint;
 use crate::backup::state_ledger::{LedgerEntry, StateLedger, SystemBaseline};
-use crate::core::backend::{RealBackend, SystemBackend};
+use crate::backend::{RealBackend, SystemBackend};
 use crate::core::i18n::{I18n, Language, TextKey};
 use crate::core::os_detect::WindowsInfo;
 use crate::core::risk::{
@@ -478,7 +478,7 @@ pub struct ThermalOutcome {
     /// Catalog tweaks switched back on by this run.
     pub reapplied: Vec<String>,
     /// What bringing those tweaks into effect left over.
-    pub live: crate::core::live_effect::LiveOutcome,
+    pub live: crate::executor::live_effect::LiveOutcome,
 }
 
 /// Apply a thermal mode: power/driver/firmware levers (biggest CPU-heat effect first) and, for a
@@ -510,7 +510,7 @@ pub fn run_thermal_mode(
     };
     let revert = |ids: &[String], out: &mut ThermalOutcome| {
         for id in ids {
-            if let Some(label) = crate::core::live_effect::label_key(id) {
+            if let Some(label) = crate::executor::live_effect::label_key(id) {
                 let status = StepStatus::NeedsRestart(label);
                 out.steps.push(Step { what: format!("tweak:{id}"), status });
                 continue;
@@ -569,7 +569,7 @@ pub fn run_thermal_mode(
     let changed: Vec<&TweakDefinition> =
         tweaks.iter().filter(|t| out.reverted.contains(&t.id) || out.reapplied.contains(&t.id)).collect();
     if !changed.is_empty() {
-        out.live = crate::core::live_effect::refresh(&changed, backend);
+        out.live = crate::executor::live_effect::refresh(&changed, backend);
     }
     out
 }
@@ -704,7 +704,7 @@ pub enum WorkerEvent {
     /// The running system was refreshed after tweaks were applied or undone.
     LiveRefreshed {
         ids: Vec<String>,
-        outcome: crate::core::live_effect::LiveOutcome,
+        outcome: crate::executor::live_effect::LiveOutcome,
         skipped: usize,
     },
     BaselineReset(Result<(Option<SystemBaseline>, Option<SystemBaseline>), String>),
@@ -1187,7 +1187,7 @@ impl AppState {
             ),
         };
         let ledger_error = ledger.is_none().then(|| ledger_notice.clone()).flatten();
-        let unused_history = crate::core::backend::take_unused_history();
+        let unused_history = crate::backend::take_unused_history();
         let ledger_history = ledger
             .as_ref()
             .and_then(|l| l.history_page(LEDGER_PAGE, 0).ok())
@@ -4068,7 +4068,7 @@ impl AppState {
     /// Instant Mode leaves this tweak alone, because it would need a restart or a sign-out.
     pub fn instant_skips(&self, tweak_id: &str) -> bool {
         self.engine_mode == EngineMode::Instant
-            && !crate::core::live_effect::takes_effect(tweak_id).is_live()
+            && !crate::executor::live_effect::takes_effect(tweak_id).is_live()
     }
 
     /// Label of a tweak that does not work before a restart or sign-out.
@@ -4076,7 +4076,7 @@ impl AppState {
         let key = if self.restart_pending.contains(tweak_id) {
             Some("WtRestartReboot")
         } else {
-            crate::core::live_effect::label_key(tweak_id)
+            crate::executor::live_effect::label_key(tweak_id)
         };
         key.map(|k| self.tr_x(k, &[]))
     }
@@ -4092,7 +4092,7 @@ impl AppState {
     fn on_live_refreshed(
         &mut self,
         ids: &[String],
-        out: crate::core::live_effect::LiveOutcome,
+        out: crate::executor::live_effect::LiveOutcome,
         skipped: usize,
     ) {
         for id in ids {
@@ -4266,7 +4266,7 @@ impl AppState {
                         match res {
                             Ok(_) => {
                                 let live =
-                                    crate::core::live_effect::refresh(&[&tweak_def], &*backend);
+                                    crate::executor::live_effect::refresh(&[&tweak_def], &*backend);
                                 let updated_result =
                                     scan_single_tweak_with(&*backend, &tweak_def, build, &edition);
                                 let _ = tx.send(WorkerEvent::SingleTweakUpdated {
@@ -4414,7 +4414,7 @@ impl AppState {
                 // Also after an error: part of the batch may be applied, and the values are read back.
                 let ids: Vec<String> = to_revert.into_iter().chain(to_apply).collect();
                 let changed: Vec<_> = tweaks.iter().filter(|t| ids.contains(&t.id)).collect();
-                let outcome = crate::core::live_effect::refresh(&changed, &*backend);
+                let outcome = crate::executor::live_effect::refresh(&changed, &*backend);
                 let _ = tx.send(WorkerEvent::ApplyCompleted(res));
                 let _ = tx.send(WorkerEvent::LiveRefreshed { ids, outcome, skipped });
             },
@@ -6769,7 +6769,7 @@ impl AppState {
                 }
                 let changed: Vec<_> =
                     tweaks.iter().filter(|t| plan.recommended_tweak_ids.contains(&t.id)).collect();
-                let outcome = crate::core::live_effect::refresh(&changed, &*backend);
+                let outcome = crate::executor::live_effect::refresh(&changed, &*backend);
                 let duration_ms = start.elapsed().as_millis() as u64;
                 let res = crate::tools::automation::AutoTuneResult {
                     profile,

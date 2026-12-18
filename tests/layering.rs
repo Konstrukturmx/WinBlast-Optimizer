@@ -1,0 +1,77 @@
+//! Module layering for the planned crate split (2.0 M1).
+//!
+//! `src/core/` is the lowest layer: it will become the `winblast-model` crate and the shared
+//! infrastructure, so its non-test code may not use any module above it. Tests inside `core`
+//! may, because they move with the code that needs them.
+
+use std::path::{Path, PathBuf};
+
+/// Modules above `core`. A `crate::<name>` path in core's non-test code is a layering break.
+const UPPER: &[&str] = &["app", "backend", "backup", "executor", "graph", "hardware", "scanner", "tools", "ui_slint"];
+
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            rust_files(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            out.push(path);
+        }
+    }
+}
+
+/// The code before the file's `#[cfg(test)]` test module.
+fn non_test_code(text: &str) -> &str {
+    let mut from = 0;
+    while let Some(at) = text[from..].find("#[cfg(test)]") {
+        let at = from + at;
+        let rest = text[at + "#[cfg(test)]".len()..].trim_start();
+        if rest.starts_with("mod ") {
+            return &text[..at];
+        }
+        from = at + 1;
+    }
+    text
+}
+
+/// Every `crate::<upper>` path in `code`, with its line number.
+fn upward_paths(code: &str) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for (n, line) in code.lines().enumerate() {
+        let line = line.split("//").next().unwrap_or("");
+        let mut rest = line;
+        while let Some(at) = rest.find("crate::") {
+            let after = &rest[at + "crate::".len()..];
+            let name: String = after.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            if UPPER.contains(&name.as_str()) || name.starts_with("app_") {
+                found.push((n + 1, format!("crate::{name}")));
+            }
+            rest = after;
+        }
+    }
+    found
+}
+
+#[test]
+fn core_does_not_use_the_modules_above_it() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("core");
+    let mut files = Vec::new();
+    rust_files(&root, &mut files);
+    assert!(files.len() > 20, "core files not found under {}", root.display());
+
+    let mut breaks = Vec::new();
+    for file in &files {
+        let text = std::fs::read_to_string(file).unwrap();
+        for (line, path) in upward_paths(non_test_code(&text)) {
+            breaks.push(format!("{}:{line} uses {path}", file.display()));
+        }
+    }
+    assert!(breaks.is_empty(), "core must not use upper layers:\n{}", breaks.join("\n"));
+}
+
+#[test]
+fn the_check_sees_upward_paths_and_skips_tests_and_comments() {
+    let code = "use crate::core::error::Result;\nuse crate::hardware::gpu::GpuVendor;\n// crate::tools::x\nfn f() { crate::app_dns::go(); }\n#[cfg(test)]\nmod tests { use crate::scanner::X; }\n";
+    let found = upward_paths(non_test_code(code));
+    assert_eq!(found, vec![(2, "crate::hardware".to_string()), (4, "crate::app_dns".to_string())]);
+}

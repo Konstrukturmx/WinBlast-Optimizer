@@ -13,7 +13,7 @@ pub mod wintune_scanner;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::core::backend::{
+use crate::backend::{
     is_unsupported_power_guid_error, CachedScanBackend, SystemBackend,
 };
 use crate::core::risk::{RiskValuation, TweakAction, TweakDefinition};
@@ -31,137 +31,7 @@ pub enum TweakState {
     NotApplicable,
 }
 
-/// Structured scan status detail payload for dynamic multi-language UI rendering.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ScanDetailKind {
-    NotApplicableBuild {
-        current: u32,
-        min_build: u32,
-    },
-    NotApplicableMaxBuild {
-        current: u32,
-        max_build: u32,
-    },
-    NotApplicableEdition {
-        edition: String,
-        required: String,
-    },
-    NotApplicableGpu {
-        vendor: String,
-    },
-    RegStringValue {
-        value: String,
-    },
-    RegNotConfiguredStock,
-    RegValueRemoved,
-    RegValuePresent,
-    SubtreeRemoved,
-    SubtreePresent,
-    BinaryMatch {
-        index: usize,
-        byte_val: u8,
-        mask: u8,
-    },
-    BinaryTooShort {
-        required: usize,
-        actual: usize,
-    },
-    BinaryNotConfigured,
-    CompositeSet {
-        key: String,
-        value: String,
-    },
-    CompositeNotSet {
-        key: String,
-    },
-    DynCurrent {
-        current: u32,
-        target: u32,
-    },
-    DynNotConfigured {
-        target: u32,
-    },
-    PowerIndex {
-        ac: u32,
-        dc: u32,
-    },
-    PowerNotExposed {
-        err: String,
-    },
-    PowerUnavailable {
-        err: String,
-    },
-    PowerUnavailableHardware,
-    FeatureState {
-        state: crate::core::risk::FeatureInstallState,
-    },
-    FeatureNotRegistered,
-    FeatureRequiresAdmin,
-    CompoundOptimized {
-        optimized: usize,
-        total: usize,
-    },
-    // From registry_scanner:
-    DwordOptimized {
-        value: u32,
-    },
-    DwordDefault {
-        value: u32,
-    },
-    DwordCustom {
-        value: u32,
-        expected: u32,
-    },
-    DwordDefaultNotConfigured,
-    DwordNotConfigured {
-        default_val: u32,
-        expected: u32,
-    },
-    DwordUnknownHive {
-        hive: String,
-    },
-    NoGpuAdapter {
-        vendor: String,
-    },
-    // From service_scanner:
-    ServiceOptimized {
-        mode: u32,
-    },
-    ServiceCurrent {
-        current: u32,
-        target: u32,
-    },
-    ServiceNotInstalled,
-    ServiceAbsent,
-    /// The service exists (or could not be ruled out) but its start type could not be read.
-    ServiceUnreadable,
-    // From task_scanner:
-    TaskFound {
-        active: bool,
-    },
-    TaskMatched {
-        leaf: String,
-        active: bool,
-    },
-    TaskDirect {
-        leaf: String,
-        active: bool,
-    },
-    TaskRequiresAdmin,
-    TaskQueryError {
-        err: String,
-    },
-    TaskAbsentOptimized,
-    TaskAbsentStock,
-    // From appx_scanner:
-    AppxNoPackage,
-    AppxRemovedPs,
-    AppxInstalledPs,
-    AppxInstalled {
-        package: String,
-    },
-    AppxRemovedOptimized,
-}
+pub use crate::core::model::ScanDetailKind;
 
 /// Result of scanning a single tweak against the current system state.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -845,7 +715,7 @@ pub fn scan_single_tweak_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::backend::SandboxEnv;
+    use crate::backend::SandboxEnv;
     use crate::core::risk::load_embedded_rules;
 
     #[test]
@@ -1031,7 +901,7 @@ mod tests {
 
     #[test]
     fn test_scan_single_tweak_detail_kind_every_action_and_na_branch() {
-        use crate::core::backend::SystemBackend;
+        use crate::backend::SystemBackend;
         use crate::core::risk::{DynamicDwordFormula, OptionalFeatureKind, PowerTargetScope};
 
         let sbx = SandboxEnv::new();

@@ -168,7 +168,7 @@ pub fn parse_restore_point_time(s: &str) -> Option<chrono::DateTime<chrono::Utc>
 /// Returns `Ok(false)` if a restore point already exists within 24 hours (skipping creation).
 /// Returns `Ok(true)` if a new restore point was created.
 pub fn ensure_preflight_restore_point_with(
-    backend: &dyn crate::core::backend::SystemBackend,
+    backend: &dyn crate::backend::SystemBackend,
     description: &str,
 ) -> crate::core::error::Result<bool> {
     backend.ensure_preflight_restore_point(description)
@@ -176,13 +176,13 @@ pub fn ensure_preflight_restore_point_with(
 
 /// Automated pre-flight VSS restore point hook using the live `RealBackend`.
 pub fn ensure_preflight_restore_point(description: &str) -> crate::core::error::Result<bool> {
-    ensure_preflight_restore_point_with(&crate::core::backend::RealBackend, description)
+    ensure_preflight_restore_point_with(&crate::backend::RealBackend, description)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::backend::{SandboxEnv, SystemBackend};
+    use crate::backend::{SandboxEnv, SystemBackend};
 
     #[test]
     fn test_parse_restore_point_time_formats() {

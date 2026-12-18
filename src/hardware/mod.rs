@@ -23,7 +23,6 @@ pub mod pawnio_setup;
 pub mod pdh;
 pub mod power;
 pub mod profile;
-pub mod storage;
 pub mod superio;
 pub mod tbw;
 pub mod sensor_engine;

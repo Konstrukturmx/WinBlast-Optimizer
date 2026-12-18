@@ -364,7 +364,7 @@ impl TweakDefinition {
     /// Check if this tweak is compatible with the detected GPU vendors.
     pub fn is_gpu_vendor_compatible(
         &self,
-        detected_vendors: &[crate::hardware::gpu::GpuVendor],
+        detected_vendors: &[crate::core::model::GpuVendor],
     ) -> bool {
         match &self.gpu_vendor {
             None => true,
@@ -374,10 +374,10 @@ impl TweakDefinition {
                     return true;
                 }
                 detected_vendors.iter().any(|v| match v {
-                    crate::hardware::gpu::GpuVendor::Nvidia => req_clean == "NVIDIA",
-                    crate::hardware::gpu::GpuVendor::Amd => req_clean == "AMD",
-                    crate::hardware::gpu::GpuVendor::Intel => req_clean == "INTEL",
-                    crate::hardware::gpu::GpuVendor::Unknown => false,
+                    crate::core::model::GpuVendor::Nvidia => req_clean == "NVIDIA",
+                    crate::core::model::GpuVendor::Amd => req_clean == "AMD",
+                    crate::core::model::GpuVendor::Intel => req_clean == "INTEL",
+                    crate::core::model::GpuVendor::Unknown => false,
                 })
             }
         }

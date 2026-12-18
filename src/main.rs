@@ -17,8 +17,8 @@ fn run_slint() {
     // The renderer is chosen before the first window exists (see `renderer`).
     let version = env!("CARGO_PKG_VERSION");
     let data_dir = {
-        use winblast0::core::backend::SystemBackend;
-        winblast0::core::backend::RealBackend.default_ledger_path().parent().map(std::path::Path::to_path_buf)
+        use winblast0::backend::SystemBackend;
+        winblast0::backend::RealBackend.default_ledger_path().parent().map(std::path::Path::to_path_buf)
     };
     let hidden = std::env::args().any(|a| a == winblast0::core::autostart::STARTUP_ARG);
     // Animations: a start with them that closed, crashed or never drew its window switches

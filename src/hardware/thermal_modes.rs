@@ -12,7 +12,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::backup::state_ledger::StateLedger;
-use crate::core::backend::SystemBackend;
+use crate::backend::SystemBackend;
 use crate::core::error::{Result, WinBlastError};
 use crate::hardware::parking;
 
@@ -243,16 +243,7 @@ pub fn power_target(lever: Lever, mode: ThermalMode) -> Option<(u32, u32)> {
     power_target_hw(lever, mode, crate::hardware::profile::HwProfile::get(), calibration().as_ref())
 }
 
-/// Boost caps measured on this PC by Calibrate (MHz). Used only while the processor and its
-/// base clock still match; otherwise the formula applies.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-pub struct FreqCalibration {
-    pub cpu: String,
-    pub base_mhz: u32,
-    pub cool: u32,
-    pub balanced: u32,
-    pub performance: u32,
-}
+pub use crate::core::model::FreqCalibration;
 
 impl FreqCalibration {
     /// Usable on this profile: same processor and base clock, and the caps rise with the mode.
@@ -1503,8 +1494,8 @@ mod tests {
         assert!(heat_tweaks_to_revert(ThermalMode::Max, &applied, heat).is_empty());
     }
 
-    fn sbx_ledger() -> (crate::core::backend::SandboxEnv, StateLedger) {
-        (crate::core::backend::SandboxEnv::new(), StateLedger::in_memory().unwrap())
+    fn sbx_ledger() -> (crate::backend::SandboxEnv, StateLedger) {
+        (crate::backend::SandboxEnv::new(), StateLedger::in_memory().unwrap())
     }
 
     #[test]
@@ -1759,7 +1750,7 @@ mod capability_tests {
 
     #[test]
     fn capabilities_follow_the_hardware() {
-        let sbx = crate::core::backend::SandboxEnv::new();
+        let sbx = crate::backend::SandboxEnv::new();
         for (label, p) in fixtures::all() {
             let caps = capabilities(&sbx, &p);
             assert_eq!(caps.len(), Lever::ALL.len(), "{label}");

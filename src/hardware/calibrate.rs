@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::core::backend::SystemBackend;
+use crate::backend::SystemBackend;
 use crate::hardware::parking;
 use crate::hardware::profile::HwProfile;
 use crate::hardware::thermal_modes::{FreqCalibration, PERFBOOSTMODE, PROCFREQMAX, PROCFREQMAX1, PROCTHROTTLEMAX};

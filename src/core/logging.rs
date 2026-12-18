@@ -95,9 +95,8 @@ pub fn init() {
 
 /// Where the log of this process goes.
 pub fn log_dir() -> Option<PathBuf> {
-    use crate::core::backend::{RealBackend, SystemBackend};
     if crate::core::elevation::is_elevated() {
-        return RealBackend.default_ledger_path().parent().map(|d| d.join("logs"));
+        return Some(crate::core::data_dir::data_dir().join("logs"));
     }
     crate::core::process::known_local_app_data_dir().map(|d| d.join("WinBlast0").join("logs"))
 }

@@ -2,7 +2,7 @@
 //! handles missing pre-mutation sentinel rollback (`__ABSENT__`), and supports `SystemBackend`.
 
 use crate::backup::state_ledger::{LedgerEntry, StateLedger};
-use crate::core::backend::{is_unsupported_power_guid_error, RealBackend, SystemBackend};
+use crate::backend::{is_unsupported_power_guid_error, RealBackend, SystemBackend};
 use crate::core::error::{Result, WinBlastError};
 use crate::core::reg_helpers::{
     decode_hex, escape_pipe, format_pipe_reg_target, merge_composite_pair, parse_pipe_reg_target,
@@ -2582,7 +2582,7 @@ pub fn rollback_entry(entry: &LedgerEntry, ledger: &StateLedger) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::backend::SandboxEnv;
+    use crate::backend::SandboxEnv;
     use crate::core::risk::{OsRequirement, Reversibility, RiskLevel, RiskValuation};
 
     #[test]

@@ -2,7 +2,7 @@
 //!
 //! Scans installed software alongside Windows OS components and supports `SystemBackend` injection.
 
-use crate::core::backend::SystemBackend;
+use crate::backend::SystemBackend;
 
 /// Known telemetry hosts to check in `C:\Windows\System32\drivers\etc\hosts`.
 pub const TELEMETRY_HOSTS: &[&str] = &[

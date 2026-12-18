@@ -561,7 +561,7 @@ impl SettingDefinition {
                     None => p.push("power GUIDs missing".into()),
                     Some(r) => {
                         for g in [&r.subgroup, &r.setting].into_iter().chain(&r.also) {
-                            if crate::hardware::power::parse_guid(g).is_err() {
+                            if crate::core::model::parse_guid(g).is_err() {
                                 p.push(format!("invalid GUID '{g}'"));
                             }
                         }
@@ -625,7 +625,7 @@ impl SettingDefinition {
                     if !matches!(start, 2..=4) {
                         p.push(format!("service '{service}' has start type {start}"));
                     }
-                    if crate::tools::startup::is_protected_core_service(service) {
+                    if crate::core::model::is_protected_core_service(service) {
                         p.push(format!("service '{service}' is protected"));
                     }
                 }

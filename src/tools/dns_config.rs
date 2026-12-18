@@ -13,7 +13,7 @@ use crate::core::error::{Result, WinBlastError};
 use crate::core::process::SilentCommand;
 
 /// Ledger owner of DNS changes.
-pub const LEDGER_ID: &str = "dns_config";
+pub const LEDGER_ID: &str = crate::core::model::DNS_LEDGER_ID;
 /// Ledger action kind (`DnsConfig:<adapter GUID>`).
 pub const ACTION: &str = "DnsConfig";
 

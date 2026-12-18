@@ -5,7 +5,7 @@
 use crate::core::i18n::{I18n, Language, TextKey};
 use crate::core::risk::FeatureInstallState;
 use crate::core::tweak_i18n;
-use crate::scanner::ScanDetailKind;
+use crate::core::model::ScanDetailKind;
 
 /// Preset identifier decoupled from UI state for localized status messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

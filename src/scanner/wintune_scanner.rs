@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::backend::{is_unsupported_power_guid_error, SystemBackend};
+use crate::backend::{is_unsupported_power_guid_error, SystemBackend};
 use crate::core::reg_helpers::{decode_hex, is_list_of, read_composite_entry, RegRawSnapshot};
 use crate::core::risk::is_edition_allowed;
 use crate::core::wintune_catalog::{split_key, Kind, SettingDefinition, SettingOp, SettingValue};

@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::core::backend::SystemBackend;
+use crate::backend::SystemBackend;
 use crate::core::risk::{TweakAction, TweakDefinition};
 
 /// When a change of a tweak takes effect.

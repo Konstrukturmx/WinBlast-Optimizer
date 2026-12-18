@@ -5,7 +5,7 @@
 //! Tamper Protection) is put back and reported as failed, never shown as applied.
 
 use crate::backup::state_ledger::{LedgerEntry, StateLedger};
-use crate::core::backend::SystemBackend;
+use crate::backend::SystemBackend;
 use crate::core::error::{Result, SettingError};
 use crate::core::risk::{PowerTargetScope, TweakAction, TweakDefinition};
 use crate::core::wintune_catalog::{

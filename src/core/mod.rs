@@ -4,16 +4,14 @@
 
 pub mod autostart;
 pub mod background;
-pub mod backend;
-pub mod commands;
+pub mod data_dir;
 pub mod elevation;
 pub mod error;
-pub mod events;
 pub mod extra_i18n;
 pub mod i18n;
 pub mod install;
-pub mod live_effect;
 pub mod logging;
+pub mod model;
 pub mod os_detect;
 pub mod process;
 pub mod reg_helpers;

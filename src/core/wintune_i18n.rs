@@ -103,7 +103,7 @@ pub fn group(id: &str, lang: Language) -> &str {
 
 /// Localized title of a `setting:<id>` ledger owner; `None` when it is not a setting.
 pub fn ledger_title(owner: &str, lang: Language) -> Option<&str> {
-    if owner == crate::tools::dns_config::LEDGER_ID {
+    if owner == crate::core::model::DNS_LEDGER_ID {
         return crate::core::extra_i18n::tr_extra(lang, "DnsTitle");
     }
     let id = owner.strip_prefix(wintune_catalog::LEDGER_PREFIX)?;
