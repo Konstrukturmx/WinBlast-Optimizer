@@ -319,6 +319,20 @@ fn a_mode_only_profile_switches_at_once() {
 }
 
 #[test]
+fn a_profile_picked_before_the_first_scan_waits_for_it() {
+    let sbx = new_sandbox();
+    let ids = simple_tweaks(&scanned(&sbx, false), 1);
+    let mut s = AppState::new_with_backend(sbx.clone());
+    s.laptop_override = Some(false);
+    let a = add(&mut s, "A", &ids);
+    assert!(s.request_profile_switch(&a), "the window opens");
+    assert!(s.profiles.pending.is_none(), "no plan before it is known what is in effect");
+    settle(&mut s);
+    assert_eq!(s.profiles.pending.as_ref().expect("the confirmation").sets.apply, ids);
+    assert!(!in_effect(&sbx, &s, &ids[0]));
+}
+
+#[test]
 fn cancel_changes_no_tweak() {
     let sbx = new_sandbox();
     let mut s = scanned(&sbx, false);

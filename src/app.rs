@@ -1966,6 +1966,7 @@ impl AppState {
                         self.pending_post_baseline = false;
                         self.record_current_baseline("Post-Optimization");
                     }
+                    self.resume_profile_switch();
                 }
             }
             WorkerEvent::ScanFailed { epoch, error } => {
@@ -1975,6 +1976,7 @@ impl AppState {
                     self.mutated_during_scan.clear();
                     self.pending_post_baseline = false;
                     self.progress_message = None;
+                    self.profiles.waiting = None;
                     self.set_status_spec(StatusMessageSpec::ScanFailed(error));
                 }
             }

@@ -68,7 +68,7 @@ pub struct SwitchDone {
     pub plan: SwitchPlan,
     pub report: BatchReport,
     pub undo: BatchUndo,
-    /// The ledger could not be opened: nothing was changed.
+    /// The switch did not finish (no undo history: nothing was changed; or the worker stopped).
     pub error: Option<String>,
 }
 
@@ -84,6 +84,8 @@ pub struct ProfilesPage {
     pub with_mode: bool,
     /// Waiting for the user's yes in the confirmation dialog.
     pub pending: Option<SwitchPlan>,
+    /// Picked while a scan runs: what is in effect is not known yet, so the plan waits for it.
+    pub waiting: Option<String>,
     pub switching: bool,
     /// The last finished switch, for the result dialog.
     pub last: Option<SwitchDone>,
@@ -349,15 +351,24 @@ impl AppState {
 
     /// Pick a profile (tray or window). Its thermal mode switches at once; a switch that changes
     /// no tweak is then done. One that changes tweaks waits for the confirmation dialog. Returns
-    /// `true` when the window has to show that dialog.
+    /// `true` when the window has something to show: that dialog, the scan it waits for, or why not.
     pub fn request_profile_switch(&mut self, id: &str) -> bool {
         if self.profiles.switching || self.is_applying || self.is_rolling_back {
             self.set_status(self.tr_x("ProfileBusy", &[]));
-            return false;
+            return true;
+        }
+        self.profiles.waiting = None;
+        let needs_scan = !self.profiles.store.owned.is_empty()
+            || self.profiles.store.get(id).is_some_and(|p| p.preset.is_some() || !p.tweak_ids.is_empty());
+        if needs_scan && (self.is_scanning || self.scan_results.is_empty()) {
+            self.profiles.pending = None;
+            self.profiles.waiting = Some(id.to_string());
+            self.start_scan();
+            return true;
         }
         let Some(plan) = self.plan_profile_switch(id) else {
             self.set_status(self.name_error_text(ProfileError::NotFound));
-            return false;
+            return true;
         };
         match plan.mode {
             Some(ModeChoice::Auto) if !self.thermal_auto => self.set_thermal_auto(true),
@@ -365,19 +376,29 @@ impl AppState {
             _ => {}
         }
         if plan.changes_tweaks() {
+            self.show_batch_report = false;
             self.profiles.pending = Some(plan);
             return true;
         }
         self.profiles.pending = None;
         let keep: Vec<String> = Vec::new();
         self.profiles.store.record_switch(&plan.to, &plan.sets, None, &keep, &keep, &keep);
-        self.save_profiles();
-        self.set_status(self.tr_x("ProfileSwitched", &[&plan.name]));
-        false
+        let saved = self.save_profiles();
+        let text = if saved { self.tr_x("ProfileSwitched", &[&plan.name]) } else { self.profiles.note.clone() };
+        self.set_status(text);
+        !saved
+    }
+
+    /// A scan finished: go on with the profile picked while it ran.
+    pub(super) fn resume_profile_switch(&mut self) {
+        if let Some(id) = self.profiles.waiting.take() {
+            self.request_profile_switch(&id);
+        }
     }
 
     /// "No" in the confirmation dialog: nothing more changes.
     pub fn cancel_profile_switch(&mut self) {
+        self.profiles.waiting = None;
         self.profiles.pending = None;
     }
 
@@ -439,8 +460,8 @@ impl AppState {
         self.is_applying = false;
         self.progress = self.optimization_progress();
         self.progress_message = None;
-        if let Some(e) = &done.error {
-            self.set_status(self.tr_x("ProfileSwitchFailed", &[&done.plan.name, e]));
+        let text = if let Some(e) = &done.error {
+            self.tr_x("ProfileSwitchFailed", &[&done.plan.name, e])
         } else {
             let applied: Vec<String> = done
                 .report
@@ -452,12 +473,15 @@ impl AppState {
             let failed: Vec<String> = done.undo.failed.iter().map(|(t, _)| t.clone()).collect();
             let batch = (!done.report.batch_id.is_empty()).then_some(done.report.batch_id.as_str());
             self.profiles.store.record_switch(&done.plan.to, &done.plan.sets, batch, &applied, &done.undo.undone, &failed);
-            self.save_profiles();
+            let saved = self.save_profiles();
             for id in &applied {
                 self.guard_ignored.remove(id);
             }
-            self.set_status(self.tr_x("ProfileSwitched", &[&done.plan.name]));
-        }
+            if saved { self.tr_x("ProfileSwitched", &[&done.plan.name]) } else { self.profiles.note.clone() }
+        };
+        self.set_status(text.clone());
+        // Shown again after the scan below, which replaces the line.
+        self.live_note = Some(text);
         // The result dialog shows the batch and what was undone.
         self.last_batch_report = Some(done.report.clone());
         self.show_batch_report = true;
