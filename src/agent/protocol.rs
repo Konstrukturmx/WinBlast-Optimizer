@@ -14,10 +14,14 @@ use crate::executor::engine::BatchReport;
 use crate::scanner::ScanResult;
 
 /// Raised when a message's shape or meaning changes. Window and agent must match exactly.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// Largest request the agent reads. A larger one is refused and the connection closed.
 pub const MAX_REQUEST: usize = 1024 * 1024;
+
+/// Largest first message: it is read before the client is checked, so it is kept small (a
+/// `Hello` is under 100 bytes).
+pub const MAX_FIRST_REQUEST: usize = 4 * 1024;
 
 /// Largest reply the window reads. A full scan of the catalog is about a quarter of this.
 pub const MAX_REPLY: usize = 8 * 1024 * 1024;
@@ -78,12 +82,23 @@ pub enum ErrorCode {
     Engine,
     /// The undo history could not be opened.
     Ledger,
+    /// The connecting user is not an administrator. Nothing is served.
+    NotAdministrator,
+    /// An Expert tweak (it weakens a Windows protection) or a history row of one. The agent never
+    /// changes these: the window does it with its own administrator prompt. Nothing was changed.
+    ExpertTweak,
+    /// The agent runs under another Windows account than the signed-in user (Administrator
+    /// Protection), so its `HKCU` is not the user's: tweaks that write the user's settings are
+    /// refused. Nothing was changed.
+    OtherProfile,
 }
 
 /// The agent's answer to one request.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Reply {
-    Hello { protocol: u32, program: String, pid: u32 },
+    /// `same_profile`: the agent runs as the session's user, so its `HKCU` is the user's. When
+    /// false, the window applies per-user tweaks itself.
+    Hello { protocol: u32, program: String, pid: u32, same_profile: bool },
     Pong,
     ScanDone(Vec<ScanResult>),
     Batch(BatchReport),

@@ -1,13 +1,16 @@
-//! The window's side: connect to the agent, check that the other end really is this program,
-//! say hello, and send requests with timeouts. Starts the agent through UAC when none is running.
+//! The window's side: connect to the agent, check that the other end really is the agent (same
+//! session, administrator-owned or elevated), say hello, and send requests with timeouts. Starts
+//! the agent through UAC when none is running, and only from the installed copy under Program
+//! Files: a copy in a folder the user can write to could be swapped before the prompt.
 
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::core::i18n::Language;
 use crate::executor::engine::BatchReport;
 use crate::scanner::ScanResult;
 
-use super::checks::same_exe;
+use super::checks::{check_server, same_exe, ServerFacts};
 use super::protocol::{read_frame, send, ErrorCode, FrameError, Reply, Request, MAX_REPLY, PROTOCOL_VERSION};
 use super::win::{self, ClientPipe};
 
@@ -34,6 +37,9 @@ pub enum AgentError {
     Io(String),
     /// The agent answered with a reply that does not fit the request.
     Unexpected,
+    /// The window is not the installed copy under Program Files (the path is named when known).
+    /// The agent is started only from there, and serves only that exe.
+    NotInstalled(String),
 }
 
 impl std::fmt::Display for AgentError {
@@ -46,6 +52,7 @@ impl std::fmt::Display for AgentError {
             AgentError::Refused(code, m) => write!(f, "{code:?}: {m}"),
             AgentError::Io(e) => write!(f, "{e}"),
             AgentError::Unexpected => write!(f, "the agent sent an unexpected reply"),
+            AgentError::NotInstalled(p) => write!(f, "the window is not the installed copy ({p})"),
         }
     }
 }
@@ -55,26 +62,48 @@ pub struct AgentClient {
     pipe: ClientPipe,
     /// Process id of the agent.
     pub agent_pid: u32,
+    /// The agent runs as the session's user (its `HKCU` is the user's). See `route.rs`.
+    pub same_profile: bool,
 }
 
 impl AgentClient {
-    /// Connect to the agent on `pipe_name` and say hello.
+    /// Connect to the agent on `pipe_name` and say hello. Before anything is sent the server must
+    /// be in this session and hold administrator rights (`checks::check_server`); otherwise
+    /// someone else took the name: `NotTheAgent`, and the caller must not prompt for UAC again.
     pub fn connect(pipe_name: &str, language: Language) -> Result<Self, AgentError> {
+        Self::connect_checked(pipe_name, language, true)
+    }
+
+    /// Tests only: the test server runs in the test process without administrator rights, so the
+    /// "administrator-owned or elevated" part of the server check is left out (session and exe
+    /// are still checked). The window never calls this.
+    #[doc(hidden)]
+    pub fn connect_to_test_server(pipe_name: &str, language: Language) -> Result<Self, AgentError> {
+        Self::connect_checked(pipe_name, language, false)
+    }
+
+    fn connect_checked(pipe_name: &str, language: Language, need_admin_server: bool) -> Result<Self, AgentError> {
         let handle = win::open_client(pipe_name, SHORT).map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => AgentError::NotRunning,
             _ => AgentError::Io(e.to_string()),
         })?;
         // A pipe of the same name opened by another program (name squatting) is not the agent.
-        let server = win::server_pid(&handle).ok_or_else(|| AgentError::NotTheAgent(String::new()))?;
-        let server_exe = win::process_image(server).unwrap_or_default();
+        let facts = win::server_facts(&handle);
+        let facts = if need_admin_server { facts } else { ServerFacts { elevated: Some(true), ..facts } };
+        let session = win::current_session().ok_or_else(|| AgentError::NotTheAgent("session unknown".into()))?;
         let own = win::own_exe().unwrap_or_default();
-        if !same_exe(&server_exe, &own) {
-            return Err(AgentError::NotTheAgent(server_exe));
+        if let Err(why) = check_server(&facts, session, &own) {
+            tracing::warn!("agent pipe {pipe_name}: {why}");
+            return Err(AgentError::NotTheAgent(why.to_string()));
         }
-        let mut client = Self { pipe: ClientPipe { handle, deadline: Instant::now() + SHORT }, agent_pid: server };
+        let mut client =
+            Self { pipe: ClientPipe { handle, deadline: Instant::now() + SHORT }, agent_pid: facts.pid, same_profile: false };
         let hello = Request::Hello { protocol: PROTOCOL_VERSION, program: env!("CARGO_PKG_VERSION").into(), language };
         match client.request(&hello, SHORT)? {
-            Reply::Hello { protocol, program, .. } if protocol == PROTOCOL_VERSION && program == env!("CARGO_PKG_VERSION") => {
+            Reply::Hello { protocol, program, same_profile, .. }
+                if protocol == PROTOCOL_VERSION && program == env!("CARGO_PKG_VERSION") =>
+            {
+                client.same_profile = same_profile;
                 Ok(client)
             }
             Reply::Hello { protocol, program, .. } => Err(AgentError::Refused(
@@ -150,14 +179,32 @@ impl AgentClient {
     }
 }
 
-/// Start `winblast0.exe agent` with administrator rights (UAC prompt). Returns once Windows has
-/// started it; the agent then opens its pipe.
-pub fn start_elevated() -> Result<(), AgentError> {
+/// The exe the agent is started from: the installed copy, and only when this window is that copy
+/// (the agent serves only its own exe) and only administrators can change it. `installed` and
+/// `protected` are passed in so tests can use their own paths.
+pub fn agent_exe(own: &str, installed: Option<&Path>, protected: impl Fn(&Path) -> bool) -> Result<PathBuf, AgentError> {
+    let Some(installed) = installed else { return Err(AgentError::NotInstalled(String::new())) };
+    let named = || AgentError::NotInstalled(installed.display().to_string());
+    if !installed.is_file() || !same_exe(own, &installed.to_string_lossy()) || !protected(installed) {
+        return Err(named());
+    }
+    Ok(installed.to_path_buf())
+}
+
+/// [`agent_exe`] for this window and the real Program Files copy.
+pub fn installed_agent_exe() -> Result<PathBuf, AgentError> {
+    let own = win::own_exe().map(|p| crate::core::updater::clean_exe_path(&p)).unwrap_or_default();
+    let installed = crate::core::install::installed_exe();
+    agent_exe(&own, installed.as_deref(), crate::core::trust::is_protected_program)
+}
+
+/// Start `<exe> agent` with administrator rights (UAC prompt). Returns once Windows has started
+/// it; the agent then opens its pipe. `exe` comes from [`installed_agent_exe`].
+pub fn start_elevated(exe: &Path) -> Result<(), AgentError> {
     use windows::core::PCWSTR;
     use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
     use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
-    let exe = win::own_exe().ok_or_else(|| AgentError::StartFailed("own path unknown".into()))?;
-    let exe = crate::core::updater::clean_exe_path(&exe);
+    let exe = exe.to_string_lossy();
     let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
     let (verb, file, args) = (wide("runas"), wide(&exe), wide(super::AGENT_ARG));
     // SAFETY: zeroed SHELLEXECUTEINFOW is its documented initial state; every string outlives
@@ -181,14 +228,17 @@ pub fn start_elevated() -> Result<(), AgentError> {
     }
 }
 
-/// Connect to this session's agent, starting it through UAC when none is running.
+/// Connect to this session's agent, starting it through UAC when none is running. Only the
+/// installed copy uses the agent (`NotInstalled` otherwise, before any prompt). A pipe held by
+/// another program (`NotTheAgent`) is reported as it is, without a new prompt.
 pub fn connect_or_start(language: Language) -> Result<AgentClient, AgentError> {
+    let exe = installed_agent_exe()?;
     let name = super::pipe_name().ok_or_else(|| AgentError::StartFailed("session unknown".into()))?;
     match AgentClient::connect(&name, language) {
         Err(AgentError::NotRunning) => {}
         other => return other,
     }
-    start_elevated()?;
+    start_elevated(&exe)?;
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         match AgentClient::connect(&name, language) {
@@ -220,4 +270,30 @@ pub fn with_agent<T>(language: Language, f: impl FnOnce(&mut AgentClient) -> Res
         *slot = None;
     }
     res
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_agent_starts_only_from_the_protected_installed_copy() {
+        let dir = std::env::temp_dir().join(format!("wb-agent-exe-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let installed = dir.join("winblast0.exe");
+        std::fs::write(&installed, b"x").unwrap();
+        let own = installed.to_string_lossy().into_owned();
+        let yes = |_: &Path| true;
+        assert_eq!(agent_exe(&own, Some(&installed), yes), Ok(installed.clone()));
+        // Not installed at all, or the file is missing.
+        assert_eq!(agent_exe(&own, None, yes), Err(AgentError::NotInstalled(String::new())));
+        let missing = dir.join("missing.exe");
+        assert!(matches!(agent_exe(&missing.to_string_lossy(), Some(&missing), yes), Err(AgentError::NotInstalled(_))));
+        // The window runs from another folder (a download): its own path is never started.
+        let portable = r"C:\Users\x\Downloads\winblast0.exe";
+        assert!(matches!(agent_exe(portable, Some(&installed), yes), Err(AgentError::NotInstalled(p)) if !p.is_empty()));
+        // A copy that others could change is not used.
+        assert!(matches!(agent_exe(&own, Some(&installed), |_: &Path| false), Err(AgentError::NotInstalled(_))));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

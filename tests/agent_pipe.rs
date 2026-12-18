@@ -34,25 +34,35 @@ fn me() -> Expected {
     }
 }
 
-fn start_with(sbx: &SandboxEnv, expected: Expected, idle: Option<Duration>) -> (String, ServerHandle) {
-    let name = unique_name();
-    let config = ServerConfig {
-        pipe_name: name.clone(),
+fn config(sbx: &SandboxEnv, expected: Expected, idle: Option<Duration>) -> ServerConfig {
+    ServerConfig {
+        pipe_name: unique_name(),
+        agent_user_sid: expected.user_sid.clone(),
         expected,
         backend: Arc::new(sbx.clone()),
         tweaks: Arc::new(winblast0::core::risk::load_embedded_rules()),
         ledger_path: sbx.default_ledger_path(),
         idle_exit: idle,
-    };
+    }
+}
+
+fn start_config(config: ServerConfig) -> (String, ServerHandle) {
+    let name = config.pipe_name.clone();
     (name, server::start(config).unwrap())
+}
+
+fn start_with(sbx: &SandboxEnv, expected: Expected, idle: Option<Duration>) -> (String, ServerHandle) {
+    start_config(config(sbx, expected, idle))
 }
 
 fn start(sbx: &SandboxEnv) -> (String, ServerHandle) {
     start_with(sbx, me(), None)
 }
 
+/// The test server runs in this process without administrator rights, so the window's check
+/// that the server is administrator-owned is left out here (tested on its own below).
 fn connect(name: &str) -> AgentClient {
-    AgentClient::connect(name, Language::English).unwrap()
+    AgentClient::connect_to_test_server(name, Language::English).unwrap()
 }
 
 /// A raw connection: send `frames` as they are and read one reply.
@@ -240,7 +250,7 @@ fn clients_from_another_exe_session_or_user_are_refused() {
     ];
     for expected in cases {
         let (name, server) = start_with(&sbx, expected, None);
-        match AgentClient::connect(&name, Language::English) {
+        match AgentClient::connect_to_test_server(&name, Language::English) {
             Err(AgentError::Refused(ErrorCode::NotAllowed, _)) => {}
             other => panic!("expected a refusal, got {:?}", other.map(|c| c.agent_pid)),
         }
@@ -253,14 +263,7 @@ fn clients_from_another_exe_session_or_user_are_refused() {
 fn only_one_agent_per_pipe_name() {
     let sbx = SandboxEnv::new();
     let (name, _server) = start(&sbx);
-    let second = server::start(ServerConfig {
-        pipe_name: name,
-        expected: me(),
-        backend: Arc::new(sbx.clone()),
-        tweaks: Arc::new(Vec::new()),
-        ledger_path: sbx.default_ledger_path(),
-        idle_exit: None,
-    });
+    let second = server::start(ServerConfig { pipe_name: name, tweaks: Arc::new(Vec::new()), ..config(&sbx, me(), None) });
     assert!(second.is_err(), "FILE_FLAG_FIRST_PIPE_INSTANCE must refuse a second server");
 }
 
@@ -293,3 +296,123 @@ fn a_full_scan_fits_in_one_reply() {
     let size = serde_json::to_vec(&Reply::ScanDone(results)).unwrap().len();
     assert!(size < protocol::MAX_REPLY / 2, "scan reply is {size} bytes");
 }
+
+#[test]
+fn the_window_does_not_talk_to_a_server_without_administrator_rights() {
+    if winblast0::core::elevation::is_elevated() {
+        eprintln!("skipped: elevated, the test server would be administrator-owned");
+        return;
+    }
+    // A program of the user that took the pipe name first (here: the test server, unelevated).
+    let sbx = SandboxEnv::new();
+    let (name, server) = start(&sbx);
+    match AgentClient::connect(&name, Language::English) {
+        Err(AgentError::NotTheAgent(why)) => assert!(why.contains("administrator"), "{why}"),
+        other => panic!("expected NotTheAgent, got {:?}", other.map(|c| c.agent_pid)),
+    }
+    // Nothing was sent: the server saw no Hello, so it neither refused nor served anyone.
+    assert_eq!((server.refused(), server.active()), (0, 0));
+}
+
+#[test]
+fn silent_and_slow_connections_are_dropped_and_do_not_block_others() {
+    let sbx = SandboxEnv::new();
+    let (name, server) = start(&sbx);
+    // Every pipe instance held by a client that sends nothing, or half a length.
+    let mut held = Vec::new();
+    for i in 0..8 {
+        let handle = win::open_client(&name, Duration::from_secs(5)).unwrap();
+        let mut pipe = win::ClientPipe { handle, deadline: Instant::now() + Duration::from_secs(5) };
+        if i % 2 == 1 {
+            pipe.write_all(&[1, 0]).unwrap();
+        }
+        held.push(pipe);
+    }
+    // A real window still gets in, once the agent dropped the silent ones.
+    let started = Instant::now();
+    let mut c = connect(&name);
+    c.ping().unwrap();
+    assert!(started.elapsed() < server::FIRST_MESSAGE_TIMEOUT + Duration::from_secs(4), "{:?}", started.elapsed());
+    assert_eq!(server.active(), 1, "only the checked window counts");
+    // The silent ones were disconnected: reading gives end of file or an error, never a reply.
+    for mut pipe in held {
+        pipe.deadline = Instant::now() + Duration::from_secs(5);
+        assert!(protocol::read_frame(&mut pipe, 1 << 20).is_err());
+    }
+}
+
+#[test]
+fn a_large_first_message_is_refused_before_the_checks() {
+    let sbx = SandboxEnv::new();
+    let (name, server) = start(&sbx);
+    let over = ((protocol::MAX_FIRST_REQUEST + 1) as u32).to_le_bytes().to_vec();
+    assert!(matches!(raw_exchange(&name, &[over]), Reply::Error { code: ErrorCode::TooLarge, .. }));
+    assert_eq!(server.refused(), 1);
+}
+
+#[test]
+fn idle_unchecked_connections_do_not_keep_the_agent() {
+    let sbx = SandboxEnv::new();
+    let (name, server) = start_with(&sbx, me(), Some(Duration::from_millis(500)));
+    // Held open, never says anything; with a deadline of its own far away.
+    let _silent = win::open_client(&name, Duration::from_secs(5)).unwrap();
+    let started = Instant::now();
+    server.wait();
+    assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
+}
+
+#[test]
+fn expert_tweaks_are_refused_through_the_pipe() {
+    let sbx = SandboxEnv::new();
+    let (name, _server) = start(&sbx);
+    let before = sbx.registry_snapshot();
+    let expert: Vec<String> =
+        winblast0::core::risk::load_embedded_rules().into_iter().filter(|t| t.is_expert()).map(|t| t.id).collect();
+    let mut c = connect(&name);
+    for got in [c.apply(&expert).err(), c.reset_to_default(&expert).err(), c.undo_tweaks(&expert).err()] {
+        assert!(matches!(got, Some(AgentError::Refused(ErrorCode::ExpertTweak, _))), "{got:?}");
+    }
+    assert_eq!(sbx.registry_snapshot(), before);
+    // The window never sends them in the first place.
+    let r = winblast0::agent::route::route(&expert, &winblast0::core::risk::load_embedded_rules(), c.same_profile);
+    assert!(r.agent.is_empty() && r.blocked());
+}
+
+#[test]
+fn under_another_account_per_user_tweaks_are_made_by_the_window_in_its_own_ledger() {
+    use winblast0::core::risk::WriteScope;
+    let sbx = SandboxEnv::new();
+    // The agent runs as another account (Administrator Protection): its HKCU is not the user's.
+    let other = ServerConfig { agent_user_sid: "S-1-5-21-9-9-9-1002".into(), ..config(&sbx, me(), None) };
+    let (name, _server) = start_config(other);
+    let mut c = connect(&name);
+    assert!(!c.same_profile);
+    let tweaks = winblast0::core::risk::load_embedded_rules();
+    let ids = vec!["menu_show_delay".to_string()];
+    assert_eq!(tweaks.iter().find(|t| t.id == ids[0]).unwrap().write_scope(), WriteScope::PerUser);
+    let before = sbx.registry_snapshot();
+
+    // The agent refuses the user's settings...
+    assert!(matches!(c.apply(&ids), Err(AgentError::Refused(ErrorCode::OtherProfile, _))));
+    assert_eq!(sbx.registry_snapshot(), before);
+    // ...so the window makes them itself, recorded with the exact prior values in its own ledger.
+    let r = winblast0::agent::route::route(&ids, &tweaks, c.same_profile);
+    assert_eq!((r.window.clone(), r.agent.len(), r.blocked()), (ids.clone(), 0, false));
+    let user_ledger_path = sbx.default_ledger_path().with_file_name(winblast0::core::data_dir::USER_LEDGER_FILE);
+    let user_ledger = StateLedger::new(&user_ledger_path).unwrap();
+    let report = winblast0::executor::engine::apply_batch_with(&r.window, &tweaks, &user_ledger, &sbx);
+    assert_eq!(report.applied(), 1, "{report:?}");
+    assert!(!user_ledger.get_history().unwrap().is_empty());
+    assert!(StateLedger::new(&sbx.default_ledger_path()).unwrap().get_history().unwrap().is_empty(), "the agent recorded nothing");
+    let (count, unrecorded) = winblast0::executor::engine::undo_tweaks_by_id_with(&r.window, &user_ledger, &sbx).unwrap();
+    assert!(count >= 1 && unrecorded.is_empty());
+    assert_eq!(sbx.registry_snapshot(), before, "undo from the per-user ledger restores every byte");
+
+    // Machine tweaks still go to the agent; mixed ones are refused by both sides.
+    let machine = tweaks.iter().find(|t| t.write_scope() == WriteScope::Machine && !t.is_expert()).unwrap().id.clone();
+    assert!(c.apply(std::slice::from_ref(&machine)).is_ok());
+    let mixed = tweaks.iter().find(|t| t.write_scope() == WriteScope::Mixed && !t.is_expert()).unwrap().id.clone();
+    assert!(matches!(c.apply(std::slice::from_ref(&mixed)), Err(AgentError::Refused(ErrorCode::OtherProfile, _))));
+    assert!(winblast0::agent::route::route(&[mixed], &tweaks, false).blocked());
+}
+

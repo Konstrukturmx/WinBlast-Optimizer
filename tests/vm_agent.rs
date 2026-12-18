@@ -76,6 +76,28 @@ fn child_agent() {
 fn child_window() {
     match role().as_str() {
         "window" => {}
+        "squatter" => {
+            // A program without administrator rights takes the agent's pipe name first.
+            let sbx = winblast0::backend::SandboxEnv::new();
+            let me = winblast0::agent::win::own_user_sid().unwrap();
+            let config = winblast0::agent::server::ServerConfig {
+                pipe_name: winblast0::agent::pipe_name().unwrap(),
+                expected: winblast0::agent::checks::Expected {
+                    exe: winblast0::agent::win::own_exe().unwrap(),
+                    session: winblast0::agent::win::current_session().unwrap(),
+                    user_sid: me.clone(),
+                },
+                agent_user_sid: me,
+                backend: std::sync::Arc::new(sbx.clone()),
+                tweaks: std::sync::Arc::new(Vec::new()),
+                ledger_path: sbx.default_ledger_path(),
+                idle_exit: Some(Duration::from_secs(20)),
+            };
+            let server = winblast0::agent::server::start(config).unwrap();
+            report("squatting");
+            server.wait();
+            return;
+        }
         "other" => {
             // A copy under another file name: the agent must refuse it. A raw connection, because
             // the client's own check (the server must run the same exe) would stop it first.
@@ -124,9 +146,19 @@ fn child_window() {
         }
         // Paths are not a request: an id that is a registry path is refused.
         match c.apply(&[r"HKLM\SYSTEM\CurrentControlSet\Services\x".to_string()]) {
-            Err(AgentError::Refused(ErrorCode::UnknownTweak, _)) => Ok(()),
-            other => Err(format!("a path as id was not refused: {:?}", other.map(|r| r.results))),
+            Err(AgentError::Refused(ErrorCode::UnknownTweak, _)) => {}
+            other => return Err(format!("a path as id was not refused: {:?}", other.map(|r| r.results))),
         }
+        // Expert tweaks (they weaken a Windows protection) are never made by the agent.
+        match c.apply(&["disable_spectre_meltdown_mitigations".to_string()]) {
+            Err(AgentError::Refused(ErrorCode::ExpertTweak, _)) => {}
+            other => return Err(format!("an Expert tweak was not refused: {:?}", other.map(|r| r.results))),
+        }
+        // Classic UAC: the agent runs as the session's user.
+        if !c.same_profile {
+            return Err("classic UAC, but the agent reports another profile".into());
+        }
+        Ok(())
     })();
     report(&match outcome {
         Ok(()) => "ok".to_string(),
@@ -213,3 +245,25 @@ fn the_agent_refuses_to_start_without_admin_rights() {
     let name = winblast0::agent::pipe_name().unwrap();
     assert!(matches!(AgentClient::connect(&name, Language::English), Err(AgentError::NotRunning)));
 }
+
+#[test]
+fn the_window_does_not_trust_a_pipe_taken_by_a_program_without_admin_rights() {
+    if !guard() {
+        return;
+    }
+    let exe = exe();
+    let _ = std::fs::remove_file(result_file(&exe));
+    std::fs::write(role_file(&exe), "squatter").unwrap();
+    run_unelevated(&exe, "child_window");
+    assert_eq!(wait_for_result(&exe, Duration::from_secs(60)), "squatting");
+    let _ = std::fs::remove_file(role_file(&exe));
+    let name = winblast0::agent::pipe_name().unwrap();
+    // The real window's check: same session, but neither administrator-owned nor elevated.
+    match AgentClient::connect(&name, Language::English) {
+        Err(AgentError::NotTheAgent(_)) => {}
+        other => panic!("a squatting pipe was trusted: {:?}", other.map(|c| c.agent_pid)),
+    }
+    // It ends by itself (idle); wait so the next test finds the name free.
+    std::thread::sleep(Duration::from_secs(25));
+}
+

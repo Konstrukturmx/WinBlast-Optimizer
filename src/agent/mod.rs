@@ -13,6 +13,7 @@
 pub mod checks;
 pub mod client;
 pub mod protocol;
+pub mod route;
 pub mod server;
 pub mod win;
 
@@ -55,13 +56,14 @@ pub fn run() -> i32 {
     // The session's user, not the agent's own account: with Administrator Protection the agent
     // runs under a separate hidden account. Without a desktop shell, fall back to the agent's own
     // user (classic UAC: the same person).
-    let Some(user_sid) = win::session_user_sid().or_else(win::own_user_sid) else {
+    let (Some(user_sid), Some(agent_user_sid)) = (win::session_user_sid().or_else(win::own_user_sid), win::own_user_sid()) else {
         tracing::error!("agent: the session's user could not be read; not started");
         return 3;
     };
     let config = server::ServerConfig {
         pipe_name: pipe_name_for(session),
         expected: checks::Expected { exe, session, user_sid },
+        agent_user_sid,
         backend: Arc::new(RealBackend),
         tweaks: Arc::new(crate::core::risk::load_embedded_rules()),
         ledger_path: RealBackend.default_ledger_path(),
