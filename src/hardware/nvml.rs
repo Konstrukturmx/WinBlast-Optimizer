@@ -160,6 +160,41 @@ pub fn gpus() -> Vec<Gpu> {
         .collect()
 }
 
+/// Graphics clock of the first NVIDIA card as its driver reports it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NvClock {
+    pub mhz: u32,
+    /// Highest graphics clock the card allows (`None` = not reported).
+    pub max_mhz: Option<u32>,
+    /// The driver slows the clock because of heat or a hardware limit (`None` = not reported).
+    pub throttled: Option<bool>,
+}
+
+/// Throttle reasons that mean heat or a hardware brake: hardware slowdown (0x8), software thermal
+/// slowdown (0x20), hardware thermal slowdown (0x40), hardware power brake (0x80). Power capping
+/// (0x4) is left out: the Cool and Silent modes set a lower power limit on purpose.
+pub const THROTTLE_HEAT_MASK: u64 = 0x8 | 0x20 | 0x40 | 0x80;
+
+/// Current graphics clock of the first NVIDIA card; `None` without an NVIDIA driver.
+pub fn graphics_clock() -> Option<NvClock> {
+    const NVML_CLOCK_GRAPHICS: u32 = 0;
+    let l = lib()?;
+    let d = l.device(0)?;
+    let clock = |name: &'static [u8]| {
+        let f: unsafe extern "C" fn(Dev, u32, *mut u32) -> Rc = l.get(name)?;
+        let mut v = 0u32;
+        (unsafe { f(d, NVML_CLOCK_GRAPHICS, &mut v) } == 0 && v > 0 && v < 10_000).then_some(v)
+    };
+    let mhz = clock(b"nvmlDeviceGetClockInfo\0")?;
+    let throttled = l
+        .get::<unsafe extern "C" fn(Dev, *mut u64) -> Rc>(b"nvmlDeviceGetCurrentClocksThrottleReasons\0")
+        .and_then(|f| {
+            let mut v = 0u64;
+            (unsafe { f(d, &mut v) } == 0).then_some(v & THROTTLE_HEAT_MASK != 0)
+        });
+    Some(NvClock { mhz, max_mhz: clock(b"nvmlDeviceGetMaxClockInfo\0"), throttled })
+}
+
 fn first() -> Result<(&'static Lib, Dev)> {
     let l = lib().ok_or_else(|| WinBlastError::Hardware("no NVIDIA driver on this PC".into()))?;
     let d = l.device(0).ok_or_else(|| WinBlastError::Hardware("no NVIDIA graphics card on this PC".into()))?;
@@ -260,6 +295,15 @@ mod tests {
     use super::*;
 
     /// Reads only. Without an NVIDIA driver everything reports "not available".
+    #[test]
+    fn graphics_clock_is_plausible_or_absent() {
+        if let Some(c) = graphics_clock() {
+            println!("{c:?}");
+            assert!(c.mhz > 0 && c.mhz < 10_000);
+            assert!(c.max_mhz.is_none_or(|m| m > 0));
+        }
+    }
+
     #[test]
     fn reading_is_plausible_or_absent() {
         for g in gpus() {

@@ -64,6 +64,7 @@ export global ThermalModeStore {
     in-out property <bool> auto;
     in-out property <int> ceiling: 3;
     in-out property <string> auto-input;
+    in-out property <string> auto-clocks;
     in-out property <string> guard;
     in-out property <bool> busy;
     in-out property <[ModeStep]> steps: [];
@@ -92,6 +93,10 @@ export global ThermalStore {
     in-out property <string> gpu-fan-detail;
     in-out property <string> chassis-fan-text;
     in-out property <string> chassis-fan-detail;
+    in-out property <string> cpu-clock-text;
+    in-out property <string> cpu-clock-detail;
+    in-out property <string> gpu-clock-text;
+    in-out property <string> gpu-clock-detail;
     in-out property <[FanRow]> fans: [];
     in-out property <[ThermalRow]> components: [];
     in-out property <bool> scanning;

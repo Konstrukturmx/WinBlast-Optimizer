@@ -11,6 +11,7 @@ use winblast0::app::{run_thermal_mode, ActiveView, AppState, WorkerEvent};
 use winblast0::backend::{SandboxEnv, SystemBackend};
 use winblast0::executor::live_effect::label_key;
 use winblast0::core::risk::load_embedded_rules;
+use winblast0::hardware::clocks::{Clocks, GpuClock, GpuClockSource};
 use winblast0::hardware::fans::{FanKind, FanReading};
 use winblast0::hardware::parking::SUB_PROCESSOR;
 use winblast0::hardware::thermal::SystemThermalSnapshot;
@@ -38,8 +39,26 @@ fn wait(s: &mut AppState, what: &str, ok: impl Fn(&AppState) -> bool) {
 }
 
 fn send_load(s: &mut AppState, cpu: f32, gpu: Option<f32>) {
-    s.tx_events.send(WorkerEvent::ThermalAutoSample { cpu, temp: None, gpu }).unwrap();
+    send_clocks(s, cpu, gpu, Clocks::default());
+}
+
+fn send_clocks(s: &mut AppState, cpu: f32, gpu: Option<f32>, clocks: Clocks) {
+    let clocks = Box::new(clocks);
+    s.tx_events.send(WorkerEvent::ThermalAutoSample { cpu, temp: None, gpu, clocks }).unwrap();
     s.drain_worker_events();
+}
+
+fn gpu_clock(mhz: f32, throttled: Option<bool>) -> Clocks {
+    Clocks {
+        cpu: None,
+        gpu: Some(GpuClock {
+            name: "Test GPU".into(),
+            mhz,
+            max_mhz: Some(2800.0),
+            throttled,
+            source: GpuClockSource::NvidiaDriver,
+        }),
+    }
 }
 
 fn max_state(sbx: &SandboxEnv) -> u32 {
@@ -117,6 +136,49 @@ fn automatic_applies_the_first_reading_and_follows_cpu_and_gpu() {
     wait(&mut s, "cool", |s| !s.thermal_busy && s.thermal_mode == ThermalMode::Cool);
     send_load(&mut s, 100.0, Some(100.0));
     assert!(!s.thermal_busy, "late readings are ignored");
+}
+
+#[test]
+fn automatic_counts_a_high_graphics_clock_as_load() {
+    let (_sbx, mut s) = app();
+    s.set_thermal_auto(true);
+    send_load(&mut s, 3.0, Some(1.0));
+    wait(&mut s, "idle", |s| !s.thermal_busy && s.thermal_mode == ThermalMode::Silent);
+    // A frame-capped game: 6 % CPU, 25 % graphics load (Cool by load alone), clock at the top.
+    let start = Instant::now();
+    while s.thermal_mode != ThermalMode::Performance {
+        send_clocks(&mut s, 6.0, Some(25.0), gpu_clock(2790.0, Some(false)));
+        s.poll_headless();
+        assert!(start.elapsed() < Duration::from_secs(8), "{:?} {:?}", s.thermal_mode, s.thermal_auto_clocks);
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let (_, verdict) = s.thermal_auto_clocks.clone().expect("clocks are kept for the page");
+    assert!(verdict.load_pct > 70.0 && !verdict.throttled(), "{verdict:?}");
+}
+
+#[test]
+fn automatic_steps_cooler_when_the_graphics_driver_reports_throttling() {
+    let (_sbx, mut s) = app();
+    s.set_thermal_auto(true);
+    let start = Instant::now();
+    while s.thermal_mode != ThermalMode::Performance || s.thermal_busy {
+        send_clocks(&mut s, 95.0, Some(95.0), gpu_clock(2700.0, Some(false)));
+        s.poll_headless();
+        assert!(start.elapsed() < Duration::from_secs(8), "{:?}", s.thermal_mode);
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    // Still busy, but now the driver slows the card for heat: one mode cooler once the readings
+    // settled and the heat interval passed, without waiting for the load to drop.
+    let start = Instant::now();
+    while s.thermal_mode == ThermalMode::Performance {
+        send_clocks(&mut s, 95.0, Some(95.0), gpu_clock(2300.0, Some(true)));
+        s.poll_headless();
+        assert!(start.elapsed() < Duration::from_secs(20), "never stepped down: {:?}", s.thermal_auto_clocks);
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    assert_eq!(s.thermal_mode, ThermalMode::Balanced);
+    // Not before the readings settled (a fresh peak is needed first).
+    assert!(start.elapsed() >= Duration::from_secs(4), "{:?}", start.elapsed());
 }
 
 #[test]
@@ -211,6 +273,33 @@ fn fan_speeds_are_shown_with_the_modes_and_missing_ones_are_named() {
     let rows: Vec<_> = st.get_fans().iter().collect();
     assert_eq!(rows.len(), 3);
     assert!(rows[2].name.contains("Fan #2") && rows[2].value == "640 RPM");
+}
+
+#[test]
+fn clocks_are_shown_on_the_sensors_page_and_missing_ones_are_named() {
+    use winblast0::hardware::clocks::CpuClock;
+    let u = ui();
+    u.window.global::<AppStore>().invoke_navigate(ActiveView::ThermalMonitor.name().into());
+    let st = u.window.global::<ThermalStore>();
+    let refresh = |clocks: Clocks| {
+        u.sbx.inner.write().unwrap().thermal_snapshot = SystemThermalSnapshot { clocks, ..Default::default() };
+        st.invoke_refresh();
+        wait(&mut u.state.borrow_mut(), "snapshot", |s| !s.is_thermal_scanning && s.thermal_snapshot.is_some());
+        u.bridge.sync();
+    };
+    refresh(Clocks::default());
+    assert_eq!(st.get_cpu_clock_text(), "—");
+    assert_eq!(st.get_gpu_clock_text(), "—");
+    assert!(st.get_cpu_clock_detail().contains("Not reported"), "{}", st.get_cpu_clock_detail());
+    let mut clocks = gpu_clock(2310.0, Some(true));
+    clocks.cpu = Some(CpuClock { mhz: 4617.0, base_mhz: 3800.0, perf_pct: 121.5, limit_pct: Some(72.0) });
+    refresh(clocks);
+    assert_eq!(st.get_cpu_clock_text(), "4.62 GHz");
+    let cpu = st.get_cpu_clock_detail();
+    assert!(cpu.contains("3.80 GHz") && cpu.contains("122") && cpu.contains("72 %"), "{cpu}");
+    assert_eq!(st.get_gpu_clock_text(), "2.31 GHz");
+    let gpu = st.get_gpu_clock_detail();
+    assert!(gpu.contains("Test GPU") && gpu.contains("2.80 GHz") && gpu.contains("heat") && gpu.contains("NVML"), "{gpu}");
 }
 
 #[test]

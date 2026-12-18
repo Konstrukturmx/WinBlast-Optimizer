@@ -872,9 +872,139 @@ pub fn system_load(cpu: f32, gpu: Option<f32>) -> f32 {
 
 pub use crate::hardware::thermal::trusted_cpu_temp;
 
+/// What the clocks tell Automatic.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct ClockVerdict {
+    /// Load the clocks show (%, smoothed); 0 when no clock is read.
+    pub load_pct: f32,
+    /// The processor is held back while busy (its clock dropped or Windows reports a limit).
+    pub cpu_throttled: bool,
+    /// The graphics card is held back while busy (its clock dropped or the driver says so).
+    pub gpu_throttled: bool,
+}
+
+impl ClockVerdict {
+    pub fn throttled(&self) -> bool {
+        self.cpu_throttled || self.gpu_throttled
+    }
+}
+
+/// Turns clock readings into load and throttling for Automatic.
+///
+/// * Clocks as load: a graphics card that runs near its top clock while it has work, and a
+///   processor that boosts while it is busy, count as load. A game that keeps one core busy shows
+///   little total CPU load, but its clock stays high. Short boosts (opening a window) are smoothed
+///   away, and an idle card whose clock stays high (some multi-monitor setups) does not count.
+/// * Throttling: while busy, a clock that stays [`ClockWatch::DROP`] or more below its own peak in
+///   this mode for [`ClockWatch::HOLD_S`] means heat or power holds it back; so does a graphics
+///   driver that reports a heat slowdown, or Windows reporting a CPU performance limit below
+///   [`ClockWatch::LIMIT_PCT`]. Automatic then steps one mode cooler, as for a hot CPU.
+///
+/// After a mode switch the peaks start again ([`ClockWatch::reset`]): a cooler mode lowers the
+/// clocks on purpose, which is not throttling.
+#[derive(Debug, Clone, Default)]
+pub struct ClockWatch {
+    cpu_peak: Option<f32>,
+    gpu_peak: Option<f32>,
+    cpu_low_s: f32,
+    gpu_low_s: f32,
+    /// Seconds since the last reset; nothing counts as a drop before [`Self::SETTLE_S`].
+    settled_s: f32,
+    load_ema: Option<f32>,
+}
+
+impl ClockWatch {
+    /// A clock below this share of its peak counts as dropped.
+    pub const DROP: f32 = 0.80;
+    /// Seconds a drop must last.
+    pub const HOLD_S: f32 = 3.0;
+    /// Seconds after a reset before drops count.
+    pub const SETTLE_S: f32 = 5.0;
+    /// Load (%) from which a device counts as busy for throttling.
+    pub const BUSY_PCT: f32 = 50.0;
+    /// Windows' `% Performance Limit` below this while busy counts as throttling.
+    pub const LIMIT_PCT: f32 = 90.0;
+    /// Graphics load (%) from which its clock counts as load.
+    pub const GPU_WORK_PCT: f32 = 15.0;
+    /// Total CPU load (%) at which a boosting processor counts fully.
+    pub const CPU_WORK_PCT: f32 = 25.0;
+
+    /// Forget the peaks (call after each mode switch).
+    pub fn reset(&mut self) {
+        *self = Self { load_ema: self.load_ema, ..Self::default() };
+    }
+
+    /// One reading: `cpu_load` and `gpu_load` in %, `elapsed_s` since the previous reading.
+    pub fn push(
+        &mut self,
+        clocks: &crate::hardware::clocks::Clocks,
+        cpu_load: f32,
+        gpu_load: Option<f32>,
+        elapsed_s: f32,
+    ) -> ClockVerdict {
+        let dt = if elapsed_s.is_finite() { elapsed_s.clamp(0.0, 10.0) } else { 0.0 };
+        self.settled_s += dt;
+        let clean = |v: f32| if v.is_finite() { v.clamp(0.0, 100.0) } else { 0.0 };
+        let cpu_load = clean(cpu_load);
+        let gpu_load = gpu_load.map(clean);
+        let settled = self.settled_s >= Self::SETTLE_S;
+
+        // CPU: performance relative to the highest boost seen while busy.
+        let mut cpu_part = 0.0f32;
+        let mut cpu_throttled = false;
+        if let Some(c) = clocks.cpu.filter(|c| c.perf_pct.is_finite() && c.perf_pct > 0.0) {
+            let busy = cpu_load >= Self::BUSY_PCT;
+            if busy {
+                self.cpu_peak = Some(self.cpu_peak.map_or(c.perf_pct, |p| p.max(c.perf_pct)));
+            }
+            let top = self.cpu_peak.unwrap_or(c.perf_pct).max(100.0);
+            let weight = (cpu_load / Self::CPU_WORK_PCT).min(1.0);
+            cpu_part = (c.perf_pct / top * 100.0).min(100.0) * weight;
+            let dropped = busy && self.cpu_peak.is_some_and(|p| c.perf_pct < p * Self::DROP);
+            self.cpu_low_s = if dropped && settled { self.cpu_low_s + dt } else { 0.0 };
+            let limited = busy && c.limit_pct.is_some_and(|l| l < Self::LIMIT_PCT);
+            cpu_throttled = self.cpu_low_s >= Self::HOLD_S || (settled && limited);
+        }
+
+        // GPU: clock relative to the higher of its named maximum and the highest clock seen.
+        let mut gpu_part = 0.0f32;
+        let mut gpu_throttled = false;
+        if let Some(g) = clocks.gpu.as_ref().filter(|g| g.mhz.is_finite() && g.mhz > 0.0) {
+            let load = gpu_load.unwrap_or(0.0);
+            let busy = load >= Self::BUSY_PCT;
+            if busy {
+                self.gpu_peak = Some(self.gpu_peak.map_or(g.mhz, |p| p.max(g.mhz)));
+            }
+            let top = g.max_mhz.unwrap_or(0.0).max(self.gpu_peak.unwrap_or(0.0)).max(g.mhz);
+            if load >= Self::GPU_WORK_PCT {
+                gpu_part = (g.mhz / top * 100.0).min(100.0);
+            }
+            let dropped = busy && self.gpu_peak.is_some_and(|p| g.mhz < p * Self::DROP);
+            self.gpu_low_s = if dropped && settled { self.gpu_low_s + dt } else { 0.0 };
+            let driver_says = load >= Self::GPU_WORK_PCT && g.throttled == Some(true);
+            gpu_throttled = self.gpu_low_s >= Self::HOLD_S || (settled && driver_says);
+        }
+
+        // Smoothed slowly both ways, so a short boost does not count as load.
+        let raw = cpu_part.max(gpu_part);
+        let load = match self.load_ema {
+            Some(prev) => prev + (raw - prev) * 0.35,
+            None => raw,
+        };
+        self.load_ema = Some(load);
+        ClockVerdict { load_pct: load, cpu_throttled, gpu_throttled }
+    }
+}
+
 /// Mode the governor wants, never above \`ceiling\`. Load picks the base mode; a hot CPU forces a
 /// step cooler than the current mode, a warm CPU blocks stepping up.
 pub fn decide(current: ThermalMode, input: AutoInput, ceiling: ThermalMode) -> ThermalMode {
+    decide_with(current, input, ceiling, false)
+}
+
+/// [`decide`], plus throttling reported by the clocks ([`ClockWatch`]): it steps one mode cooler
+/// like a hot CPU.
+pub fn decide_with(current: ThermalMode, input: AutoInput, ceiling: ThermalMode, throttled: bool) -> ThermalMode {
     let load = match input {
         AutoInput::Temperature { load_pct, .. } | AutoInput::Load { load_pct } => load_pct,
     };
@@ -894,6 +1024,9 @@ pub fn decide(current: ThermalMode, input: AutoInput, ceiling: ThermalMode) -> T
         } else if cpu_c >= 82.0 {
             target = target.min(current);
         }
+    }
+    if throttled {
+        target = target.min(current.cooler());
     }
     target
 }
@@ -943,7 +1076,20 @@ impl AutoGovernor {
         since_switch_s: f32,
         elapsed_s: f32,
     ) -> Option<ThermalMode> {
-        let want = decide(current, input, ceiling);
+        self.evaluate_with(current, input, ceiling, since_switch_s, elapsed_s, false)
+    }
+
+    /// [`Self::evaluate`] with throttling from the clocks: it switches like a hot CPU.
+    pub fn evaluate_with(
+        &mut self,
+        current: ThermalMode,
+        input: AutoInput,
+        ceiling: ThermalMode,
+        since_switch_s: f32,
+        elapsed_s: f32,
+        throttled: bool,
+    ) -> Option<ThermalMode> {
+        let want = decide_with(current, input, ceiling, throttled);
         let first = !std::mem::replace(&mut self.started, true);
         if want == current {
             self.pending = None;
@@ -959,7 +1105,8 @@ impl AutoGovernor {
             _ => (want, 0.0),
         };
         self.pending = Some((want, held));
-        let hot = matches!(input, AutoInput::Temperature { cpu_c, .. } if cpu_c >= 90.0) && want < current;
+        let hot =
+            (throttled || matches!(input, AutoInput::Temperature { cpu_c, .. } if cpu_c >= 90.0)) && want < current;
         let go = if first {
             true
         } else if hot {
@@ -1336,6 +1483,118 @@ mod tests {
             parse_gpu_power_limits("100.00, 200.00, 250.00, 190.50").unwrap().current_w,
             190.5
         );
+    }
+
+    fn clocks(cpu_perf: Option<f32>, limit: Option<f32>, gpu: Option<(f32, Option<bool>)>) -> crate::hardware::clocks::Clocks {
+        use crate::hardware::clocks::*;
+        Clocks {
+            cpu: cpu_perf.map(|p| CpuClock { mhz: 38.0 * p, base_mhz: 3800.0, perf_pct: p, limit_pct: limit }),
+            gpu: gpu.map(|(mhz, throttled)| GpuClock {
+                name: "GPU".into(),
+                mhz,
+                max_mhz: Some(2800.0),
+                throttled,
+                source: GpuClockSource::NvidiaDriver,
+            }),
+        }
+    }
+
+    #[test]
+    fn gpu_clock_counts_as_load_only_when_the_card_has_work() {
+        let mut w = ClockWatch::default();
+        // A frame-capped game: 30 % graphics load, clock at the top.
+        let v = w.push(&clocks(None, None, Some((2750.0, Some(false)))), 5.0, Some(30.0), 1.0);
+        assert!(v.load_pct > 95.0, "{v:?}");
+        // Idle desktop with the clock stuck high (multi-monitor): not load.
+        let mut w = ClockWatch::default();
+        let v = w.push(&clocks(None, None, Some((2750.0, Some(false)))), 2.0, Some(3.0), 1.0);
+        assert_eq!(v.load_pct, 0.0);
+        assert!(!v.throttled());
+    }
+
+    #[test]
+    fn a_boosting_cpu_counts_by_how_busy_it_is_and_short_boosts_fade() {
+        let mut w = ClockWatch::default();
+        // One busy core of twelve: 9 % total load, full boost -> clear load.
+        let busy = w.push(&clocks(Some(130.0), Some(100.0), None), 9.0, None, 1.0);
+        assert!(busy.load_pct > 30.0, "{busy:?}");
+        // Then idle: the smoothed value falls over a few readings, not at once.
+        let first = w.push(&clocks(Some(60.0), Some(100.0), None), 1.0, None, 1.0);
+        assert!(first.load_pct > 0.5 * busy.load_pct);
+        let mut v = first;
+        for _ in 0..12 {
+            v = w.push(&clocks(Some(60.0), Some(100.0), None), 1.0, None, 1.0);
+        }
+        assert!(v.load_pct < 5.0, "{v:?}");
+    }
+
+    #[test]
+    fn a_clock_that_drops_under_load_is_throttling_after_the_hold_time() {
+        let mut w = ClockWatch::default();
+        // Settle and set the peak while busy.
+        for _ in 0..6 {
+            assert!(!w.push(&clocks(Some(125.0), Some(100.0), None), 90.0, None, 1.0).throttled());
+        }
+        // 30 % lower while still busy: throttling only once it lasted HOLD_S.
+        let mut seconds = 0;
+        while !w.push(&clocks(Some(85.0), Some(100.0), None), 90.0, None, 1.0).cpu_throttled {
+            seconds += 1;
+            assert!(seconds < 10, "never flagged");
+        }
+        assert!(seconds as f32 >= ClockWatch::HOLD_S - 1.0);
+        // A lower clock with little load is just idling.
+        let mut w2 = ClockWatch::default();
+        for _ in 0..6 {
+            w2.push(&clocks(Some(125.0), None, None), 90.0, None, 1.0);
+        }
+        for _ in 0..10 {
+            assert!(!w2.push(&clocks(Some(60.0), None, None), 10.0, None, 1.0).throttled());
+        }
+    }
+
+    #[test]
+    fn reset_after_a_switch_does_not_count_the_cooler_mode_as_throttling() {
+        let mut w = ClockWatch::default();
+        for _ in 0..6 {
+            w.push(&clocks(Some(125.0), None, Some((2700.0, None))), 90.0, Some(90.0), 1.0);
+        }
+        w.reset();
+        for _ in 0..20 {
+            let v = w.push(&clocks(Some(80.0), None, Some((1900.0, None))), 90.0, Some(90.0), 1.0);
+            assert!(!v.throttled(), "{v:?}");
+        }
+    }
+
+    #[test]
+    fn driver_and_windows_limits_count_once_settled_and_busy() {
+        let mut w = ClockWatch::default();
+        let gpu_hot = clocks(None, None, Some((2400.0, Some(true))));
+        assert!(!w.push(&gpu_hot, 10.0, Some(80.0), 1.0).gpu_throttled, "not before SETTLE_S");
+        for _ in 0..5 {
+            w.push(&gpu_hot, 10.0, Some(80.0), 1.0);
+        }
+        assert!(w.push(&gpu_hot, 10.0, Some(80.0), 1.0).gpu_throttled);
+        assert!(!w.push(&gpu_hot, 10.0, Some(2.0), 1.0).gpu_throttled, "idle card");
+        let mut w = ClockWatch::default();
+        let limited = clocks(Some(70.0), Some(60.0), None);
+        for _ in 0..6 {
+            w.push(&limited, 80.0, None, 1.0);
+        }
+        assert!(w.push(&limited, 80.0, None, 1.0).cpu_throttled);
+        assert!(!w.push(&limited, 20.0, None, 1.0).cpu_throttled, "not busy");
+    }
+
+    #[test]
+    fn throttling_steps_one_mode_cooler_like_heat() {
+        use ThermalMode::*;
+        let busy = AutoInput::Load { load_pct: 95.0 };
+        assert_eq!(decide_with(Performance, busy, Max, false), Performance);
+        assert_eq!(decide_with(Performance, busy, Max, true), Balanced);
+        let mut g = AutoGovernor::default();
+        assert_eq!(g.evaluate_with(Performance, busy, Max, 60.0, 1.0, false), None);
+        // Throttling switches after HEAT_S since the last switch, without the DOWN_S wait.
+        assert_eq!(g.evaluate_with(Performance, busy, Max, 1.0, 1.0, true), None);
+        assert_eq!(g.evaluate_with(Performance, busy, Max, AutoGovernor::HEAT_S, 1.0, true), Some(Balanced));
     }
 
     #[test]

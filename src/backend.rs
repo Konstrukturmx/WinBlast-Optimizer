@@ -387,6 +387,10 @@ pub trait SystemBackend: Send + Sync + 'static {
     fn auto_mode_probe(&self) -> (Option<f32>, Option<f32>) {
         (None, None)
     }
+    /// Live CPU and GPU clocks for Automatic and the Sensors page; nothing reported = `None`.
+    fn read_clocks(&self) -> crate::hardware::clocks::Clocks {
+        crate::hardware::clocks::Clocks::default()
+    }
     /// Exact pre-change parking thresholds of the active plan (with its GUID); fails closed.
     fn capture_parking_snapshot(&self) -> Result<parking::ParkingSnapshot> {
         let scheme = self.get_active_power_scheme()?;
@@ -1099,6 +1103,10 @@ impl SystemBackend for RealBackend {
         (crate::hardware::thermal::read_cpu_temp(), crate::hardware::thermal::read_gpu_load())
     }
 
+    fn read_clocks(&self) -> crate::hardware::clocks::Clocks {
+        crate::hardware::thermal::read_clocks()
+    }
+
     fn apply_parking_snapshot(&self, snap: &parking::ParkingSnapshot) -> Result<()> {
         parking::apply_parking_snapshot(snap)
     }
@@ -1428,6 +1436,8 @@ pub struct SandboxState {
     pub gpu_fan: Option<Option<u32>>,
     /// See [`SystemBackend::auto_mode_probe`].
     pub auto_probe: (Option<f32>, Option<f32>),
+    /// See [`SystemBackend::read_clocks`].
+    pub clocks: crate::hardware::clocks::Clocks,
     pub thermal_snapshot: crate::hardware::thermal::SystemThermalSnapshot,
     pub power_schemes: Vec<PowerSchemeInfo>,
     pub power_settings: HashMap<(String, String, String), (u32, u32)>,
@@ -1576,6 +1586,7 @@ impl Default for SandboxState {
             vendor_fan: None,
             gpu_fan: None,
             auto_probe: (None, None),
+            clocks: Default::default(),
             thermal_snapshot: Default::default(),
             power_schemes: vec![
                 PowerSchemeInfo {
@@ -3561,6 +3572,10 @@ impl SystemBackend for SandboxEnv {
 
     fn auto_mode_probe(&self) -> (Option<f32>, Option<f32>) {
         self.state_read().auto_probe
+    }
+
+    fn read_clocks(&self) -> crate::hardware::clocks::Clocks {
+        self.state_read().clocks.clone()
     }
 
     fn vendor_fan_control(&self) -> Option<crate::modes::thermal_modes::VendorFan> {

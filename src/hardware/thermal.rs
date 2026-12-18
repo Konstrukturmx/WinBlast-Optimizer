@@ -73,6 +73,9 @@ pub struct SystemThermalSnapshot {
     pub board_chip: String,
     #[serde(default)]
     pub board_volts: Vec<(String, f32)>,
+    /// Live CPU and GPU clocks.
+    #[serde(default)]
+    pub clocks: crate::hardware::clocks::Clocks,
 }
 
 fn health(t: f32, hot: f32, warm: f32, optimal: f32) -> ThermalHealth {
@@ -230,6 +233,9 @@ impl SystemThermalSnapshot {
             }
         }
 
+        // Clocks (CPU counters and graphics driver; no extra driver needed).
+        snapshot.clocks = read_clocks();
+
         // 4. Fans: the board chip reads chassis fans directly; otherwise the sensor tools / WMI.
         snapshot.fans = fans::gpu_fans(&nvidia, &adapters);
         match board.as_ref().filter(|b| !b.fans.is_empty()) {
@@ -363,6 +369,15 @@ pub fn read_cpu_temp() -> Option<f32> {
 pub fn read_gpu_load() -> Option<f32> {
     static LOAD: Kept<pdh::GpuLoad> = Mutex::new(None);
     kept(&LOAD, pdh::GpuLoad::new, |l| l.sample())
+}
+
+/// Live CPU and GPU clocks (the CPU counters stay open between readings).
+pub fn read_clocks() -> crate::hardware::clocks::Clocks {
+    static CPU: Kept<crate::hardware::clocks::CpuCounters> = Mutex::new(None);
+    crate::hardware::clocks::Clocks {
+        cpu: kept(&CPU, crate::hardware::clocks::CpuCounters::new, |c| c.sample()),
+        gpu: crate::hardware::clocks::read_gpu(),
+    }
 }
 
 /// The disk report used for drive temperatures, re-probed at most once a minute (D4).

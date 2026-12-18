@@ -209,6 +209,7 @@ export component ThermalMonitorView inherits Rectangle {
                         }
                     }
                     if ThermalModeStore.auto && ThermalModeStore.auto-input != "" : Text { text: ThermalModeStore.auto-input; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+                    if ThermalModeStore.auto && ThermalModeStore.auto-clocks != "" : Text { text: ThermalModeStore.auto-clocks; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                     // Heat guard (manual modes): what it watches, or why it cannot.
                     if !ThermalModeStore.auto && ThermalModeStore.guard != "" : Text { text: ThermalModeStore.guard; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                     HorizontalLayout {
@@ -250,6 +251,8 @@ export component ThermalMonitorView inherits Rectangle {
                 Gauge { min-width: root.fit(Scale.px(220px)); icon: "🎮"; label: Tr.s("ThermalGpuCore"); value: ThermalStore.gpu-temp; detail: ThermalStore.gpu-detail; tone: ThermalStore.gpu-tone; }
                 Gauge { min-width: root.fit(Scale.px(220px)); icon: "💨"; label: Tr.s("FanGpu"); value: ThermalStore.gpu-fan-text; detail: ThermalStore.gpu-fan-detail; tone: "muted"; }
                 Gauge { min-width: root.fit(Scale.px(220px)); icon: "🌀"; label: Tr.s("FanChassis"); value: ThermalStore.chassis-fan-text; detail: ThermalStore.chassis-fan-detail; tone: "muted"; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "⚡"; label: Tr.s("ClockCpu"); value: ThermalStore.cpu-clock-text; detail: ThermalStore.cpu-clock-detail; tone: "muted"; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "🖥️"; label: Tr.s("ClockGpu"); value: ThermalStore.gpu-clock-text; detail: ThermalStore.gpu-clock-detail; tone: "muted"; }
             }
 
             WbPanel {

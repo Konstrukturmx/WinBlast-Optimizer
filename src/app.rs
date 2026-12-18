@@ -645,7 +645,7 @@ pub enum WorkerEvent {
         outcome: ThermalOutcome,
     },
     /// Readings for the automatic thermal mode: CPU load, raw CPU temperature, graphics load.
-    ThermalAutoSample { cpu: f32, temp: Option<f32>, gpu: Option<f32> },
+    ThermalAutoSample { cpu: f32, temp: Option<f32>, gpu: Option<f32>, clocks: Box<crate::hardware::clocks::Clocks> },
     /// A refresh worker died; clears the in-flight flag so parking buttons never stay locked.
     CoreParkingRefreshFailed(String),
     CoreParkingActionCompleted {
@@ -941,6 +941,9 @@ pub struct AppState {
     pub thermal_reverted_tweaks: Vec<String>,
     pub thermal_governor: crate::modes::thermal_modes::AutoGovernor,
     pub thermal_auto_input: Option<crate::modes::thermal_modes::AutoInput>,
+    /// Clocks Automatic saw last and what it made of them (for the Thermal page).
+    pub thermal_auto_clocks: Option<(crate::hardware::clocks::Clocks, crate::modes::thermal_modes::ClockVerdict)>,
+    thermal_clock_watch: crate::modes::thermal_modes::ClockWatch,
     /// Holds the CPU in a cooler mode while it is too hot (every manual mode).
     pub thermal_guard: crate::modes::thermal_modes::HeatGuard,
     /// Last CPU temperature the guard saw (for the Thermal page).
@@ -1292,6 +1295,8 @@ impl AppState {
             thermal_steps: Vec::new(),
             thermal_reverted_tweaks: Vec::new(),
             thermal_governor: Default::default(),
+            thermal_auto_clocks: None,
+            thermal_clock_watch: Default::default(),
             thermal_auto_input: None,
             thermal_guard: Default::default(),
             thermal_guard_temp: None,
@@ -1523,7 +1528,8 @@ impl AppState {
                     };
                     if let (true, Some(cpu)) = (auto, cpu) {
                         let (temp, gpu) = backend.auto_mode_probe();
-                        if tx_monitor.send(WorkerEvent::ThermalAutoSample { cpu, temp, gpu }).is_err() {
+                        let clocks = Box::new(backend.read_clocks());
+                        if tx_monitor.send(WorkerEvent::ThermalAutoSample { cpu, temp, gpu, clocks }).is_err() {
                             break;
                         }
                     }
@@ -2120,9 +2126,9 @@ impl AppState {
                 }
                 self.run_pending_thermal_mode();
             }
-            WorkerEvent::ThermalAutoSample { cpu, temp, gpu } => {
+            WorkerEvent::ThermalAutoSample { cpu, temp, gpu, clocks } => {
                 self.reapply_thermal_mode_once();
-                self.on_thermal_auto_sample(cpu, temp, gpu);
+                self.on_thermal_auto_sample(cpu, temp, gpu, &clocks);
             }
             WorkerEvent::CoreParkingRefreshFailed(err) => {
                 self.core_parking_inflight = false;
@@ -3766,6 +3772,7 @@ impl AppState {
     pub fn set_thermal_auto(&mut self, on: bool) {
         self.thermal_auto = on;
         self.thermal_governor = Default::default();
+        self.thermal_clock_watch = Default::default();
         self.thermal_guard.reset();
         self.thermal_auto_input = None;
         self.thermal_last_eval = std::time::Instant::now();
@@ -3876,13 +3883,24 @@ impl AppState {
     }
 
     /// Automatic mode: one reading, and a switch when it asks for one.
-    fn on_thermal_auto_sample(&mut self, cpu: f32, temp: Option<f32>, gpu: Option<f32>) {
+    fn on_thermal_auto_sample(
+        &mut self,
+        cpu: f32,
+        temp: Option<f32>,
+        gpu: Option<f32>,
+        clocks: &crate::hardware::clocks::Clocks,
+    ) {
         use crate::modes::thermal_modes::{system_load, trusted_cpu_temp, AutoInput};
         if !self.thermal_auto {
+            self.thermal_auto_clocks = None;
             self.on_heat_guard_sample(temp);
             return;
         }
-        let load_pct = self.thermal_governor.push_load(system_load(cpu, gpu));
+        // Clocks count as load, and a clock held back while busy steps cooler (see `ClockWatch`).
+        let clock_dt = self.thermal_last_eval.elapsed().as_secs_f32();
+        let verdict = self.thermal_clock_watch.push(clocks, cpu, gpu, clock_dt);
+        self.thermal_auto_clocks = Some((clocks.clone(), verdict));
+        let load_pct = self.thermal_governor.push_load(system_load(cpu, gpu).max(verdict.load_pct));
         let input = match temp.and_then(trusted_cpu_temp) {
             Some(cpu_c) => AutoInput::Temperature { cpu_c, load_pct },
             None => AutoInput::Load { load_pct },
@@ -3896,12 +3914,20 @@ impl AppState {
         let elapsed = self.thermal_last_eval.elapsed().as_secs_f32();
         self.thermal_last_eval = std::time::Instant::now();
         let since = self.thermal_last_switch.elapsed().as_secs_f32();
-        let wanted =
-            self.thermal_governor.evaluate(self.thermal_mode, input, self.thermal_auto_ceiling, since, elapsed);
+        let wanted = self.thermal_governor.evaluate_with(
+            self.thermal_mode,
+            input,
+            self.thermal_auto_ceiling,
+            since,
+            elapsed,
+            verdict.throttled(),
+        );
         if let Some(m) = wanted {
             // Only a switch that actually starts counts as one.
             if self.start_thermal_mode(m, false) {
                 self.thermal_last_switch = std::time::Instant::now();
+                // The new mode sets other clock limits on purpose: measure peaks anew.
+                self.thermal_clock_watch.reset();
             }
         }
     }

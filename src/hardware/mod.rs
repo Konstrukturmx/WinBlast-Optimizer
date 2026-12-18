@@ -4,6 +4,7 @@
 
 pub mod bios;
 pub mod cpu_temp;
+pub mod clocks;
 pub mod cpu;
 pub mod d3dkmt;
 pub mod disks;

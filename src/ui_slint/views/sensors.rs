@@ -9,6 +9,7 @@ use crate::app::AppState;
 use crate::core::i18n::TextKey;
 use crate::core::view_i18n::ViewTextKey;
 use crate::hardware::tbw::HostWrites;
+use crate::hardware::clocks::format_mhz;
 use crate::hardware::fans::FanKind;
 use crate::hardware::thermal::ThermalHealth;
 
@@ -231,6 +232,25 @@ impl SensorsView {
             }
             .into(),
         );
+        // What the clocks add to Automatic: their load, and a step cooler while throttled.
+        st.set_auto_clocks(
+            match &s.thermal_auto_clocks {
+                Some((c, v)) => {
+                    let cpu = c.cpu.map_or(DASH.to_string(), |c| format_mhz(c.mhz));
+                    let gpu = c.gpu.as_ref().map_or(DASH.to_string(), |g| format_mhz(g.mhz));
+                    let mut line = s.tr_x("ThermalAutoClocks", &[&cpu, &gpu, &format!("{:.0}", v.load_pct)]);
+                    for (on, key) in [(v.cpu_throttled, "ThermalAutoThrottledCpu"), (v.gpu_throttled, "ThermalAutoThrottledGpu")] {
+                        if on {
+                            line.push(' ');
+                            line.push_str(&s.tr_x(key, &[]));
+                        }
+                    }
+                    line
+                }
+                None => String::new(),
+            }
+            .into(),
+        );
         let card = |m: ThermalMode| ModeCard {
             index: m.index() as i32,
             name: s.tr_x(&format!("ThermalMode{}", m.key()), &[]).into(),
@@ -396,8 +416,42 @@ impl SensorsView {
         } else {
             SharedString::new()
         });
-        // One line per fan; a missing source is named, never replaced by a number.
+        // Clocks: shown whenever read (no sensor driver needed); a missing one is named.
         let loaded = s.thermal_snapshot.is_some();
+        let none = if loaded { s.tr_x("ClockNone", &[]) } else { String::new() };
+        match t.clocks.cpu {
+            Some(c) => {
+                st.set_cpu_clock_text(format_mhz(c.mhz).into());
+                let mut d = s.tr_x("ClockCpuDetail", &[&format_mhz(c.base_mhz), &format!("{:.0}", c.perf_pct)]);
+                if let Some(l) = c.limit_pct.filter(|l| *l < 100.0) {
+                    d.push_str(&format!(" • {}", s.tr_x("ClockLimited", &[&format!("{l:.0}")])));
+                }
+                st.set_cpu_clock_detail(d.into());
+            }
+            None => {
+                st.set_cpu_clock_text(DASH.into());
+                st.set_cpu_clock_detail(none.clone().into());
+            }
+        }
+        match &t.clocks.gpu {
+            Some(g) => {
+                st.set_gpu_clock_text(format_mhz(g.mhz).into());
+                let mut d = g.name.clone();
+                if let Some(m) = g.max_mhz {
+                    d.push_str(&format!(" • {}", s.tr_x("ClockMax", &[&format_mhz(m)])));
+                }
+                if g.throttled == Some(true) {
+                    d.push_str(&format!(" • {}", s.tr_x("ClockThrottled", &[])));
+                }
+                d.push_str(&format!(" • {}", g.source.label()));
+                st.set_gpu_clock_detail(d.into());
+            }
+            None => {
+                st.set_gpu_clock_text(DASH.into());
+                st.set_gpu_clock_detail(none.into());
+            }
+        }
+        // One line per fan; a missing source is named, never replaced by a number.
         let gauge = |kind: FanKind, none: &str| {
             let fans: Vec<_> = t.fans.iter().filter(|f| f.kind == kind).collect();
             let text = fans.first().map_or(DASH.to_string(), |f| f.value_text());
