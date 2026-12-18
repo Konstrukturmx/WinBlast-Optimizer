@@ -139,6 +139,36 @@ pub fn tray_icon_registered() -> bool {
     true
 }
 
+/// Window class of the windows Slint's winit backend makes (winit's default class name).
+#[cfg(windows)]
+const APP_WINDOW_CLASS: windows::core::PCWSTR = windows::core::w!("Window Class");
+
+/// How many native program windows (shown or hidden) the process `of` has. In the tray it is 0:
+/// hiding the window destroys it together with its graphics device (see `ui_slint::bridge`).
+#[cfg(windows)]
+pub fn app_window_count_for(of: u32) -> usize {
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId};
+    let mut after = None;
+    let mut count = 0;
+    // Bounded: other programs built on winit have such windows too.
+    for _ in 0..4096 {
+        let Ok(h) = (unsafe { FindWindowExW(None, after, APP_WINDOW_CLASS, None) }) else { break };
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+        if pid == of {
+            count += 1;
+        }
+        after = Some(h);
+    }
+    count
+}
+
+/// The same for this process.
+#[cfg(windows)]
+pub fn app_window_count() -> usize {
+    app_window_count_for(std::process::id())
+}
+
 /// Take the icon away behind Slint's back, as an Explorer restart does (tests only).
 #[cfg(windows)]
 #[doc(hidden)]
@@ -162,9 +192,139 @@ pub fn focus_window() {
     }
 }
 
+/// Where the window was and whether it was maximized, kept while it is destroyed in the tray.
+/// `normal` is the restored rectangle (left, top, right, bottom) in workspace coordinates, as
+/// `GetWindowPlacement` gives it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Placement {
+    pub normal: (i32, i32, i32, i32),
+    pub maximized: bool,
+}
+
+/// Does a window with this `showCmd` and these flags come back maximized? A minimized window
+/// that was maximized before has `WPF_RESTORETOMAXIMIZED`.
+pub fn restores_maximized(show_cmd: u32, flags: u32) -> bool {
+    const SW_SHOWMINIMIZED: u32 = 2;
+    const SW_SHOWMAXIMIZED: u32 = 3;
+    const WPF_RESTORETOMAXIMIZED: u32 = 2;
+    show_cmd == SW_SHOWMAXIMIZED || (show_cmd == SW_SHOWMINIMIZED && flags & WPF_RESTORETOMAXIMIZED != 0)
+}
+
+/// Placement of the window `hwnd`; `None` when Windows does not give it.
+#[cfg(windows)]
+pub fn placement_of(hwnd: windows::Win32::Foundation::HWND) -> Option<Placement> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT};
+    let mut p = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+    unsafe { GetWindowPlacement(hwnd, &mut p) }.ok()?;
+    let r = p.rcNormalPosition;
+    (r.right > r.left && r.bottom > r.top).then_some(Placement {
+        normal: (r.left, r.top, r.right, r.bottom),
+        maximized: restores_maximized(p.showCmd, p.flags.0),
+    })
+}
+
+/// Put the window `hwnd` back where `p` says and show it there.
+#[cfg(windows)]
+pub fn restore_placement_of(hwnd: windows::Win32::Foundation::HWND, p: Placement) -> bool {
+    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPlacement, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, WINDOWPLACEMENT, WINDOWPLACEMENT_FLAGS,
+    };
+    let (left, top, right, bottom) = p.normal;
+    let wp = WINDOWPLACEMENT {
+        length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+        flags: WINDOWPLACEMENT_FLAGS(0),
+        showCmd: (if p.maximized { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL }).0 as u32,
+        ptMinPosition: POINT { x: -1, y: -1 },
+        ptMaxPosition: POINT { x: -1, y: -1 },
+        rcNormalPosition: RECT { left, top, right, bottom },
+    };
+    unsafe { SetWindowPlacement(hwnd, &wp) }.is_ok()
+}
+
+/// Placement of the own window (shown or minimized); `None` without one.
+#[cfg(windows)]
+pub fn window_placement() -> Option<Placement> {
+    crate::core::window_icon::main_window().and_then(placement_of)
+}
+
+/// Put the own window back; `false` while it does not exist yet.
+#[cfg(windows)]
+pub fn restore_window_placement(p: Placement) -> bool {
+    crate::core::window_icon::main_window().is_some_and(|h| restore_placement_of(h, p))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_maximized_window_comes_back_maximized() {
+        // showCmd: 1 normal, 2 minimized, 3 maximized; flag 2 = WPF_RESTORETOMAXIMIZED.
+        assert!(restores_maximized(3, 0));
+        assert!(restores_maximized(2, 2), "minimized from maximized");
+        assert!(!restores_maximized(2, 0), "minimized from a normal window");
+        assert!(!restores_maximized(1, 2), "shown normally: the flag means nothing");
+        assert!(!restores_maximized(1, 0));
+    }
+
+    /// The placement read before the window is destroyed in the tray puts a new window back to
+    /// the same rectangle and state, and windows of the app's class are counted.
+    #[cfg(windows)]
+    #[test]
+    fn a_new_window_gets_the_old_placement() {
+        use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+        use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassW, ShowWindow, SW_HIDE, WINDOW_EX_STYLE,
+            WNDCLASSW, WS_OVERLAPPEDWINDOW,
+        };
+        unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+            unsafe { DefWindowProcW(h, m, w, l) }
+        }
+        let instance = unsafe { GetModuleHandleW(None) }.expect("module").into();
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(proc),
+            hInstance: instance,
+            lpszClassName: APP_WINDOW_CLASS,
+            ..Default::default()
+        };
+        unsafe { RegisterClassW(&class) };
+        let before = app_window_count();
+        let make = || unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                APP_WINDOW_CLASS,
+                None,
+                WS_OVERLAPPEDWINDOW,
+                40,
+                50,
+                400,
+                300,
+                None,
+                None,
+                Some(instance),
+                None,
+            )
+            .expect("window")
+        };
+        let old = make();
+        assert_eq!(app_window_count(), before + 1, "the window is counted");
+        let saved = placement_of(old).expect("placement");
+        assert_eq!(saved, Placement { normal: (40, 50, 440, 350), maximized: false });
+        unsafe { DestroyWindow(old) }.expect("destroy");
+        assert_eq!(app_window_count(), before, "a destroyed window is gone");
+
+        for maximized in [false, true] {
+            let new = make();
+            let want = Placement { normal: (60, 70, 560, 470), maximized };
+            assert!(restore_placement_of(new, want), "placement set");
+            assert_eq!(placement_of(new), Some(want));
+            // Never left on the screen of whoever runs the tests.
+            let _ = unsafe { ShowWindow(new, SW_HIDE) };
+            unsafe { DestroyWindow(new) }.expect("destroy");
+        }
+    }
 
     #[test]
     fn show_request_is_taken_once() {

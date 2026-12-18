@@ -28,7 +28,7 @@ mod desktop {
     use std::time::{Duration, Instant};
 
     use slint::ComponentHandle;
-    use winblast0::app::AppState;
+    use winblast0::app::{ActiveView, AppState};
     use winblast0::backend::SandboxEnv;
     use winblast0::core::background;
     use winblast0::core::risk::load_embedded_rules;
@@ -40,6 +40,8 @@ mod desktop {
         sbx: Arc<SandboxEnv>,
         state: Rc<RefCell<AppState>>,
         bridge: Rc<SlintBridge>,
+        /// Where the window was before it went to the tray.
+        placement: Cell<Option<background::Placement>>,
     }
 
     impl T {
@@ -57,13 +59,25 @@ mod desktop {
         fn hidden(&self) -> bool {
             !self.bridge.window().window().is_visible() && self.bridge.is_background()
         }
+        /// Hidden, and the native window with its graphics device is gone.
+        fn released(&self) -> bool {
+            self.hidden() && background::app_window_count() == 0
+        }
+        fn shown(&self) -> bool {
+            self.bridge.window().window().is_visible() && !self.bridge.is_background() && background::app_window_count() == 1
+        }
+        fn page(&self) -> Option<ActiveView> {
+            self.state.try_borrow().ok().map(|s| s.active_view)
+        }
     }
 
     /// (name, start action, done when)
     type Step = (&'static str, fn(&T), fn(&T) -> bool);
 
     const STEPS: &[Step] = &[
-        ("hidden start: icon there, no window", |_| {}, |t| t.bridge.tray_icon_seen() && background::tray_icon_registered() && t.hidden()),
+        ("hidden start: icon there, no window", |_| {}, |t| {
+            t.bridge.tray_icon_seen() && background::tray_icon_registered() && t.released()
+        }),
         (
             "hidden, light load: Automatic leaves the own settings, the icon shows the temperature",
             |t| {
@@ -71,10 +85,10 @@ mod desktop {
                 t.probe(41.0, 1.0);
                 t.state.borrow_mut().set_thermal_auto(true);
             },
-            |t| t.hidden() && t.calm() && t.bridge.tray_tip().contains("CPU 41 °C"),
+            |t| t.released() && t.calm() && t.bridge.tray_tip().contains("CPU 41 °C"),
         ),
         ("hidden, game load: Automatic goes to Performance", |t| t.probe(58.0, 99.0), |t| {
-            t.hidden() && t.mode() == Some(ThermalMode::Performance) && t.bridge.tray_tip().contains("CPU 58 °C")
+            t.released() && t.mode() == Some(ThermalMode::Performance) && t.bridge.tray_tip().contains("CPU 58 °C")
         }),
         (
             "icon lost (Explorer restart): it comes back",
@@ -82,14 +96,50 @@ mod desktop {
                 assert!(background::drop_tray_icon_for_test(), "icon removed");
                 assert!(!background::tray_icon_registered(), "Windows no longer has it");
             },
-            |t| background::tray_icon_registered() && t.bridge.tray_icon_seen() && t.hidden(),
+            |t| background::tray_icon_registered() && t.bridge.tray_icon_seen() && t.released(),
         ),
-        ("opened again: the window is shown", |_| background::request_show(), |t| {
-            t.bridge.window().window().is_visible() && !t.bridge.is_background()
+        ("opened again: the window is shown", |_| background::request_show(), |t| t.shown()),
+        ("on the Sensors page", |t| t.state.borrow_mut().navigate(ActiveView::ThermalMonitor), |t| {
+            t.shown() && t.page() == Some(ActiveView::ThermalMonitor) && background::window_placement().is_some()
         }),
-        ("minimized: back to the tray", |t| t.bridge.window().window().set_minimized(true), |t| t.hidden()),
+        (
+            "minimized: back to the tray, the window and its graphics device are gone",
+            |t| {
+                t.placement.set(background::window_placement());
+                t.bridge.window().window().set_minimized(true)
+            },
+            |t| t.released(),
+        ),
         ("minimized, light load: Automatic steps down", |t| t.probe(43.0, 1.0), |t| {
-            t.hidden() && t.calm() && t.bridge.tray_tip().contains("CPU 43 °C")
+            t.released() && t.calm() && t.bridge.tray_tip().contains("CPU 43 °C")
+        }),
+        (
+            "opened from the tray: a new window at the old place, on the same page",
+            |t| t.bridge.show_window(),
+            |t| {
+                t.shown()
+                    && t.page() == Some(ActiveView::ThermalMonitor)
+                    && t.placement.get().is_some()
+                    && background::window_placement() == t.placement.get()
+            },
+        ),
+        (
+            "maximized, then closed with the X: in the tray again",
+            |t| {
+                t.bridge.window().window().set_maximized(true);
+            },
+            |t| t.shown() && background::window_placement().is_some_and(|p| p.maximized),
+        ),
+        (
+            "closed with the X: in the tray again, the window is gone",
+            |t| {
+                t.placement.set(background::window_placement());
+                t.bridge.window().window().dispatch_event(slint::platform::WindowEvent::CloseRequested);
+            },
+            |t| t.released() && background::tray_icon_registered(),
+        ),
+        ("opened again: maximized as it was", |_| background::request_show(), |t| {
+            t.shown() && background::window_placement().is_some_and(|p| p.maximized) && background::window_placement() == t.placement.get()
         }),
     ];
 
@@ -104,7 +154,7 @@ mod desktop {
         let window = MainWindow::new().expect("window");
         let state = Rc::new(RefCell::new(state));
         let bridge = SlintBridge::new_ephemeral(window, state.clone());
-        let t = Rc::new(T { sbx, state, bridge: bridge.clone() });
+        let t = Rc::new(T { sbx, state, bridge: bridge.clone(), placement: Cell::new(None) });
 
         let passed = Rc::new(Cell::new(0usize));
         let (step, done) = (Cell::new(None::<(usize, Instant)>), passed.clone());

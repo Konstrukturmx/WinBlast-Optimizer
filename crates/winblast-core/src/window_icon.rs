@@ -55,102 +55,58 @@ pub fn attach_window_icon() {
     set_window_icon();
 }
 
-/// Window that has its icon already (the handles would leak if they were loaded again).
+/// Window that has its icon already.
 #[cfg(windows)]
 static ICON_SET_FOR: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// The big and the small icon, loaded once (0 = could not be loaded). Every window gets the same
+/// handles: the window is made anew each time it comes back from the tray, and loading them per
+/// window would leak two icon handles each time.
+#[cfg(windows)]
+static ICONS: std::sync::OnceLock<(isize, isize)> = std::sync::OnceLock::new();
+
+#[cfg(windows)]
+fn load_icons() -> (isize, isize) {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::UI::WindowsAndMessaging::{LoadImageW, IMAGE_ICON, LR_DEFAULTCOLOR, LR_LOADFROMFILE};
+    unsafe {
+        let hinstance = GetModuleHandleW(None).unwrap_or_default();
+        // 1. Primary: embedded PE resource ID 1 (placed by winres)
+        let from_resource =
+            |size: i32| LoadImageW(Some(hinstance.into()), PCWSTR(1 as _), IMAGE_ICON, size, size, LR_DEFAULTCOLOR).ok();
+        let mut big = from_resource(32);
+        let mut small = from_resource(16);
+        // 2. Fallback: write the embedded icon bytes to %TEMP% and load the file
+        if big.is_none() || small.is_none() {
+            let temp_icon_path = std::env::temp_dir().join("winblast0_app_icon.ico");
+            let _ = std::fs::write(&temp_icon_path, EMBEDDED_ICON_BYTES);
+            let wpath: Vec<u16> = temp_icon_path.to_string_lossy().encode_utf16().chain(std::iter::once(0)).collect();
+            let from_file = |size: i32| {
+                LoadImageW(None, PCWSTR(wpath.as_ptr()), IMAGE_ICON, size, size, LR_LOADFROMFILE | LR_DEFAULTCOLOR).ok()
+            };
+            big = big.or_else(|| from_file(32));
+            small = small.or_else(|| from_file(16));
+        }
+        (big.map_or(0, |h| h.0 as isize), small.map_or(0, |h| h.0 as isize))
+    }
+}
 
 /// Give the window its icon, without touching its size. `false` = no window yet.
 #[cfg(windows)]
 pub fn set_window_icon() -> bool {
-    use windows::core::PCWSTR;
     use windows::Win32::Foundation::{LPARAM, WPARAM};
-    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        LoadImageW, SendMessageW, HICON, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_DEFAULTCOLOR, LR_LOADFROMFILE,
-        WM_SETICON,
-    };
+    use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, ICON_BIG, ICON_SMALL, WM_SETICON};
 
     unsafe {
         let Some(target_hwnd) = main_window() else { return false };
         let id = target_hwnd.0 as isize;
         if ICON_SET_FOR.swap(id, std::sync::atomic::Ordering::AcqRel) != id {
-            let hinstance = GetModuleHandleW(None).unwrap_or_default();
-
-            // 1. Primary: load from embedded PE resource ID 1 (placed by winres)
-            let mut hicon_big = LoadImageW(
-                Some(hinstance.into()),
-                PCWSTR(1 as _),
-                IMAGE_ICON,
-                32,
-                32,
-                LR_DEFAULTCOLOR,
-            )
-            .ok()
-            .map(|h| HICON(h.0));
-
-            let mut hicon_small = LoadImageW(
-                Some(hinstance.into()),
-                PCWSTR(1 as _),
-                IMAGE_ICON,
-                16,
-                16,
-                LR_DEFAULTCOLOR,
-            )
-            .ok()
-            .map(|h| HICON(h.0));
-
-            // 2. Secondary fallback: write embedded binary icon bytes to %TEMP% and load directly
-            if hicon_big.is_none() || hicon_small.is_none() {
-                let temp_icon_path = std::env::temp_dir().join("winblast0_app_icon.ico");
-                let _ = std::fs::write(&temp_icon_path, EMBEDDED_ICON_BYTES);
-                let wpath: Vec<u16> = temp_icon_path
-                    .to_string_lossy()
-                    .encode_utf16()
-                    .chain(std::iter::once(0))
-                    .collect();
-
-                if hicon_big.is_none() {
-                    hicon_big = LoadImageW(
-                        None,
-                        PCWSTR(wpath.as_ptr()),
-                        IMAGE_ICON,
-                        32,
-                        32,
-                        LR_LOADFROMFILE | LR_DEFAULTCOLOR,
-                    )
-                    .ok()
-                    .map(|h| HICON(h.0));
+            let (big, small) = *ICONS.get_or_init(load_icons);
+            for (kind, icon) in [(ICON_BIG, big), (ICON_SMALL, small)] {
+                if icon != 0 {
+                    SendMessageW(target_hwnd, WM_SETICON, Some(WPARAM(kind as _)), Some(LPARAM(icon)));
                 }
-                if hicon_small.is_none() {
-                    hicon_small = LoadImageW(
-                        None,
-                        PCWSTR(wpath.as_ptr()),
-                        IMAGE_ICON,
-                        16,
-                        16,
-                        LR_LOADFROMFILE | LR_DEFAULTCOLOR,
-                    )
-                    .ok()
-                    .map(|h| HICON(h.0));
-                }
-            }
-
-            // Deliver WM_SETICON for both big and small icons
-            if let Some(h) = hicon_big {
-                SendMessageW(
-                    target_hwnd,
-                    WM_SETICON,
-                    Some(WPARAM(ICON_BIG as _)),
-                    Some(LPARAM(h.0 as _)),
-                );
-            }
-            if let Some(h) = hicon_small {
-                SendMessageW(
-                    target_hwnd,
-                    WM_SETICON,
-                    Some(WPARAM(ICON_SMALL as _)),
-                    Some(LPARAM(h.0 as _)),
-                );
             }
         }
     }

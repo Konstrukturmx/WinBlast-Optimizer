@@ -36,9 +36,10 @@ mod desktop {
     };
     use winblast0::app::{ActiveView, AppState};
     use winblast0::backend::SandboxEnv;
+    use winblast0::core::background;
     use winblast0::core::risk::load_embedded_rules;
     use winblast0::ui_slint::bridge::SlintBridge;
-    use winblast0::ui_slint::MainWindow;
+    use winblast0::ui_slint::{AppStore, MainWindow};
 
     const MB: f64 = 1024.0 * 1024.0;
 
@@ -111,6 +112,15 @@ mod desktop {
         );
     }
 
+    /// Whether the tray holds a window, for the label.
+    fn windows_left(b: &SlintBridge) -> String {
+        format!(
+            "window {}, native windows {}",
+            if b.window().window().is_visible() { "shown" } else { "hidden" },
+            background::app_window_count()
+        )
+    }
+
     pub fn run() {
         let software = std::env::var("WINBLAST_RENDERER").is_ok_and(|v| v.contains("software"));
         if software {
@@ -160,16 +170,36 @@ mod desktop {
                         since.set(Instant::now());
                     }
                 }
-                n if n == 2 + views.len() && wait(5) => next("every page opened once, 5 s after the last"),
-                n if n == 3 + views.len() => {
-                    b.window().window().set_minimized(true);
-                    step.set(n + 1);
-                    since.set(Instant::now());
-                }
-                n if n == 4 + views.len() && wait(10) => next("minimized to the tray, 10 s"),
-                n if n == 5 + views.len() && wait(30) => next("in the tray, 40 s"),
-                n if n == 6 + views.len() => {
-                    let _ = slint::quit_event_loop();
+                n if n >= 2 + views.len() => {
+                    // After the pages: to the tray and back, three times, to see what the tray
+                    // keeps and whether opening and closing the window leaks.
+                    let act = |what: &dyn Fn()| {
+                        what();
+                        step.set(i + 1);
+                        since.set(Instant::now());
+                    };
+                    let to_tray = || {
+                        if !b.window().global::<AppStore>().get_tray() {
+                            b.window().global::<AppStore>().invoke_toggle_tray();
+                        }
+                        b.window().window().set_minimized(true);
+                    };
+                    match n - (2 + views.len()) {
+                        0 if wait(5) => next("every page opened once, 5 s after the last"),
+                        1 => act(&to_tray),
+                        2 if wait(10) => next(&format!("minimized to the tray, 10 s ({})", windows_left(&b))),
+                        3 if wait(30) => next("in the tray, 40 s"),
+                        4 | 8 => act(&background::request_show),
+                        5 if wait(8) => next(&format!("opened from the tray, 8 s, page {:?}", state.borrow().active_view)),
+                        6 | 10 => act(&to_tray),
+                        7 if wait(10) => next(&format!("back in the tray, 10 s ({})", windows_left(&b))),
+                        9 if wait(8) => next("opened a second time, 8 s"),
+                        11 if wait(10) => next(&format!("in the tray a third time, 10 s ({})", windows_left(&b))),
+                        12 => {
+                            let _ = slint::quit_event_loop();
+                        }
+                        _ => {}
+                    }
                 }
                 _ => {}
             }
