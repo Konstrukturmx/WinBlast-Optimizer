@@ -69,6 +69,14 @@ pub struct SlintBridge {
     placement: Cell<Option<crate::core::background::Placement>>,
     /// The window was opened again and still has to be put back to `placement`.
     placement_pending: Cell<bool>,
+    /// A component made a hidden native window (Slint makes one, with its graphics device, for
+    /// every component, also the tray icon's and the main window of a hidden start); the next
+    /// tick lets it go.
+    release_due: Cell<bool>,
+    /// The event loop was ended only to let hidden windows go; `run` starts it again.
+    releasing: Cell<bool>,
+    /// The user ended the program (tray "Exit", closing the window without the tray).
+    quitting: Rc<Cell<bool>>,
 }
 
 /// Slint destroys a hidden window together with its renderer (graphics device, surface, caches)
@@ -136,6 +144,9 @@ impl SlintBridge {
             save_failed: Cell::new(None),
             placement: Cell::new(None),
             placement_pending: Cell::new(false),
+            release_due: Cell::new(false),
+            releasing: Cell::new(false),
+            quitting: Rc::new(Cell::new(false)),
         });
         i18n::install(&bridge.window, &bridge.ctx);
         bridge.shell.bind(&bridge.window, &bridge.ctx);
@@ -214,6 +225,7 @@ impl SlintBridge {
             self.icon_pending.set(false);
         }
         self.restore_placement();
+        self.release_hidden_windows();
         self.watch_tray();
         if let Some(since) = self.hidden_start.get() {
             if self.tray_seen.get() || w.is_visible() {
@@ -287,6 +299,7 @@ impl SlintBridge {
     fn hide_to_tray(&self) {
         self.remember_placement();
         let _ = self.window.hide();
+        self.release_due.set(true);
     }
 
     /// Put a new window where the old one was. Slint makes it with the next pass of its event
@@ -308,6 +321,19 @@ impl SlintBridge {
             let _ = p;
             self.placement_pending.set(false);
         }
+    }
+
+    /// Let hidden native windows and their graphics devices go. Slint makes a native window with
+    /// a renderer for every component as soon as its event loop runs, also for the tray icon and
+    /// for the main window of a hidden start, and keeps them while they stay hidden; it lets
+    /// hidden windows go when its event loop ends. So the loop is ended once and `run` starts it
+    /// again; timers, the tray icon and all state stay. A hidden window shown later is made anew.
+    fn release_hidden_windows(&self) {
+        if !self.release_due.replace(false) || !release_window_in_tray(std::env::var(TRAY_WINDOW_ENV).ok().as_deref()) {
+            return;
+        }
+        self.releasing.set(true);
+        let _ = slint::quit_event_loop();
     }
 
     /// Open the window, as the tray's "Open" and a second start do.
@@ -399,7 +425,9 @@ impl SlintBridge {
                 b.show_window();
             }
         });
-        tray.on_quit(|| {
+        let quitting = self.quitting.clone();
+        tray.on_quit(move || {
+            quitting.set(true);
             let _ = slint::quit_event_loop();
         });
         let c = self.ctx.clone();
@@ -413,6 +441,8 @@ impl SlintBridge {
             c.act(|s| s.set_thermal_auto(!s.thermal_auto));
         });
         *self.tray.borrow_mut() = Some(tray);
+        // Its hidden native window has a graphics device of its own.
+        self.release_due.set(true);
         self.sync_tray();
     }
 
@@ -565,8 +595,15 @@ impl SlintBridge {
         self.window.window().on_close_requested(move || {
             // Hiding the window does not end the loop; without the tray it has to end here.
             match weak.upgrade() {
-                Some(b) if b.shell.tray_enabled() && b.tray.borrow().is_some() => b.remember_placement(),
-                _ => {
+                Some(b) if b.shell.tray_enabled() && b.tray.borrow().is_some() => {
+                    b.remember_placement();
+                    b.release_due.set(true);
+                }
+                Some(b) => {
+                    b.quitting.set(true);
+                    let _ = slint::quit_event_loop();
+                }
+                None => {
                     let _ = slint::quit_event_loop();
                 }
             }
@@ -581,7 +618,18 @@ impl SlintBridge {
         } else {
             self.window.show()?;
         }
-        let result = slint::run_event_loop_until_quit();
+        let result = loop {
+            let result = slint::run_event_loop_until_quit();
+            // Ended only to let hidden windows go (see `release_hidden_windows`): go on.
+            if result.is_err() || self.quitting.get() || !self.releasing.replace(false) {
+                break result;
+            }
+            // The freed graphics memory is still committed in the heap.
+            #[cfg(windows)]
+            if !self.window.window().is_visible() {
+                crate::core::background::release_free_heap();
+            }
+        };
         let _ = self.window.hide();
         result
     }

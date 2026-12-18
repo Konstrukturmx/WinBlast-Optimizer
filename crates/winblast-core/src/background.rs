@@ -192,6 +192,32 @@ pub fn focus_window() {
     }
 }
 
+/// Give the free memory of this process's heaps back to Windows. After the window and its
+/// graphics device are gone in the tray, the heap keeps the freed blocks committed (about 40 of
+/// 55 MB on the developer PC); this decommits them. Only this process is affected, and later
+/// allocations simply commit memory again.
+#[cfg(windows)]
+pub fn release_free_heap() -> bool {
+    use windows::Win32::System::Memory::{HeapOptimizeResources, HeapSetInformation};
+    /// `HEAP_OPTIMIZE_RESOURCES_INFORMATION` (version 1, no flags).
+    #[repr(C)]
+    struct Optimize {
+        version: u32,
+        flags: u32,
+    }
+    let info = Optimize { version: 1, flags: 0 };
+    // No heap handle: every heap of the process.
+    unsafe {
+        HeapSetInformation(
+            None,
+            HeapOptimizeResources,
+            Some(&info as *const Optimize as *const core::ffi::c_void),
+            std::mem::size_of::<Optimize>(),
+        )
+    }
+    .is_ok()
+}
+
 /// Where the window was and whether it was maximized, kept while it is destroyed in the tray.
 /// `normal` is the restored rectangle (left, top, right, bottom) in workspace coordinates, as
 /// `GetWindowPlacement` gives it.
@@ -324,6 +350,14 @@ mod tests {
             let _ = unsafe { ShowWindow(new, SW_HIDE) };
             unsafe { DestroyWindow(new) }.expect("destroy");
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn free_heap_memory_can_be_given_back() {
+        let freed = vec![0u8; 8 << 20];
+        drop(freed);
+        assert!(release_free_heap());
     }
 
     #[test]
