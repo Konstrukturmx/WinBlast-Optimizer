@@ -15,6 +15,12 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 
 ## 2.0 work (started 2026-12-17)
 
+- **Stopped 2026-12-18 at the owner's request (all local, nothing pushed).** main at 47d9e13. Done in M1–M3: clocks in Sensors and Automatic mode, 12 tweaks retired, ledger v3 with per-tweak batch results, Expert tweaks (setting + strict catalog), crate split (`crates/winblast-core`), Copilot policy tweak and overlap merges, Settings Guard, one meaning for Off, change preview with values now, result dialog, honest undo labels, one preset engine (laptop-aware), command line, installer/uninstaller, RAM cleaner, Prove it. Details in CHANGELOG `[Unreleased]`.
+- **Not verified yet:** clippy after the last Prove it fix (47d9e13) was interrupted; run the three gates first.
+- **Branches not merged:** `worktree-agent-a8f92faf074cd7ffe` (admin agent and named pipe, 4f62729; its agent reported all gates passing); `worktree-agent-a089dfccc94b377f0` (tray without the window, last commit aaf570a is an untested WIP; based on e341475, needs a rebase onto main).
+- **Left:** named profiles in the tray, one catalog format (rules + wintune), M4 interface (8 pages, top bar, first start, icons, keyboard/screen reader), then release build, full tests, report. Agent briefs saved in `target/briefs/`.
+- **VM tests written but never run:** `vm_ram_cleaner`, `vm_installer`, `vm_agent`.
+
 - M0 memory: `tests/mem_profile.rs` (opt-in, `cargo test --release --test mem_profile -- --profile`) opens every page on the sandbox and then goes to the tray. On this PC (NVIDIA): GPU renderer 258 MB private, software renderer 42 MB. About 196 MB are graphics driver and wgpu allocations outside the heap; 90 MB already when the window is created, and nothing is released in the tray. The installed 1.9.4 showed 475 MB private in the tray (13 MB of it in RAM).
 - M0 CI: `.github/workflows/ci.yml` (Windows: clippy in both configurations, all default tests; Linux: `cargo audit`). Green on GitHub since 4578b38 (2026-12-17). The first run found a test that depended on the PC's folder permissions and 5 advisories, fixed by serde_json 1.0.157, rusqlite 0.44 and ed25519-dalek 3 / curve25519-dalek 5.1 (the published 1.9.4 manifest still verifies).
 - M0 documents: `tests/docs_examples.rs` checks that the tweak example in DEVELOPMENT.md parses.
