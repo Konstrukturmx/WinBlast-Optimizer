@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 /// Modules above `hardware`: the engine, the modes and the window.
-const ABOVE_HARDWARE: &[&str] = &["app", "backend", "backup", "executor", "graph", "modes", "scanner", "tools", "ui_slint"];
+const ABOVE_HARDWARE: &[&str] = &["app", "backend", "backup", "cli", "executor", "graph", "modes", "scanner", "tools", "ui_slint"];
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap() {
