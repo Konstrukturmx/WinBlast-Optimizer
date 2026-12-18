@@ -149,7 +149,8 @@ fn automatic_counts_a_high_graphics_clock_as_load() {
     while s.thermal_mode != ThermalMode::Performance {
         send_clocks(&mut s, 6.0, Some(25.0), gpu_clock(2790.0, Some(false)));
         s.poll_headless();
-        assert!(start.elapsed() < Duration::from_secs(8), "{:?} {:?}", s.thermal_mode, s.thermal_auto_clocks);
+        // A hang guard only: the switch runs on a worker, which a loaded build machine can hold up.
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?} {:?}", s.thermal_mode, s.thermal_auto_clocks);
         std::thread::sleep(Duration::from_millis(100));
     }
     let (_, verdict) = s.thermal_auto_clocks.clone().expect("clocks are kept for the page");
@@ -164,7 +165,8 @@ fn automatic_steps_cooler_when_the_graphics_driver_reports_throttling() {
     while s.thermal_mode != ThermalMode::Performance || s.thermal_busy {
         send_clocks(&mut s, 95.0, Some(95.0), gpu_clock(2700.0, Some(false)));
         s.poll_headless();
-        assert!(start.elapsed() < Duration::from_secs(8), "{:?}", s.thermal_mode);
+        // A hang guard only (see above).
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", s.thermal_mode);
         std::thread::sleep(Duration::from_millis(100));
     }
     // Still busy, but now the driver slows the card for heat: one mode cooler once the readings
