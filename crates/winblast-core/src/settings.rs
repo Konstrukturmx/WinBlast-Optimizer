@@ -58,6 +58,8 @@ pub struct UserSettings {
     /// Setting "Expert tweaks": show tweaks that weaken a Windows protection in the tweak list
     /// (off by default; applied ones are always shown so they can be undone).
     pub show_expert: bool,
+    /// Settings Guard: tweaks the user chose to leave as Windows reset them.
+    pub guard_ignored: Vec<String>,
 }
 
 impl Default for UserSettings {
@@ -85,6 +87,7 @@ impl Default for UserSettings {
             motion_safe_default: true,
             pawnio_auto: true,
             show_expert: false,
+            guard_ignored: Vec::new(),
         }
     }
 }

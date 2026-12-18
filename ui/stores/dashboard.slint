@@ -72,4 +72,11 @@ export global DashboardStore {
     callback download-update();
     callback apply-restart();
     callback reset-baseline();
+
+    // Settings Guard: applied tweaks Windows (or another program) set back.
+    in-out property <int> guard-count;
+    in-out property <string> guard-title;
+    in-out property <string> guard-detail;
+    callback guard-restore();
+    callback guard-ignore();
 }

@@ -132,6 +132,14 @@ impl DashboardView {
             c.act(|s| s.apply_and_restart());
         });
         let c = ctx.clone();
+        st.on_guard_restore(move || {
+            c.act(|s| s.guard_restore());
+        });
+        let c = ctx.clone();
+        st.on_guard_ignore(move || {
+            c.act(|s| s.guard_ignore());
+        });
+        let c = ctx.clone();
         st.on_reset_baseline(move || {
             c.act(|s| {
                 if !s.baseline_reset_inflight {
@@ -145,6 +153,22 @@ impl DashboardView {
         let st = window.global::<DashboardStore>();
         let detecting = s.tr(TextKey::ValueDetecting);
         st.set_admin_required(!s.is_admin_elevated());
+
+        // Settings Guard
+        st.set_guard_count(s.guard_resets.len() as i32);
+        if !s.guard_resets.is_empty() {
+            let n = s.guard_resets.len().to_string();
+            st.set_guard_title(s.tr_x("GuardTitle", &[&n]).into());
+            let names: Vec<&str> = s
+                .guard_resets
+                .iter()
+                .map(|id| {
+                    let fallback = s.tweaks.iter().find(|t| &t.id == id).map_or(id.as_str(), |t| t.title.as_str());
+                    s.tweak_title(id, fallback)
+                })
+                .collect();
+            st.set_guard_detail(s.tr_x("GuardDetail", &[&names.join(", ")]).into());
+        }
 
         // Updater
         let (state, title, detail, progress): (&str, String, String, f32) = match &s.update_status {

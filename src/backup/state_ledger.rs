@@ -259,6 +259,16 @@ impl StateLedger {
         }))
     }
 
+    /// Ids of the tweaks the history says are in effect: at least one committed change that was
+    /// not undone. Used by the Settings Guard.
+    pub fn active_tweak_ids(&self) -> crate::core::error::Result<std::collections::BTreeSet<String>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT DISTINCT tweak_id FROM ledger WHERE rolled_back = 0 AND committed != 0")?;
+        let ids = stmt.query_map([], |r| r.get(0))?.collect::<std::result::Result<_, _>>()?;
+        Ok(ids)
+    }
+
     /// Ids of the rows of one batch, oldest first.
     pub fn batch_entries(&self, batch_id: &str) -> crate::core::error::Result<Vec<i64>> {
         let mut stmt = self.conn.prepare("SELECT id FROM ledger WHERE batch_id = ?1 ORDER BY id")?;

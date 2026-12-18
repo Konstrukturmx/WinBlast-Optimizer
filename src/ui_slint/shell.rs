@@ -611,6 +611,7 @@ impl Shell {
             motion_safe_default: true,
             pawnio_auto: s.pawnio_auto,
             show_expert: s.show_expert,
+            guard_ignored: s.guard_ignored.iter().cloned().collect(),
         }
         .sanitized()
     }

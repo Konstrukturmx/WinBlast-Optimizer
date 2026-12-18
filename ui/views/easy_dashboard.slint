@@ -102,6 +102,24 @@ export component EasyDashboardView inherits Rectangle {
                 }
             }
 
+            // ---- Settings Guard: applied settings that were set back (never changed without a click) ----
+            if DashboardStore.guard-count > 0 : WbPanel {
+                FlexboxLayout {
+                    padding: Scale.px(10px);
+                    spacing: Scale.px(10px);
+                    cross-axis-alignment: center;
+                    Text { text: "⚠"; font-size: Scale.font-md; color: Theme.warning; }
+                    VerticalLayout {
+                        min-width: root.fit(Scale.px(200px));
+                        horizontal-stretch: 1;
+                        Text { text: DashboardStore.guard-title; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                        Text { text: DashboardStore.guard-detail; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                    }
+                    WbButton { variant: "secondary"; text: Tr.s("GuardIgnore"); clicked => { DashboardStore.guard-ignore(); } }
+                    WbButton { variant: "primary"; text: Tr.s("GuardRestore"); clicked => { DashboardStore.guard-restore(); } }
+                }
+            }
+
             // ---- Self-updater (full actionable banner only while active / update ready / failed) ----
             if DashboardStore.update-state != "idle" && DashboardStore.update-state != "uptodate" : WbPanel {
                 FlexboxLayout {

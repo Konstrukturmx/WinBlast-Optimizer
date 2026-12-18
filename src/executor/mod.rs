@@ -4,6 +4,7 @@
 
 pub mod dns_engine;
 pub mod engine;
+pub mod guard;
 pub mod live_effect;
 pub mod live_steps;
 pub mod ps_runner;

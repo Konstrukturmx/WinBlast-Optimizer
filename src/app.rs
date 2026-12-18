@@ -626,6 +626,8 @@ pub enum WorkerEvent {
     ApplyCompleted(Result<usize, String>),
     /// Per-tweak outcome of the last batch (sent before `ApplyCompleted`).
     BatchReported(Box<crate::executor::engine::BatchReport>),
+    /// Settings Guard: the tweaks the undo history says are in effect (read after each scan).
+    GuardActive(std::collections::BTreeSet<String>),
     RestorePointsLoaded(Vec<RestorePoint>),
     RestorePointCreated(Result<(), String>),
     RollbackCompleted(Result<RollbackRefreshData, String>),
@@ -946,6 +948,12 @@ pub struct AppState {
     /// Clocks Automatic saw last and what it made of them (for the Thermal page).
     /// What the last "Apply" batch did to each tweak (applied and read back, unchanged, failed).
     pub last_batch_report: Option<crate::executor::engine::BatchReport>,
+    /// Settings Guard: applied tweaks whose values are no longer in place (Windows or another
+    /// program set them back). Found after each scan; never changed without a click.
+    pub guard_resets: Vec<String>,
+    /// Tweaks the user chose to leave as Windows set them (saved in the settings). A tweak leaves
+    /// this list when it is applied again.
+    pub guard_ignored: std::collections::BTreeSet<String>,
     pub thermal_auto_clocks: Option<(crate::hardware::clocks::Clocks, crate::modes::thermal_modes::ClockVerdict)>,
     thermal_clock_watch: crate::modes::thermal_modes::ClockWatch,
     /// Holds the CPU in a cooler mode while it is too hot (every manual mode).
@@ -1303,6 +1311,8 @@ impl AppState {
             thermal_governor: Default::default(),
             thermal_auto_clocks: None,
             last_batch_report: None,
+            guard_resets: Vec::new(),
+            guard_ignored: Default::default(),
             thermal_clock_watch: Default::default(),
             thermal_auto_input: None,
             thermal_guard: Default::default(),
@@ -1828,6 +1838,7 @@ impl AppState {
                         self.mutated_during_scan.clear();
                     }
                     self.rebuild_scan_index();
+                    self.check_guard();
                     self.progress = self.optimization_progress();
                     self.progress_message = None;
                     self.set_status_spec(StatusMessageSpec::ScanCompleted(self.scan_results.len()));
@@ -1926,7 +1937,16 @@ impl AppState {
                 self.set_status_spec(StatusMessageSpec::InstantFailed { tweak_id, err: error });
             }
             WorkerEvent::BatchReported(report) => {
+                for (id, outcome) in &report.results {
+                    if matches!(outcome, crate::executor::engine::TweakOutcome::Applied { .. }) {
+                        self.guard_ignored.remove(id);
+                    }
+                }
                 self.last_batch_report = Some(*report);
+            }
+            WorkerEvent::GuardActive(active) => {
+                self.guard_resets =
+                    crate::executor::guard::find_resets(&active, &self.scan_results, &self.tweaks, &self.guard_ignored);
             }
             WorkerEvent::ApplyCompleted(res) => {
                 self.is_applying = false;
@@ -4380,6 +4400,43 @@ impl AppState {
     }
 
     /// Apply all staged tweaks with SQLite transactional rollback recording.
+    /// Settings Guard: read which tweaks the history says are in effect, off the UI thread; the
+    /// comparison with the scan happens when the answer arrives (`GuardActive`).
+    pub fn check_guard(&mut self) {
+        let path = self.ledger_path.clone();
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            |_| WorkerEvent::GuardActive(Default::default()),
+            move |tx| {
+                let active = StateLedger::new(&path).and_then(|l| l.active_tweak_ids()).unwrap_or_else(|e| {
+                    tracing::warn!("Settings Guard: undo history unreadable: {e}");
+                    Default::default()
+                });
+                let _ = tx.send(WorkerEvent::GuardActive(active));
+            },
+        );
+    }
+
+    /// Settings Guard "Restore": apply the reset tweaks again as one batch (recorded as usual).
+    pub fn guard_restore(&mut self) {
+        if self.guard_resets.is_empty() || self.is_applying {
+            return;
+        }
+        self.selected_tweaks.clear();
+        self.staged_transitions.clear();
+        for id in std::mem::take(&mut self.guard_resets) {
+            self.guard_ignored.remove(&id);
+            self.selected_tweaks.insert(id);
+        }
+        self.apply_selected();
+    }
+
+    /// Settings Guard "Ignore": leave these settings as Windows set them, until applied again.
+    pub fn guard_ignore(&mut self) {
+        self.guard_ignored.extend(std::mem::take(&mut self.guard_resets));
+    }
+
     pub fn apply_selected(&mut self) {
         if self.is_applying || self.is_rolling_back || !self.in_flight_tweaks.is_empty() {
             return;
