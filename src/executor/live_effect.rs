@@ -197,6 +197,8 @@ const SIGNOUT: &[&str] = &[
 #[cfg(test)]
 /// Read when Windows or a driver starts, or not known to be read again.
 const RESTART: &[&str] = &[
+    // Windows reads the policy later and removes the app on its own schedule.
+    "remove_copilot_app_policy",
     "disable_windows_ai_recall_extended",
     "disable_wmi_telemetry_autologgers",
     "disable_wifi_sense_and_location_extras",

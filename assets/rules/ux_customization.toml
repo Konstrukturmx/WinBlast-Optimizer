@@ -36,9 +36,9 @@ absent_is_default = true
 
 [[tweaks]]
 id = "explorer_power_user_defaults"
-title = "Show File Extensions, Full Titlebar Path, This PC Launch & Hide Sync Nags"
+title = "Show File Extensions, Hidden Files & Full Titlebar Path"
 category = "OS Settings"
-description = "Shows known file extensions, shows hidden files, launches Explorer directly to 'This PC' instead of Quick Access, enables title bar full paths and compact item spacing, and hides OneDrive/sync provider banners in Explorer."
+description = "Shows known file extensions and hidden files, and enables title bar full paths and compact item spacing. Opening Explorer on 'This PC' and hiding sync provider banners have their own tweaks."
 easy_mode_included = true
 unattend_safe = true
 
@@ -68,22 +68,6 @@ path = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
 name = "Hidden"
 optimized_value = 1
 default_value = 2
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-name = "LaunchTo"
-optimized_value = 1
-default_value = 2
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-name = "ShowSyncProviderNotifications"
-optimized_value = 0
-default_value = 1
 
 [[tweaks.actions]]
 type = "RegistryDword"
@@ -357,9 +341,9 @@ default_value = 1
 
 [[tweaks]]
 id = "taskbar_win11_power_layout_and_end_task"
-title = "Left-Align Win11 Taskbar, Hide Widgets/TaskView/Search, Enable Taskbar End-Task (Pro/Ent Policy)"
+title = "Left-Align Win11 Taskbar, Hide Widgets/Search, Enable Taskbar End-Task (Pro/Ent Policy)"
 category = "OS Settings"
-description = "Left-aligns taskbar icons (TaskbarAl=0), removes Task View and Widgets clutter (TaskbarDa=0), hides taskbar Search box, enables right-click 'End Task' in taskbar developer settings, disables Aero Shake minimize, and removes Start menu 'Recommended' bloat (Windows 11 22H2+ Pro/Enterprise/Education)."
+description = "Left-aligns taskbar icons (TaskbarAl=0), removes the Widgets button (TaskbarDa=0), hides taskbar Search box, enables right-click 'End Task' in taskbar developer settings, disables Aero Shake minimize, and removes Start menu 'Recommended' bloat (Windows 11 22H2+ Pro/Enterprise/Education). Hiding Task View has its own tweak."
 easy_mode_included = false
 unattend_safe = true
 
@@ -372,7 +356,7 @@ stability_risk = "Safe"
 performance_gain = 1
 privacy_gain = 1
 reversibility = "Instant"
-broken_features = ["Taskbar icons align left; Task View & Widgets buttons hidden"]
+broken_features = ["Taskbar icons align left; Widgets button hidden"]
 
 [[tweaks.actions]]
 type = "RegistryDword"
@@ -387,14 +371,6 @@ type = "RegistryDword"
 hive = "HKCU"
 path = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
 name = "TaskbarDa"
-optimized_value = 0
-default_value = 1
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-name = "ShowTaskViewButton"
 optimized_value = 0
 default_value = 1
 

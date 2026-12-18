@@ -35,9 +35,9 @@ default_value = 0
 
 [[tweaks]]
 id = "disable_background_search_toggle_and_app_policy"
-title = "Deny Background Apps Execution & Search Background Toggle"
+title = "Turn Off the Background Apps Switch"
 category = "OS Settings"
-description = "Sets AppPrivacy\\LetAppsRunInBackground=2 (Force Deny) and disables Search\\BackgroundAppGlobalToggle=0 so idle UWP/Store apps cannot consume CPU or RAM in the background."
+description = "Sets Search\\BackgroundAppGlobalToggle=0, the 'let apps run in the background' switch, so idle UWP/Store apps cannot use CPU or RAM in the background. The policy that enforces this for every user is a separate tweak."
 easy_mode_included = false
 unattend_safe = true
 
@@ -59,14 +59,6 @@ path = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Search"
 name = "BackgroundAppGlobalToggle"
 optimized_value = 0
 default_value = 1
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy"
-name = "LetAppsRunInBackground"
-optimized_value = 2
-default_value = 0
 
 # -----------------------------------------------------------------------------
 

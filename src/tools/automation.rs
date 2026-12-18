@@ -743,8 +743,8 @@ mod tests {
         let catalog = load_embedded_rules();
         assert_eq!(
             catalog.len(),
-            214,
-            "Catalog must contain exactly 214 tweaks"
+            215,
+            "Catalog must contain exactly 215 tweaks"
         );
 
         for &profile in AutoTuneProfile::all() {

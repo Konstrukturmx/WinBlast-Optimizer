@@ -1432,7 +1432,7 @@ disable_paint_ai_features = "Microsoft ペイントのクラウドおよび生�
 disable_edge_ai_policies = "Microsoft Edge Copilot・サイドバー・組み込み AI API を無効化"
 disable_office_ai_copilot = "Microsoft Office AI トレーニングと各アプリの Copilot を無効化"
 disable_wmi_telemetry_autologgers = "10 種の WMI カーネルテレメトリ AutoLogger セッションを無効化"
-block_silent_preinstalled_apps = "サイレント自動インストールおよびスタート・設定のおすすめを遮断"
+block_silent_preinstalled_apps = "サイレント自動インストールと配信コンテンツを遮断"
 disable_extra_telemetry_policies = "フィードバック・AppCompat インベントリ・OOBE 案内・追跡を制限"
 disable_typing_and_inking_telemetry = "手書き・入力の個人設定および Input Insights テレメトリを無効化"
 disable_search_cloud_and_history = "Windows 検索ハイライト・クラウド検索・デバイス検索履歴を無効化"
@@ -1510,7 +1510,7 @@ disable_windows_error_reporting = "Windows エラー報告のグループポリ�
 disable_bing_search_start_menu = "スタートメニューのおすすめと Iris 広告を無効化"
 disable_cortana_autostart = "ユーザー単位の Cortana 検索とタスクバーボタンを無効化"
 enable_long_file_paths = "NTFS Win32 長いファイルパス (>260 文字) を有効化"
-disable_background_search_toggle_and_app_policy = "アプリのバックグラウンド実行と検索バックグラウンドトグルを禁止"
+disable_background_search_toggle_and_app_policy = "バックグラウンドアプリのスイッチをオフにする"
 extend_webclient_file_size_limit = "WebClient / WebDAV ファイルサイズ上限を最大化 (4 GB)"
 reduce_services_pipe_timeout = "サービス起動・パイプ終了タイムアウトを 15 秒へ短縮"
 mmcss_scheduler_full_optimization = "MMCSS マルチメディアスケジューラ完全最適化 (NoLazyMode, AlwaysOn, High SFIO)"
@@ -1535,7 +1535,7 @@ disable_activity_history = "アクティビティの履歴 / タイムライン�
 disable_online_speech_recognition = "オンライン音声認識を無効化"
 disable_tailored_experiences = "カスタマイズされたエクスペリエンスを無効化"
 disable_windows_recall = "Windows Recall（AI スナップショット）を無効化"
-disable_cloud_content_spotlight = "クラウドコンテンツとスポットライトのおすすめを無効化"
+disable_cloud_content_spotlight = "設定のおすすめコンテンツを無効化"
 disable_location_tracking = "位置情報の追跡を無効化"
 disable_activity_cloud_sync = "クラウドクリップボードとデバイス間同期を無効化"
 disable_cdp_service = "Connected Devices Platform サービスを無効化"
@@ -1581,12 +1581,12 @@ disable_remote_registry = "Remote Registry サービスを無効化"
 disable_disk_diagnostic_task = "ディスク診断テレメトリタスクを無効化"
 disable_winsat_task = "WinSAT バックグラウンドベンチマークタスクを無効化"
 enable_classic_context_menu = "従来の Windows 10 フル右クリックコンテキストメニューを復元"
-explorer_power_user_defaults = "拡張子表示・タイトルバーフルパス・PC 既定起動・同期案内非表示を有効化"
+explorer_power_user_defaults = "拡張子・隠しファイル・タイトルバーのフルパスを表示"
 explorer_hide_win11_home_gallery_nav = "Win11 エクスプローラーのナビゲーションから「ホーム」と「ギャラリー」を非表示"
 explorer_disable_startup_delay_and_jpeg_compression = "アプリ起動遅延を排除し、壁紙の JPEG 圧縮を無効化"
 explorer_desktop_this_pc_and_disable_autoplay = "デスクトップに「PC」アイコンを表示し、リムーバブルメディア自動再生を無効化"
 disable_visual_effects_userpreferencesmask_bits = "UserPreferencesMask ビットマスク & DWM で重い UI アニメ/影を削減"
-taskbar_win11_power_layout_and_end_task = "Win11 タスクバー左寄せ・ウィジェット/タスクビュー/検索非表示・タスク終了有効化 (Pro/Ent)"
+taskbar_win11_power_layout_and_end_task = "Win11 タスクバー左寄せ・ウィジェット/検索非表示・タスク終了有効化 (Pro/Ent)"
 hide_win10_meet_now_tray = "Windows 10 トレイの「今すぐ会議 (Meet Now)」カメラアイコンを非表示"
 enable_windows_dark_mode_and_clock_seconds = "Windows システム & アプリのダークモード + タスクバー時計の秒表示を有効化"
 disable_startup_sound_and_audio_ducking = "Windows 起動サウンドと通話時の自動音量低下を無効化"
@@ -1655,6 +1655,7 @@ disable_lockscreen_spotlight_ads = "ロック画面のヒント・トリビア�
 disable_welcome_experience_ads = "アップデート後のWindowsウェルカムプロモーション画面を無効化"
 disable_general_tips_ads = "Windowsの提案・ヒントとテクニックの通知バナーを無効化"
 enable_windowed_game_optimizations = "ウィンドウゲームの最適化を有効化"
+remove_copilot_app_policy = "Microsoft Copilot アプリを削除（Microsoft のポリシー）"
 
 [tweak_desc]
 disable_windows_ai_recall_extended = "Windows 11 24H2 以降で導入されたグループポリシーキーにより、Windows Recall のスナップショット取得、Click to Do、設定 AI エージェント、AI エージェントコネクタ/ワークスペース、Copilot Runtime を遮断します。"
@@ -1664,8 +1665,8 @@ disable_paint_ai_features = "公式ポリシーキーにより、Windows 11 ペ�
 disable_edge_ai_policies = "Copilot ページコンテキスト、Hubs サイドバー、Entra Copilot、インライン作成、AI 履歴検索、ローカル基盤モデル、DevTools GenAI、履歴共有を含む 12 個の Microsoft Edge AI ポリシーを無効化します。"
 disable_office_ai_copilot = "Microsoft 365 の AI トレーニング、接続コンテンツ分析、Content Safety Service、および Word・Excel・OneNote の各アプリ向け Copilot スイッチを無効化します。"
 disable_wmi_telemetry_autologgers = "Windows が永続的な ETW バックグラウンド AutoLogger トレースセッション（Diagtrack-Listener、SQMLogger、DiagLog、Cellcore、DataMarket、AppModel、CloudExperienceHostOobe、LwtNetLog、WdiContextLog、WiFiSession）を起動しないよう停止します。"
-block_silent_preinstalled_apps = "Windows ContentDeliveryManager による OEM や Microsoft Store プロモーションアプリの無断インストールを防ぎ、設定・スタートメニュー・タイムラインのおすすめ表示を非表示にします。"
-disable_extra_telemetry_policies = "MaxTelemetryAllowed=0 に制限し、Windows フィードバック SIUF 通知を抑制（PeriodInNanoSeconds を削除）、アプリ互換性インベントリ/UAR、デバイスを探す、セットアップ完了促進、アプリ起動追跡、Workplace Join 案内、リモートアシスタンスを無効化します。"
+block_silent_preinstalled_apps = "Windows ContentDeliveryManager による OEM や Microsoft Store プロモーションアプリの無断インストールを防ぎ、配信されるおすすめコンテンツをオフにします。スタートメニューのおすすめ、設定の広告、ようこそ画面にはそれぞれ専用の項目があります。"
+disable_extra_telemetry_policies = "MaxTelemetryAllowed=0 に制限し、Windows フィードバック SIUF 通知を抑制（PeriodInNanoSeconds を削除）、アプリ互換性インベントリ/UAR、デバイスを探す、アプリ起動追跡、Workplace Join 案内、リモートアシスタンスを無効化します。"
 disable_typing_and_inking_telemetry = "暗黙的なキー入力・インクデータ収集、カスタム入力辞書向けの連絡先収集、言語診断ログ（TIPC）、および Windows Input Insights を制限します。"
 disable_search_cloud_and_history = "インデックスサービスを停止せずに、Windows 検索ハイライト（動的検索ボックス）、MSA/AAD クラウドコンテンツ検索、およびローカルデバイスの検索履歴記録を無効にします。"
 disable_wifi_sense_and_location_extras = "WiFi ホットスポットへの自動接続（WcmSvc\\AutoConnectAllowedOEM=0）、Windows マップのオフライン自動更新、および位置情報機能 ConsentStore のグローバル権限を無効にします。"
@@ -1742,7 +1743,7 @@ disable_windows_error_reporting = "Windows エラー報告のグループポリ�
 disable_bing_search_start_menu = "Windows 10/11 スタートレイアウト内のスポンサー Web サイト・アカウント推奨、Iris ヒント、最近追加したアプリの不要な表示を削除します。"
 disable_cortana_autostart = "現在のユーザーの Cortana 有効化と検索位置情報権限を無効にし、タスクバー上の Cortana エントリを非表示にします。"
 enable_long_file_paths = "LongPathsEnabled=1 により Windows 10/11 の旧来 260 文字 MAX_PATH 制限を解除し、ビルドやアーカイブ展開時のパス切り捨てエラーを防ぎます。"
-disable_background_search_toggle_and_app_policy = "AppPrivacy\\LetAppsRunInBackground=2（強制拒否）を設定し、Search\\BackgroundAppGlobalToggle=0 を無効化して、待機中の UWP/Store アプリがバックグラウンドで CPU や RAM を消費しないようにします。"
+disable_background_search_toggle_and_app_policy = "Search\\BackgroundAppGlobalToggle=0（「アプリのバックグラウンド実行を許可する」スイッチ）を設定し、待機中の UWP/Store アプリがバックグラウンドで CPU や RAM を使わないようにします。全ユーザーに強制するポリシーは別の項目です。"
 extend_webclient_file_size_limit = "Windows WebClient サービスのダウンロード上限を 50 MB から最大 4 GB (0xFFFFFFFF) へ引き上げ、マウントした WebDAV やネットワーク共有でのコピー失敗を解消します。"
 reduce_services_pipe_timeout = "ServicesPipeTimeout を標準の 30000 ms（30 秒）から 15000 ms（15 秒）へ短縮し、応答停止したバックグラウンドサービスが起動時やシャットダウン時に素早く解放されるようにします。"
 mmcss_scheduler_full_optimization = "Multimedia\\SystemProfile の NoLazyMode=1、AlwaysOn=1、および Games タスクの Scheduling Category='High' と SFIO Priority='High' を設定し、途切れないマルチメディア・ゲームスレッド制御を実現します。"
@@ -1767,7 +1768,7 @@ disable_activity_history = "Windows アクティビティ履歴（タイムラ�
 disable_online_speech_recognition = "クラウドベースのオンライン音声認識サービスを無効化し、音声データが Microsoft サーバーへ送信されないようにします。"
 disable_tailored_experiences = "Microsoft が診断データを使用して Windows 内にパーソナライズされたヒント・広告・おすすめを表示するのを防ぎます。"
 disable_windows_recall = "Windows 11 24H2 で導入された、作業内容の AI インデックス付きスクリーンショットを定期撮影する Windows Recall 機能を無効にします。ビルド 26100 以降が必要です。"
-disable_cloud_content_spotlight = "Windows スポットライト、設定内のおすすめコンテンツ、およびクラウド経由で配信されるプリインストールアプリの推奨を無効にします。"
+disable_cloud_content_spotlight = "Windows が設定アプリ用にダウンロードするおすすめコンテンツをオフにします。ロック画面のヒントと Windows の一般的なヒントには専用の項目があります。"
 disable_location_tracking = "Windows 位置情報サービスをグローバルで無効化し、アプリや OS による地理的位置情報へのアクセスを遮断します。"
 disable_activity_cloud_sync = "グループポリシーで Windows クリップボード履歴の永続化とデバイス間のクラウド同期を無効にし、コピーしたパスワードや機密データをローカルのみに留めます。"
 disable_cdp_service = "Connected Devices Platform Service (CDPUserSvc) を無効化し、デバイス間テレメトリ、アプリ同期ブロードキャスト、バックグラウンド活動ビーコンを停止します。"
@@ -1813,12 +1814,12 @@ disable_remote_registry = "RemoteRegistry サービスを無効化し、リモ�
 disable_disk_diagnostic_task = "テレメトリ報告用にディスク使用状況メトリクスとハードウェア診断を収集する予定タスクを無効化します。"
 disable_winsat_task = "システムアイドル時に Windows システム評価ツール (WinSAT) タスクが断りなくディスクや GPU の負荷テストを実行しないようにします。"
 enable_classic_context_menu = "HKCU\\Software\\Classes 配下に CLSID オーバーライドを登録し、「その他のオプションを表示」をクリックせずに最初から完全な右クリックメニューを開けるようにします。"
-explorer_power_user_defaults = "登録済みファイルの拡張子と隠しファイルを表示し、エクスプローラーを「クイックアクセス」ではなく「PC」で開き、タイトルバーのフルパス表示・コンパクト間隔を有効化し、OneDrive 同期バナーを非表示にします。"
+explorer_power_user_defaults = "登録済みファイルの拡張子と隠しファイルを表示し、タイトルバーのフルパス表示とコンパクト間隔を有効化します。エクスプローラーを「PC」で開く設定と同期バナーの非表示には専用の項目があります。"
 explorer_hide_win11_home_gallery_nav = "HKCU\\Software\\Classes\\CLSID 経由でエクスプローラー左ナビゲーションウィンドウから Windows 11 の「ホーム」と「ギャラリー」エントリの固定を解除します。"
 explorer_disable_startup_delay_and_jpeg_compression = "Explorer\\Serialize\\StartupDelayInMSec=0 を設定してスタートアップアプリが人為的な 10 秒待機なしで起動するようにし、JPEGImportQuality=100 で無劣化のデスクトップ壁紙を適用します。"
 explorer_desktop_this_pc_and_disable_autoplay = "デスクトップ上に「PC」ショートカットアイコンを表示し、USB メモリや光学ドライブの Autoplay/AutoRun を無効にして自動ポップアップや自動実行の脅威を遮断します。"
 disable_visual_effects_userpreferencesmask_bits = "フォント平滑化とデスクトップ基本表示を保ちつつ UserPreferencesMask の該当ビット（メニューフェード/スライド、ツールチップフェード、選択フェード、カーソル影、コンボボックススライド、リスト滑らかスクロール、コントロールアニメ）を外科的に無効化し、EnableAeroPeek=0 を設定します。"
-taskbar_win11_power_layout_and_end_task = "タスクバーアイコンを左寄せ (TaskbarAl=0) にし、タスクビューとウィジェットボタン (TaskbarDa=0) および検索ボックスを非表示、開発者設定の右クリック「タスクの終了」を有効化、Aero Shake を無効化し、スタートメニューの「おすすめ」を削除します（Win11 22H2+ Pro/Enterprise/Education）。"
+taskbar_win11_power_layout_and_end_task = "タスクバーアイコンを左寄せ (TaskbarAl=0) にし、ウィジェットボタン (TaskbarDa=0) と検索ボックスを非表示、開発者設定の右クリック「タスクの終了」を有効化、Aero Shake を無効化し、スタートメニューの「おすすめ」を削除します（Win11 22H2+ Pro/Enterprise/Education）。タスクビューの非表示には専用の項目があります。"
 hide_win10_meet_now_tray = "Windows 10 通知領域から Skype「今すぐ会議」(Meet Now) アイコンを非表示にします（Windows 10 ビルドのみ対象）。"
 enable_windows_dark_mode_and_clock_seconds = "AppsUseLightTheme=0 と SystemUsesLightTheme=0 を設定して Windows UI 全体にネイティブダークモードを適用し、タスクバーの時計に秒を表示します。"
 disable_startup_sound_and_audio_ducking = "Windows サインイン時の起動音を消音し、Discord・Teams・音声通話アプリ利用時にゲームや音楽の音量が 80% 自動で下げられるのを防ぎます。"
@@ -1887,6 +1888,7 @@ disable_lockscreen_spotlight_ads = "Windowsロック画面に表示される広�
 disable_welcome_experience_ads = "更新適用後に自動起動する「新機能のご案内」やEdge・Copilotのマーケティング案内画面をブロックします。"
 disable_general_tips_ads = "ContentDeliveryManagerから配信される日常的な機能提案、ヒント、およびトレイ通知を無効化します。"
 enable_windowed_game_optimizations = "ウィンドウ表示およびボーダーレスゲームにWindows 11の最新フリップモデルを適用し、入力遅延を低减してVRRとAuto HDRを有効化します。"
+remove_copilot_app_policy = "Microsoft 独自の RemoveMicrosoftCopilotApp ポリシーを有効にします（Windows 11 24H2 以降、Pro・Enterprise・Education）。Windows は Microsoft Copilot アプリを一度アンインストールしますが、それは Microsoft 365 Copilot もインストールされていて、ユーザーが自分で Copilot をインストールしておらず、過去 28 日間 Copilot を開いていない場合だけです。それ以外では何も起きません。ポリシーをオフにしてもアプリは戻りません。Microsoft Store から再インストールしてください。"
 
 [tweak_broken]
 disable_windows_ai_recall_extended = ["Windows Recall のタイムラインスナップショットおよび Click to Do AI オーバーレイ"]
@@ -1981,7 +1983,7 @@ disable_activity_history = ["タスクビューのタイムライン/アクテ�
 disable_online_speech_recognition = ["クラウドベースの音声認識は機能しなくなります（ローカル/オフライン認識は影響を受けません）"]
 disable_tailored_experiences = ["パーソナライズされた Windows の提案とヒントが無効になります"]
 disable_windows_recall = ["Windows Recall AI スナップショット機能が無効になります"]
-disable_cloud_content_spotlight = ["ロック画面のスポットライト画像が無効になります", "スタートメニューのおすすめアプリが表示されなくなります"]
+disable_cloud_content_spotlight = ["設定におすすめコンテンツが表示されなくなります"]
 disable_location_tracking = ["位置情報を必要とするアプリ（マップ、天気など）が現在地を取得できなくなります"]
 disable_activity_cloud_sync = ["Win+V クリップボード履歴とデバイス間の貼り付け同期が無効になります"]
 disable_cdp_service = ["近距離共有とモバイルデバイスとのクロスデバイス同期が無効になります"]
@@ -2008,7 +2010,7 @@ enable_classic_context_menu = ["Windows 11 のコンパクトなコンテキス�
 explorer_hide_win11_home_gallery_nav = ["エクスプローラー左サイドバーから「ホーム」と「ギャラリー」のリンクが非表示になります"]
 explorer_desktop_this_pc_and_disable_autoplay = ["USB や SD メディア接続時に自動再生ダイアログが開かなくなります"]
 disable_visual_effects_userpreferencesmask_bits = ["スライド/フェードアニメやドロップシャドウのない軽快なクラシック UI に切り替わります"]
-taskbar_win11_power_layout_and_end_task = ["タスクバーアイコンが左寄せになり、タスクビューとウィジェットボタンが非表示になります"]
+taskbar_win11_power_layout_and_end_task = ["タスクバーアイコンが左寄せになり、ウィジェットボタンが非表示になります"]
 disable_lock_screen_pro = ["Pro / Enterprise エディションでロック画面のスライドアップカーテンがスキップされます"]
 enable_windows_developer_mode = ["署名なし MSIX サイドロードが許可されます（開発者向け機能）"]
 disable_dwm_animations_per_process = ["ウィンドウのトランジションアニメーションが削除されます"]
@@ -2038,6 +2040,7 @@ optimize_usb_selective_suspend_hub = ["USB バスのアイドル時消費電力�
 remove_webexperience_package = ["タスクバーのウィジェットとニュース フィードが完全に削除されます。"]
 disable_settings_ads = ["「設定」アプリ内のプロモーション カードとヒントが非表示になります。"]
 disable_start_menu_suggested_apps = ["スポンサー提供のゲームがスタート メニューに自動インストールされなくなります。"]
+remove_copilot_app_policy = ["Microsoft Copilot アプリがアンインストールされます（Microsoft Store から再インストールできます）"]
 
 [category]
 Bloatware = "不要アプリ・ブロートウェア"
@@ -2154,7 +2157,7 @@ disable_paint_ai_features = "ペイントのクラウドやAIの描画機能（�
 disable_edge_ai_policies = "EdgeブラウザのCopilot、サイドパネル、ほかのAI機能をオフにします。Edgeがシンプルになり、閲覧内容がAIに送られにくくなります。"
 disable_office_ai_copilot = "Microsoft Officeがあなたの文書でAIを学習させるのを止め、OfficeのCopilot機能もオフにします。AIの文章サポートは使えなくなります。"
 disable_wmi_telemetry_autologgers = "Windowsの動きをずっと記録している隠れたプログラム10個を止めます。裏の作業が減り、少しだけ速く、涼しくなります。"
-block_silent_preinstalled_apps = "Windowsが広告アプリをこっそりインストールしたり、スタートや設定でアプリをすすめたりするのを止めます。メニューがきれいなままです。"
+block_silent_preinstalled_apps = "Windowsが広告アプリをこっそりインストールしたり、おすすめコンテンツを配信したりするのを止めます。スタート、設定、ようこそ画面のおすすめには専用の項目があります。"
 disable_extra_telemetry_policies = "Windowsがマイクロソフトへ送る利用レポートをほぼなくし、感想の質問も出さなくします。ポップアップが減り、プライバシーが守られます。"
 disable_typing_and_inking_telemetry = "Windowsがあなたの入力や手書きを集めて習慣を学ぶのを止めます。キーボードの候補が少し個人向けでなくなることがあります。"
 disable_search_cloud_and_history = "Windowsの検索ボックスのネット結果や毎日の画像をオフにし、検索履歴をこのPCに残さなくします。検索がシンプルで安心になります。"
@@ -2263,7 +2266,7 @@ disable_activity_history = "使ったアプリやサイト、ファイルの記�
 disable_online_speech_recognition = "声をインターネットでMicrosoftに送って聞き取らせるのをやめます。オンライン音声入力は使えなくなります。"
 disable_tailored_experiences = "MicrosoftがPCの情報を使って、あなた向けのヒントや広告を出すのをやめさせます。"
 disable_windows_recall = "一日中画面を撮影するRecallを止めます。ディスクの空きと少しの電力を節約できます。"
-disable_cloud_content_spotlight = "ネットから届く今日の写真やヒント、アプリのおすすめを表示しなくします。画面がすっきりします。"
+disable_cloud_content_spotlight = "設定アプリがネットから届くおすすめを表示しなくなります。ロック画面と Windows のヒントには専用の項目があります。"
 disable_location_tracking = "Windowsやアプリがあなたの居場所を知れなくなります。地図や天気は自動で場所を見つけられません。"
 disable_activity_cloud_sync = "コピーした内容はこのPCだけに残り、他の機器へ送られません。他の機器からは貼り付けできません。"
 disable_cdp_service = "スマホや近くの機器と裏で通信する助手を止めます。近くの機器との共有が使えなくなることがあります。"
@@ -2340,12 +2343,12 @@ disable_remote_registry = "ネットワーク上の他の人が、遠くから�
 disable_disk_diagnostic_task = "レポート用にディスク情報を集める定期作業を止めます。裏での小さなディスク作業がなくなります。"
 disable_winsat_task = "アイドル時にWindowsが自分でディスクやグラフィックカードの速度テストをするのを止めます。突然の重さはなくなりますが、速度の評価は減ります。"
 enable_classic_context_menu = "右クリックの古い完全なメニューをすぐに戻し、「その他のオプションを表示」を押す手間をなくします。見た目は古くなりますが、クリックは減ります。"
-explorer_power_user_defaults = "「.jpg」などの拡張子、隠しファイル、フォルダーの完全なパスを表示し、エクスプローラーを「PC」で開きます。同期の広告も隠します。フォルダーはやや情報が増えます。"
+explorer_power_user_defaults = "エクスプローラーで「.jpg」などの拡張子、隠しファイル、フォルダーの完全なパスを表示します。フォルダーはやや情報が増えます。"
 explorer_hide_win11_home_gallery_nav = "エクスプローラー左側から「ホーム」と「ギャラリー」のショートカットを消します。一覧が短くすっきりします。何も削除されません。"
 explorer_disable_startup_delay_and_jpeg_compression = "起動時のアプリを約10秒待たずにすぐ開き、壁紙をくっきり保ちます。サインイン直後はデスクトップが少し忙しく感じるかもしれません。"
 explorer_desktop_this_pc_and_disable_autoplay = "デスクトップに「PC」アイコンを置き、USBメモリーやディスクを挿したときのポップアップと自動実行を止めます。悪いプログラムに対して安全になります。"
 disable_visual_effects_userpreferencesmask_bits = "メニューのフェードやスライド、小さなアニメーションを止め、文字はなめらかなままにします。性能の低いパソコンで軽く感じますが、見た目は少し地味になります。"
-taskbar_win11_power_layout_and_end_task = "タスクバーのアイコンを左に寄せ、ウィジェット、タスクビュー、検索ボタンを隠し、右クリックに「タスクの終了」を追加します。タスクバーがすっきりします。"
+taskbar_win11_power_layout_and_end_task = "タスクバーのアイコンを左に寄せ、ウィジェットと検索ボタンを隠し、右クリックに「タスクの終了」を追加します。タスクバーがすっきりします。"
 hide_win10_meet_now_tray = "Windows 10のタスクバー隅にある小さな「今すぐ会議」ビデオ通話アイコンを隠します。ほかのアプリでのビデオ通話は今までどおり使えます。"
 enable_windows_dark_mode_and_clock_seconds = "Windowsとアプリをダークなデザインにすると夜に目にやさしくなります。タスクバーの時計に秒も表示します。"
 disable_startup_sound_and_audio_ducking = "Windowsの起動音を消し、ボイスチャットが始まったときに音楽やゲームの音量が下がらないようにします。"
@@ -2378,6 +2381,7 @@ app_edge_remove = "Microsoft Edgeブラウザを削除します。先に別の�
 app_onedrive_remove = "クラウド同期アプリのOneDriveを削除します。ファイルはPCに残りますが、もうクラウドにはコピーされません。"
 appx_batch_remove = "選んだ複数の標準ストアアプリを一度に削除して空き容量を増やします。一部は後でストアから再インストールできます。"
 disk_cleanup = "一時ファイルや不要な残りファイルを削除してディスクの空き容量を増やします。ごみだけが消えますが、元に戻せません。"
+remove_copilot_app_policy = "Copilot アプリを一度削除する Microsoft 独自のスイッチをオンにします。Microsoft 365 Copilot も入っていて、Copilot を 28 日間開いていない場合だけ働きます。Microsoft Store から戻せます。"
 
 [wintune_group]
 policy = "更新ポリシー"

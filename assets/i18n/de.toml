@@ -1432,7 +1432,7 @@ disable_paint_ai_features = "Cloud- & generative KI-Funktionen in Microsoft Pain
 disable_edge_ai_policies = "Microsoft Edge Copilot, Seitenleiste & integrierte KI-APIs deaktivieren"
 disable_office_ai_copilot = "Microsoft Office KI-Training & App-Copilots deaktivieren"
 disable_wmi_telemetry_autologgers = "10 WMI-Kernel-Telemetrie-AutoLogger-Sitzungen deaktivieren"
-block_silent_preinstalled_apps = "Stille App-Vorinstallationen sowie Start- & Einstellungsvorschläge blockieren"
+block_silent_preinstalled_apps = "Stille App-Vorinstallationen & zugestellte Inhalte blockieren"
 disable_extra_telemetry_policies = "Feedback, AppCompat-Inventar, OOBE-Hinweise & Tracking absichern"
 disable_typing_and_inking_telemetry = "Freihand-, Eingabe-Personalisierung & Eingabe-Einblicke deaktivieren"
 disable_search_cloud_and_history = "Windows-Such-Highlights, Cloud-Suche & Geräteverlauf deaktivieren"
@@ -1510,7 +1510,7 @@ disable_windows_error_reporting = "Windows-Fehlerberichterstattungs-Richtlinie &
 disable_bing_search_start_menu = "Startmenü-Empfehlungen & Iris-Werbung deaktivieren"
 disable_cortana_autostart = "Benutzerbezogene Cortana-Suche & Taskleistenschaltfläche deaktivieren"
 enable_long_file_paths = "Lange NTFS-Win32-Dateipfade aktivieren (>260 Zeichen)"
-disable_background_search_toggle_and_app_policy = "Ausführung von Hintergrund-Apps & Such-Hintergrundschalter verweigern"
+disable_background_search_toggle_and_app_policy = "Schalter für Hintergrund-Apps ausschalten"
 extend_webclient_file_size_limit = "WebClient- / WebDAV-Dateigrößenlimit maximieren (4 GB)"
 reduce_services_pipe_timeout = "Dienststart- & Pipe-Shutdown-Zeitlimit auf 15s verkürzen"
 mmcss_scheduler_full_optimization = "Vollständige MMCSS-Multimedia-Scheduler-Optimierung (NoLazyMode, AlwaysOn, Hohe SFIO)"
@@ -1535,7 +1535,7 @@ disable_activity_history = "Aktivitätsverlauf / Zeitachse deaktivieren"
 disable_online_speech_recognition = "Online-Spracherkennung deaktivieren"
 disable_tailored_experiences = "Individuelle Benutzererfahrungen deaktivieren"
 disable_windows_recall = "Windows Recall (KI-Schnappschüsse) deaktivieren"
-disable_cloud_content_spotlight = "Cloud-Inhalte & Windows-Blickpunkt-Vorschläge deaktivieren"
+disable_cloud_content_spotlight = "Vorgeschlagene Inhalte in den Einstellungen deaktivieren"
 disable_location_tracking = "Standortverfolgung deaktivieren"
 disable_activity_cloud_sync = "Cloud-Zwischenablage & geräteübergreifende Synchronisierung deaktivieren"
 disable_cdp_service = "Plattformdienst für verbundene Geräte deaktivieren"
@@ -1581,12 +1581,12 @@ disable_remote_registry = "Remoteregistrierungsdienst deaktivieren"
 disable_disk_diagnostic_task = "Telemetrieaufgabe für Datenträgerdiagnose deaktivieren"
 disable_winsat_task = "WinSAT-Hintergrundbenchmark-Aufgabe deaktivieren"
 enable_classic_context_menu = "Vollständiges klassisches Windows-10-Kontextmenü wiederherstellen"
-explorer_power_user_defaults = "Dateierweiterungen, vollständigen Titelleistenpfad & 'Dieser PC'-Start zeigen, Sync-Hinweise ausblenden"
+explorer_power_user_defaults = "Dateierweiterungen, versteckte Dateien & vollständigen Titelleistenpfad zeigen"
 explorer_hide_win11_home_gallery_nav = "Einträge 'Start' & 'Katalog' aus der Datei-Explorer-Navigation ausblenden"
 explorer_disable_startup_delay_and_jpeg_compression = "App-Startverzögerung beseitigen & JPEG-Komprimierung für Hintergrundbilder deaktivieren"
 explorer_desktop_this_pc_and_disable_autoplay = "Desktopsymbol 'Dieser PC' anzeigen & automatische Wiedergabe für Wechselmedien deaktivieren"
 disable_visual_effects_userpreferencesmask_bits = "Schwere UI-Einblend-/Gleit-/Schattenanimationen via UserPreferencesMask-Bitfelder & DWM entfernen"
-taskbar_win11_power_layout_and_end_task = "Win11-Taskleiste links ausrichten, Widgets/Taskansicht/Suche ausblenden, 'Task beenden' aktivieren (Pro/Ent-Richtlinie)"
+taskbar_win11_power_layout_and_end_task = "Win11-Taskleiste links ausrichten, Widgets/Suche ausblenden, 'Task beenden' aktivieren (Pro/Ent-Richtlinie)"
 hide_win10_meet_now_tray = "Windows 10 'Jetzt besprechen'-Kamerasymbol im Infobereich ausblenden"
 enable_windows_dark_mode_and_clock_seconds = "Dunklen Modus für System & Apps + Sekunden in der Taskleistenuhr aktivieren"
 disable_startup_sound_and_audio_ducking = "Windows-Startsound & Lautstärkeabsenkung bei Anrufen deaktivieren"
@@ -1655,6 +1655,7 @@ disable_lockscreen_spotlight_ads = "Sperrbildschirm-Tipps und Spotlight-Werbung 
 disable_welcome_experience_ads = "Windows-Willkommensseiten nach Updates deaktivieren"
 disable_general_tips_ads = "Windows-Tipps, Tricks und Empfehlungen deaktivieren"
 enable_windowed_game_optimizations = "Optimierungen für Fensterspiele aktivieren"
+remove_copilot_app_policy = "Microsoft-Copilot-App entfernen (Microsoft-Richtlinie)"
 
 [tweak_desc]
 disable_windows_ai_recall_extended = "Blockiert die Snapshot-Erfassung von Windows Recall, Click to Do, den Einstellungs-KI-Agenten, KI-Agent-Konnektoren/Arbeitsbereiche sowie die Copilot Runtime über Gruppenrichtlinien-Schlüssel ab Windows 11 24H2+."
@@ -1664,8 +1665,8 @@ disable_paint_ai_features = "Deaktiviert Image Creator, Cocreator und Generative
 disable_edge_ai_policies = "Deaktiviert 12 KI-Richtlinien in Microsoft Edge, darunter Copilot-Seitenkontext, Hubs-Seitenleiste, Entra Copilot, Inline-Verfassen, KI-Verlaufssuche, lokale Basismodelle, DevTools GenAI und Verlaufsfreigabe."
 disable_office_ai_copilot = "Deaktiviert Microsoft 365 KI-Training, Analyse verbundener Inhalte, Content Safety Service sowie App-spezifische Copilot-Schalter in Word, Excel und OneNote."
 disable_wmi_telemetry_autologgers = "Verhindert, dass Windows persistente ETW-Hintergrund-AutoLogger-Ablaufverfolgungssitzungen startet (Diagtrack-Listener, SQMLogger, DiagLog, Cellcore, DataMarket, AppModel, CloudExperienceHostOobe, LwtNetLog, WdiContextLog, WiFiSession)."
-block_silent_preinstalled_apps = "Verhindert, dass der Windows ContentDeliveryManager stillschweigend OEM- oder Microsoft-Store-Werbe-Apps installiert, und blendet empfohlene Inhalte in Einstellungen, Startmenü und Zeitachse aus."
-disable_extra_telemetry_policies = "Begrenzt MaxTelemetryAllowed=0, unterdrückt Windows-Feedback-SIUF-Abfragen (löscht PeriodInNanoSeconds), deaktiviert Anwendungskompatibilitäts-Inventar/UAR, Mein Gerät suchen, Willkommens-/Einrichtungshinweise, App-Startverfolgung, Workplace Join-Abfragen und Remoteunterstützung."
+block_silent_preinstalled_apps = "Verhindert, dass der Windows ContentDeliveryManager stillschweigend OEM- oder Microsoft-Store-Werbe-Apps installiert, und schaltet die von ihm zugestellten Vorschläge ab. Startmenü-Vorschläge, Werbung in den Einstellungen und der Willkommensbildschirm haben jeweils eine eigene Optimierung."
+disable_extra_telemetry_policies = "Begrenzt MaxTelemetryAllowed=0, unterdrückt Windows-Feedback-SIUF-Abfragen (löscht PeriodInNanoSeconds), deaktiviert Anwendungskompatibilitäts-Inventar/UAR, Mein Gerät suchen, App-Startverfolgung, Workplace Join-Abfragen und Remoteunterstützung."
 disable_typing_and_inking_telemetry = "Beschränkt implizite Tastenanschlag-/Freihanddatenerfassung, Kontakterfassung für benutzerdefinierte Eingabewörterbücher, linguistische Diagnoseprotokollierung (TIPC) sowie Windows-Eingabe-Einblicke."
 disable_search_cloud_and_history = "Schaltet Windows-Such-Highlights (dynamisches Suchfeld), MSA/AAD-Cloud-Inhaltssuche und lokale Gerätesuchverlaufs-Protokollierung ab, ohne den Indexdienst zu deaktivieren."
 disable_wifi_sense_and_location_extras = "Deaktiviert automatische WLAN-Hotspot-Verbindungen (WcmSvc\\AutoConnectAllowedOEM=0) sowie automatische Offline-Karten-Updates und die globale Standortberechtigung im ConsentStore."
@@ -1742,7 +1743,7 @@ disable_windows_error_reporting = "Erzwingt die Gruppenrichtliniensperre der Win
 disable_bing_search_start_menu = "Entfernt gesponserte Website-/Kontoempfehlungen, Iris-Tipps und überflüssige Einträge unter 'Zuletzt hinzugefügt' in Windows 10/11-Startmenülayouts."
 disable_cortana_autostart = "Deaktiviert die benutzerbezogene Cortana-Aktivierung, Suchstandortberechtigungen und blendet den Cortana-Taskleisteneintrag aus."
 enable_long_file_paths = "Entfernt die veraltete MAX_PATH-Begrenzung auf 260 Zeichen in Windows 10/11 per LongPathsEnabled=1 und verhindert Pfadabschneidefehler beim Kompilieren und Entpacken von Archiven."
-disable_background_search_toggle_and_app_policy = "Setzt AppPrivacy\\LetAppsRunInBackground=2 (Erzwungen verweigern) und deaktiviert Search\\BackgroundAppGlobalToggle=0, damit ruhende UWP-/Store-Apps im Hintergrund weder CPU noch RAM verbrauchen."
+disable_background_search_toggle_and_app_policy = "Setzt Search\\BackgroundAppGlobalToggle=0, den Schalter 'Apps im Hintergrund ausführen', damit ruhende UWP-/Store-Apps im Hintergrund weder CPU noch RAM verbrauchen. Die Richtlinie, die das für alle Benutzer erzwingt, ist eine eigene Optimierung."
 extend_webclient_file_size_limit = "Erhöht das Downloadlimit des Windows-WebClient-Dienstes von 50 MB auf das Maximum von 4 GB (0xFFFFFFFF) und behebt Kopierfehler auf eingebundenen WebDAV-/Netzwerkfreigaben."
 reduce_services_pipe_timeout = "Senkt ServicesPipeTimeout vom Standardwert 30000 ms (30s) auf 15000 ms (15s), damit hängende Hintergrunddienste beim Systemstart und Herunterfahren schneller beendet werden."
 mmcss_scheduler_full_optimization = "Konfiguriert Multimedia\\SystemProfile NoLazyMode=1, AlwaysOn=1 sowie Games Tasks Scheduling Category='High' und SFIO Priority='High' für unterbrechungsfreie Multimedia- und Spiel-Thread-Planung."
@@ -1767,7 +1768,7 @@ disable_activity_history = "Deaktiviert den Windows-Aktivitätsverlauf (Zeitachs
 disable_online_speech_recognition = "Deaktiviert den cloudbasierten Dienst für Online-Spracherkennung. Sprachdaten werden nicht mehr zur Verarbeitung an Microsoft-Server gesendet."
 disable_tailored_experiences = "Verhindert, dass Microsoft Diagnosedaten nutzt, um personalisierte Tipps, Werbung und Empfehlungen in Windows anzuzeigen."
 disable_windows_recall = "Deaktiviert die mit Windows 11 24H2 eingeführte Funktion Windows Recall, die regelmäßig KI-indizierte Bildschirmfotos Ihrer Aktivität erstellt. Erfordert Build 26100+."
-disable_cloud_content_spotlight = "Deaktiviert Windows-Blickpunkt (Spotlight), vorgeschlagene Inhalte in den Einstellungen sowie über die Cloud gelieferte Vorschläge für vorinstallierte Apps."
+disable_cloud_content_spotlight = "Schaltet die vorgeschlagenen Inhalte ab, die Windows für die Einstellungen-App herunterlädt. Sperrbildschirm-Tipps und allgemeine Windows-Tipps haben eigene Optimierungen."
 disable_location_tracking = "Deaktiviert den Windows-Standortdienst global und verhindert, dass Apps und das Betriebssystem auf Ihren geografischen Standort zugreifen."
 disable_activity_cloud_sync = "Deaktiviert die Speicherung des Zwischenablageverlaufs sowie die geräteübergreifende Cloud-Synchronisierung per Gruppenrichtlinie, damit kopierte Passwörter und sensible Daten streng lokal bleiben."
 disable_cdp_service = "Deaktiviert den Dienst für verbundene Geräte (CDPUserSvc) und unterbindet geräteübergreifende Telemetrie, App-Synchronisierungs-Broadcasts und Hintergrund-Beacons."
@@ -1813,12 +1814,12 @@ disable_remote_registry = "Deaktiviert den RemoteRegistry-Dienst und verhindert,
 disable_disk_diagnostic_task = "Deaktiviert die geplante Aufgabe, die Datenträgernutzungsmetriken und Hardwarediagnosen für Telemetrieberichte sammelt."
 disable_winsat_task = "Verhindert, dass die geplante Aufgabe des Windows System Assessment Tool im Leerlauf ungefragt Datenträger- und GPU-Stresstests ausführt."
 enable_classic_context_menu = "Registriert die CLSID-Überschreibung unter HKCU\\Software\\Classes, sodass ein Rechtsklick sofort das vollständige Kontextmenü ohne den Zwischenklick auf 'Weitere Optionen anzeigen' öffnet."
-explorer_power_user_defaults = "Zeigt bekannte Dateierweiterungen und versteckte Dateien an, öffnet den Explorer direkt mit 'Dieser PC' statt Schnellzugriff, aktiviert vollständige Pfade in der Titelleiste sowie kompakte Abstände und blendet OneDrive-/Sync-Banner im Explorer aus."
+explorer_power_user_defaults = "Zeigt bekannte Dateierweiterungen und versteckte Dateien an und aktiviert vollständige Pfade in der Titelleiste sowie kompakte Abstände. Das Öffnen des Explorers mit 'Dieser PC' und das Ausblenden der Sync-Banner haben eigene Optimierungen."
 explorer_hide_win11_home_gallery_nav = "Entfernt die angehefteten Einträge Windows 11 'Start' (Home) und 'Katalog' (Gallery) über HKCU\\Software\\Classes\\CLSID aus dem linken Navigationsbereich des Datei-Explorers."
 explorer_disable_startup_delay_and_jpeg_compression = "Setzt Explorer\\Serialize\\StartupDelayInMSec=0, damit Autostart-Programme ohne künstliche 10s-Drosselung starten, und JPEGImportQuality=100 für verlustfreie Desktop-Hintergründe."
 explorer_desktop_this_pc_and_disable_autoplay = "Platziert die Verknüpfung 'Dieser PC' auf dem Desktop und deaktiviert AutoPlay/AutoRun für USB- und optische Wechseldatenträger, um automatische Medien-Pop-ups und Autorun-Risiken zu blockieren."
 disable_visual_effects_userpreferencesmask_bits = "Nutzt gezielte Bitmasken-Änderungen an UserPreferencesMask (deaktiviert Menü-Einblenden/-Gleiten, Tooltip-Überblendung, Menüauswahl-Effekt, Zeigerschatten, Kombinationsfeld-Gleiten, weiches Listenfeld-Scrollen und Steuerelement-Animationen bei Erhalt von Schriftglättung & Desktop-Grundlagen) sowie EnableAeroPeek=0."
-taskbar_win11_power_layout_and_end_task = "Richtet Taskleistensymbole links aus (TaskbarAl=0), entfernt Taskansicht und Widgets (TaskbarDa=0), blendet das Suchfeld aus, aktiviert Rechtsklick 'Task beenden' in den Taskleisten-Entwicklereinstellungen, deaktiviert Aero Shake und entfernt Startmenü-'Empfohlen'-Einträge (Windows 11 22H2+ Pro/Enterprise/Education)."
+taskbar_win11_power_layout_and_end_task = "Richtet Taskleistensymbole links aus (TaskbarAl=0), entfernt die Widgets-Schaltfläche (TaskbarDa=0), blendet das Suchfeld aus, aktiviert Rechtsklick 'Task beenden' in den Taskleisten-Entwicklereinstellungen, deaktiviert Aero Shake und entfernt Startmenü-'Empfohlen'-Einträge (Windows 11 22H2+ Pro/Enterprise/Education). Das Ausblenden der Taskansicht hat eine eigene Optimierung."
 hide_win10_meet_now_tray = "Blendet das Skype-Symbol 'Jetzt besprechen' (Meet Now) aus dem Windows-10-Infobereich aus (nur für Windows 10-Builds)."
 enable_windows_dark_mode_and_clock_seconds = "Stellt AppsUseLightTheme=0 und SystemUsesLightTheme=0 für nativen Dunkelmodus in der Windows-Oberfläche ein und zeigt Live-Sekunden in der Taskleistenuhr an."
 disable_startup_sound_and_audio_ducking = "Schaltet den Windows-Anmeldeklang stumm und verhindert, dass Windows die Spiel-/Musiklautstärke um 80 % absenkt, sobald Discord, Teams oder Sprach-Apps einen Kommunikationsstream öffnen."
@@ -1887,6 +1888,7 @@ disable_lockscreen_spotlight_ads = "Unterdrückt Werbeeinblendungen, Spieletipps
 disable_welcome_experience_ads = "Blockiert die Willkommensbildschirme nach Updates, die neue Edge- und Copilot-Funktionen bewerben."
 disable_general_tips_ads = "Deaktiviert allgemeine Systemtipps, Benachrichtigungsempfehlungen und Feature-Vorschläge auf dem Desktop."
 enable_windowed_game_optimizations = "Aktiviert das moderne Windows 11-Präsentationsmodell (Flip-Modell) für Fensterspiele, reduziert die Eingabelatenz und schaltet VRR frei."
+remove_copilot_app_policy = "Schaltet Microsofts eigene Richtlinie RemoveMicrosoftCopilotApp ein (Windows 11 24H2 und neuer; Pro, Enterprise und Education). Windows deinstalliert die Microsoft-Copilot-App dann einmal, aber nur, wenn auch Microsoft 365 Copilot installiert ist, der Benutzer Copilot nicht selbst installiert hat und Copilot in den letzten 28 Tagen nicht geöffnet wurde. Sonst passiert nichts. Das Ausschalten der Richtlinie bringt die App nicht zurück; installieren Sie sie aus dem Microsoft Store neu."
 
 [tweak_broken]
 disable_windows_ai_recall_extended = ["Windows Recall Zeitleisten-Snapshots & Click to Do KI-Overlay"]
@@ -1981,7 +1983,7 @@ disable_activity_history = ["Zeitachse/Aktivitätsverlauf in der Aufgabenansicht
 disable_online_speech_recognition = ["Cloudbasierte Spracherkennung funktioniert nicht; lokale/Offline-Erkennung bleibt unberührt"]
 disable_tailored_experiences = ["Personalisierte Windows-Vorschläge und Tipps werden deaktiviert"]
 disable_windows_recall = ["Windows Recall KI-Schnappschussfunktion wird deaktiviert"]
-disable_cloud_content_spotlight = ["Sperrbildschirm-Blickpunktbilder werden deaktiviert", "Vorgeschlagene Apps erscheinen nicht mehr im Startmenü"]
+disable_cloud_content_spotlight = ["Vorgeschlagene Inhalte erscheinen nicht mehr in den Einstellungen"]
 disable_location_tracking = ["Apps mit Standortbedarf (Karten, Wetter) haben keinen Zugriff auf Ihre Position"]
 disable_activity_cloud_sync = ["Win+V Zwischenablageverlauf und geräteübergreifendes Einfügen werden deaktiviert"]
 disable_cdp_service = ["Umgebungsfreigabe und geräteübergreifende Synchronisierung mit Mobilgeräten werden deaktiviert"]
@@ -2008,7 +2010,7 @@ enable_classic_context_menu = ["Modernes kompaktes Win11-Kontextmenü durch klas
 explorer_hide_win11_home_gallery_nav = ["Schnelllinks für Start & Katalog in der linken Explorer-Seitenleiste ausgeblendet"]
 explorer_desktop_this_pc_and_disable_autoplay = ["Eingesteckte USB-/SD-Medien öffnen keine automatischen Eingabeaufforderungen mehr"]
 disable_visual_effects_userpreferencesmask_bits = ["Klassisch reaktionsschnelle UI-Übergänge ohne Gleit-/Überblendeffekte oder Schlagschatten"]
-taskbar_win11_power_layout_and_end_task = ["Taskleistensymbole links ausgerichtet; Schaltflächen für Taskansicht & Widgets ausgeblendet"]
+taskbar_win11_power_layout_and_end_task = ["Taskleistensymbole links ausgerichtet; Widgets-Schaltfläche ausgeblendet"]
 disable_lock_screen_pro = ["Sperrbildschirm-Vorhang wird in Pro/Enterprise-Editionen übersprungen"]
 enable_windows_developer_mode = ["Ermöglicht unsigniertes MSIX-Sideloading; für Entwickler vorgesehen"]
 disable_dwm_animations_per_process = ["Fenster-Übergangsanimationen werden entfernt"]
@@ -2038,6 +2040,7 @@ optimize_usb_selective_suspend_hub = ["Geringfügig höherer Ruhestromverbrauch 
 remove_webexperience_package = ["Taskleisten-Widgets und News-Feeds werden dauerhaft entfernt."]
 disable_settings_ads = ["Werbekarten und Tipps in der Einstellungen-App werden unterdrückt."]
 disable_start_menu_suggested_apps = ["Gesponserte Spiele werden nicht automatisch im Startmenü installiert."]
+remove_copilot_app_policy = ["Die Microsoft-Copilot-App wird deinstalliert (Neuinstallation über den Microsoft Store)"]
 
 [category]
 Bloatware = "Bloatware-Apps"
@@ -2154,7 +2157,7 @@ disable_paint_ai_features = "Schaltet die Cloud- und KI-Zaubertricks in Paint au
 disable_edge_ai_policies = "Schaltet Copilot, die Seitenleiste und andere KI-Helfer im Edge-Browser aus. Edge wirkt einfacher und schickt weniger vom Surfen an die KI."
 disable_office_ai_copilot = "Verhindert, dass Microsoft Office deine Dokumente zum KI-Training nutzt, und schaltet den Copilot-Helfer in Office aus. Die KI-Schreibhilfe fehlt dann."
 disable_wmi_telemetry_autologgers = "Stoppt zehn versteckte Notizprogramme, die ständig aufschreiben, was Windows tut. Weniger Hintergrundarbeit, also etwas schneller und kühler."
-block_silent_preinstalled_apps = "Verhindert, dass Windows heimlich Werbe-Apps installiert und im Startmenü und in den Einstellungen Apps vorschlägt. Deine Menüs bleiben sauber."
+block_silent_preinstalled_apps = "Verhindert, dass Windows heimlich Werbe-Apps installiert und Vorschläge zustellt. Vorschläge im Startmenü, in den Einstellungen und beim Willkommensbildschirm haben eigene Optimierungen."
 disable_extra_telemetry_policies = "Sagt Windows, dass es fast keine Nutzungsberichte an Microsoft schickt und nicht mehr nach Feedback fragt. Weniger Pop-ups, mehr Privatsphäre."
 disable_typing_and_inking_telemetry = "Verhindert, dass Windows sammelt, was du tippst und von Hand schreibst, um deine Gewohnheiten zu lernen. Tastaturvorschläge werden evtl. weniger persönlich."
 disable_search_cloud_and_history = "Schaltet Webergebnisse und Tagesbilder im Windows-Suchfeld aus und speichert deine Suchen nicht mehr auf diesem PC. Die Suche wirkt einfacher und privater."
@@ -2263,7 +2266,7 @@ disable_activity_history = "Windows führt kein Tagebuch mehr über deine Apps, 
 disable_online_speech_recognition = "Deine Stimme wird nicht mehr über das Internet an Microsoft geschickt. Online-Spracheingabe funktioniert dann nicht."
 disable_tailored_experiences = "Microsoft nutzt deine PC-Daten nicht mehr für persönliche Tipps und Werbung. Du siehst eher allgemeine Tipps."
 disable_windows_recall = "Schaltet Recall aus, das den ganzen Tag Bilder deines Bildschirms macht. Spart Speicherplatz und etwas Strom."
-disable_cloud_content_spotlight = "Windows zeigt keine Tagesbilder, Tipps und App-Vorschläge aus dem Internet mehr an. Alles sieht schlichter aus."
+disable_cloud_content_spotlight = "Die Einstellungen zeigen keine Vorschläge aus dem Internet mehr. Tipps auf dem Sperrbildschirm und Windows-Tipps haben eigene Optimierungen."
 disable_location_tracking = "Windows und Apps wissen nicht mehr, wo du bist. Karten und Wetter finden dich nicht von allein."
 disable_activity_cloud_sync = "Was du kopierst, bleibt nur auf diesem PC und geht nicht über das Internet an andere Geräte. Einfügen von anderen Geräten geht nicht."
 disable_cdp_service = "Schaltet einen Helfer aus, der im Hintergrund mit Handy und Geräten in der Nähe spricht. Teilen mit Geräten in der Nähe geht evtl. nicht."
@@ -2340,12 +2343,12 @@ disable_remote_registry = "Verhindert, dass andere im Netzwerk aus der Ferne die
 disable_disk_diagnostic_task = "Schaltet eine geplante Aufgabe aus, die Festplatteninfos für Berichte sammelt. Kleine Festplattenarbeiten im Hintergrund fallen weg."
 disable_winsat_task = "Stoppt, dass Windows im Leerlauf von selbst Geschwindigkeitstests für Festplatte und Grafikkarte startet. Keine plötzlichen Bremsen mehr, aber Windows hat weniger Leistungswerte."
 enable_classic_context_menu = "Bringt das alte, vollständige Rechtsklick-Menü sofort zurück, ohne extra Klick auf 'Weitere Optionen anzeigen'. Menüs sehen älter aus, brauchen aber weniger Klicks."
-explorer_power_user_defaults = "Zeigt Dateiendungen wie .jpg, versteckte Dateien und volle Ordnerpfade, und öffnet den Explorer bei Dieser PC. Blendet auch Sync-Werbung aus. Ordner wirken voller."
+explorer_power_user_defaults = "Zeigt im Explorer Dateiendungen wie .jpg, versteckte Dateien und volle Ordnerpfade. Ordner wirken voller."
 explorer_hide_win11_home_gallery_nav = "Entfernt die Verknüpfungen Start und Katalog links im Datei-Explorer. Die Liste wirkt kürzer und ordentlicher. Es wird nichts gelöscht."
 explorer_disable_startup_delay_and_jpeg_compression = "Startprogramme öffnen sofort statt nach etwa zehn Sekunden, und Hintergrundbilder bleiben scharf. Direkt nach der Anmeldung kann der Desktop etwas beschäftigter wirken."
 explorer_desktop_this_pc_and_disable_autoplay = "Legt ein Symbol Dieser PC auf den Desktop und stoppt Pop-ups und Autostart beim Einstecken von USB-Stick oder Disc. Das ist sicherer gegen schlechte Programme."
 disable_visual_effects_userpreferencesmask_bits = "Schaltet Einblend- und Gleiteffekte bei Menüs sowie kleine Animationen aus, Text bleibt glatt. Windows wirkt auf schwächeren Computern flotter, sieht aber schlichter aus."
-taskbar_win11_power_layout_and_end_task = "Schiebt die Taskleisten-Symbole nach links, blendet Widgets, Aufgabenansicht und Suche aus und fügt 'Task beenden' im Rechtsklick hinzu. Die Taskleiste sieht aufgeräumter aus."
+taskbar_win11_power_layout_and_end_task = "Schiebt die Taskleisten-Symbole nach links, blendet Widgets und Suche aus und fügt 'Task beenden' im Rechtsklick hinzu. Die Taskleiste sieht aufgeräumter aus."
 hide_win10_meet_now_tray = "Blendet das kleine Meet-Now-Videoanruf-Symbol in der Taskleistenecke von Windows 10 aus. Videoanrufe in anderen Apps funktionieren weiter."
 enable_windows_dark_mode_and_clock_seconds = "Stellt Windows und Apps auf ein dunkles Aussehen um, das nachts augenfreundlicher ist, und zeigt Sekunden in der Taskleistenuhr."
 disable_startup_sound_and_audio_ducking = "Schaltet den Windows-Startton aus und verhindert, dass Musik oder Spiel leiser werden, wenn ein Sprachchat beginnt."
@@ -2378,6 +2381,7 @@ app_edge_remove = "Entfernt den Webbrowser Microsoft Edge. Habe vorher einen and
 app_onedrive_remove = "Entfernt die Cloud-App OneDrive. Deine Dateien bleiben auf dem PC, werden aber nicht mehr in die Cloud kopiert."
 appx_batch_remove = "Entfernt mehrere ausgewählte eingebaute Store-Apps auf einmal und schafft Platz. Manche kannst du später aus dem Store wieder installieren."
 disk_cleanup = "Löscht temporäre und übrig gebliebene Dateien, um Speicherplatz freizugeben. Es wird nur Müll entfernt, aber es lässt sich nicht rückgängig machen."
+remove_copilot_app_policy = "Schaltet Microsofts eigenen Schalter ein, der die Copilot-App einmal entfernt. Er greift nur, wenn auch Microsoft 365 Copilot installiert ist und Copilot 28 Tage nicht geöffnet wurde. Zurück über den Microsoft Store."
 
 [wintune_group]
 policy = "Update-Richtlinie"

@@ -121,8 +121,8 @@ fn test_all_embedded_tweaks_full_sandbox_lifecycle() {
 
     let tweaks = load_embedded_rules();
     assert_eq!(
-        parsed_count, 214,
-        "Expected 214 total embedded tweaks across all catalogs, found {}",
+        parsed_count, 215,
+        "Expected 215 total embedded tweaks across all catalogs, found {}",
         parsed_count
     );
     assert_eq!(
@@ -438,8 +438,8 @@ fn test_catalog_integrity_audit() {
     let tweaks = load_embedded_rules();
     assert_eq!(
         tweaks.len(),
-        214,
-        "Expected 214 tweaks, found {}",
+        215,
+        "Expected 215 tweaks, found {}",
         tweaks.len()
     );
 

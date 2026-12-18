@@ -630,9 +630,9 @@ default_value = 1
 
 [[tweaks]]
 id = "block_silent_preinstalled_apps"
-title = "Block Silent Preinstalled Apps, Start & Settings Suggestions"
+title = "Block Silent Preinstalled Apps & Pushed Content"
 category = "Privacy"
-description = "Prevents Windows ContentDeliveryManager from silently installing OEM or Microsoft Store promotional apps and hides suggested content across Settings, Start menu, and Timeline."
+description = "Prevents Windows ContentDeliveryManager from silently installing OEM or Microsoft Store promotional apps and turns off the suggested content it pushes. Start menu suggestions, Settings ads and the welcome screen each have their own tweak."
 easy_mode_included = true
 unattend_safe = true
 
@@ -711,37 +711,13 @@ name = "SubscribedContent-338393Enabled"
 optimized_value = 0
 default_value = 1
 
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
-name = "SubscribedContent-353698Enabled"
-optimized_value = 0
-default_value = 1
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
-name = "SubscribedContent-310093Enabled"
-optimized_value = 0
-default_value = 1
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
-name = "SubscribedContent-338388Enabled"
-optimized_value = 0
-default_value = 1
-
 # -----------------------------------------------------------------------------
 
 [[tweaks]]
 id = "disable_extra_telemetry_policies"
 title = "Harden Feedback, AppCompat Inventory, OOBE Prompts & Tracking"
 category = "Telemetry (OS)"
-description = "Caps MaxTelemetryAllowed=0, suppresses Windows feedback SIUF prompts (deletes PeriodInNanoSeconds), disables Application Compatibility Inventory/UAR, Find My Device, Welcome/Finish-Setup nags, app launch tracking, Workplace Join prompts, and Remote Assistance."
+description = "Caps MaxTelemetryAllowed=0, suppresses Windows feedback SIUF prompts (deletes PeriodInNanoSeconds), disables Application Compatibility Inventory/UAR, Find My Device, app launch tracking, Workplace Join prompts, and Remote Assistance."
 easy_mode_included = true
 unattend_safe = true
 
@@ -815,14 +791,6 @@ type = "RegistryDword"
 hive = "HKLM"
 path = "SOFTWARE\\Policies\\Microsoft\\FindMyDevice"
 name = "AllowFindMyDevice"
-optimized_value = 0
-default_value = 1
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement"
-name = "ScoobeSystemSettingEnabled"
 optimized_value = 0
 default_value = 1
 
@@ -1458,3 +1426,30 @@ name = "Value"
 optimized_value = "Deny"
 default_value = "Allow"
 case_insensitive = true
+
+[[tweaks]]
+id = "remove_copilot_app_policy"
+title = "Remove the Microsoft Copilot App (Microsoft Policy)"
+category = "Privacy"
+description = "Turns on Microsoft's own RemoveMicrosoftCopilotApp policy (Windows 11 24H2 and later, Pro, Enterprise and Education). Windows then uninstalls the Microsoft Copilot app once, but only when Microsoft 365 Copilot is also installed, the user did not install Copilot themselves, and Copilot was not opened in the last 28 days. Otherwise nothing happens. Turning the policy off does not bring the app back; reinstall it from the Microsoft Store."
+easy_mode_included = false
+unattend_safe = true
+
+[tweaks.os_req]
+min_build = 26100
+editions = ["Pro", "Enterprise", "Education"]
+
+[tweaks.valuation]
+stability_risk = "Safe"
+performance_gain = 1
+privacy_gain = 3
+reversibility = "RequiresReboot"
+broken_features = ["Microsoft Copilot app is uninstalled (reinstall it from the Microsoft Store)"]
+
+[[tweaks.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI"
+name = "RemoveMicrosoftCopilotApp"
+optimized_value = 1
+default_value = 0

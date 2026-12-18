@@ -253,9 +253,9 @@ default_value = 0
 
 [[tweaks]]
 id = "disable_cloud_content_spotlight"
-title = "Disable Cloud Content and Spotlight Suggestions"
+title = "Disable Suggested Content in Settings"
 category = "Privacy"
-description = "Disables Windows Spotlight, suggested content in Settings, and pre-installed app suggestions delivered via the cloud."
+description = "Turns off the suggested content Windows downloads for the Settings app. Lock screen tips and general Windows tips have their own tweaks."
 easy_mode_included = true
 
 [tweaks.os_req]
@@ -267,15 +267,7 @@ stability_risk = "Safe"
 performance_gain = 1
 privacy_gain = 4
 reversibility = "Instant"
-broken_features = ["Lock screen Spotlight images will be disabled", "Suggested apps in Start will not appear"]
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
-name = "SubscribedContent-338389Enabled"
-optimized_value = 0
-default_value = 1
+broken_features = ["Suggested content in Settings will not appear"]
 
 [[tweaks.actions]]
 type = "RegistryDword"
@@ -290,14 +282,6 @@ type = "RegistryDword"
 hive = "HKCU"
 path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
 name = "SubscribedContent-353696Enabled"
-optimized_value = 0
-default_value = 1
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
-name = "RotatingLockScreenOverlayEnabled"
 optimized_value = 0
 default_value = 1
 
