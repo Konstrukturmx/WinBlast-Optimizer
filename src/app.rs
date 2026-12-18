@@ -853,6 +853,25 @@ fn run_restarting(pause: std::time::Duration, mut work: impl FnMut()) -> Option<
 
 /// Spawn a panic-safe background worker thread with RAII `Drop` notification so
 /// in-flight flags can NEVER become permanently stuck on unexpected panics.
+/// Window text for a request through the agent that did not happen.
+fn agent_error_text(e: &crate::agent::client::AgentError, lang: Language) -> String {
+    use crate::agent::client::AgentError as E;
+    use crate::agent::protocol::ErrorCode;
+    let t = |key: &str, args: &[&str]| crate::core::extra_i18n::trf(lang, key, args);
+    match e {
+        E::UacCancelled => t("AgentErrUac", &[]),
+        E::NotRunning => t("AgentErrStart", &[""]),
+        E::StartFailed(why) => t("AgentErrStart", &[why]),
+        E::NotTheAgent(_) => t("AgentErrNotAgent", &[]),
+        E::Refused(ErrorCode::VersionMismatch, _) => t("AgentErrVersion", &[]),
+        // The agent already wrote engine errors in the window's language.
+        E::Refused(ErrorCode::Engine, why) => why.clone(),
+        E::Refused(_, why) => t("AgentErrRefused", &[why]),
+        E::Io(why) => t("AgentErrIo", &[why]),
+        E::Unexpected => t("AgentErrIo", &[&e.to_string()]),
+    }
+}
+
 fn spawn_guarded_worker<F, P>(
     tx: crossbeam_channel::Sender<WorkerEvent>,
     waker: Option<Waker>,
@@ -1020,6 +1039,8 @@ pub struct AppState {
     pub pawnio_auto: bool,
     /// Setting "Expert tweaks": list tweaks that weaken a Windows protection (off by default).
     pub show_expert: bool,
+    /// Settings switch: changes go through the elevated agent when the window is not elevated.
+    pub agent_window: bool,
     /// The automatic install was tried in this run (once per run).
     pub pawnio_auto_tried: bool,
     /// The running PawnIO job was started by WinBlast0, not by a click.
@@ -1395,6 +1416,7 @@ impl AppState {
             pawnio_dismissed: false,
             pawnio_auto: true,
             show_expert: false,
+            agent_window: false,
             pawnio_auto_tried: false,
             pawnio_job_auto: false,
             background: false,
@@ -3738,6 +3760,12 @@ impl AppState {
         self.is_elevated
     }
 
+    /// 2.0 two processes (test switch): apply, undo and reset go through the elevated agent
+    /// because this window runs without administrator rights. Off = today's single process.
+    pub fn via_agent(&self) -> bool {
+        self.agent_window && !self.is_elevated
+    }
+
     /// Relaunch WinBlast0 with administrator privileges.
     pub fn relaunch_as_admin(&mut self) {
         if let Err(e) = crate::core::elevation::relaunch_as_admin() {
@@ -4659,6 +4687,7 @@ impl AppState {
         let backend = Arc::clone(&self.backend);
         let tweaks = Arc::clone(&self.tweaks);
         let ledger_path = self.ledger_path.clone();
+        let via_agent = self.via_agent();
 
         spawn_guarded_worker(
             self.tx_events.clone(),
@@ -4666,23 +4695,38 @@ impl AppState {
             |msg| WorkerEvent::ApplyCompleted(Err(format!("Apply worker panic: {}", msg))),
             move |tx| {
                 let res = (|| -> Result<usize, String> {
-                    let ledger = StateLedger::new(&ledger_path)
-                        .map_err(|e| format!("Failed to open ledger: {}", e))?;
                     let mut count = 0usize;
-                    if !to_revert.is_empty() {
-                        // Off puts back the recorded values only (2.0: one meaning for Off).
-                        let (n, unrecorded) =
-                            crate::executor::engine::undo_tweaks_by_id_with(&to_revert, &ledger, &*backend)
-                                .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
-                        count += n;
-                        if !unrecorded.is_empty() {
-                            let _ = tx.send(WorkerEvent::OffUnrecorded(unrecorded));
+                    let report = if via_agent {
+                        // The elevated agent makes the changes and records them (same engine).
+                        crate::agent::client::with_agent(lang, |c| {
+                            if !to_revert.is_empty() {
+                                let (n, unrecorded) = c.undo_tweaks(&to_revert)?;
+                                count += n;
+                                if !unrecorded.is_empty() {
+                                    let _ = tx.send(WorkerEvent::OffUnrecorded(unrecorded));
+                                }
+                            }
+                            if to_apply.is_empty() { Ok(None) } else { c.apply(&to_apply).map(Some) }
+                        })
+                        .map_err(|e| agent_error_text(&e, lang))?
+                    } else {
+                        let ledger = StateLedger::new(&ledger_path)
+                            .map_err(|e| format!("Failed to open ledger: {}", e))?;
+                        if !to_revert.is_empty() {
+                            // Off puts back the recorded values only (2.0: one meaning for Off).
+                            let (n, unrecorded) =
+                                crate::executor::engine::undo_tweaks_by_id_with(&to_revert, &ledger, &*backend)
+                                    .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+                            count += n;
+                            if !unrecorded.is_empty() {
+                                let _ = tx.send(WorkerEvent::OffUnrecorded(unrecorded));
+                            }
                         }
-                    }
-                    if !to_apply.is_empty() {
                         // Every tweak is tried and read back; one failure no longer stops the rest.
-                        let report =
-                            crate::executor::engine::apply_batch_with(&to_apply, &tweaks, &ledger, &*backend);
+                        (!to_apply.is_empty())
+                            .then(|| crate::executor::engine::apply_batch_with(&to_apply, &tweaks, &ledger, &*backend))
+                    };
+                    if let Some(report) = report {
                         count += report.total_actions();
                         let failed: Vec<String> = report
                             .failed()
@@ -4890,6 +4934,7 @@ impl AppState {
         let lang = self.language;
         let backend = Arc::clone(&self.backend);
         let ledger_path = self.ledger_path.clone();
+        let via_agent = self.via_agent();
 
         spawn_guarded_worker(
             self.tx_events.clone(),
@@ -4906,8 +4951,16 @@ impl AppState {
                         .into_iter()
                         .find(|e| e.id == entry_id)
                         .ok_or_else(|| format!("Entry #{} not found", entry_id))?;
-                    crate::executor::engine::rollback_entry_with(&entry, &ledger, &*backend)
-                        .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+                    if via_agent {
+                        let (_, skipped) = crate::agent::client::with_agent(lang, |c| c.undo_changes(&[entry_id]))
+                            .map_err(|e| agent_error_text(&e, lang))?;
+                        if !skipped.is_empty() {
+                            return Err(crate::core::extra_i18n::trf(lang, "AgentErrRefused", &[&format!("#{entry_id}")]));
+                        }
+                    } else {
+                        crate::executor::engine::rollback_entry_with(&entry, &ledger, &*backend)
+                            .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+                    }
 
                     let raw_action = entry
                         .action_type
@@ -5633,14 +5686,20 @@ impl AppState {
         let backend = Arc::clone(&self.backend);
         let tweaks = Arc::clone(&self.tweaks);
         let ledger_path = self.ledger_path.clone();
+        let via_agent = self.via_agent();
         spawn_guarded_worker(
             self.tx_events.clone(),
             self.waker.clone(),
             |msg| WorkerEvent::ApplyCompleted(Err(format!("Reset worker panic: {msg}"))),
             move |tx| {
-                let res = StateLedger::new(&ledger_path)
-                    .and_then(|l| crate::executor::engine::reset_to_windows_default_with(&ids, &tweaks, &l, &*backend))
-                    .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang));
+                let res = if via_agent {
+                    crate::agent::client::with_agent(lang, |c| c.reset_to_default(&ids))
+                        .map_err(|e| agent_error_text(&e, lang))
+                } else {
+                    StateLedger::new(&ledger_path)
+                        .and_then(|l| crate::executor::engine::reset_to_windows_default_with(&ids, &tweaks, &l, &*backend))
+                        .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))
+                };
                 let changed: Vec<_> = tweaks.iter().filter(|t| ids.contains(&t.id)).collect();
                 let outcome = crate::executor::live_effect::refresh(&changed, &*backend);
                 let _ = tx.send(WorkerEvent::ApplyCompleted(res));

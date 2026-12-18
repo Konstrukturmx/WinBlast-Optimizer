@@ -108,7 +108,7 @@ fn oversized_messages_are_refused() {
     let (name, _server) = start(&sbx);
     let over = ((MAX_REQUEST + 1) as u32).to_le_bytes().to_vec();
     // As the first message...
-    assert!(matches!(raw_exchange(&name, &[over.clone()]), Reply::Error { code: ErrorCode::TooLarge, .. }));
+    assert!(matches!(raw_exchange(&name, std::slice::from_ref(&over)), Reply::Error { code: ErrorCode::TooLarge, .. }));
     // ...and after the handshake (the hello reply comes first, then the refusal).
     let handle = win::open_client(&name, Duration::from_secs(5)).unwrap();
     let mut pipe = win::ClientPipe { handle, deadline: Instant::now() + Duration::from_secs(10) };
