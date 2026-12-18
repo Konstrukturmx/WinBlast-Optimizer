@@ -712,6 +712,36 @@ pub fn scan_single_tweak_with(
     evaluate_tweak(&cached, tweak, build, edition)
 }
 
+/// What one action of a tweak finds on this system right now (for previews such as
+/// `winblast0 cli apply --dry-run`). Reads only, changes nothing.
+#[derive(Debug, Clone)]
+pub struct ActionNow {
+    /// Whether the action is already at its target; `None` when that cannot be told (the setting
+    /// does not exist on this PC, or reading it needs administrator rights).
+    pub at_target: Option<bool>,
+    /// English text of what was found; localize it with `localize_scan_detail` and `kind`.
+    pub detail: String,
+    pub kind: ScanDetailKind,
+}
+
+/// Read the current state of one action (see [`ActionNow`]).
+pub fn evaluate_action_with(
+    backend: &dyn SystemBackend,
+    action: &TweakAction,
+    gpu_vendor: Option<&str>,
+) -> ActionNow {
+    let cached = CachedScanBackend::new(backend);
+    match evaluate_single_action(&cached, action, gpu_vendor) {
+        ActionEval::Evaluated { optimized, detail, kind } => {
+            ActionNow { at_target: Some(optimized), detail, kind }
+        }
+        ActionEval::SkippedPower { detail, kind } => ActionNow { at_target: None, detail, kind },
+        ActionEval::FeatureAuthRequired(detail) => {
+            ActionNow { at_target: None, detail, kind: ScanDetailKind::FeatureRequiresAdmin }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

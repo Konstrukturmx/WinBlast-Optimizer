@@ -224,6 +224,20 @@ The full list is in the [changelog](CHANGELOG.md).
 
 WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update staging) and your settings in `%LOCALAPPDATA%\WinBlast0`. "Run at start-up" adds a copy in `C:\Program Files\WinBlast0`. To remove WinBlast0, turn "Run at start-up" off and delete the exe and those folders; undo your changes first if you want them reverted.
 
+### Command line
+
+The same `winblast0.exe` runs without a window when the first word is `cli`. Output goes to the terminal that started it, in the language you chose in Settings. `scan`, `export` and every `--dry-run` only read; `apply` and `undo` change Windows and must run in an administrator terminal (the command line never asks for UAC itself).
+
+| Command | What it does |
+|---|---|
+| `winblast0 cli scan [--json]` | State of every tweak: applied, partly applied, not applied or not applicable, with its risk |
+| `winblast0 cli apply <id>... [--dry-run] [--expert]` | Applies the tweaks as one batch and reads each back. `--dry-run` prints the value now and the value it would set for every action, and changes nothing. Tweaks that weaken a Windows protection (Expert) are refused without `--expert` |
+| `winblast0 cli undo <id>... \| --all [--dry-run]` | Undoes tweaks from the undo history, newest change first; `--all` undoes every tweak with a recorded change |
+| `winblast0 cli export --json [<file>]` | Writes the scan and the undo history (with Windows build, catalog version, batch and read-back of each change) as JSON |
+| `winblast0 cli help` | Usage |
+
+Exit codes: 0 done, 1 a tweak failed (the others still ran), 2 wrong usage, 3 needs administrator rights. `--json` output uses ids and English names only. Windows does not wait for a program of the window kind, so a shell may show its prompt before the output: use `start /wait winblast0.exe cli scan` in cmd or `Start-Process -Wait -NoNewWindow .\winblast0.exe 'cli scan'` in PowerShell when a script needs the result or the exit code. Changes made from the command line are in the undo history of the window, and the command line may run while the window is open. `undo` handles catalog tweaks only; thermal modes, DNS and Windows settings are undone in the window.
+
 ---
 
 ## 🛠️ Build from source

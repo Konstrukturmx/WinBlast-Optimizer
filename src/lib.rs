@@ -4,6 +4,7 @@
 pub mod app;
 pub mod backend;
 pub mod backup;
+pub mod cli;
 pub use winblast_core as core;
 pub mod executor;
 pub mod graph;

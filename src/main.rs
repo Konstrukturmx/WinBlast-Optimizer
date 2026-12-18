@@ -223,7 +223,70 @@ fn restart_with_software_renderer() {
     }
 }
 
+/// Make the console of the terminal that started the program the place for its output. The release
+/// build has the Windows subsystem (no console of its own), so a command line run would print
+/// nothing. A start from a shell that redirects the output keeps its own handles.
+#[cfg(windows)]
+fn attach_parent_console() {
+    use windows::core::w;
+    use windows::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, OPEN_EXISTING,
+    };
+    use windows::Win32::System::Console::{
+        AttachConsole, GetStdHandle, SetStdHandle, ATTACH_PARENT_PROCESS, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
+    };
+    // No parent console (started from Explorer) or one already attached (debug build): nothing to do.
+    if unsafe { AttachConsole(ATTACH_PARENT_PROCESS) }.is_err() {
+        return;
+    }
+    for which in [STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        let usable = matches!(unsafe { GetStdHandle(which) }, Ok(h) if !h.is_invalid() && !h.0.is_null());
+        if usable {
+            continue;
+        }
+        // The handle stays open as the process's output until it ends, so it has no guard.
+        let console = unsafe {
+            CreateFileW(
+                w!("CONOUT$"),
+                (FILE_GENERIC_READ | FILE_GENERIC_WRITE).0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                None,
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                None,
+            )
+        };
+        if let Ok(handle) = console {
+            let _ = unsafe { SetStdHandle(which, handle) };
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn attach_parent_console() {}
+
+/// `winblast0 cli ...`: run the command, print to the console, return the exit code. No window and
+/// no single-instance check: the command line may run while the window is open.
+fn run_cli(args: &[String]) -> i32 {
+    use std::io::Write;
+    use winblast0::backend::{RealBackend, SystemBackend};
+    attach_parent_console();
+    winblast0::core::logging::init();
+    let language = winblast0::core::settings::UserSettings::load().language;
+    let ledger_path = RealBackend.default_ledger_path();
+    let (mut out, mut err) = (std::io::stdout().lock(), std::io::stderr().lock());
+    let code = winblast0::cli::run(args, &RealBackend, &ledger_path, language, &mut out, &mut err);
+    let _ = out.flush();
+    let _ = err.flush();
+    code
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if winblast0::cli::is_cli_invocation(&args) {
+        std::process::exit(run_cli(&args[1..]));
+    }
     winblast0::core::logging::init();
     // A crash of the window thread before the first frame: start again with the software renderer.
     let before = std::panic::take_hook();
