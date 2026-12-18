@@ -42,7 +42,7 @@ Temperatures, disk wear, TBW, latency and benchmarks come from the hardware and 
 </td>
 <td width="33%" valign="top">
 
-### 🎛️ 226 audited tweaks
+### 🎛️ 214 audited tweaks
 Privacy, telemetry, gaming, latency, power, network, storage and UI tweaks. Each one shows its risk level, what it breaks and its current state before you apply it.
 
 </td>
@@ -75,7 +75,7 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/tweaks.png" alt="Advanced Matrix with 226 tweaks, categories, risk filter and per-tweak status" /><p align="center"><b>Tweaks</b>: 226 tweaks with risk levels, live status and Inspect</p></td>
+<td width="50%"><img src="docs/screenshots/tweaks.png" alt="Advanced Matrix with 214 tweaks, categories, risk filter and per-tweak status" /><p align="center"><b>Tweaks</b>: 226 tweaks with risk levels, live status and Inspect</p></td>
 <td width="50%"><img src="docs/screenshots/hardware.png" alt="Hardware page with CPU topology, timers, power plans and firmware security" /><p align="center"><b>Hardware</b>: CPU topology, timers, power plans, firmware and security</p></td>
 </tr>
 <tr>

@@ -677,6 +677,8 @@ easy_mode_included = true
 
 [tweaks.os_req]
 min_build = 19041
+# The People bar exists only on Windows 10.
+max_build = 21999
 editions = ["Home", "Pro", "Enterprise", "Education"]
 
 [tweaks.valuation]

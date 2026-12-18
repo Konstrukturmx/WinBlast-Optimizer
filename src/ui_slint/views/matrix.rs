@@ -1,4 +1,4 @@
-//! Advanced Tweak Matrix binder (all 226 tweaks): search, category chips, sort modes, risk
+//! Advanced Tweak Matrix binder (all tweaks): search, category chips, sort modes, risk
 //! filter chips, presets, batch actions, per-tweak switch / inspect diff.
 
 use std::collections::BTreeMap;

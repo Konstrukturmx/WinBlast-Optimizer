@@ -121,8 +121,8 @@ fn test_all_embedded_tweaks_full_sandbox_lifecycle() {
 
     let tweaks = load_embedded_rules();
     assert_eq!(
-        parsed_count, 226,
-        "Expected 226 total embedded tweaks across all catalogs, found {}",
+        parsed_count, 214,
+        "Expected 214 total embedded tweaks across all catalogs, found {}",
         parsed_count
     );
     assert_eq!(
@@ -438,8 +438,8 @@ fn test_catalog_integrity_audit() {
     let tweaks = load_embedded_rules();
     assert_eq!(
         tweaks.len(),
-        226,
-        "Expected 226 tweaks, found {}",
+        214,
+        "Expected 214 tweaks, found {}",
         tweaks.len()
     );
 
@@ -5034,7 +5034,7 @@ fn windowed_games_tweak_keeps_other_directx_settings() {
     let tweaks = load_embedded_rules();
     let tweak = tweaks
         .iter()
-        .find(|t| t.id == "enable_windowed_game_optimizations")
+        .find(|t| t.id == "enable_directx_windowed_game_optimizations")
         .unwrap();
     let path = r"Software\Microsoft\DirectX\UserGpuPreferences";
     let name = "DirectXUserGlobalSettings";
@@ -5071,7 +5071,7 @@ fn windowed_games_tweak_keeps_other_directx_settings() {
         TweakState::NotOptimized
     );
     apply_tweak_with(tweak, &ledger, &sbx).unwrap();
-    assert_eq!(read(&sbx).as_deref(), Some("SwapEffectUpgradeEnable=1;"));
+    assert_eq!(read(&sbx).as_deref(), Some("SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;"));
 }
 
 /// Revert records its row before it writes (write-ahead), like apply: a revert write that fails

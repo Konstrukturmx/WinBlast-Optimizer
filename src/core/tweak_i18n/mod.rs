@@ -1355,7 +1355,7 @@ mod tests {
     #[test]
     fn test_all_tweaks_localized_all_7_languages() {
         let tweaks = load_embedded_rules();
-        assert_eq!(tweaks.len(), 226, "Expected 226 embedded catalog tweaks");
+        assert_eq!(tweaks.len(), 214, "Expected 214 embedded catalog tweaks");
 
         for tweak in &tweaks {
             assert!(
@@ -1568,8 +1568,8 @@ mod tests {
             .expect("system_deep_opt.toml should parse cleanly");
         assert_eq!(
             catalog.tweaks.len(),
-            29,
-            "Expected 29 deep optimization tweaks"
+            25,
+            "Expected 25 deep optimization tweaks"
         );
 
         for tweak in &catalog.tweaks {
@@ -1632,8 +1632,8 @@ mod tests {
             .expect("gaming_latency_ultra.toml should parse cleanly");
         assert_eq!(
             catalog.tweaks.len(),
-            11,
-            "Expected 11 gaming latency ultra tweaks"
+            9,
+            "Expected 9 gaming latency ultra tweaks"
         );
 
         for tweak in &catalog.tweaks {

@@ -95,34 +95,6 @@ default_value = 1
 # -----------------------------------------------------------------------------
 
 [[tweaks]]
-id = "mouse_data_queue_size"
-title = "Increase Mouse Data Queue Size"
-category = "Registry Lag"
-description = "Increases the mouse input data queue size from the default 100 entries to a larger 256-entry buffer, reducing the chance of dropped mouse input events on high-polling gaming mice."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Safe"
-performance_gain = 1
-privacy_gain = 0
-reversibility = "Instant"
-broken_features = []
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters"
-name = "MouseDataQueueSize"
-optimized_value = 256
-default_value = 100
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
 id = "keyboard_response"
 title = "Optimize Keyboard Response"
 category = "Registry Lag"
@@ -337,34 +309,6 @@ type = "RegistryDword"
 hive = "HKLM"
 path = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management"
 name = "DisablePagingExecutive"
-optimized_value = 1
-default_value = 0
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
-id = "large_system_cache"
-title = "Enable Large System File Cache"
-category = "Registry Lag"
-description = "Configures Windows to maintain a larger file system cache in physical RAM, accelerating repetitive file access and game texture streaming."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Low"
-performance_gain = 3
-privacy_gain = 0
-reversibility = "Instant"
-broken_features = []
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management"
-name = "LargeSystemCache"
 optimized_value = 1
 default_value = 0
 

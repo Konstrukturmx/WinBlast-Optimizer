@@ -299,18 +299,18 @@ fn test_real_backend_readonly_live_host_audit() {
         "Expected standard Windows core service (EventLog/RpcSs/Dnscache) in list_live_services()"
     );
 
-    // 5. Read-only full catalog scan over all 226 rules against RealBackend
+    // 5. Read-only full catalog scan over all 214 rules against RealBackend
     // ISO 29119-3 Test Spec:
     // - Preconditions: RealBackend initialized with read-only permissions on host Windows environment.
     // - Equivalence Classes: Host Windows build number (Win10 vs Win11 24H2+), host GPU inventory.
     // - Boundary Conditions: Boundary build 26000 for MPO deprecation check.
-    // - Invariants: Catalog length == 226, scan results count == 226, RealBackend performs zero system mutations.
-    // - Expected Outcome: All 226 tweaks return deterministic valid TweakState without panic or mutation.
+    // - Invariants: Catalog length == 214, scan results count == 214, RealBackend performs zero system mutations.
+    // - Expected Outcome: All 214 tweaks return deterministic valid TweakState without panic or mutation.
     let tweaks = load_embedded_rules();
-    assert_eq!(tweaks.len(), 226, "Expected 226 embedded catalog rules");
+    assert_eq!(tweaks.len(), 214, "Expected 214 embedded catalog rules");
 
     let scan_results = run_full_scan_with(&backend, &tweaks, os.build_number, &os.edition);
-    assert_eq!(scan_results.len(), 226, "Expected 226 scan results");
+    assert_eq!(scan_results.len(), 214, "Expected 214 scan results");
 
     if os.build_number >= 26000 {
         let mpo_res = scan_results

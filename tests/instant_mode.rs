@@ -76,7 +76,7 @@ fn mouse_change_and_its_undo_reach_windows_at_once() {
 #[test]
 fn restart_only_tweaks_are_labelled_and_skipped_both_ways() {
     let (sbx, mut state) = instant_app();
-    for id in ["disable_hpet_synthetic_timer", "disable_cdp_service"] {
+    for id in ["reduce_services_pipe_timeout", "disable_cdp_service"] {
         assert!(state.instant_skips(id));
         assert!(state.restart_label(id).is_some());
         let before = sbx.inner.read().unwrap().ops.len();
@@ -89,28 +89,28 @@ fn restart_only_tweaks_are_labelled_and_skipped_both_ways() {
     assert!(state.restart_label("menu_show_delay").is_none());
     // Normal Mode keeps the label and changes it.
     state.toggle_engine_mode();
-    assert!(!state.instant_skips("disable_hpet_synthetic_timer"));
-    assert!(state.restart_label("disable_hpet_synthetic_timer").is_some());
-    state.handle_switch_click("disable_hpet_synthetic_timer".into());
+    assert!(!state.instant_skips("reduce_services_pipe_timeout"));
+    assert!(state.restart_label("reduce_services_pipe_timeout").is_some());
+    state.handle_switch_click("reduce_services_pipe_timeout".into());
     state.apply_selected();
-    wait(&mut state, "normal", |s| !s.is_applying && !s.is_scanning && is_on(s, "disable_hpet_synthetic_timer"));
+    wait(&mut state, "normal", |s| !s.is_applying && !s.is_scanning && is_on(s, "reduce_services_pipe_timeout"));
     // Once on, Instant Mode does not undo it either.
     state.toggle_engine_mode();
-    state.handle_switch_click("disable_hpet_synthetic_timer".into());
-    assert!(state.in_flight_tweaks.is_empty() && is_on(&state, "disable_hpet_synthetic_timer"));
+    state.handle_switch_click("reduce_services_pipe_timeout".into());
+    assert!(state.in_flight_tweaks.is_empty() && is_on(&state, "reduce_services_pipe_timeout"));
 }
 
 #[test]
 fn batch_applies_the_live_ones_and_says_how_many_it_skipped() {
     let (sbx, mut state) = instant_app();
-    state.selected_tweaks.extend(["menu_show_delay".to_string(), "disable_hpet_synthetic_timer".to_string()]);
+    state.selected_tweaks.extend(["menu_show_delay".to_string(), "reduce_services_pipe_timeout".to_string()]);
     state.apply_selected();
     wait(&mut state, "batch", |s| !s.is_applying && !s.is_scanning && is_on(s, "menu_show_delay"));
     wait(&mut state, "note", |s| s.status_message.contains("1 tweaks skipped"));
-    assert!(!is_on(&state, "disable_hpet_synthetic_timer"));
+    assert!(!is_on(&state, "reduce_services_pipe_timeout"));
     assert!(steps(&sbx).contains(&LiveStep::MenuShowDelay(0)));
 
-    state.selected_tweaks.insert("disable_hpet_synthetic_timer".into());
+    state.selected_tweaks.insert("reduce_services_pipe_timeout".into());
     state.apply_selected();
     assert!(!state.is_applying);
     assert!(state.status_message.contains("1 tweaks skipped"));

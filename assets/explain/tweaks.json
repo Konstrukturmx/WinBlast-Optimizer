@@ -701,19 +701,6 @@
   "zh": "把存放登录凭证的盒子变大，这样登录大型公司网络时不会失败。在家里你不会察觉到任何变化。",
   "ja": "ログインの証明を入れる箱を大きくして、大きな会社のネットワークへのログインが失敗しないようにします。家庭では何も変わりません。"
  },
- "optimize_tcp_syn_attack_protection": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 0,
-  "en": "Turns on a shield that protects your PC from floods of fake connection requests from the internet. Safer, and normal use feels the same.",
-  "tr": "İnternetten gelen sahte bağlantı isteği seline karşı bilgisayarını koruyan bir kalkanı açar. Daha güvenli, normal kullanımda fark yoktur.",
-  "de": "Schaltet einen Schutzschild ein, der deinen PC vor Fluten falscher Verbindungsanfragen aus dem Internet schützt. Sicherer, im Alltag merkst du nichts.",
-  "fr": "Active un bouclier qui protège ton PC contre les avalanches de fausses demandes de connexion venues d'Internet. Plus sûr, et l'usage normal ne change pas.",
-  "es": "Activa un escudo que protege tu PC de avalanchas de falsas peticiones de conexión desde internet. Más seguro, y el uso normal se siente igual.",
-  "ru": "Включает защиту компьютера от потока фальшивых запросов на соединение из интернета. Безопаснее, в обычной работе разницы не заметно.",
-  "zh": "开启一道护盾，保护电脑免受网上大量假连接请求的冲击。更安全，日常使用感觉不变。",
-  "ja": "ネットから大量のにせの接続要求が来ても、PCを守る盾をオンにします。より安全で、ふだんの使い心地は変わりません。"
- },
  "disable_ip_source_routing": {
   "temp": 0,
   "fan": 0,
@@ -752,19 +739,6 @@
   "ru": "Отключает помощника для считывателей смарт-карт, которые нужны для особых пропусков на работе. Без считывателя ничего не изменится. Вход по карте не заработает.",
   "zh": "关闭智能卡读卡器的帮手，它用于工作中的特殊身份卡。如果你没有读卡器，什么都不会变。刷卡登录将无法使用。",
   "ja": "仕事で使う特別なIDカード用のスマートカードリーダー機能をオフにします。リーダーがなければ何も変わりません。カードでのログインはできなくなります。"
- },
- "enable_windowed_game_optimizations": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 1,
-  "en": "Lets games in a window draw faster with newer Windows tricks. Games may feel smoother and respond quicker.",
-  "tr": "Pencerede çalışan oyunların yeni Windows yöntemleriyle daha hızlı çizilmesini sağlar. Oyunlar daha akıcı olabilir.",
-  "de": "Spiele im Fenster werden mit neuen Windows-Tricks schneller gezeichnet. Sie laufen eventuell flüssiger und reagieren schneller.",
-  "fr": "Les jeux en fenêtre s'affichent plus vite grâce à de nouvelles méthodes de Windows. Ils peuvent être plus fluides.",
-  "es": "Los juegos en ventana se dibujan más rápido con nuevos trucos de Windows. Pueden verse más fluidos y responder mejor.",
-  "ru": "Игры в окне рисуются быстрее с помощью новых приемов Windows. Они могут идти плавнее и быстрее отвечать.",
-  "zh": "让窗口模式的游戏用 Windows 的新方法更快地绘制画面。游戏可能更流畅，反应更快。",
-  "ja": "ウィンドウ表示のゲームを、Windowsの新しい方法でより速く描画します。ゲームが滑らかになり、反応も良くなります。"
  },
  "enable_hags": {
   "temp": 0,
@@ -1078,19 +1052,6 @@
   "zh": "关闭 Copilot 人工智能助手、它的按钮和后台工作。你将无法和它聊天，但电脑的负担会减轻。",
   "ja": "AIアシスタントのCopilot、そのボタンと裏での動作を切ります。チャットはできなくなりますが、パソコンの負担は減ります。"
  },
- "disable_game_bar_presence_writer": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 1,
-  "en": "Turns off the Xbox Game Bar helper pop-ups and tips. Less runs next to your games, so they can run a little smoother.",
-  "tr": "Xbox Oyun Çubuğu yardımcı pencerelerini ve ipuçlarını kapatır. Oyunların yanında daha az şey çalışır, bu yüzden biraz daha akıcı olabilirler.",
-  "de": "Schaltet die Hilfsfenster und Tipps der Xbox Game Bar aus. Neben deinen Spielen läuft weniger, sie können etwas flüssiger laufen.",
-  "fr": "Désactive les fenêtres d'aide et les astuces de la Xbox Game Bar. Moins de choses tournent à côté des jeux, qui peuvent être un peu plus fluides.",
-  "es": "Apaga las ventanas de ayuda y los consejos de la Xbox Game Bar. Se ejecuta menos junto a tus juegos, que pueden ir un poco más fluidos.",
-  "ru": "Отключает подсказки и всплывающие окна Xbox Game Bar. Рядом с играми работает меньше программ, поэтому они могут идти чуть плавнее.",
-  "zh": "关闭 Xbox 游戏栏的辅助弹窗和提示。游戏旁边运行的东西变少，游戏可能稍微流畅一点。",
-  "ja": "Xboxゲームバーの補助ポップアップとヒントを切ります。ゲームの横で動くものが減るので、少し滑らかになることがあります。"
- },
  "disable_widgets_news": {
   "temp": -1,
   "fan": 0,
@@ -1103,19 +1064,6 @@
   "ru": "Убирает кнопку виджетов и остановит фоновую загрузку новостей и погоды. Панель задач чище, а интернета и памяти уходит немного меньше.",
   "zh": "移除小组件按钮，并停止在后台加载新闻和天气。任务栏更干净，也会少用一点网络和内存。",
   "ja": "ウィジェットボタンを消し、ニュースや天気の裏での読み込みを止めます。タスクバーがすっきりし、通信とメモリも少し節約できます。"
- },
- "gamedvr_config_store": {
-  "temp": -1,
-  "fan": 0,
-  "perf": 1,
-  "en": "Stops Windows from secretly recording your gameplay video in the background. Games can run smoother, but you cannot save clips of what just happened.",
-  "tr": "Windows'un oyununuzu arka planda gizlice kaydetmesini durdurur. Oyunlar daha akıcı olabilir ama az önce olanların klibini kaydedemezsiniz.",
-  "de": "Windows nimmt dein Spiel nicht mehr heimlich im Hintergrund auf. Spiele laufen flüssiger, aber du kannst keine Clips vom gerade Geschehenen speichern.",
-  "fr": "Windows n'enregistre plus ton jeu en cachette en arrière-plan. Les jeux peuvent être plus fluides, mais tu ne peux plus sauvegarder de clips de ce qui vient de se passer.",
-  "es": "Windows deja de grabar tu juego en secreto en segundo plano. Los juegos pueden ir más fluidos, pero no podrás guardar clips de lo que acaba de pasar.",
-  "ru": "Windows перестает тайно записывать вашу игру в фоне. Игры могут идти плавнее, но сохранить клип того, что только что произошло, не получится.",
-  "zh": "不让 Windows 在后台偷偷录制你的游戏画面。游戏可能更流畅，但你无法保存刚刚发生的片段。",
-  "ja": "Windowsが裏でこっそりゲーム映像を録画するのを止めます。ゲームが滑らかになることがありますが、直前の場面のクリップは保存できません。"
  },
  "gamedvr_app_capture": {
   "temp": -1,
@@ -1168,19 +1116,6 @@
   "ru": "Отключает несколько мелких фоновых задач, которые просят отзывы и отправляют отчеты об использовании в Microsoft. Меньше окон и чуть меньше фоновой работы.",
   "zh": "关闭几个小的后台任务，它们会索要反馈并向微软发送使用报告。弹窗更少，后台工作也稍微少一点。",
   "ja": "フィードバックを求めたり、使用状況レポートをMicrosoftに送ったりする小さな裏作業をいくつか止めます。ポップアップと裏の作業が少し減ります。"
- },
- "disable_hpet_synthetic_timer": {
-  "temp": 1,
-  "fan": 1,
-  "perf": 1,
-  "en": "Changes how Windows keeps time inside so it ticks more steadily. Games and sound can react more smoothly, but the computer may use a bit more power.",
-  "tr": "Windows'un içinde zamanı tutma şekli değiştirilir, böylece daha düzenli işler. Oyunlar ve ses daha akıcı tepki verebilir ama bilgisayar biraz daha çok güç harcayabilir.",
-  "de": "Ändert, wie Windows intern die Zeit zählt, damit es gleichmäßiger tickt. Spiele und Ton reagieren flüssiger, der Computer braucht aber evtl. etwas mehr Strom.",
-  "fr": "Change la façon dont Windows compte le temps en interne pour un rythme plus régulier. Jeux et son réagissent plus finement, mais l'ordinateur peut consommer un peu plus.",
-  "es": "Cambia cómo Windows lleva la cuenta del tiempo por dentro para que marque más parejo. Juegos y sonido pueden responder mejor, pero el equipo puede gastar algo más.",
-  "ru": "Меняет то, как Windows внутри отсчитывает время, чтобы оно шло ровнее. Игры и звук могут реагировать плавнее, но компьютер может потреблять чуть больше.",
-  "zh": "改变 Windows 内部计时的方式，让它走得更平稳。游戏和声音的反应可能更顺畅，但电脑可能多耗一点电。",
-  "ja": "Windowsが内部で時間を数える方法を変え、より安定して刻むようにします。ゲームや音の反応が滑らかになりますが、電力が少し増えることがあります。"
  },
  "optimize_tcp_congestion_tuning": {
   "temp": 0,
@@ -1637,19 +1572,6 @@
   "zh": "不再悄悄下载新的锁屏图片和广告。锁屏图片保持不变。",
   "ja": "ロック画面の新しい写真や広告をこっそり取得しなくします。ロック画面の画像は変わりません。"
  },
- "spotlight_features_disable": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 0,
-  "en": "Removes tips and app ads from the lock screen. You will see a cleaner lock screen.",
-  "tr": "Kilit ekranındaki ipuçlarını ve uygulama reklamlarını kaldırır. Kilit ekranı daha temiz görünür.",
-  "de": "Entfernt Tipps und App-Werbung vom Sperrbildschirm. Er sieht aufgeräumter aus.",
-  "fr": "Retire les conseils et pubs d'applis de l'écran de verrouillage. Il sera plus propre.",
-  "es": "Quita los consejos y anuncios de apps de la pantalla de bloqueo. Se verá más limpia.",
-  "ru": "Убирает советы и рекламу приложений с экрана блокировки. Он станет чище.",
-  "zh": "去掉锁屏上的提示和应用广告。锁屏会更干净。",
-  "ja": "ロック画面のヒントやアプリの広告を消します。画面がすっきりします。"
- },
  "disable_settings_ads": {
   "temp": 0,
   "fan": 0,
@@ -1806,19 +1728,6 @@
   "zh": "告诉Windows游戏和音乐软件更重要,让它们更早用上处理器。游戏和声音可能更流畅。",
   "ja": "ゲームや音楽アプリを重要扱いにして、CPUを早く使わせます。ゲームや音がなめらかになることがあります。"
  },
- "mouse_data_queue_size": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 0,
-  "en": "Lets the PC remember more mouse moves at once so fast mice do not lose any. You may not notice anything.",
-  "tr": "Bilgisayarın aynı anda daha fazla fare hareketini hatırlamasını sağlar, hızlı fareler hiçbirini kaybetmez. Belki fark etmezsin.",
-  "de": "Der PC merkt sich mehr Mausbewegungen auf einmal, damit schnelle Mäuse keine verlieren. Du merkst es vielleicht nicht.",
-  "fr": "Le PC retient plus de mouvements de souris à la fois, donc les souris rapides n'en perdent pas. Tu ne verras peut-être rien.",
-  "es": "El PC recuerda más movimientos del ratón a la vez para que los rápidos no pierdan ninguno. Quizá no notes nada.",
-  "ru": "ПК запоминает больше движений мыши сразу, чтобы быстрые мыши ничего не теряли. Ты можешь ничего не заметить.",
-  "zh": "让电脑一次记住更多鼠标动作,高速鼠标不会丢失动作。你可能感觉不到。",
-  "ja": "一度に覚えるマウスの動きを増やし、高速なマウスの動きが抜けにくくなります。違いは感じないかもしれません。"
- },
  "keyboard_response": {
   "temp": 0,
   "fan": 0,
@@ -1909,19 +1818,6 @@
   "ru": "Держит основные части Windows в быстрой памяти, а не на диске. Может быть отзывчивее, но занимает чуть больше памяти.",
   "zh": "把Windows的核心部分留在高速内存里,而不是换到磁盘上。可能更灵敏,但多占一点内存。",
   "ja": "Windowsの中心部分をディスクに移さず速いメモリに置いておきます。キビキビしますが、メモリを少し多く使います。"
- },
- "large_system_cache": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 1,
-  "en": "Lets Windows keep more recently used files ready in memory. Opening the same files again can be faster, but less memory is left for programs.",
-  "tr": "Windows'un yakın zamanda kullanılan dosyaları bellekte daha fazla hazır tutmasını sağlar. Aynı dosyalar daha hızlı açılır ama programlara daha az bellek kalır.",
-  "de": "Windows hält mehr zuletzt benutzte Dateien im Speicher bereit. Dieselben Dateien öffnen schneller, für Programme bleibt weniger Speicher.",
-  "fr": "Windows garde plus de fichiers récents prêts en mémoire. Les rouvrir est plus rapide, mais il reste moins de mémoire aux programmes.",
-  "es": "Windows guarda más archivos usados hace poco listos en memoria. Reabrirlos es más rápido, pero queda menos memoria para programas.",
-  "ru": "Windows держит в памяти больше недавних файлов. Повторное открытие быстрее, но программам остается меньше памяти.",
-  "zh": "让Windows在内存里多存放最近用过的文件。再次打开更快,但留给程序的内存变少。",
-  "ja": "最近使ったファイルをメモリに多く置いておきます。再び開くのが速くなりますが、プログラムが使えるメモリは減ります。"
  },
  "disable_fast_startup": {
   "temp": 0,
@@ -2040,32 +1936,6 @@
   "zh": "给系统更多空间,在磁盘和网络之间传递任务。可能避免一些奇怪的资源不足错误,但你未必感觉到。",
   "ja": "ディスクとネットの間で仕事を受け渡す余地を増やします。変な資源不足エラーを防げることがありますが、違いはあまり感じません。"
  },
- "disable_memory_compression": {
-  "temp": 1,
-  "fan": 0,
-  "perf": 1,
-  "en": "Stops Windows from squeezing unused memory to save space. It uses less processor, but more memory is needed, so only do this if you have lots of memory.",
-  "tr": "Windows'un kullanılmayan belleği yer kazanmak için sıkıştırmasını durdurur. İşlemci daha az çalışır ama daha fazla bellek gerekir, bu yüzden belleğin çok ise yap.",
-  "de": "Windows packt ungenutzten Speicher nicht mehr zusammen. Der Prozessor hat weniger zu tun, aber es braucht mehr Speicher. Nur mit viel Speicher sinnvoll.",
-  "fr": "Windows ne compresse plus la mémoire inutilisée. Le processeur travaille moins, mais il faut plus de mémoire : seulement si tu en as beaucoup.",
-  "es": "Windows deja de comprimir la memoria sin usar. El procesador trabaja menos, pero hace falta más memoria: solo si tienes mucha.",
-  "ru": "Windows перестает сжимать неиспользуемую память. Процессор работает меньше, но памяти нужно больше, так что делай это, только если ее много.",
-  "zh": "不再压缩闲置内存。处理器负担更小,但需要更多内存,所以只有内存很大时才建议使用。",
-  "ja": "使っていないメモリを圧縮しなくなります。CPUの負担は減りますが、メモリがもっと必要なので、メモリが多いときだけにしてください。"
- },
- "increase_nonpaged_pool_quota": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 0,
-  "en": "Lets the system use as much fixed memory as it needs for hardware helpers. It can prevent running-out errors, but you may not notice anything.",
-  "tr": "Sistemin donanım yardımcıları için gereken kadar sabit bellek kullanmasına izin verir. Bellek bitme hatalarını önleyebilir ama bir şey fark etmeyebilirsin.",
-  "de": "Das System darf so viel festen Speicher für Hardware-Helfer nutzen, wie es braucht. Kann Speicher-voll-Fehler verhindern, du merkst aber wohl nichts.",
-  "fr": "Le système peut utiliser autant de mémoire fixe qu'il faut pour les aides matérielles. Peut éviter des erreurs de manque, sans changement visible.",
-  "es": "El sistema puede usar toda la memoria fija que necesite para ayudantes de hardware. Puede evitar errores de falta de memoria, aunque quizá no notes nada.",
-  "ru": "Система может использовать столько фиксированной памяти, сколько нужно драйверам. Может предотвратить ошибки нехватки, но ты вряд ли что-то заметишь.",
-  "zh": "允许系统为硬件驱动使用所需的固定内存。可能避免内存耗尽错误,但你未必感觉到。",
-  "ja": "ハードウェア用の固定メモリを必要なだけ使えるようにします。メモリ不足エラーを防げますが、違いは感じないかもしれません。"
- },
  "disable_kernel_mitigations_audit": {
   "temp": 0,
   "fan": 0,
@@ -2183,19 +2053,6 @@
   "zh": "显卡不再中断长时间的任务去切换别的任务。游戏卡顿可能减少,但任务卡住时屏幕会冻结更久。",
   "ja": "グラフィックカードが長い仕事を途中で止めて切り替えなくなります。ゲームのカクつきが減るかもしれませんが、仕事が詰まると画面が長く固まることがあります。"
  },
- "disable_dwm_composition_throttle": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 1,
-  "en": "Stops Windows from slowing down how it draws windows when the graphics card is busy. Switching between a game and other windows may feel smoother.",
-  "tr": "Ekran kartı meşgulken Windows'un pencereleri çizme hızını yavaşlatmasını durdurur. Oyun ile diğer pencereler arasında geçiş daha akıcı olabilir.",
-  "de": "Windows bremst das Zeichnen der Fenster nicht mehr, wenn die Grafikkarte ausgelastet ist. Wechseln zwischen Spiel und Fenstern wirkt evtl. flüssiger.",
-  "fr": "Windows ne ralentit plus le dessin des fenêtres quand la carte graphique est occupée. Passer du jeu aux fenêtres peut être plus fluide.",
-  "es": "Windows deja de frenar el dibujo de ventanas cuando la gráfica está ocupada. Cambiar entre un juego y otras ventanas puede ser más fluido.",
-  "ru": "Windows не замедляет отрисовку окон, когда видеокарта занята. Переключение между игрой и окнами может быть плавнее.",
-  "zh": "显卡忙时,Windows不再放慢窗口的绘制。在游戏和其他窗口间切换可能更流畅。",
-  "ja": "グラフィックカードが忙しくても、Windowsがウィンドウの描画を遅くしなくなります。ゲームと他のウィンドウの切り替えがなめらかになることがあります。"
- },
  "enable_ultimate_performance_plan": {
   "temp": 3,
   "fan": 3,
@@ -2234,19 +2091,6 @@
   "ru": "Отключает эффекты скольжения и затухания при открытии, закрытии и изменении окон. Окна работают быстрее, но выглядят менее плавно.",
   "zh": "关闭窗口打开、关闭和缩放时的滑动与渐变效果。窗口感觉更快，但看起来不那么流畅。",
   "ja": "ウィンドウを開く、閉じる、大きさを変えるときのスライドやフェードの動きを消します。動きは速く感じますが、見た目はなめらかさが減ります。"
- },
- "optimize_disk_io_page_lock_limit": {
-  "temp": 0,
-  "fan": 0,
-  "perf": 1,
-  "en": "Lets Windows handle bigger chunks of data at once when copying big files. Large copies on fast drives may be a little quicker.",
-  "tr": "Windows'un büyük dosyaları kopyalarken verileri daha büyük parçalar halinde işlemesine izin verir. Hızlı disklerde büyük kopyalar biraz hızlanabilir.",
-  "de": "Erlaubt Windows, beim Kopieren großer Dateien größere Datenblöcke auf einmal zu bearbeiten. Auf schnellen Laufwerken kann das etwas schneller gehen.",
-  "fr": "Permet à Windows de traiter de plus gros blocs de données à la fois lors de la copie de gros fichiers. Les grosses copies sur disques rapides peuvent être un peu plus rapides.",
-  "es": "Permite que Windows maneje bloques de datos más grandes a la vez al copiar archivos grandes. Las copias grandes en discos rápidos pueden ser algo más rápidas.",
-  "ru": "Позволяет Windows обрабатывать более крупные порции данных при копировании больших файлов. На быстрых дисках копирование может стать чуть быстрее.",
-  "zh": "让 Windows 在复制大文件时一次处理更大的数据块。在高速硬盘上，大文件复制可能会稍微快一点。",
-  "ja": "大きなファイルをコピーするとき、Windowsが一度に大きなかたまりでデータを扱えるようにします。速いドライブでは少し速くなることがあります。"
  },
  "disable_windows_search_indexer": {
   "temp": -1,

@@ -315,42 +315,6 @@ default_value = 0
 # -----------------------------------------------------------------------------
 
 [[tweaks]]
-id = "disable_game_bar_presence_writer"
-title = "Disable Game Bar Presence, Nexus Launcher & Startup Tips"
-category = "OS Settings"
-description = "Disables Game Bar controller Nexus launch and startup prompt panels via user-writable HKCU\\Software\\Microsoft\\GameBar keys, eliminating overlay hook overhead without TrustedInstaller ACL failures."
-easy_mode_included = true
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Safe"
-performance_gain = 3
-privacy_gain = 1
-reversibility = "Instant"
-broken_features = ["Xbox Guide Nexus button launch and Game Bar startup panel disabled"]
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\GameBar"
-name = "UseNexusForGameBarEnabled"
-optimized_value = 0
-default_value = 1
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "Software\\Microsoft\\GameBar"
-name = "ShowStartupPanel"
-optimized_value = 0
-default_value = 1
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
 id = "disable_widgets_news"
 title = "Disable Windows Widgets & MSN News Feed"
 category = "OS Settings"
@@ -373,34 +337,6 @@ type = "RegistryDword"
 hive = "HKLM"
 path = "SOFTWARE\\Policies\\Microsoft\\Dsh"
 name = "AllowNewsAndInterests"
-optimized_value = 0
-default_value = 1
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
-id = "gamedvr_config_store"
-title = "Disable Xbox GameDVR Recording Overlay"
-category = "OS Settings"
-description = "Disables background gameplay video recording and Xbox Game Bar hook injection, eliminating frametime drops and micro-stutters."
-easy_mode_included = true
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Safe"
-performance_gain = 4
-privacy_gain = 1
-reversibility = "Instant"
-broken_features = ["Xbox Game Bar instant background replay clip recording will be disabled"]
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "System\\GameConfigStore"
-name = "GameDVR_Enabled"
 optimized_value = 0
 default_value = 1
 
@@ -537,34 +473,6 @@ enable = false
 type = "ScheduledTask"
 task_path = "\\Microsoft\\Windows\\Maps\\MapsToastTask"
 enable = false
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
-id = "disable_hpet_synthetic_timer"
-title = "Disable Dynamic Tick (Synthetic Kernel Timer)"
-category = "Hardware Tuning"
-description = "Disables dynamic tick power saving in the Windows NT kernel, preventing synthetic timer clock drift and enforcing reliable high-frequency Invariant TSC timer queries for ultra-low DPC latency."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Low"
-performance_gain = 4
-privacy_gain = 0
-reversibility = "Instant"
-broken_features = ["Slightly higher CPU power usage on idle"]
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel"
-name = "DisableDynamicTick"
-optimized_value = 1
-default_value = 0
 
 # -----------------------------------------------------------------------------
 

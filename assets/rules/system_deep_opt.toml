@@ -101,62 +101,6 @@ default_value = 15
 # -----------------------------------------------------------------------------
 
 [[tweaks]]
-id = "disable_memory_compression"
-title = "Disable Memory Compression Engine"
-category = "Kernel & Memory Optimization"
-description = "Disables the Windows Memory Manager compression store by setting DisableCompression=1. Windows 10+ compresses infrequently-used memory pages instead of paging them out; this saves disk IO but adds CPU overhead. On systems with 16 GB+ RAM, disabling compression reduces CPU usage spikes from the System process memory compression thread."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "High"
-performance_gain = 3
-privacy_gain = 0
-reversibility = "RequiresReboot"
-broken_features = ["Higher page file usage on memory-constrained systems", "May cause out-of-memory conditions sooner on 8 GB systems"]
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management"
-name = "DisableCompression"
-optimized_value = 1
-default_value = 0
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
-id = "increase_nonpaged_pool_quota"
-title = "Increase Non-Paged Pool Quota for Driver Stability"
-category = "Kernel & Memory Optimization"
-description = "Raises NonPagedPoolQuota to 0 (unlimited/system-managed maximum) allowing the kernel memory manager to use all available physical memory for non-paged allocations. Prevents pool exhaustion on systems running many kernel-mode drivers, heavy network IO, or virtualization stacks."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Moderate"
-performance_gain = 2
-privacy_gain = 0
-reversibility = "RequiresReboot"
-broken_features = []
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management"
-name = "NonPagedPoolQuota"
-optimized_value = 0
-default_value = 1
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
 id = "disable_kernel_mitigations_audit"
 title = "Disable Kernel Mitigations Audit Mode"
 category = "Kernel & Memory Optimization"
@@ -446,34 +390,6 @@ default_value = 2
 # -----------------------------------------------------------------------------
 
 [[tweaks]]
-id = "disable_dwm_composition_throttle"
-title = "Disable Desktop Window Manager Composition Throttle"
-category = "GPU & Display Pipeline"
-description = "Sets DesktopCompositionThrottle=0 under the DWM (Desktop Window Manager) key, preventing the compositor from throttling rendering when frames are being dropped. This allows DWM to maintain maximum composition throughput even under GPU load, reducing perceived desktop lag when switching between a fullscreen game and windowed applications."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Low"
-performance_gain = 2
-privacy_gain = 0
-reversibility = "Instant"
-broken_features = []
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SOFTWARE\\Microsoft\\Windows\\Dwm"
-name = "DesktopCompositionThrottle"
-optimized_value = 0
-default_value = 1
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
 id = "enable_ultimate_performance_plan"
 title = "Activate Ultimate Performance Power Plan"
 category = "GPU & Display Pipeline"
@@ -569,34 +485,6 @@ default_value = 0
 # =============================================================================
 # Category 4: Storage & IO Optimization (5 tweaks)
 # =============================================================================
-
-[[tweaks]]
-id = "optimize_disk_io_page_lock_limit"
-title = "Increase IO Page Lock Limit for Larger Transfers"
-category = "Storage & IO Optimization"
-description = "Sets IoPageLockLimit to 983040 bytes (960 KB), increasing the number of bytes the IO manager can lock for direct IO transfers. The default limit is too conservative for modern NVMe drives capable of multi-gigabyte-per-second throughput; raising it allows larger scatter-gather DMA transfers and reduces the number of IO operations needed for large file copies."
-easy_mode_included = false
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Moderate"
-performance_gain = 2
-privacy_gain = 0
-reversibility = "RequiresReboot"
-broken_features = []
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKLM"
-path = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management"
-name = "IoPageLockLimit"
-optimized_value = 983040
-default_value = 0
-
-# -----------------------------------------------------------------------------
 
 [[tweaks]]
 id = "disable_windows_search_indexer"

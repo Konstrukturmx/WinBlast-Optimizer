@@ -436,34 +436,6 @@ default_value = 1
 # -----------------------------------------------------------------------------
 
 [[tweaks]]
-id = "spotlight_features_disable"
-title = "Disable Lock Screen Tips & Advertisements"
-category = "Privacy"
-description = "Disables lock screen tips, suggestions, and sponsored Microsoft Store app promotions delivered via Content Delivery Manager."
-easy_mode_included = true
-
-[tweaks.os_req]
-min_build = 19041
-editions = ["Home", "Pro", "Enterprise", "Education"]
-
-[tweaks.valuation]
-stability_risk = "Safe"
-performance_gain = 2
-privacy_gain = 3
-reversibility = "Instant"
-broken_features = []
-
-[[tweaks.actions]]
-type = "RegistryDword"
-hive = "HKCU"
-path = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
-name = "SubscribedContent-338387Enabled"
-optimized_value = 0
-default_value = 1
-
-# -----------------------------------------------------------------------------
-
-[[tweaks]]
 id = "disable_settings_ads"
 title = "Disable Settings App Recommendations & Ads"
 category = "Privacy"

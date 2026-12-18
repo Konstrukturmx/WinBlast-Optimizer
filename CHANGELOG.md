@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **CPU and GPU clocks on the Sensors page.** The CPU clock comes from Windows' own counters (base clock times "% Processor Performance", as in Task Manager), with the base clock and any limit Windows reports. The GPU clock comes from the NVIDIA driver, or from the Windows graphics kernel for other vendors; a clock nobody reports shows "—" and says so.
 - **Automatic uses the clocks.** A graphics card near its top clock while it has work, or a processor boosting while busy, counts as load (a frame-capped game or one busy core no longer looks idle). A clock that stays 20 % or more below its peak while busy, a driver heat slowdown, or a Windows performance limit below 90 % counts as throttling and steps one mode cooler, like a hot CPU. The line under Automatic shows both clocks and the clock load.
 
+### Removed
+- **12 tweaks retired (226 → 214).** Eight did nothing on current Windows: `SynAttackProtect` (ignored since Vista), `DisableDynamicTick` in the registry (a boot option, not a registry value), `MouseDataQueueSize` (a bigger input buffer does not lower lag), `LargeSystemCache`, `DisableCompression` (not how memory compression is turned off), `NonPagedPoolQuota` and `IoPageLockLimit` (both unused since Vista), `DesktopCompositionThrottle` (undocumented). Four were exact copies of another tweak (windowed game optimizations, Game Bar presence, GameDVR, lock screen tips). Changes they made can still be undone from the history.
+- **People button** tweak now shows only on Windows 10; Windows 11 has no People bar.
+
 ## [v1.9.4] - 2026-12-17
 
 Safer start-up on older PCs, automatic PawnIO, and the CPU base clock on older processors.
