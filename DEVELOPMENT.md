@@ -26,7 +26,7 @@ graph TD
 | `src/ui_slint/` | The bridge between Slint and `AppState`: `bridge.rs` (UI tick, settings, screenshot tour), `shell.rs`, `views/<page>.rs` binders, `i18n.rs` |
 | `src/app.rs` | `AppState`, navigation (`ActiveView`, 28 views on 17 pages) and worker events |
 | `src/backend.rs` | `SystemBackend` trait with `RealBackend` and `SandboxEnv` |
-| `src/core/` | Lowest layer: `model.rs` (shared plain types and pure helpers), i18n catalogs (`i18n.rs`, `view_i18n.rs`), `process.rs` (`SilentCommand`/`TimedCommand` with timeouts, System32 resolution), `updater.rs` (signed updates), settings, elevation |
+| `src/core/` | Lowest layer: `model.rs` (shared plain types and pure helpers), text keys and lookups (`i18n.rs` `TextKey`, `view_i18n.rs`, `extra_i18n.rs`, `status_i18n.rs`, `tweak_i18n`, `wintune_i18n.rs`, `tweak_explain.rs`) over the language files read by `lang_files.rs`, `process.rs` (`SilentCommand`/`TimedCommand` with timeouts, System32 resolution), `updater.rs` (signed updates), settings, elevation |
 | `src/scanner/` | Reads current state for each tweak (registry, services, tasks, AppX, power) |
 | `src/executor/` | `engine.rs` (apply, undo, write-ahead, mutation lock), `reg_mutator.rs`, service and power mutators |
 | `src/backup/` | `state_ledger.rs` (SQLite ledger, schema v2, crash reconciliation) and restore points |
@@ -64,6 +64,7 @@ cargo clippy --all-targets --features vm-tests -- -D warnings
 | `edge_cases_unorthodox`, `selection_automation_e2e` | Edge cases, selection and automation flows |
 | `ui_views`, `ui_parity`, `ui_layout_collision`, `nav_labels`, `ui_render_preview` | Headless UI: every view renders, every callback is wired, labels and layout |
 | `font_coverage`, `glyph_coverage` | Every UI character exists in the embedded fonts |
+| `i18n_files` | Language files `assets/i18n/*.toml`: no missing key in any language, no stale key, only known sections |
 | `real_windows_env` | Read-only checks against the real Windows APIs |
 | `vm_aggressive` | **VM only** (`--features vm-tests`, `WINBLAST_VM_AGGRESSIVE=1`): real-registry byte-exact round trips, hard-kill crash recovery, concurrency stress, ledger corruption |
 
@@ -122,8 +123,12 @@ default_value = 0
 1. **Catalog Integrity**: Ensure `id` is unique and matches UUID format or snake_case format.
 2. **Build Guards**: Specify `min_build` or `max_build` if the tweak is exclusive to Windows 10 or Windows 11.
 3. **Vendor Guards**: For GPU tweaks, specify `gpu_vendor = "NVIDIA"` (or `"AMD"`, `"Intel"`).
-4. **Localization**: Register translations for the new tweak ID in `src/core/tweak_i18n/` across all supported languages.
+4. **Localization**: The English title, description and `broken_features` are in the rule itself. In each of the other seven language files (`assets/i18n/tr.toml`, `de`, `fr`, `es`, `ru`, `zh`, `ja`) add the tweak id under `[tweak_title]`, `[tweak_desc]` and, if it breaks features, `[tweak_broken]` (a list, same length as in the rule); add its plain explanation to `[explain]` in all eight files including `en.toml`, and its heat/fan/speed estimate to `assets/explain/impact.json`. No Rust code changes. `cargo test --test i18n_files` lists every missing or stale key.
 5. **Validation**: Run `cargo test --test tweak_sandbox_e2e` to verify parsing and execution in the sandbox.
+
+### Texts and languages
+
+All translated texts are in one TOML file per language: `assets/i18n/en.toml`, `tr`, `de`, `fr`, `es`, `ru`, `zh`, `ja`. `en.toml` lists the sections at its top (`[ui]`, `[view]`, `[extra]`, `[status]`, `[scan_detail]`, the tweak, category and Windows settings sections, `[explain]`, ...). The files are embedded with `include_str!` and each is parsed on first use (`src/core/lang_files.rs`); a key a language lacks is shown in English. The Rust code keeps only the keys: the `TextKey` and `ViewTextKey` enums (looked up by variant name), the `extra` key strings, and the section/key pairs in `status_i18n.rs`. Translators edit only the `.toml` files; keep `{0}` / `{}` placeholders as they are. `cargo test --test i18n_files` fails on a key a language misses and on a key no code knows; `font_coverage` and `glyph_coverage` scan the files for characters the embedded fonts lack. A retired tweak keeps its texts (the undo history names it) and is listed in `tweak_i18n::RETIRED_TWEAK_IDS`.
 
 ---
 

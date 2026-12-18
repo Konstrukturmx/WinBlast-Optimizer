@@ -1,7 +1,9 @@
 //! Plain-language tweak explanations and estimated heat / fan / speed impact (v1.7.2).
 //!
-//! Data: \`assets/explain/tweaks.json\` (compiled in), one entry per catalog tweak id plus the
-//! non-catalog \`cpu_unpark_all\` action. Impacts are integer ESTIMATES from -3 to 3 of what the
+//! Data: `assets/explain/impact.json` (compiled in), one entry per catalog tweak id plus the
+//! ledger actions that are not catalog tweaks (such as `cpu_unpark_all`); the texts are in the
+//! language files (`assets/i18n/<code>.toml`, section `[explain]`).
+//! Impacts are integer ESTIMATES from -3 to 3 of what the
 //! user notices after applying: heat (+ = hotter CPU), fan (+ = louder), speed (+ = faster).
 
 use std::collections::HashMap;
@@ -10,22 +12,19 @@ use std::sync::OnceLock;
 use serde::Deserialize;
 
 use crate::core::i18n::Language;
+use crate::core::lang_files;
 
-const DATA: &str = include_str!("../../assets/explain/tweaks.json");
+const DATA: &str = include_str!("../../assets/explain/impact.json");
+
+/// Language-file section of the explanations.
+pub const SECTION: &str = "explain";
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Raw {
     temp: i8,
     fan: i8,
     perf: i8,
-    en: String,
-    tr: String,
-    de: String,
-    fr: String,
-    es: String,
-    ru: String,
-    zh: String,
-    ja: String,
 }
 
 /// Estimated impact of applying a tweak.
@@ -39,8 +38,6 @@ pub struct Impact {
 #[derive(Debug, Clone)]
 pub struct Explain {
     pub impact: Impact,
-    /// Texts in \`Language\` repr order: EN, TR, DE, FR, ES, RU, ZH, JA.
-    pub text: [String; 8],
 }
 
 fn table() -> &'static HashMap<String, Explain> {
@@ -55,10 +52,7 @@ fn table() -> &'static HashMap<String, Explain> {
                 let c = |v: i8| v.clamp(-3, 3);
                 (
                     k,
-                    Explain {
-                        impact: Impact { heat: c(r.temp), fan: c(r.fan), speed: c(r.perf) },
-                        text: [r.en, r.tr, r.de, r.fr, r.es, r.ru, r.zh, r.ja],
-                    },
+                    Explain { impact: Impact { heat: c(r.temp), fan: c(r.fan), speed: c(r.perf) } },
                 )
             })
             .collect()
@@ -69,16 +63,16 @@ pub fn get(id: &str) -> Option<&'static Explain> {
     table().get(id)
 }
 
-/// Estimated impact; \`Impact::default()\` (all zero) for an unknown id.
+/// Estimated impact; `Impact::default()` (all zero) for an unknown id.
 pub fn impact(id: &str) -> Impact {
     get(id).map(|e| e.impact).unwrap_or_default()
 }
 
-/// Child-friendly explanation in \`lang\` (English if that language's text is missing).
+/// Child-friendly explanation in `lang` (English if that language's text is missing).
 pub fn text(id: &str, lang: Language) -> Option<&'static str> {
-    let e = get(id)?;
-    let t = e.text[(lang as usize).min(7)].as_str();
-    Some(if t.trim().is_empty() { e.text[0].as_str() } else { t })
+    get(id)?;
+    let own = lang_files::own(lang, SECTION, id).filter(|t| !t.trim().is_empty());
+    Some(own.or_else(|| lang_files::own(Language::English, SECTION, id)).unwrap_or(""))
 }
 
 /// Number of entries (for tests / diagnostics).
@@ -99,9 +93,10 @@ mod tests {
             match get(&t.id) {
                 None => missing.push(t.id.clone()),
                 Some(e) => {
-                    for (i, s) in e.text.iter().enumerate() {
-                        assert!(!s.trim().is_empty(), "{}: empty text for language {i}", t.id);
-                        assert!(s.chars().count() <= 260, "{}: text too long for language {i}", t.id);
+                    for lang in Language::ALL {
+                        let s = lang_files::own(lang, SECTION, &t.id).unwrap_or("");
+                        assert!(!s.trim().is_empty(), "{}: empty text for {lang:?}", t.id);
+                        assert!(s.chars().count() <= 260, "{}: text too long for {lang:?}", t.id);
                     }
                     for v in [e.impact.heat, e.impact.fan, e.impact.speed] {
                         assert!((-3..=3).contains(&v), "{}: impact out of range", t.id);
@@ -162,9 +157,10 @@ mod tests {
     #[test]
     fn accented_languages_are_not_transliterated() {
         // German without any umlaut/ß across the whole catalog means the text was ASCII-fied.
-        let de_native = table().values().filter(|e| !e.text[2].is_ascii()).count();
-        assert!(de_native * 2 > len(), "German explanations look transliterated");
-        let tr_native = table().values().filter(|e| !e.text[1].is_ascii()).count();
-        assert!(tr_native * 2 > len(), "Turkish explanations look transliterated");
+        let native = |lang: Language| {
+            table().keys().filter(|id| !lang_files::own(lang, SECTION, id).unwrap_or("").is_ascii()).count()
+        };
+        assert!(native(Language::German) * 2 > len(), "German explanations look transliterated");
+        assert!(native(Language::Turkish) * 2 > len(), "Turkish explanations look transliterated");
     }
 }

@@ -9,6 +9,7 @@ pub mod elevation;
 pub mod error;
 pub mod extra_i18n;
 pub mod i18n;
+pub mod lang_files;
 pub mod install;
 pub mod logging;
 pub mod model;

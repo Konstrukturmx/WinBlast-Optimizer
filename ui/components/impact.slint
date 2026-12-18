@@ -10,7 +10,7 @@ export struct ImpactVal {
     speed: int,
 }
 
-// Estimated impact of a ledger action / tweak id (answered from assets/explain/tweaks.json).
+// Estimated impact of a ledger action / tweak id (answered from assets/explain/impact.json and assets/i18n).
 export global Impact {
     pure callback of(string) -> ImpactVal;
     // Plain-language explanation of an id; `rev` = Tr.rev so it re-evaluates on language change.

@@ -102,9 +102,10 @@ mod tests {
         let face = ttf_parser::Face::parse(&data, 0).unwrap();
         let mut missing = std::collections::BTreeSet::new();
         let mut files = vec![];
-        // Tweak explanations (assets/explain) are shown in the Chinese UI as well.
-        files.push(root.join("assets/explain/tweaks.json"));
-        files.push(root.join("assets/wintune/i18n.json"));
+        // The language files hold the Chinese and Japanese UI texts.
+        for lang in crate::core::i18n::Language::ALL {
+            files.push(root.join(format!("assets/i18n/{}.toml", lang.code())));
+        }
         for dir in ["src", "ui"] {
             let mut stack = vec![root.join(dir)];
             while let Some(d) = stack.pop() {

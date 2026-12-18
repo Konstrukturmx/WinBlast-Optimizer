@@ -1,104 +1,56 @@
-//! Texts of the Windows settings catalog in 8 languages (`assets/wintune/i18n.json`, compiled in).
-//! Every list is in `Language` repr order: EN, TR, DE, FR, ES, RU, ZH, JA. English here must equal
-//! the catalog (tested), so there is one source of truth for reviewers.
-
-use std::collections::HashMap;
-use std::sync::OnceLock;
-
-use serde::Deserialize;
+//! Texts of the Windows settings catalog in 8 languages, from the language files
+//! (`assets/i18n/<code>.toml`, sections `[wintune_*]`). English there must equal the catalog
+//! (tested), so there is one source of truth for reviewers.
 
 use crate::core::error::{SettingError, WinBlastError};
 use crate::core::extra_i18n::trf;
 use crate::core::i18n::Language;
+use crate::core::lang_files;
 use crate::core::wintune_catalog::{self, SettingDefinition, SettingOption, SettingValue};
 
-const DATA: &str = include_str!("../../assets/wintune/i18n.json");
+/// Language-file sections; option sections use the key `"<setting id>/<option id>"`.
+pub const GROUP: &str = "wintune_group";
+pub const SHARED_OPTION: &str = "wintune_option";
+pub const TITLE: &str = "wintune_title";
+pub const TEXT: &str = "wintune_text";
+pub const WARNING: &str = "wintune_warning";
+pub const SETTING_OPTION: &str = "wintune_setting_option";
+pub const OPTION_WARNING: &str = "wintune_option_warning";
 
-type Texts = [String; 8];
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SettingTexts {
-    pub title: Texts,
-    pub text: Texts,
-    #[serde(default)]
-    pub warning: Option<Texts>,
-    #[serde(default)]
-    pub options: HashMap<String, Texts>,
-    /// Warnings of single options.
-    #[serde(default)]
-    pub option_warnings: HashMap<String, Texts>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Table {
-    pub groups: HashMap<String, Texts>,
-    /// Option labels shared by several settings (`on`, `off`).
-    pub options: HashMap<String, Texts>,
-    pub settings: HashMap<String, SettingTexts>,
-}
-
-/// Parse the compiled-in table; tests call this to see a parse error.
-pub fn parse() -> Result<Table, serde_json::Error> {
-    serde_json::from_str(DATA)
-}
-
-pub fn table() -> &'static Table {
-    static T: OnceLock<Table> = OnceLock::new();
-    T.get_or_init(|| {
-        parse().unwrap_or_else(|e| {
-            tracing::error!("settings translations unreadable: {e}");
-            Table::default()
-        })
-    })
-}
-
-fn pick(t: &Texts, lang: Language) -> &str {
-    &t[lang as usize]
+fn option_key(def: &SettingDefinition, option_id: &str) -> String {
+    format!("{}/{}", def.id, option_id)
 }
 
 pub fn title(def: &SettingDefinition, lang: Language) -> &str {
-    table().settings.get(&def.id).map_or(def.title.as_str(), |t| pick(&t.title, lang))
+    lang_files::text(lang, TITLE, &def.id).unwrap_or(def.title.as_str())
 }
 
 pub fn text(def: &SettingDefinition, lang: Language) -> &str {
-    table().settings.get(&def.id).map_or(def.text.as_str(), |t| pick(&t.text, lang))
+    lang_files::text(lang, TEXT, &def.id).unwrap_or(def.text.as_str())
 }
 
 pub fn warning(def: &SettingDefinition, lang: Language) -> &str {
-    table()
-        .settings
-        .get(&def.id)
-        .and_then(|t| t.warning.as_ref())
-        .map_or(def.warning.as_deref().unwrap_or(""), |t| pick(t, lang))
+    lang_files::text(lang, WARNING, &def.id).unwrap_or(def.warning.as_deref().unwrap_or(""))
 }
 
 /// Warning shown before choosing `v`: the option's own, or the setting's.
 pub fn warning_of<'a>(def: &'a SettingDefinition, v: &SettingValue, lang: Language) -> &'a str {
     if let SettingValue::Option(id) = v {
         if let Some(own) = def.option(id).and_then(|o| o.warning.as_deref()) {
-            return table()
-                .settings
-                .get(&def.id)
-                .and_then(|t| t.option_warnings.get(id))
-                .map_or(own, |t| pick(t, lang));
+            return lang_files::text(lang, OPTION_WARNING, &option_key(def, id)).unwrap_or(own);
         }
     }
     warning(def, lang)
 }
 
 pub fn option<'a>(def: &'a SettingDefinition, opt: &'a SettingOption, lang: Language) -> &'a str {
-    let t = table();
-    t.settings
-        .get(&def.id)
-        .and_then(|s| s.options.get(&opt.id))
-        .or_else(|| t.options.get(&opt.id))
-        .map_or(opt.title.as_str(), |t| pick(t, lang))
+    lang_files::text(lang, SETTING_OPTION, &option_key(def, &opt.id))
+        .or_else(|| lang_files::text(lang, SHARED_OPTION, &opt.id))
+        .unwrap_or(opt.title.as_str())
 }
 
 pub fn group(id: &str, lang: Language) -> &str {
-    table().groups.get(id).map_or(id, |t| pick(t, lang))
+    lang_files::text(lang, GROUP, id).unwrap_or(id)
 }
 
 /// Localized title of a `setting:<id>` ledger owner; `None` when it is not a setting.
@@ -158,38 +110,54 @@ mod tests {
     use super::*;
     use crate::core::wintune_catalog::{catalog, find};
 
-    /// A missing translation, or an English text that differs from the catalog, fails here.
+    /// A missing translation, or an English text that differs from the catalog, fails here; so
+    /// does a text no setting uses.
     #[test]
     fn every_text_exists_in_all_languages_and_english_matches() {
-        let t = parse().expect("i18n.json");
-        let full = |what: &str, texts: &Texts, english: &str| {
-            assert_eq!(texts[0], english, "{what}: English differs from the catalog");
-            assert!(texts.iter().all(|s| !s.trim().is_empty()), "{what}: empty text");
+        let full = |what: &str, section: &str, key: &str, english: &str| {
+            assert_eq!(
+                lang_files::own(Language::English, section, key),
+                Some(english),
+                "{what}: English differs from the catalog"
+            );
+            for lang in Language::ALL {
+                let t = lang_files::own(lang, section, key)
+                    .unwrap_or_else(|| panic!("{what}: [{section}] {key} missing in {lang:?}"));
+                assert!(!t.trim().is_empty(), "{what}: empty text in {lang:?}");
+            }
         };
+        let has = |lang: Language, section: &str, key: &str| lang_files::own(lang, section, key).is_some();
         for d in catalog() {
-            let s = t.settings.get(&d.id).unwrap_or_else(|| panic!("{}: no texts", d.id));
-            full(&d.id, &s.title, &d.title);
-            full(&d.id, &s.text, &d.text);
-            match (&d.warning, &s.warning) {
-                (Some(w), Some(texts)) => full(&d.id, texts, w),
-                (None, None) => {}
-                _ => panic!("{}: warning missing or left over", d.id),
+            full(&d.id, TITLE, &d.id, &d.title);
+            full(&d.id, TEXT, &d.id, &d.text);
+            match &d.warning {
+                Some(w) => full(&d.id, WARNING, &d.id, w),
+                None => assert!(
+                    Language::ALL.iter().all(|l| !has(*l, WARNING, &d.id)),
+                    "{}: warning left over",
+                    d.id
+                ),
             }
             for o in &d.options {
-                let texts = s
-                    .options
-                    .get(&o.id)
-                    .or_else(|| t.options.get(&o.id))
-                    .unwrap_or_else(|| panic!("{}/{}: no option texts", d.id, o.id));
-                full(&format!("{}/{}", d.id, o.id), texts, &o.title);
-                match (&o.warning, s.option_warnings.get(&o.id)) {
-                    (Some(w), Some(texts)) => full(&format!("{}/{} warning", d.id, o.id), texts, w),
-                    (None, None) => {}
-                    _ => panic!("{}/{}: warning missing or left over", d.id, o.id),
+                let key = option_key(d, &o.id);
+                if has(Language::English, SETTING_OPTION, &key) {
+                    full(&key, SETTING_OPTION, &key, &o.title);
+                } else {
+                    full(&key, SHARED_OPTION, &o.id, &o.title);
+                }
+                match &o.warning {
+                    Some(w) => full(&format!("{key} warning"), OPTION_WARNING, &key, w),
+                    None => assert!(
+                        Language::ALL.iter().all(|l| !has(*l, OPTION_WARNING, &key)),
+                        "{key}: warning left over"
+                    ),
                 }
             }
-            let g = t.groups.get(&d.group).unwrap_or_else(|| panic!("group {} untranslated", d.group));
-            assert!(g.iter().all(|s| !s.trim().is_empty()));
+            for lang in Language::ALL {
+                let g = lang_files::own(lang, GROUP, &d.group)
+                    .unwrap_or_else(|| panic!("group {} untranslated in {lang:?}", d.group));
+                assert!(!g.trim().is_empty());
+            }
             // Options of one setting must stay distinguishable in every language.
             for lang in Language::ALL {
                 let mut seen = std::collections::HashSet::new();
@@ -198,11 +166,31 @@ mod tests {
                 }
             }
         }
-        for id in t.settings.keys() {
-            assert!(find(id).is_some(), "texts for unknown setting {id}");
-        }
-        for g in t.groups.keys() {
-            assert!(catalog().iter().any(|d| &d.group == g), "texts for unused group {g}");
+        for lang in Language::ALL {
+            let f = lang_files::file(lang);
+            for section in [TITLE, TEXT, WARNING] {
+                for id in f.keys(section) {
+                    assert!(find(id).is_some(), "{lang:?} [{section}]: texts for unknown setting {id}");
+                }
+            }
+            for section in [SETTING_OPTION, OPTION_WARNING] {
+                for key in f.keys(section) {
+                    let known = key
+                        .split_once('/')
+                        .and_then(|(id, o)| find(id).and_then(|d| d.option(o)))
+                        .is_some();
+                    assert!(known, "{lang:?} [{section}]: texts for unknown option {key}");
+                }
+            }
+            for g in f.keys(GROUP) {
+                assert!(catalog().iter().any(|d| d.group == g), "{lang:?}: texts for unused group {g}");
+            }
+            for o in f.keys(SHARED_OPTION) {
+                assert!(
+                    catalog().iter().any(|d| d.options.iter().any(|x| x.id == o)),
+                    "{lang:?}: texts for unused option {o}"
+                );
+            }
         }
     }
 
