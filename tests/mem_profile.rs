@@ -134,6 +134,19 @@ mod desktop {
         let mut state = AppState::new_with_backend(sbx);
         state.setup_slint();
         let window = MainWindow::new().expect("window");
+        // How long the window takes to draw again after "Open": the first frame after it (the
+        // software renderer has no rendering notifier: then it says None).
+        let opened = Rc::new(Cell::new(None::<Instant>));
+        let drawn = Rc::new(Cell::new(None::<Duration>));
+        let (o, d) = (opened.clone(), drawn.clone());
+        window
+            .window()
+            .set_rendering_notifier(move |s, _| {
+                if matches!(s, slint::RenderingState::AfterRendering) && d.get().is_none() {
+                    d.set(o.get().map(|t| t.elapsed()));
+                }
+            })
+            .ok();
         snapshot("window created, not shown");
         let state = Rc::new(RefCell::new(state));
         let bridge = SlintBridge::new_ephemeral(window, state.clone());
@@ -189,11 +202,19 @@ mod desktop {
                         1 => act(&to_tray),
                         2 if wait(10) => next(&format!("minimized to the tray, 10 s ({})", windows_left(&b))),
                         3 if wait(30) => next("in the tray, 40 s"),
-                        4 | 8 => act(&background::request_show),
-                        5 if wait(8) => next(&format!("opened from the tray, 8 s, page {:?}", state.borrow().active_view)),
+                        4 | 8 => act(&|| {
+                            opened.set(Some(Instant::now()));
+                            drawn.set(None);
+                            background::request_show();
+                        }),
+                        5 if wait(8) => next(&format!(
+                            "opened from the tray, 8 s, page {:?}, first frame after {:?}",
+                            state.borrow().active_view,
+                            drawn.get()
+                        )),
                         6 | 10 => act(&to_tray),
                         7 if wait(10) => next(&format!("back in the tray, 10 s ({})", windows_left(&b))),
-                        9 if wait(8) => next("opened a second time, 8 s"),
+                        9 if wait(8) => next(&format!("opened a second time, 8 s, first frame after {:?}", drawn.get())),
                         11 if wait(10) => next(&format!("in the tray a third time, 10 s ({})", windows_left(&b))),
                         12 => {
                             let _ = slint::quit_event_loop();

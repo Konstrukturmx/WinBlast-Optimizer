@@ -193,12 +193,14 @@ pub fn focus_window() {
 }
 
 /// Give the free memory of this process's heaps back to Windows. After the window and its
-/// graphics device are gone in the tray, the heap keeps the freed blocks committed (about 40 of
-/// 55 MB on the developer PC); this decommits them. Only this process is affected, and later
+/// graphics device are gone in the tray, the heap keeps the freed blocks committed; this
+/// coalesces them and decommits what it can. Only this process is affected, and later
 /// allocations simply commit memory again.
 #[cfg(windows)]
 pub fn release_free_heap() -> bool {
-    use windows::Win32::System::Memory::{HeapOptimizeResources, HeapSetInformation};
+    use windows::Win32::System::Memory::{
+        GetProcessHeaps, HeapCompact, HeapOptimizeResources, HeapSetInformation, HEAP_FLAGS,
+    };
     /// `HEAP_OPTIMIZE_RESOURCES_INFORMATION` (version 1, no flags).
     #[repr(C)]
     struct Optimize {
@@ -206,8 +208,8 @@ pub fn release_free_heap() -> bool {
         flags: u32,
     }
     let info = Optimize { version: 1, flags: 0 };
-    // No heap handle: every heap of the process.
-    unsafe {
+    // No heap handle: the caches of every heap of the process.
+    let optimized = unsafe {
         HeapSetInformation(
             None,
             HeapOptimizeResources,
@@ -215,7 +217,13 @@ pub fn release_free_heap() -> bool {
             std::mem::size_of::<Optimize>(),
         )
     }
-    .is_ok()
+    .is_ok();
+    let mut heaps = vec![Default::default(); 64];
+    let count = (unsafe { GetProcessHeaps(&mut heaps) } as usize).min(heaps.len());
+    for heap in &heaps[..count] {
+        unsafe { HeapCompact(*heap, HEAP_FLAGS(0)) };
+    }
+    optimized
 }
 
 /// Where the window was and whether it was maximized, kept while it is destroyed in the tray.
@@ -271,13 +279,13 @@ pub fn restore_placement_of(hwnd: windows::Win32::Foundation::HWND, p: Placement
 /// Placement of the own window (shown or minimized); `None` without one.
 #[cfg(windows)]
 pub fn window_placement() -> Option<Placement> {
-    crate::core::window_icon::main_window().and_then(placement_of)
+    crate::window_icon::main_window().and_then(placement_of)
 }
 
 /// Put the own window back; `false` while it does not exist yet.
 #[cfg(windows)]
 pub fn restore_window_placement(p: Placement) -> bool {
-    crate::core::window_icon::main_window().is_some_and(|h| restore_placement_of(h, p))
+    crate::window_icon::main_window().is_some_and(|h| restore_placement_of(h, p))
 }
 
 #[cfg(test)]
