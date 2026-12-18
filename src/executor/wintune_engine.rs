@@ -328,7 +328,7 @@ pub fn apply_setting(
     if def.power.is_some() {
         let scheme = backend.get_active_power_scheme()?;
         let owners = other_owners(def, &scheme, &ledger.get_history()?);
-        if owners.iter().any(|o| o == crate::hardware::thermal_modes::LEDGER_ID) {
+        if owners.iter().any(|o| o == crate::modes::thermal_modes::LEDGER_ID) {
             return Err(SettingError::OwnedByCooling.into());
         }
     }

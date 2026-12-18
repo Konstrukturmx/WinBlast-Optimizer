@@ -30,7 +30,8 @@ graph TD
 | `src/scanner/` | Reads current state for each tweak (registry, services, tasks, AppX, power) |
 | `src/executor/` | `engine.rs` (apply, undo, write-ahead, mutation lock), `reg_mutator.rs`, service and power mutators |
 | `src/backup/` | `state_ledger.rs` (SQLite ledger, schema v2, crash reconciliation) and restore points |
-| `src/hardware/` | CPU, GPU, thermal, disks (`disks.rs` SMART/NVMe, `tbw.rs` SATA unit table), drivers |
+| `src/hardware/` | CPU, GPU, thermal, disks (`disks.rs` SMART/NVMe, `tbw.rs` SATA unit table), drivers. Reads and sets hardware only; may not use the engine (`tests/layering.rs`) |
+| `src/modes/` | Thermal and fan modes, heat guard (`thermal_modes.rs`) and Calibrate; they record changes in the undo ledger |
 | `src/tools/` | Cleaner, AppX, WinGet, startup, repair, network, benchmarks, automation, Windows Setup file |
 | `assets/rules/*.toml` | The tweak catalog (226 tweaks), built into the exe |
 | `crates/winblast-text/` | The text engine: outlines and hinting (skrifa), exact-area rasterizer, contrast curve, pixel placement, atlas packer. `cargo test -p winblast-text` |

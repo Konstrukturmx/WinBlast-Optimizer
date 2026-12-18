@@ -1721,10 +1721,10 @@ fn wintune_import_asks_one_by_one_and_leaving_the_page_drops_the_rest() {
 fn wintune_defaults_owners_and_cooling_lock_show_on_the_row() {
     use winblast0::backup::state_ledger::StateLedger;
     use winblast0::backend::SystemBackend;
-    use winblast0::hardware::thermal_modes::{apply_lever, restore_originals, Lever, ThermalMode};
+    use winblast0::modes::thermal_modes::{apply_lever, restore_originals, Lever, ThermalMode};
     let h = wintune_ready();
     let cpu = winblast0::hardware::parking::SUB_PROCESSOR;
-    let epp = winblast0::hardware::thermal_modes::PERFEPP;
+    let epp = winblast0::modes::thermal_modes::PERFEPP;
     h.sbx.write_power_setting_index(None, cpu, epp, Some(50), Some(60), false).unwrap();
     h.sbx.state_write().power_defaults.insert(PWR[0].1.into(), (900, 180));
     let st = h.window.global::<WinTuneStore>();

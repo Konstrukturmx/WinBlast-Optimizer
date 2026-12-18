@@ -23,13 +23,13 @@ pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
     s.set_signature_theme(cfg.signature_theme);
     s.set_telemetry_interval_ms(cfg.telemetry_interval_ms);
     s.sidebar_open = cfg.sidebar_open;
-    use crate::hardware::thermal_modes::ThermalMode;
+    use crate::modes::thermal_modes::ThermalMode;
     s.thermal_mode = ThermalMode::from_index(cfg.thermal_mode as i32).unwrap_or(ThermalMode::Default);
     s.thermal_auto = cfg.thermal_auto;
     s.thermal_auto_ceiling =
         ThermalMode::from_index(cfg.thermal_auto_ceiling as i32).unwrap_or(ThermalMode::Performance);
     s.thermal_reverted_tweaks = cfg.thermal_reverted_tweaks.clone();
-    crate::hardware::thermal_modes::set_calibration(cfg.freq_calibration.clone());
+    crate::modes::thermal_modes::set_calibration(cfg.freq_calibration.clone());
     s.pawnio_dismissed = cfg.pawnio_dismissed;
     s.pawnio_auto = cfg.pawnio_auto;
     // Windows resets the GPU power limit on restart, and the user's chosen mode should hold
@@ -73,7 +73,7 @@ const HIDDEN_START_FALLBACK: std::time::Duration = std::time::Duration::from_sec
 /// The tray icon is looked for this often; a missing one is added again.
 const TRAY_CHECK: std::time::Duration = std::time::Duration::from_secs(3);
 
-type TrayKey = (crate::core::i18n::Language, crate::hardware::thermal_modes::ThermalMode, bool, bool);
+type TrayKey = (crate::core::i18n::Language, crate::modes::thermal_modes::ThermalMode, bool, bool);
 
 /// UI tick while the window is visible.
 const TICK: std::time::Duration = std::time::Duration::from_millis(100);
@@ -282,7 +282,7 @@ impl SlintBridge {
         if self.tray_shows.get() == Some(key) {
             return;
         }
-        use crate::hardware::thermal_modes::ThermalMode;
+        use crate::modes::thermal_modes::ThermalMode;
         tray.set_open_text(s.tr_x("TrayOpen", &[]).into());
         tray.set_exit_text(s.tr_x("TrayExit", &[]).into());
         tray.set_modes_text(s.tr_x("ThermalModesTitle", &[]).into());
@@ -333,7 +333,7 @@ impl SlintBridge {
         });
         let c = self.ctx.clone();
         tray.on_select_mode(move |i| {
-            if let Some(m) = crate::hardware::thermal_modes::ThermalMode::from_index(i) {
+            if let Some(m) = crate::modes::thermal_modes::ThermalMode::from_index(i) {
                 c.act(move |s| s.select_thermal_mode(m));
             }
         });

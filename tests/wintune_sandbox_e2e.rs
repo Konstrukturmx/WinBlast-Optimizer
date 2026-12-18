@@ -1429,7 +1429,7 @@ fn battery_levels_keep_their_order() {
 #[test]
 fn the_cooling_mode_owns_its_levers() {
     use winblast0::executor::engine::undo_tweak_under_cooling_mode;
-    use winblast0::hardware::thermal_modes::{apply_lever, restore_originals, Lever, StepStatus, ThermalMode, PERFEPP};
+    use winblast0::modes::thermal_modes::{apply_lever, restore_originals, Lever, StepStatus, ThermalMode, PERFEPP};
     let def = power_def("power_cpu_epp");
     let s = SandboxEnv::new();
     let l = ledger();

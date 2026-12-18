@@ -359,19 +359,19 @@ pub trait SystemBackend: Send + Sync + 'static {
         Err(WinBlastError::Hardware("Power mode is not available".into()))
     }
     /// NVIDIA board power limits (watts).
-    fn gpu_power_limits(&self) -> Result<crate::hardware::thermal_modes::GpuPowerLimits> {
+    fn gpu_power_limits(&self) -> Result<crate::modes::thermal_modes::GpuPowerLimits> {
         Err(WinBlastError::Hardware("No adjustable GPU power limit".into()))
     }
     fn set_gpu_power_limit(&self, _watts: u32) -> Result<()> {
         Err(WinBlastError::Hardware("No adjustable GPU power limit".into()))
     }
     /// Supported firmware fan interface (ASUS ATK / Lenovo Legion), if present.
-    fn vendor_fan_control(&self) -> Option<crate::hardware::thermal_modes::VendorFan> {
+    fn vendor_fan_control(&self) -> Option<crate::modes::thermal_modes::VendorFan> {
         None
     }
     fn set_vendor_fan_mode(
         &self,
-        _kind: crate::hardware::thermal_modes::VendorKind,
+        _kind: crate::modes::thermal_modes::VendorKind,
         _mode: u32,
     ) -> Result<()> {
         Err(WinBlastError::Hardware("No supported vendor fan interface".into()))
@@ -1060,31 +1060,31 @@ impl SystemBackend for RealBackend {
     }
 
     fn get_power_overlay(&self) -> Result<String> {
-        crate::hardware::thermal_modes::real_get_power_overlay()
+        crate::modes::thermal_modes::real_get_power_overlay()
     }
 
     fn set_power_overlay(&self, guid: &str) -> Result<()> {
-        crate::hardware::thermal_modes::real_set_power_overlay(guid)
+        crate::modes::thermal_modes::real_set_power_overlay(guid)
     }
 
-    fn gpu_power_limits(&self) -> Result<crate::hardware::thermal_modes::GpuPowerLimits> {
-        crate::hardware::thermal_modes::real_gpu_power_limits()
+    fn gpu_power_limits(&self) -> Result<crate::modes::thermal_modes::GpuPowerLimits> {
+        crate::modes::thermal_modes::real_gpu_power_limits()
     }
 
     fn set_gpu_power_limit(&self, watts: u32) -> Result<()> {
-        crate::hardware::thermal_modes::real_set_gpu_power_limit(watts)
+        crate::modes::thermal_modes::real_set_gpu_power_limit(watts)
     }
 
-    fn vendor_fan_control(&self) -> Option<crate::hardware::thermal_modes::VendorFan> {
-        crate::hardware::thermal_modes::real_vendor_fan_control()
+    fn vendor_fan_control(&self) -> Option<crate::modes::thermal_modes::VendorFan> {
+        crate::modes::thermal_modes::real_vendor_fan_control()
     }
 
     fn set_vendor_fan_mode(
         &self,
-        kind: crate::hardware::thermal_modes::VendorKind,
+        kind: crate::modes::thermal_modes::VendorKind,
         mode: u32,
     ) -> Result<()> {
-        crate::hardware::thermal_modes::real_set_vendor_fan_mode(kind, mode)
+        crate::modes::thermal_modes::real_set_vendor_fan_mode(kind, mode)
     }
 
     fn gpu_fan_control(&self) -> Option<Option<u32>> {
@@ -1220,14 +1220,7 @@ impl SystemBackend for RealBackend {
     }
 }
 
-/// Check whether a PowerCfg error indicates an absent/unsupported power setting GUID on this hardware.
-pub(crate) fn is_unsupported_power_guid_error(err: &WinBlastError) -> bool {
-    let lower = err.to_string().to_ascii_lowercase();
-    lower.contains("0x00000002")
-        || lower.contains("0x00000490")
-        || lower.contains("absent")
-        || lower.contains("not found")
-}
+pub(crate) use crate::hardware::power::is_unsupported_power_guid_error;
 
 /// Cached `SystemBackend` wrapper used by `run_full_scan_with` to load `TaskCache` / `AppxCache` at most once.
 pub(crate) struct CachedScanBackend<'a> {
@@ -1429,8 +1422,8 @@ pub struct SandboxState {
     pub reg_trees: HashMap<(String, String), RegTreeSnapshot>,
     pub active_power_scheme: String,
     pub power_overlay: String,
-    pub gpu_power: Option<crate::hardware::thermal_modes::GpuPowerLimits>,
-    pub vendor_fan: Option<crate::hardware::thermal_modes::VendorFan>,
+    pub gpu_power: Option<crate::modes::thermal_modes::GpuPowerLimits>,
+    pub vendor_fan: Option<crate::modes::thermal_modes::VendorFan>,
     /// See [`SystemBackend::gpu_fan_control`].
     pub gpu_fan: Option<Option<u32>>,
     /// See [`SystemBackend::auto_mode_probe`].
@@ -1539,7 +1532,7 @@ impl Default for SandboxState {
             reg_raw: HashMap::new(),
             reg_trees: HashMap::new(),
             active_power_scheme: "381b4222-f694-41f0-9685-ff5bb260df2e".to_string(),
-            power_overlay: crate::hardware::thermal_modes::OVERLAY_BALANCED.to_string(),
+            power_overlay: crate::modes::thermal_modes::OVERLAY_BALANCED.to_string(),
             session_user: Some(true),
             remote_session: false,
             dns: Some(crate::tools::dns_config::DnsState {
@@ -1574,7 +1567,7 @@ impl Default for SandboxState {
             monitor_stores: Vec::new(),
             connected_monitors: Vec::new(),
             ignored_writes: HashSet::new(),
-            gpu_power: Some(crate::hardware::thermal_modes::GpuPowerLimits {
+            gpu_power: Some(crate::modes::thermal_modes::GpuPowerLimits {
                 min_w: 100.0,
                 default_w: 200.0,
                 max_w: 250.0,
@@ -3530,7 +3523,7 @@ impl SystemBackend for SandboxEnv {
         Ok(())
     }
 
-    fn gpu_power_limits(&self) -> Result<crate::hardware::thermal_modes::GpuPowerLimits> {
+    fn gpu_power_limits(&self) -> Result<crate::modes::thermal_modes::GpuPowerLimits> {
         self.state_read()
             .gpu_power
             .ok_or_else(|| WinBlastError::Hardware("No adjustable GPU power limit".into()))
@@ -3570,13 +3563,13 @@ impl SystemBackend for SandboxEnv {
         self.state_read().auto_probe
     }
 
-    fn vendor_fan_control(&self) -> Option<crate::hardware::thermal_modes::VendorFan> {
+    fn vendor_fan_control(&self) -> Option<crate::modes::thermal_modes::VendorFan> {
         self.state_read().vendor_fan
     }
 
     fn set_vendor_fan_mode(
         &self,
-        kind: crate::hardware::thermal_modes::VendorKind,
+        kind: crate::modes::thermal_modes::VendorKind,
         mode: u32,
     ) -> Result<()> {
         self.take_injected_error()?;

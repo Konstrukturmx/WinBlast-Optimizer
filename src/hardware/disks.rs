@@ -200,7 +200,7 @@ impl DiskSubsystemReport {
             .output()
             .map_err(|e| format!("Failed to invoke Optimize-Volume: {}", e))?;
         if !output.status.success() {
-            return Err(crate::scanner::task_scanner::decode_oem_bytes(&output.stderr).trim().to_string());
+            return Err(crate::core::process::decode_oem_bytes(&output.stderr).trim().to_string());
         }
         match String::from_utf8_lossy(&output.stdout).trim().parse::<u32>() {
             Ok(0) | Err(_) => Err("No SSD volume was found.".to_string()),

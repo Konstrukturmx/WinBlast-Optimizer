@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use crate::backend::SystemBackend;
 use crate::hardware::parking;
 use crate::hardware::profile::HwProfile;
-use crate::hardware::thermal_modes::{FreqCalibration, PERFBOOSTMODE, PROCFREQMAX, PROCFREQMAX1, PROCTHROTTLEMAX};
+use crate::modes::thermal_modes::{FreqCalibration, PERFBOOSTMODE, PROCFREQMAX, PROCFREQMAX1, PROCTHROTTLEMAX};
 
 /// Seconds per step: settle, then average.
 const SETTLE_S: u64 = 12;

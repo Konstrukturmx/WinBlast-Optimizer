@@ -18,7 +18,7 @@ use super::super::{
     CoreCard, DiskStore, DriveCard, FanRow, MainWindow, ModeCard, ModeStep, ParkingStore, ThermalModeStore, ThermalRow,
     ThermalStore,
 };
-use crate::hardware::thermal_modes::{AutoInput, Lever, StepStatus, ThermalMode};
+use crate::modes::thermal_modes::{AutoInput, Lever, StepStatus, ThermalMode};
 
 const DASH: &str = "—";
 
@@ -257,7 +257,7 @@ impl SensorsView {
         let cap_ok = s
             .thermal_caps
             .iter()
-            .any(|(l, c)| *l == crate::hardware::thermal_modes::Lever::FreqCap && *c == crate::hardware::thermal_modes::Capability::Works);
+            .any(|(l, c)| *l == crate::modes::thermal_modes::Lever::FreqCap && *c == crate::modes::thermal_modes::Capability::Works);
         st.set_can_calibrate(real_sensor && cap_ok);
         st.set_calibrating(s.calibrating);
         let mhz = |v: u32| format!("{:.1} GHz", v as f32 / 1000.0);
@@ -265,7 +265,7 @@ impl SensorsView {
             if let Some((i, n)) = s.calibrate_progress.filter(|_| s.calibrating) {
                 s.tr_x("ThermalCalibrateRunning", &[&(i + 1).min(n).to_string(), &n.to_string()])
             } else {
-                match (&s.calibrate_result, crate::hardware::thermal_modes::calibration().filter(|c| c.fits(p))) {
+                match (&s.calibrate_result, crate::modes::thermal_modes::calibration().filter(|c| c.fits(p))) {
                     (Some(Err(e)), _) => s.tr_x("ThermalCalibrateFailed", &[e]),
                     (_, Some(c)) => s.tr_x("ThermalCalibrateDone", &[&mhz(c.cool), &mhz(c.balanced), &mhz(c.performance)]),
                     _ if cap_ok && !real_sensor && s.thermal_snapshot.is_some() => s.tr_x("ThermalCalibrateNeedsSensor", &[]),

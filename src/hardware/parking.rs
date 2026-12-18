@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::is_unsupported_power_guid_error;
+use crate::hardware::power::is_unsupported_power_guid_error;
 use crate::core::error::{Result, WinBlastError};
 use crate::hardware::monitor;
 use crate::hardware::power;

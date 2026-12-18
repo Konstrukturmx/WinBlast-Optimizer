@@ -3,7 +3,6 @@
 //! Detects CPU topology, GPU capabilities, and captures latency snapshots.
 
 pub mod bios;
-pub mod calibrate;
 pub mod cpu_temp;
 pub mod cpu;
 pub mod d3dkmt;
@@ -28,5 +27,4 @@ pub mod tbw;
 pub mod sensor_engine;
 pub mod sys_inventory;
 pub mod thermal;
-pub mod thermal_modes;
 pub mod wmi_lite;

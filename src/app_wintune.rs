@@ -15,7 +15,7 @@ use crate::core::wintune_i18n as texts;
 use crate::executor::wintune_engine as engine;
 use crate::hardware::power::PowerSettingInfo;
 use crate::hardware::parking;
-use crate::hardware::thermal_modes::LEDGER_ID as THERMAL_ID;
+use crate::modes::thermal_modes::LEDGER_ID as THERMAL_ID;
 use crate::scanner::wintune_scanner::{scan_setting, Blocked, SettingScan, SettingState};
 
 use super::{spawn_guarded_worker, AppState, WorkerEvent};

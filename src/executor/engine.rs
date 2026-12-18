@@ -136,7 +136,7 @@ pub fn undo_tweak_under_cooling_mode(
     entries.sort_by_key(|e| std::cmp::Reverse(e.id));
     let ignored: std::collections::HashSet<i64> = history
         .iter()
-        .filter(|e| e.tweak_id == crate::hardware::thermal_modes::LEDGER_ID)
+        .filter(|e| e.tweak_id == crate::modes::thermal_modes::LEDGER_ID)
         .map(|e| e.id)
         .collect();
     for e in &entries {
@@ -231,7 +231,7 @@ impl LedgerTarget {
 
     /// Everything a row changed.
     pub(crate) fn all(e: &LedgerEntry) -> Vec<Self> {
-        use crate::hardware::{parking, thermal_modes::LeverValue};
+        use crate::{hardware::parking, modes::thermal_modes::LeverValue};
         let raw = e.action_type.strip_prefix("Revert:").unwrap_or(&e.action_type);
         match raw.split(':').next() {
             Some("ThermalLever") => match LeverValue::from_json(&e.original_value) {
@@ -2484,7 +2484,7 @@ pub(crate) fn rollback_entry_unchecked(
             )?)?;
         }
         "ThermalLever" => {
-            crate::hardware::thermal_modes::restore_from_ledger(backend, &entry.original_value)?;
+            crate::modes::thermal_modes::restore_from_ledger(backend, &entry.original_value)?;
         }
         "HostsBlock" | "GpuHags" | "GpuMpo" | "GpuMsi" | "CoreParking" => match kind {
             "HostsBlock" => match entry.new_value.strip_prefix("hosts:") {

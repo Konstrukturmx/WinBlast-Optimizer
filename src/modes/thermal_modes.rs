@@ -386,14 +386,7 @@ pub fn overlay_target(mode: ThermalMode) -> Option<&'static str> {
     }
 }
 
-/// NVIDIA board power limits in watts as reported by the driver.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct GpuPowerLimits {
-    pub min_w: f32,
-    pub default_w: f32,
-    pub max_w: f32,
-    pub current_w: f32,
-}
+pub use crate::hardware::nvml::GpuPowerLimits;
 
 pub fn gpu_target_watts(l: &GpuPowerLimits, mode: ThermalMode) -> Option<u32> {
     let w = match mode {
@@ -877,11 +870,7 @@ pub fn system_load(cpu: f32, gpu: Option<f32>) -> f32 {
     clean(cpu).max(clean(gpu.unwrap_or(0.0)))
 }
 
-/// A CPU temperature is trusted only inside a physically plausible working range; an ACPI zone
-/// that reports e.g. 17 °C under load is a board sensor, not the CPU.
-pub fn trusted_cpu_temp(c: f32) -> Option<f32> {
-    (c.is_finite() && (28.0..=110.0).contains(&c)).then_some(c)
-}
+pub use crate::hardware::thermal::trusted_cpu_temp;
 
 /// Mode the governor wants, never above \`ceiling\`. Load picks the base mode; a hot CPU forces a
 /// step cooler than the current mode, a warm CPU blocks stepping up.

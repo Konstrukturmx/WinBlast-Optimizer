@@ -770,7 +770,7 @@ pub fn create_and_activate_performance_plan() -> Result<String> {
 
     for &(sub, set, ac, dc, unhide) in tuned_settings {
         if let Err(err) = write_power_setting_index(Some(&scheme), sub, set, ac, dc, unhide) {
-            if !crate::backend::is_unsupported_power_guid_error(&err) {
+            if !is_unsupported_power_guid_error(&err) {
                 tracing::warn!(
                     "Failed to apply tuned setting {}/{} on scheme {}: {}",
                     sub,
@@ -950,12 +950,21 @@ pub fn set_usb_root_hub_power_saving(disable_power_saving: bool) -> Result<usize
         None,
         true,
     ) {
-        if !crate::backend::is_unsupported_power_guid_error(&err) {
+        if !is_unsupported_power_guid_error(&err) {
             tracing::warn!("Failed to align USB selective suspend index: {}", err);
         }
     }
 
     Ok(updated)
+}
+
+/// Check whether a PowerCfg error indicates an absent/unsupported power setting GUID on this hardware.
+pub(crate) fn is_unsupported_power_guid_error(err: &WinBlastError) -> bool {
+    let lower = err.to_string().to_ascii_lowercase();
+    lower.contains("0x00000002")
+        || lower.contains("0x00000490")
+        || lower.contains("absent")
+        || lower.contains("not found")
 }
 
 #[cfg(test)]

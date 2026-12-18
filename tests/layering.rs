@@ -1,13 +1,14 @@
 //! Module layering for the planned crate split (2.0 M1).
 //!
-//! `src/core/` is the lowest layer: it will become the `winblast-model` crate and the shared
-//! infrastructure, so its non-test code may not use any module above it. Tests inside `core`
-//! may, because they move with the code that needs them.
+//! Layers from the bottom: `core` (future `winblast-model` and shared infrastructure), then
+//! `hardware` (sensors, probes and low-level hardware setters, future `winblast-hardware`), then
+//! the engine and everything else. A layer's non-test code may not use a module above it. Tests
+//! inside a layer may, because they move with the code that needs them.
 
 use std::path::{Path, PathBuf};
 
-/// Modules above `core`. A `crate::<name>` path in core's non-test code is a layering break.
-const UPPER: &[&str] = &["app", "backend", "backup", "executor", "graph", "hardware", "scanner", "tools", "ui_slint"];
+/// Modules above `hardware`: the engine, the modes and the window.
+const ABOVE_HARDWARE: &[&str] = &["app", "backend", "backup", "executor", "graph", "modes", "scanner", "tools", "ui_slint"];
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap() {
@@ -34,8 +35,9 @@ fn non_test_code(text: &str) -> &str {
     text
 }
 
-/// Every `crate::<upper>` path in `code`, with its line number.
-fn upward_paths(code: &str) -> Vec<(usize, String)> {
+/// Every `crate::<name>` path in `code` whose module is in `upper` (or is an `app_*` module), with its
+/// line number.
+fn upward_paths(code: &str, upper: &[&str]) -> Vec<(usize, String)> {
     let mut found = Vec::new();
     for (n, line) in code.lines().enumerate() {
         let line = line.split("//").next().unwrap_or("");
@@ -43,7 +45,7 @@ fn upward_paths(code: &str) -> Vec<(usize, String)> {
         while let Some(at) = rest.find("crate::") {
             let after = &rest[at + "crate::".len()..];
             let name: String = after.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
-            if UPPER.contains(&name.as_str()) || name.starts_with("app_") {
+            if upper.contains(&name.as_str()) || name.starts_with("app_") {
                 found.push((n + 1, format!("crate::{name}")));
             }
             rest = after;
@@ -52,26 +54,39 @@ fn upward_paths(code: &str) -> Vec<(usize, String)> {
     found
 }
 
-#[test]
-fn core_does_not_use_the_modules_above_it() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("core");
+/// Layering breaks in the non-test code of `src/<layer>/`.
+fn breaks_in(layer: &str, upper: &[&str]) -> Vec<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(layer);
     let mut files = Vec::new();
     rust_files(&root, &mut files);
-    assert!(files.len() > 20, "core files not found under {}", root.display());
-
+    assert!(files.len() > 10, "{layer} files not found under {}", root.display());
     let mut breaks = Vec::new();
     for file in &files {
         let text = std::fs::read_to_string(file).unwrap();
-        for (line, path) in upward_paths(non_test_code(&text)) {
+        for (line, path) in upward_paths(non_test_code(&text), upper) {
             breaks.push(format!("{}:{line} uses {path}", file.display()));
         }
     }
+    breaks
+}
+
+#[test]
+fn core_does_not_use_the_modules_above_it() {
+    let mut upper = ABOVE_HARDWARE.to_vec();
+    upper.push("hardware");
+    let breaks = breaks_in("core", &upper);
     assert!(breaks.is_empty(), "core must not use upper layers:\n{}", breaks.join("\n"));
+}
+
+#[test]
+fn hardware_does_not_use_the_engine_or_the_window() {
+    let breaks = breaks_in("hardware", ABOVE_HARDWARE);
+    assert!(breaks.is_empty(), "hardware must not use upper layers:\n{}", breaks.join("\n"));
 }
 
 #[test]
 fn the_check_sees_upward_paths_and_skips_tests_and_comments() {
     let code = "use crate::core::error::Result;\nuse crate::hardware::gpu::GpuVendor;\n// crate::tools::x\nfn f() { crate::app_dns::go(); }\n#[cfg(test)]\nmod tests { use crate::scanner::X; }\n";
-    let found = upward_paths(non_test_code(code));
+    let found = upward_paths(non_test_code(code), &["hardware", "scanner", "tools"]);
     assert_eq!(found, vec![(2, "crate::hardware".to_string()), (4, "crate::app_dns".to_string())]);
 }

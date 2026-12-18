@@ -602,7 +602,7 @@ impl Shell {
             thermal_auto: s.thermal_auto,
             thermal_auto_ceiling: s.thermal_auto_ceiling.index() as u8,
             thermal_reverted_tweaks: s.thermal_reverted_tweaks.clone(),
-            freq_calibration: crate::hardware::thermal_modes::calibration(),
+            freq_calibration: crate::modes::thermal_modes::calibration(),
             pawnio_dismissed: s.pawnio_dismissed,
             motion_safe_default: true,
             pawnio_auto: s.pawnio_auto,

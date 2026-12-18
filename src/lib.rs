@@ -8,6 +8,7 @@ pub mod core;
 pub mod executor;
 pub mod graph;
 pub mod hardware;
+pub mod modes;
 pub mod scanner;
 pub mod tools;
 

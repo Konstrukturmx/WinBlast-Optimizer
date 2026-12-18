@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use winblast0::backup::state_ledger::StateLedger;
 use winblast0::backend::RealBackend;
 use winblast0::hardware::cpu_temp;
-use winblast0::hardware::thermal_modes::{apply_levers, ThermalMode};
+use winblast0::modes::thermal_modes::{apply_levers, ThermalMode};
 
 /// Stop loading if the CPU sits at its limit this long (Zen 4 holds 95 °C by design; no need to).
 const LIMIT_C: f32 = 95.0;
@@ -103,7 +103,7 @@ fn load_run(label: &str, secs: u64, csv: &mut std::fs::File) -> (f32, f32, f64) 
 fn freq_cap_sweep() {
     use winblast0::backend::SystemBackend;
     use winblast0::hardware::parking::SUB_PROCESSOR;
-    use winblast0::hardware::thermal_modes::{PERFBOOSTMODE, PERFEPP, PROCTHROTTLEMAX};
+    use winblast0::modes::thermal_modes::{PERFBOOSTMODE, PERFEPP, PROCTHROTTLEMAX};
     const PROCFREQMAX: &str = "75b0ae3f-bce0-45a7-8c89-c9611c25e100";
     if std::env::var("WINBLAST_HEAT_BENCH").as_deref() != Ok("1") {
         return;
@@ -298,7 +298,7 @@ fn calibrate_this_pc() {
     let p = winblast0::hardware::profile::HwProfile::get();
     println!("== profile: {} ({:?})", p.summary(), p);
     let cancel = AtomicBool::new(false);
-    let res = winblast0::hardware::calibrate::run(&RealBackend, p, |i, n| println!("== calibrate step {i}/{n}"), &cancel);
+    let res = winblast0::modes::calibrate::run(&RealBackend, p, |i, n| println!("== calibrate step {i}/{n}"), &cancel);
     println!("== calibrate: {res:?}");
     assert!(res.is_ok(), "{res:?}");
 }

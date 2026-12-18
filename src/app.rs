@@ -472,7 +472,7 @@ pub fn read_active_scheme_prior(backend: &dyn SystemBackend) -> Result<String, S
 /// Result of applying a thermal mode.
 #[derive(Debug, Clone, Default)]
 pub struct ThermalOutcome {
-    pub steps: Vec<crate::hardware::thermal_modes::Step>,
+    pub steps: Vec<crate::modes::thermal_modes::Step>,
     /// Catalog tweaks switched off by this run.
     pub reverted: Vec<String>,
     /// Catalog tweaks switched back on by this run.
@@ -489,12 +489,12 @@ pub fn run_thermal_mode(
     backend: &dyn SystemBackend,
     ledger_path: &std::path::Path,
     tweaks: &[TweakDefinition],
-    mode: crate::hardware::thermal_modes::ThermalMode,
+    mode: crate::modes::thermal_modes::ThermalMode,
     manual: bool,
     applied: &[String],
     reverted_before: &[String],
 ) -> ThermalOutcome {
-    use crate::hardware::thermal_modes::{self as tm, Step, StepStatus, ThermalMode};
+    use crate::modes::thermal_modes::{self as tm, Step, StepStatus, ThermalMode};
     let mut out = ThermalOutcome::default();
     let ledger = match StateLedger::new(ledger_path) {
         Ok(l) => l,
@@ -640,7 +640,7 @@ pub enum WorkerEvent {
     CoreParkingUpdated(CoreParkingState),
     /// A thermal mode finished applying.
     ThermalModeApplied {
-        mode: crate::hardware::thermal_modes::ThermalMode,
+        mode: crate::modes::thermal_modes::ThermalMode,
         manual: bool,
         outcome: ThermalOutcome,
     },
@@ -715,11 +715,11 @@ pub enum WorkerEvent {
     ThermalSnapshot(crate::hardware::thermal::SystemThermalSnapshot),
     /// Lever capabilities of this PC and the PawnIO offer (checked once after start).
     ThermalCaps(
-        Vec<(crate::hardware::thermal_modes::Lever, crate::hardware::thermal_modes::Capability)>,
+        Vec<(crate::modes::thermal_modes::Lever, crate::modes::thermal_modes::Capability)>,
         crate::hardware::pawnio_setup::Offer,
     ),
     CalibrateProgress(usize, usize),
-    CalibrateDone(Result<crate::hardware::thermal_modes::FreqCalibration, String>),
+    CalibrateDone(Result<crate::modes::thermal_modes::FreqCalibration, String>),
     PawnioDone(Result<(), String>),
     /// PawnIO removed (setting "PawnIO driver" switched off).
     PawnioRemoved(Result<(), String>),
@@ -933,28 +933,28 @@ pub struct AppState {
     /// An unpark/restore worker is running (refreshes alone do not lock the buttons).
     pub core_parking_action_inflight: bool,
     /// Current thermal & fan mode.
-    pub thermal_mode: crate::hardware::thermal_modes::ThermalMode,
+    pub thermal_mode: crate::modes::thermal_modes::ThermalMode,
     pub thermal_auto: bool,
-    pub thermal_auto_ceiling: crate::hardware::thermal_modes::ThermalMode,
+    pub thermal_auto_ceiling: crate::modes::thermal_modes::ThermalMode,
     pub thermal_busy: bool,
-    pub thermal_steps: Vec<crate::hardware::thermal_modes::Step>,
+    pub thermal_steps: Vec<crate::modes::thermal_modes::Step>,
     pub thermal_reverted_tweaks: Vec<String>,
-    pub thermal_governor: crate::hardware::thermal_modes::AutoGovernor,
-    pub thermal_auto_input: Option<crate::hardware::thermal_modes::AutoInput>,
+    pub thermal_governor: crate::modes::thermal_modes::AutoGovernor,
+    pub thermal_auto_input: Option<crate::modes::thermal_modes::AutoInput>,
     /// Holds the CPU in a cooler mode while it is too hot (every manual mode).
-    pub thermal_guard: crate::hardware::thermal_modes::HeatGuard,
+    pub thermal_guard: crate::modes::thermal_modes::HeatGuard,
     /// Last CPU temperature the guard saw (for the Thermal page).
     pub thermal_guard_temp: Option<f32>,
     pub thermal_last_switch: std::time::Instant,
     pub thermal_last_eval: std::time::Instant,
     /// Mode clicked while another change was running; applied as soon as that is done.
-    pub thermal_pending: Option<crate::hardware::thermal_modes::ThermalMode>,
+    pub thermal_pending: Option<crate::modes::thermal_modes::ThermalMode>,
     /// What each lever can do on this PC (checked once after start).
-    pub thermal_caps: Vec<(crate::hardware::thermal_modes::Lever, crate::hardware::thermal_modes::Capability)>,
+    pub thermal_caps: Vec<(crate::modes::thermal_modes::Lever, crate::modes::thermal_modes::Capability)>,
     /// Calibrate is running / its last result text key and arguments.
     pub calibrating: bool,
     pub calibrate_progress: Option<(usize, usize)>,
-    pub calibrate_result: Option<Result<crate::hardware::thermal_modes::FreqCalibration, String>>,
+    pub calibrate_result: Option<Result<crate::modes::thermal_modes::FreqCalibration, String>>,
     calibrate_cancel: Arc<std::sync::atomic::AtomicBool>,
     /// PawnIO card: what to offer, whether the setup runs, its last result, and "Not now".
     pub pawnio_offer: crate::hardware::pawnio_setup::Offer,
@@ -1285,9 +1285,9 @@ impl AppState {
             gpu_msi_inflight: HashSet::new(),
             core_parking_inflight: false,
             core_parking_action_inflight: false,
-            thermal_mode: crate::hardware::thermal_modes::ThermalMode::Default,
+            thermal_mode: crate::modes::thermal_modes::ThermalMode::Default,
             thermal_auto: false,
-            thermal_auto_ceiling: crate::hardware::thermal_modes::ThermalMode::Performance,
+            thermal_auto_ceiling: crate::modes::thermal_modes::ThermalMode::Performance,
             thermal_busy: false,
             thermal_steps: Vec::new(),
             thermal_reverted_tweaks: Vec::new(),
@@ -1601,7 +1601,7 @@ impl AppState {
         );
         // The heat guard needs readings in every mode that can make real heat.
         let sample = self.thermal_auto
-            || self.thermal_mode >= crate::hardware::thermal_modes::ThermalMode::Cool
+            || self.thermal_mode >= crate::modes::thermal_modes::ThermalMode::Cool
             || self.thermal_guard.base().is_some();
         let auto_changed =
             self.thermal_auto_flag.swap(sample, std::sync::atomic::Ordering::Relaxed) != sample;
@@ -2075,7 +2075,7 @@ impl AppState {
                 self.run_pending_parking_action();
             }
             WorkerEvent::ThermalModeApplied { mode, manual, outcome } => {
-                use crate::hardware::thermal_modes::StepStatus;
+                use crate::modes::thermal_modes::StepStatus;
                 self.thermal_busy = false;
                 let failed = outcome.steps.iter().any(|s| matches!(s.status, StepStatus::Failed(_)));
                 let all_failed = !outcome.steps.is_empty()
@@ -2528,10 +2528,10 @@ impl AppState {
                 self.calibrate_progress = None;
                 if let Ok(c) = &res {
                     // Saved with the next settings sync (the snapshot reads it back).
-                    crate::hardware::thermal_modes::set_calibration(Some(c.clone()));
+                    crate::modes::thermal_modes::set_calibration(Some(c.clone()));
                     // The current mode takes its new cap at once (the calibration put the old one back).
                     let mode = self.thermal_mode;
-                    if mode != crate::hardware::thermal_modes::ThermalMode::Default {
+                    if mode != crate::modes::thermal_modes::ThermalMode::Default {
                         self.start_thermal_mode(mode, false);
                     }
                 }
@@ -3255,7 +3255,7 @@ impl AppState {
             move |tx| {
                 let p = crate::hardware::profile::HwProfile::get();
                 tracing::info!("hardware profile: {}", p.summary());
-                let caps = crate::hardware::thermal_modes::capabilities(backend.as_ref(), p);
+                let caps = crate::modes::thermal_modes::capabilities(backend.as_ref(), p);
                 let offer = if p.form == crate::hardware::profile::FormFactor::VirtualMachine || !p.x86 {
                     // No CPU sensor to reach in a virtual machine or on ARM.
                     crate::hardware::pawnio_setup::Offer::Installed
@@ -3274,7 +3274,7 @@ impl AppState {
         }
         self.calibrating = true;
         self.calibrate_result = None;
-        self.calibrate_progress = Some((0, crate::hardware::calibrate::steps_for(crate::hardware::profile::HwProfile::get().base_mhz.unwrap_or(0)).len()));
+        self.calibrate_progress = Some((0, crate::modes::calibrate::steps_for(crate::hardware::profile::HwProfile::get().base_mhz.unwrap_or(0)).len()));
         self.calibrate_cancel.store(false, std::sync::atomic::Ordering::Relaxed);
         let cancel = Arc::clone(&self.calibrate_cancel);
         let tx = self.tx_events.clone();
@@ -3287,7 +3287,7 @@ impl AppState {
             move |tx| {
                 let p = crate::hardware::profile::HwProfile::get();
                 let progress_tx = tx.clone();
-                let res = crate::hardware::calibrate::run(
+                let res = crate::modes::calibrate::run(
                     backend.as_ref(),
                     p,
                     |i, n| {
@@ -3742,7 +3742,7 @@ impl AppState {
     }
 
     /// User picked a thermal mode: switches automatic mode off and applies it.
-    pub fn select_thermal_mode(&mut self, mode: crate::hardware::thermal_modes::ThermalMode) {
+    pub fn select_thermal_mode(&mut self, mode: crate::modes::thermal_modes::ThermalMode) {
         self.thermal_auto = false;
         self.thermal_guard.reset();
         if self.start_thermal_mode(mode, true) {
@@ -3774,17 +3774,17 @@ impl AppState {
         }
     }
 
-    pub fn set_thermal_auto_ceiling(&mut self, mode: crate::hardware::thermal_modes::ThermalMode) {
+    pub fn set_thermal_auto_ceiling(&mut self, mode: crate::modes::thermal_modes::ThermalMode) {
         self.thermal_auto_ceiling = mode;
     }
 
     /// Restore every setting a thermal mode changed, then switch reverted tweaks back on.
     pub fn restore_thermal_originals(&mut self) {
-        self.select_thermal_mode(crate::hardware::thermal_modes::ThermalMode::Default);
+        self.select_thermal_mode(crate::modes::thermal_modes::ThermalMode::Default);
     }
 
     /// Returns false (and changes nothing) while another change is running.
-    fn start_thermal_mode(&mut self, mode: crate::hardware::thermal_modes::ThermalMode, manual: bool) -> bool {
+    fn start_thermal_mode(&mut self, mode: crate::modes::thermal_modes::ThermalMode, manual: bool) -> bool {
         if self.thermal_busy || self.is_rolling_back || self.is_applying {
             return false;
         }
@@ -3809,9 +3809,9 @@ impl AppState {
                 mode,
                 manual,
                 outcome: ThermalOutcome {
-                    steps: vec![crate::hardware::thermal_modes::Step {
+                    steps: vec![crate::modes::thermal_modes::Step {
                         what: "All".into(),
-                        status: crate::hardware::thermal_modes::StepStatus::Failed(msg),
+                        status: crate::modes::thermal_modes::StepStatus::Failed(msg),
                     }],
                     ..Default::default()
                 },
@@ -3837,9 +3837,9 @@ impl AppState {
     fn sync_thermal_mode_with_ledger(&mut self) {
         let open = StateLedger::new(&self.ledger_path)
             .and_then(|l| l.get_history())
-            .map(|h| h.iter().any(|e| e.tweak_id == crate::hardware::thermal_modes::LEDGER_ID && !e.rolled_back));
+            .map(|h| h.iter().any(|e| e.tweak_id == crate::modes::thermal_modes::LEDGER_ID && !e.rolled_back));
         if let Ok(false) = open {
-            use crate::hardware::thermal_modes::ThermalMode;
+            use crate::modes::thermal_modes::ThermalMode;
             self.thermal_mode = ThermalMode::Default;
             self.thermal_auto = false;
             self.thermal_reapply_pending = false;
@@ -3867,7 +3867,7 @@ impl AppState {
         }
         if self.thermal_auto {
             match self.thermal_auto_input {
-                Some(crate::hardware::thermal_modes::AutoInput::Temperature { cpu_c, .. }) => Some(cpu_c),
+                Some(crate::modes::thermal_modes::AutoInput::Temperature { cpu_c, .. }) => Some(cpu_c),
                 _ => None,
             }
         } else {
@@ -3877,7 +3877,7 @@ impl AppState {
 
     /// Automatic mode: one reading, and a switch when it asks for one.
     fn on_thermal_auto_sample(&mut self, cpu: f32, temp: Option<f32>, gpu: Option<f32>) {
-        use crate::hardware::thermal_modes::{system_load, trusted_cpu_temp, AutoInput};
+        use crate::modes::thermal_modes::{system_load, trusted_cpu_temp, AutoInput};
         if !self.thermal_auto {
             self.on_heat_guard_sample(temp);
             return;
@@ -3908,7 +3908,7 @@ impl AppState {
 
     /// Manual modes: step cooler while the CPU is too hot, back to the user's mode once it cooled.
     fn on_heat_guard_sample(&mut self, temp: Option<f32>) {
-        self.thermal_guard_temp = temp.and_then(crate::hardware::thermal_modes::trusted_cpu_temp);
+        self.thermal_guard_temp = temp.and_then(crate::modes::thermal_modes::trusted_cpu_temp);
         if self.thermal_busy || self.is_rolling_back || self.is_applying || self.thermal_pending.is_some() {
             self.thermal_last_eval = std::time::Instant::now();
             return;
@@ -4595,7 +4595,7 @@ impl AppState {
         self.rollback_of_thermal = self
             .ledger_history
             .iter()
-            .any(|e| e.id == entry_id && e.tweak_id == crate::hardware::thermal_modes::LEDGER_ID);
+            .any(|e| e.id == entry_id && e.tweak_id == crate::modes::thermal_modes::LEDGER_ID);
         self.set_status_spec(StatusMessageSpec::RollingBack(entry_id));
         let lang = self.language;
         let backend = Arc::clone(&self.backend);

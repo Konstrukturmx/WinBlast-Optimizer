@@ -32,7 +32,7 @@ mod desktop {
     use winblast0::backend::SandboxEnv;
     use winblast0::core::background;
     use winblast0::core::risk::load_embedded_rules;
-    use winblast0::hardware::thermal_modes::ThermalMode;
+    use winblast0::modes::thermal_modes::ThermalMode;
     use winblast0::ui_slint::bridge::SlintBridge;
     use winblast0::ui_slint::MainWindow;
 

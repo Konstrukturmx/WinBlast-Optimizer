@@ -42,37 +42,7 @@ fn task_leaf_name(path: &str) -> String {
         .to_string()
 }
 
-/// Decode raw console output bytes using Windows active OEM codepage (`CP_OEMCP = 1`)
-/// FIRST when `GetOEMCP() != 65001`, falling back to UTF-8 so localized status strings
-/// never corrupt or suffer multi-byte CP850/CP1251 UTF-8 collisions.
-pub fn decode_oem_bytes(bytes: &[u8]) -> String {
-    if bytes.is_empty() {
-        return String::new();
-    }
-    #[cfg(windows)]
-    {
-        use windows::Win32::Globalization::{
-            GetOEMCP, MultiByteToWideChar, CP_OEMCP, MB_PRECOMPOSED,
-        };
-        unsafe {
-            if GetOEMCP() != 65001 {
-                let needed = MultiByteToWideChar(CP_OEMCP, MB_PRECOMPOSED, bytes, None);
-                if needed > 0 {
-                    let mut wide = vec![0u16; needed as usize];
-                    let written =
-                        MultiByteToWideChar(CP_OEMCP, MB_PRECOMPOSED, bytes, Some(&mut wide));
-                    if written > 0 {
-                        return String::from_utf16_lossy(&wide[..written as usize]);
-                    }
-                }
-            }
-        }
-    }
-    if let Ok(utf8) = std::str::from_utf8(bytes) {
-        return utf8.to_string();
-    }
-    String::from_utf8_lossy(bytes).into_owned()
-}
+pub use crate::core::process::decode_oem_bytes;
 
 /// Determine whether a raw localized status string indicates that the task is disabled.
 pub fn is_disabled_status(s: &str) -> bool {

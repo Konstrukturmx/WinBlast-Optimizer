@@ -14,7 +14,7 @@ use winblast0::core::risk::load_embedded_rules;
 use winblast0::hardware::fans::{FanKind, FanReading};
 use winblast0::hardware::parking::SUB_PROCESSOR;
 use winblast0::hardware::thermal::SystemThermalSnapshot;
-use winblast0::hardware::thermal_modes::{StepStatus, ThermalMode, PROCTHROTTLEMAX};
+use winblast0::modes::thermal_modes::{StepStatus, ThermalMode, PROCTHROTTLEMAX};
 use winblast0::ui_slint::bridge::SlintBridge;
 use winblast0::ui_slint::{AppStore, MainWindow, ThermalModeStore, ThermalStore};
 

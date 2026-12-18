@@ -5,10 +5,15 @@
 //! availability without displaying fabricated values.
 
 use crate::hardware::fans::{self, FanReading};
-use crate::hardware::thermal_modes::trusted_cpu_temp;
 use crate::hardware::{cpu_temp, d3dkmt, nvml, pdh};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
+
+/// A CPU temperature is trusted only inside a physically plausible working range; an ACPI zone
+/// that reports e.g. 17 °C under load is a board sensor, not the CPU.
+pub fn trusted_cpu_temp(c: f32) -> Option<f32> {
+    (c.is_finite() && (28.0..=110.0).contains(&c)).then_some(c)
+}
 
 /// Thermal status of a major system component.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -348,7 +353,7 @@ fn cpu_zone() -> Option<(f32, Option<bool>)> {
 
 /// Lightweight CPU temperature read for the automatic thermal mode (no GPU / disk probes).
 /// Returns the raw reading; callers decide whether it is trustworthy
-/// ([`crate::hardware::thermal_modes::trusted_cpu_temp`]).
+/// ([`trusted_cpu_temp`]).
 pub fn read_cpu_temp() -> Option<f32> {
     let acpi = crate::hardware::sensor_engine::plan().cpu.contains(&cpu_temp::CpuTempSource::AcpiZone);
     cpu_temp::read().map(|r| r.celsius).or_else(|| if acpi { cpu_zone().map(|(c, _)| c) } else { None })

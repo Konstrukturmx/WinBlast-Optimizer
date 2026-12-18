@@ -805,7 +805,7 @@ fn vm_thermal_modes_restore_exact_and_never_flood_ledger() {
         return;
     }
     use winblast0::app::run_thermal_mode;
-    use winblast0::hardware::thermal_modes::{self as tm, StepStatus, ThermalMode};
+    use winblast0::modes::thermal_modes::{self as tm, StepStatus, ThermalMode};
     let b = RealBackend;
     let scheme = b.get_active_power_scheme().expect("active scheme");
     let settings = [tm::PERFBOOSTMODE, tm::PROCTHROTTLEMAX, tm::PERFEPP, tm::SYSCOOLPOL,
@@ -865,7 +865,7 @@ fn vm_automatic_fan_mode_follows_real_load_at_once() {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
     use winblast0::app::AppState;
-    use winblast0::hardware::thermal_modes::{self as tm, ThermalMode};
+    use winblast0::modes::thermal_modes::{self as tm, ThermalMode};
     let b = RealBackend;
     let scheme = b.get_active_power_scheme().expect("active scheme");
     let before = read_set(&scheme, &[tm::PROCTHROTTLEMAX, tm::PERFBOOSTMODE, tm::PERFEPP]);
@@ -1149,7 +1149,7 @@ fn vm_hardware_check_and_balanced_mode() {
     use winblast0::hardware::cpu_temp::CpuTempSource;
     use winblast0::hardware::profile::{FormFactor, HwProfile};
     use winblast0::hardware::sensor_engine;
-    use winblast0::hardware::thermal_modes::{self as tm, Capability, Lever, StepStatus, ThermalMode};
+    use winblast0::modes::thermal_modes::{self as tm, Capability, Lever, StepStatus, ThermalMode};
     let p = HwProfile::get();
     eprintln!("profile: {}", p.summary());
     assert_eq!(p.form, FormFactor::VirtualMachine, "{p:?}");

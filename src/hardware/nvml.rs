@@ -6,7 +6,16 @@ use std::ffi::c_void;
 use std::sync::OnceLock;
 
 use crate::core::error::{Result, WinBlastError};
-use crate::hardware::thermal_modes::GpuPowerLimits;
+use serde::{Deserialize, Serialize};
+
+/// NVIDIA board power limits in watts as reported by the driver.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct GpuPowerLimits {
+    pub min_w: f32,
+    pub default_w: f32,
+    pub max_w: f32,
+    pub current_w: f32,
+}
 
 type Dev = *mut c_void;
 type Rc = i32;
