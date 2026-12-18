@@ -68,6 +68,8 @@ cargo clippy --workspace --all-targets --features vm-tests -- -D warnings
 | `i18n_files` | Language files `assets/i18n/*.toml`: no missing key in any language, no stale key, only known sections |
 | `real_windows_env` | Read-only checks against the real Windows APIs |
 | `vm_aggressive` | **VM only** (`--features vm-tests`, `WINBLAST_VM_AGGRESSIVE=1`): real-registry byte-exact round trips, hard-kill crash recovery, concurrency stress, ledger corruption |
+| `installer_sandbox` | Install and uninstall of WinBlast itself (`tools/installer.rs`) in the sandbox: uninstall entry, idempotence, exact removal, unsigned file refused, undo-all first, keep or delete data |
+| `vm_installer` | **VM only**: the same against real Program Files, HKLM, the Start menu and Task Scheduler, and the installed copy uninstalling itself (`uninstall /quiet`) |
 
 ### Screenshots
 `WINBLAST_SCREENSHOT_DIR=<dir>` makes the app open each view, wait for its read-only data and save it as a BMP, then quit. `WINBLAST_SCREENSHOT_VIEWS=dashboard,matrix,…` picks views; `WINBLAST_SCREENSHOT_WAIT=8` sets the wait in seconds. `WINBLAST_SCREENSHOT_HOVER=x,y` parks the pointer (logical px) to capture hover states; `WINBLAST_TEXT_RENDER=sharp|crisp|smooth|classic`, `WINBLAST_UI_FONT=<family>` and `WINBLAST_SETTINGS_PATH=<file>` change the text settings, font or language for one run without touching the saved settings. The tour only navigates and moves the pointer; it never presses a button.
@@ -85,6 +87,10 @@ cargo clippy --workspace --all-targets --features vm-tests -- -D warnings
 The updater is priority 1: a broken updater strands users on the broken version. Any change to `crates/winblast-core/src/updater.rs` must pass `cargo test --test update_swap`, which runs the real install step over a running exe. The install needs only the signed manifest (hash, size, version = tag) and an intact signature; the program's own version resource is not read (doing so broke updates in 1.9.2 to 1.9.4).
 
 The private keys belong to the public keys in `updater::UPDATE_KEYS`; they never go into the repository.
+
+The installer (2.0) is part of `winblast0.exe`; there is no separate setup file to build. It installs only a file signed with `updater::RELEASE_SIGNER_THUMBPRINT` whose version resource matches the program's version, so sign the release (step 1) before testing *Install*. The installed copy updates itself like the portable one (the updater swaps the running file); at its next start it writes the new version and size into the uninstall entry. Any change to `tools/installer.rs` or `core/install.rs` runs `cargo test --test installer_sandbox --test update_swap`, and `vm_installer` in the VM.
+
+Install and uninstall are system changes outside the undo ledger: Install adds the copy, the Start menu shortcut and `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\WinBlast0`; Uninstall removes exactly these, plus every account's start-up task. Files in use are moved to TEMP and deleted at the next restart (`MoveFileExW(MOVEFILE_DELAY_UNTIL_REBOOT)`); Install refuses while the program folder itself waits for that restart.
 
 ---
 

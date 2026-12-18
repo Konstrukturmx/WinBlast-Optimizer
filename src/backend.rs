@@ -650,6 +650,34 @@ pub trait SystemBackend: Send + Sync + 'static {
         false
     }
     fn request_system_reboot(&self) -> Result<()>;
+
+    // Install and uninstall of WinBlast itself (`crate::tools::installer`). Outside the tweak
+    // ledger: Install adds these files and the uninstall entry, Uninstall removes exactly them.
+    /// Where the installed copy, its shortcut and the data live. `None` when a folder is unknown.
+    fn install_layout(&self) -> Option<crate::tools::installer::InstallLayout> {
+        None
+    }
+    /// Copy the running program file to `to`; refused unless it passes the signature check.
+    fn install_program_file(&self, _from: &std::path::Path, _to: &std::path::Path) -> Result<()> {
+        Err(WinBlastError::Install("not available in this backend".into()))
+    }
+    /// Size of a file in bytes, read from the file system.
+    fn file_size(&self, path: &std::path::Path) -> Option<u64> {
+        std::fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| m.len())
+    }
+    /// Write a shortcut `link` that starts `target`.
+    fn create_shortcut(&self, _link: &std::path::Path, _target: &std::path::Path, _description: &str) -> Result<()> {
+        Err(WinBlastError::Install("not available in this backend".into()))
+    }
+    /// Remove a file or a folder tree (links are not followed); what cannot go now goes at the
+    /// next restart.
+    fn remove_path(&self, _path: &std::path::Path) -> Result<crate::core::install::Removal> {
+        Err(WinBlastError::Install("not available in this backend".into()))
+    }
+    /// Delete the start-up tasks of every account; returns how many there were.
+    fn remove_startup_tasks(&self) -> Result<usize> {
+        Err(WinBlastError::Install("not available in this backend".into()))
+    }
 }
 
 /// Live Windows OS backend delegating to Win32, Registry, SCM, schtasks, PowerShell, and sysinfo.
@@ -1226,6 +1254,33 @@ impl SystemBackend for RealBackend {
     fn request_system_reboot(&self) -> Result<()> {
         explorer_ctrl::request_system_reboot()
     }
+
+    fn install_layout(&self) -> Option<crate::tools::installer::InstallLayout> {
+        Some(crate::tools::installer::InstallLayout {
+            exe: crate::core::install::installed_exe()?,
+            shortcut: crate::core::install::start_menu_shortcut()?,
+            data_dir: self.default_ledger_path().parent()?.to_path_buf(),
+            // Known folder, not %LOCALAPPDATA%: whoever started the process sets the environment.
+            settings_dir: crate::core::process::known_local_app_data_dir().map(|d| d.join("WinBlast0")),
+            park: std::env::temp_dir(),
+        })
+    }
+
+    fn install_program_file(&self, from: &std::path::Path, to: &std::path::Path) -> Result<()> {
+        crate::core::install::install_program(from, to).map_err(WinBlastError::Install)
+    }
+
+    fn create_shortcut(&self, link: &std::path::Path, target: &std::path::Path, description: &str) -> Result<()> {
+        crate::core::install::create_shortcut(link, target, description).map_err(WinBlastError::Install)
+    }
+
+    fn remove_path(&self, path: &std::path::Path) -> Result<crate::core::install::Removal> {
+        crate::core::install::remove_path(path, &std::env::temp_dir()).map_err(WinBlastError::Install)
+    }
+
+    fn remove_startup_tasks(&self) -> Result<usize> {
+        crate::core::autostart::remove_all_tasks().map_err(WinBlastError::Install)
+    }
 }
 
 pub(crate) use crate::hardware::power::is_unsupported_power_guid_error;
@@ -1468,6 +1523,21 @@ pub struct SandboxState {
     pub inject_next_error: Option<String>,
     /// Audit trail of every mutation executed in the sandbox.
     pub ops: Vec<SandboxOp>,
+    /// Install and uninstall of WinBlast itself (real files under the sandbox folder).
+    pub install: SandboxInstall,
+}
+
+/// Sandbox side of [`SystemBackend::install_layout`] and the calls after it.
+#[derive(Debug, Clone, Default)]
+pub struct SandboxInstall {
+    /// Program files that pass the signature check (every other file is refused).
+    pub signed: HashSet<PathBuf>,
+    /// Start-up tasks that exist (of any account).
+    pub startup_tasks: usize,
+    /// Files Windows would not delete now (the running program, a file held open).
+    pub in_use: HashSet<PathBuf>,
+    /// Paths Windows deletes at the next restart.
+    pub at_restart: Vec<PathBuf>,
 }
 
 impl Default for SandboxState {
@@ -1826,6 +1896,7 @@ impl Default for SandboxState {
             },
             inject_next_error: None,
             ops: Vec::new(),
+            install: SandboxInstall::default(),
         }
     }
 }
@@ -4110,6 +4181,94 @@ impl SystemBackend for SandboxEnv {
         self.take_injected_error()?;
         self.state_write().ops.push(SandboxOp::RebootRequested);
         Ok(())
+    }
+
+    fn install_layout(&self) -> Option<crate::tools::installer::InstallLayout> {
+        let root = &self.temp_dir.path;
+        Some(crate::tools::installer::InstallLayout {
+            exe: root.join("Program Files").join("WinBlast0").join("winblast0.exe"),
+            shortcut: root.join("Start Menu").join("Programs").join("WinBlast Optimizer.lnk"),
+            data_dir: root.join("ProgramData").join("WinBlast0"),
+            settings_dir: Some(root.join("LocalAppData").join("WinBlast0")),
+            park: root.join("Temp"),
+        })
+    }
+
+    fn install_program_file(&self, from: &std::path::Path, to: &std::path::Path) -> Result<()> {
+        self.take_injected_error()?;
+        self.inside_sandbox(to)?;
+        if from == to {
+            return Ok(());
+        }
+        if !self.state_read().install.signed.contains(from) {
+            return Err(WinBlastError::Install(format!(
+                "the program file is not a signed WinBlast0 release ({})",
+                from.display()
+            )));
+        }
+        if let Some(dir) = to.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::copy(from, to)?;
+        Ok(())
+    }
+
+    fn create_shortcut(&self, link: &std::path::Path, target: &std::path::Path, description: &str) -> Result<()> {
+        self.take_injected_error()?;
+        self.inside_sandbox(link)?;
+        if let Some(dir) = link.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(link, format!("{}\n{description}", target.display()))?;
+        Ok(())
+    }
+
+    fn remove_path(&self, path: &std::path::Path) -> Result<crate::core::install::Removal> {
+        use crate::core::install::Removal;
+        self.take_injected_error()?;
+        self.inside_sandbox(path)?;
+        let Ok(meta) = std::fs::symlink_metadata(path) else {
+            return Ok(Removal::Absent);
+        };
+        // Files in use are moved aside and deleted at the next restart, as on Windows.
+        let park = self.temp_dir.path.join("Temp");
+        let mut parked = 0;
+        let in_use: Vec<PathBuf> = self.state_read().install.in_use.iter().filter(|p| p.starts_with(path)).cloned().collect();
+        for file in in_use {
+            if !file.exists() {
+                continue;
+            }
+            std::fs::create_dir_all(&park)?;
+            let aside = park.join(format!("WinBlast0-removed-{parked}-{}", file.file_name().unwrap_or_default().to_string_lossy()));
+            std::fs::rename(&file, &aside)?;
+            let mut st = self.state_write();
+            st.install.in_use.remove(&file);
+            st.install.in_use.insert(aside.clone());
+            st.install.at_restart.push(aside);
+            parked += 1;
+        }
+        if meta.is_dir() {
+            std::fs::remove_dir_all(path)?;
+        } else if path.exists() {
+            std::fs::remove_file(path)?;
+        }
+        Ok(Removal::Removed { parked })
+    }
+
+    fn remove_startup_tasks(&self) -> Result<usize> {
+        self.take_injected_error()?;
+        Ok(std::mem::take(&mut self.state_write().install.startup_tasks))
+    }
+}
+
+impl SandboxEnv {
+    /// The sandbox only ever touches files in its own folder.
+    fn inside_sandbox(&self, path: &std::path::Path) -> Result<()> {
+        if path.starts_with(&self.temp_dir.path) {
+            Ok(())
+        } else {
+            Err(WinBlastError::Install(format!("{} is outside the sandbox", path.display())))
+        }
     }
 }
 

@@ -5,6 +5,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr, Fx, Typo } from "../theme.slint";
 import { AppStore } from "../stores/app.slint";
 import { WbButton } from "../components/button.slint";
+import { WbConfirmButton } from "../components/confirm_button.slint";
 import { WbChip, WbSegmented } from "../components/chip.slint";
 import { WbPill, WbPanel, WbToggle } from "../components/toggle.slint";
 import { WbThemeCard } from "../components/theme_card.slint";
@@ -297,6 +298,51 @@ export component SettingsView inherits Rectangle {
                             busy: AppStore.autostart-busy;
                             accessible-name: Tr.s("AutostartSetting");
                             clicked => { AppStore.toggle-autostart(); }
+                        }
+                    }
+                }
+            }
+
+            // Install on this PC / Uninstall (2.0 M2). Uninstall closes WinBlast and asks in
+            // Windows dialogs before it changes anything.
+            WbPanel {
+                VerticalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(6px);
+                    SectionTitle { text: Tr.s("InstallSetting"); }
+                    Note { text: AppStore.installed ? Tr.s("InstalledDesc") : Tr.s("InstallSettingDesc"); }
+                    if AppStore.installed && AppStore.install-path != "" : Note {
+                        text: Tr.s("InstalledAt") + " " + AppStore.install-path;
+                    }
+                    if !AppStore.install-admin : Note {
+                        text: Tr.s("InstallNeedsAdmin");
+                        color: Theme.text-muted;
+                    }
+                    if AppStore.install-message != "" : Note {
+                        text: AppStore.install-message;
+                        color: Theme.text-primary;
+                    }
+                    if AppStore.install-error != "" : Text {
+                        text: AppStore.install-error;
+                        font-size: Scale.font-2xs;
+                        color: Theme.danger;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        if !AppStore.installed : WbButton {
+                            variant: "primary";
+                            text: Tr.s("InstallButton");
+                            enabled: AppStore.install-admin && !AppStore.install-busy;
+                            loading: AppStore.install-busy;
+                            clicked => { AppStore.install-app(); }
+                        }
+                        if AppStore.installed : WbConfirmButton {
+                            text: Tr.s("UninstallButton");
+                            tooltip: Tr.s("UninstallTip");
+                            enabled: AppStore.install-admin && !AppStore.install-busy;
+                            loading: AppStore.install-busy;
+                            confirmed => { AppStore.uninstall-app(); }
                         }
                     }
                 }

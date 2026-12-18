@@ -222,7 +222,15 @@ The full list is in the [changelog](CHANGELOG.md).
 4. Press **Scan System**. Nothing changes until you apply something; in *Normal* mode switches are staged until you press **Apply**.
 5. Before larger changes, use **Backup & Undo → Create Restore Point**. Every applied tweak can be undone there or from its own row.
 
-WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update staging) and your settings in `%LOCALAPPDATA%\WinBlast0`. "Run at start-up" adds a copy in `C:\Program Files\WinBlast0`. To remove WinBlast0, turn "Run at start-up" off and delete the exe and those folders; undo your changes first if you want them reverted.
+WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update staging) and your settings in `%LOCALAPPDATA%\WinBlast0`. "Run at start-up" adds a copy in `C:\Program Files\WinBlast0`.
+
+### Install or keep it portable (2.0)
+
+The downloaded `winblast0.exe` runs as it is. To install it, open **Settings → Install on this PC** (needs administrator rights): it copies the program to `C:\Program Files\WinBlast0`, adds *WinBlast Optimizer* to the Start menu and to Windows' list of installed apps. Only a signed WinBlast0 release is installed. Your undo history and settings stay where they are.
+
+To remove it, use **Settings → Uninstall** or *Uninstall* in Windows' Settings → Apps. It asks before it changes anything: whether to undo the changes WinBlast made first (it says how many it can and cannot undo), and whether to keep the undo history and settings (kept by default; keep them if you may install WinBlast again and want to undo its changes then). Then it removes the program, the shortcut, the Apps entry and the start-up task. The running program file is deleted by Windows at the next restart. `winblast0.exe uninstall /quiet` asks nothing, keeps your changes and the history.
+
+A portable copy that was never installed is removed by turning "Run at start-up" off and deleting the exe and the folders above; undo your changes first if you want them reverted.
 
 ### Command line
 

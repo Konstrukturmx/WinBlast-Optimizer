@@ -18,6 +18,7 @@ pub mod palette;
 pub mod renderer;
 pub mod shell;
 pub mod theme;
+pub mod uninstall;
 pub mod views;
 
 pub use MainWindow as SlintMainWindow;

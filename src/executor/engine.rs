@@ -465,6 +465,19 @@ pub fn undo_or_reset_tweaks_by_id_with(
     Ok(count)
 }
 
+/// Undo every change the history can still undo, newest first (uninstall: "undo everything
+/// first"). One that fails does not keep the others from being undone; the failed ones stay in the
+/// history and are named in the error. Returns how many were undone.
+pub fn undo_all_with(ledger: &StateLedger, backend: &dyn SystemBackend) -> Result<usize> {
+    let _lock = mutation_guard();
+    let rows: Vec<LedgerEntry> =
+        ledger.get_history()?.into_iter().filter(|e| !e.rolled_back && e.is_reversible()).collect();
+    if rows.is_empty() {
+        return Ok(0);
+    }
+    undo_entries(rows, ledger, backend)
+}
+
 /// Ledger prefix of a [`RegValuePrior`] JSON payload (action kind `RegistryValue`).
 pub const PRIOR_PREFIX: &str = "prior:";
 

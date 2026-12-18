@@ -226,6 +226,19 @@ pub fn known_program_files_dir() -> Option<PathBuf> {
     }
 }
 
+/// The Start menu's program folder for all users
+/// (`C:\ProgramData\Microsoft\Windows\Start Menu\Programs`).
+pub fn known_common_programs_dir() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        known_folder(&windows::Win32::UI::Shell::FOLDERID_CommonPrograms)
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 /// Open an `https://` link in the user's default browser **without** admin rights (B7).
 /// `rundll32 url.dll` from this elevated process would start the browser elevated; handing the
 /// link to `explorer.exe` lets the already-running, non-elevated shell open it.
