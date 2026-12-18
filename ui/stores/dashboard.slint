@@ -1,6 +1,8 @@
 // ui/stores/dashboard.slint
 // Easy Dashboard store (port of v1.6.1 easy_dashboard). Written by src/ui_slint/views/dashboard.rs.
 
+import { TitledRow } from "common.slint";
+
 export struct CategoryStat {
     label: string,
     optimized: int,
@@ -77,6 +79,14 @@ export global DashboardStore {
     in-out property <int> guard-count;
     in-out property <string> guard-title;
     in-out property <string> guard-detail;
+    // "Prove it": measured before and after, with the spread
+    in-out property <bool> prove-running;
+    in-out property <bool> prove-has-before;
+    in-out property <string> prove-note;     // when "before" was taken, or what to do first
+    in-out property <[TitledRow]> prove-rows: [];   // title = what, sub = before / after, tone = verdict
+    callback prove-before();
+    callback prove-after();
+
     callback guard-restore();
     callback guard-ignore();
 }

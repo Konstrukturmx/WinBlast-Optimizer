@@ -317,6 +317,46 @@ export component EasyDashboardView inherits Rectangle {
                 }
             }
 
+            // ---- Prove it: measured before and after, with the spread ----
+            WbPanel {
+                VerticalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(8px);
+                    FlexboxLayout {
+                        spacing: Scale.px(10px);
+                        cross-axis-alignment: center;
+                        VerticalLayout {
+                            min-width: root.fit(Scale.px(220px));
+                            Text { text: Tr.s("ProveTitle"); font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; }
+                            Text { text: Tr.s("ProveSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                        }
+                        WbButton {
+                            variant: "secondary";
+                            text: DashboardStore.prove-running ? Tr.s("BusyWorking") : Tr.s("ProveBefore");
+                            enabled: !DashboardStore.prove-running;
+                            clicked => { DashboardStore.prove-before(); }
+                        }
+                        WbButton {
+                            variant: "secondary";
+                            text: Tr.s("ProveAfter");
+                            enabled: !DashboardStore.prove-running && DashboardStore.prove-has-before;
+                            clicked => { DashboardStore.prove-after(); }
+                        }
+                    }
+                    if DashboardStore.prove-note != "" : Text { text: DashboardStore.prove-note; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                    for r in DashboardStore.prove-rows : VerticalLayout {
+                        spacing: Scale.px(1px);
+                        Text { text: r.title; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                        Text {
+                            text: r.sub;
+                            font-size: Scale.font-xs;
+                            color: r.tone == "success" ? Theme.success : r.tone == "warning" ? Theme.warning : Theme.text-secondary;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
             // ---- Hardware summary ----
             WbPanel {
                 VerticalLayout {

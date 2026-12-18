@@ -443,6 +443,9 @@ pub trait SystemBackend: Send + Sync + 'static {
         Ok(())
     }
     fn capture_latency(&self) -> LatencySnapshot;
+    /// Windows' recorded start-up times (Diagnostics-Performance event 100), oldest first. Empty
+    /// when the log cannot be read (it needs administrator rights).
+    fn boot_records(&self) -> Vec<crate::tools::prove::BootRecord>;
     fn run_latency_benchmark(&self, stage: &str) -> LatencyBenchmarkSnapshot;
     fn create_metrics_sampler(&self, max_history: usize) -> Box<dyn MetricsSampler>;
 
@@ -1181,6 +1184,24 @@ impl SystemBackend for RealBackend {
         LatencySnapshot::capture()
     }
 
+    fn boot_records(&self) -> Vec<crate::tools::prove::BootRecord> {
+        let out = crate::core::process::SilentCommand::new("wevtutil")
+            .args([
+                "qe",
+                "Microsoft-Windows-Diagnostics-Performance/Operational",
+                "/q:*[System[(EventID=100)]]",
+                "/c:30",
+                "/rd:true",
+                "/f:xml",
+            ])
+            .timeout(std::time::Duration::from_secs(20))
+            .output();
+        match out {
+            Ok(o) if o.status.success() => crate::tools::prove::parse_boot_records(&String::from_utf8_lossy(&o.stdout)),
+            _ => Vec::new(),
+        }
+    }
+
     fn run_latency_benchmark(&self, stage: &str) -> LatencyBenchmarkSnapshot {
         net_latency::run_full_latency_benchmark(stage)
     }
@@ -1697,6 +1718,8 @@ pub struct SandboxState {
     pub restore_points: Vec<RestorePoint>,
     pub metrics_samples: VecDeque<SystemMetrics>,
     pub latency_snapshot: LatencySnapshot,
+    /// Recorded Windows starts (`boot_records`); empty = the log could not be read.
+    pub boot_records: Vec<crate::tools::prove::BootRecord>,
     pub latency_benchmark_before: LatencyBenchmarkSnapshot,
     pub latency_benchmark_after: LatencyBenchmarkSnapshot,
     /// Optional forced error returned on the next mutation (tests UI deadlock/rollback recovery).
@@ -2028,6 +2051,7 @@ impl Default for SandboxState {
                 creation_time: "2026-11-10 08:00:00".to_string(),
             }],
             metrics_samples: VecDeque::new(),
+            boot_records: Vec::new(),
             latency_snapshot: LatencySnapshot {
                 timer_resolution_ns: 15_625_000,
                 total_ram_mb: 32768,
@@ -3905,6 +3929,10 @@ impl SystemBackend for SandboxEnv {
 
     fn capture_latency(&self) -> LatencySnapshot {
         self.state_read().latency_snapshot.clone()
+    }
+
+    fn boot_records(&self) -> Vec<crate::tools::prove::BootRecord> {
+        self.state_read().boot_records.clone()
     }
 
     fn run_latency_benchmark(&self, stage: &str) -> LatencyBenchmarkSnapshot {

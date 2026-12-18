@@ -12,7 +12,7 @@ use crate::scanner::{ScanResult, TweakState};
 
 use super::super::ctx::Ctx;
 use super::super::models::{new_model, sync_vec};
-use super::super::{CategoryStat, DashboardStore, MainWindow};
+use super::super::{CategoryStat, DashboardStore, MainWindow, TitledRow};
 
 /// (already optimized, applicable) tweak counts behind the health score.
 pub fn health_counts(results: &[ScanResult]) -> (usize, usize) {
@@ -96,6 +96,7 @@ pub fn cpu_title(s: &AppState) -> String {
 
 pub struct DashboardView {
     cats: Rc<VecModel<CategoryStat>>,
+    prove: Rc<VecModel<TitledRow>>,
     cpu: Rc<VecModel<f32>>,
     ram: Rc<VecModel<f32>>,
 }
@@ -109,8 +110,10 @@ impl DashboardView {
         st.set_categories(c);
         st.set_cpu_points(cp);
         st.set_ram_points(rp);
+        let (prove, pp) = new_model();
+        st.set_prove_rows(pp);
         let _: Option<ModelRc<f32>> = None;
-        Self { cats, cpu, ram }
+        Self { cats, prove, cpu, ram }
     }
 
     pub fn bind(&self, window: &MainWindow, ctx: &Ctx) {
@@ -140,6 +143,14 @@ impl DashboardView {
             c.act(|s| s.guard_ignore());
         });
         let c = ctx.clone();
+        st.on_prove_before(move || {
+            c.act(|s| s.prove_measure(false));
+        });
+        let c = ctx.clone();
+        st.on_prove_after(move || {
+            c.act(|s| s.prove_measure(true));
+        });
+        let c = ctx.clone();
         st.on_reset_baseline(move || {
             c.act(|s| {
                 if !s.baseline_reset_inflight {
@@ -153,6 +164,12 @@ impl DashboardView {
         let st = window.global::<DashboardStore>();
         let detecting = s.tr(TextKey::ValueDetecting);
         st.set_admin_required(!s.is_admin_elevated());
+
+        // Prove it
+        st.set_prove_running(s.prove_running);
+        st.set_prove_has_before(s.prove_before.is_some());
+        st.set_prove_note(prove_note(s).into());
+        sync_vec(&self.prove, prove_rows(s));
 
         // Settings Guard
         st.set_guard_count(s.guard_resets.len() as i32);
@@ -330,6 +347,68 @@ impl DashboardView {
         }));
         st.set_hw_rules(format!("{} {}", s.scan_results.len(), s.tr(TextKey::DashboardHwOptimizationRules)).into());
     }
+}
+
+/// Which part of a measurement a line shows.
+type ProvePick = fn(&crate::tools::prove::ProveSet) -> Option<crate::tools::prove::Spread>;
+/// Text key, the part, its unit, decimals and the divisor to that unit.
+type ProveLine<'a> = (&'static str, ProvePick, &'a dyn Fn(String) -> String, usize, f64);
+
+fn prove_note(s: &AppState) -> String {
+    match &s.prove_before {
+        None => s.tr_x("ProveNoBefore", &[]),
+        Some(b) => {
+            let at = b.taken_at.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string();
+            s.tr_x("ProveBeforeAt", &[&at])
+        }
+    }
+}
+
+/// One line per quantity: before and after with their spread, and what changed.
+fn prove_rows(s: &AppState) -> Vec<TitledRow> {
+    use crate::tools::prove::{compare, Change, Spread};
+    let Some(before) = &s.prove_before else { return Vec::new() };
+    let after = s.prove_after.as_ref();
+    let fmt = |sp: &Spread, unit: &dyn Fn(String) -> String, digits: usize| {
+        let v = |x: f64| unit(format!("{x:.digits$}"));
+        s.tr_x("ProveSpread", &[&v(sp.median), &v(sp.low), &v(sp.high), &sp.n.to_string()])
+    };
+    let ms = |x: String| s.tr_x("ProveUnitMs", &[&x]);
+    let mb = |x: String| s.tr_x("RamUnitMb", &[&x]);
+    let sec = |x: String| s.tr_x("RamUnitSec", &[&x]);
+    let plain = |x: String| x;
+    type Pick = fn(&crate::tools::prove::ProveSet) -> Option<Spread>;
+    let rows: [(&str, Pick, &dyn Fn(String) -> String, usize, f64); 4] = [
+        ("ProveTimer", |p| p.timer_us, &ms, 3, 1000.0),
+        ("ProveMemory", |p| p.memory_mb, &mb, 0, 1.0),
+        ("ProveProcesses", |p| p.processes, &plain, 0, 1.0),
+        ("ProveBoot", |p| p.boot_s, &sec, 1, 1.0),
+    ];
+    rows.iter()
+        .map(|(key, pick, unit, digits, div)| {
+            let scaled = |sp: Spread| Spread { median: sp.median / div, low: sp.low / div, high: sp.high / div, n: sp.n };
+            let b = pick(before).map(scaled);
+            let a = after.and_then(pick).map(scaled);
+            let text_b = b.as_ref().map_or_else(|| s.tr_x("ProveNotRead", &[]), |sp| fmt(sp, *unit, *digits));
+            let (verdict, tone) = match (&b, &a, after) {
+                (_, _, None) => (String::new(), "muted"),
+                (Some(b), Some(a), Some(_)) => match compare(b, a) {
+                    Change::Lower => (s.tr_x("ProveLower", &[]), "success"),
+                    Change::Higher => (s.tr_x("ProveHigher", &[]), "warning"),
+                    Change::NoMeasurableChange => (s.tr_x("ProveNoChange", &[]), "muted"),
+                },
+                // Start-up time needs Windows starts after the "before" measurement.
+                (Some(_), None, Some(_)) if *key == "ProveBoot" => (s.tr_x("ProveNeedsRestart", &[]), "muted"),
+                _ => (s.tr_x("ProveNotRead", &[]), "muted"),
+            };
+            let mut sub = s.tr_x("ProveBeforeLine", &[&text_b]);
+            if after.is_some() {
+                let text_a = a.as_ref().map_or_else(|| s.tr_x("ProveNotRead", &[]), |sp| fmt(sp, *unit, *digits));
+                sub = format!("{sub} · {} · {verdict}", s.tr_x("ProveAfterLine", &[&text_a]));
+            }
+            TitledRow { title: s.tr_x(key, &[]).into(), sub: sub.into(), tone: tone.into() }
+        })
+        .collect()
 }
 
 #[cfg(test)]

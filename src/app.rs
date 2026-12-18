@@ -626,6 +626,10 @@ pub enum WorkerEvent {
     ApplyCompleted(Result<usize, String>),
     /// Per-tweak outcome of the last batch (sent before `ApplyCompleted`).
     BatchReported(Box<crate::executor::engine::BatchReport>),
+    /// "Prove it": a measurement finished (`after` = it is the "after" one).
+    ProveMeasured { after: bool, set: crate::tools::prove::ProveSet },
+    /// The measurement worker stopped with an error.
+    ProveFailed(String),
     /// Preview: the value now of each pending action (index-aligned with `pending_items`).
     PreviewNow { gen: u64, texts: Vec<String> },
     /// "Off" found no recorded earlier value for these tweaks and left them as they are.
@@ -975,6 +979,13 @@ pub struct AppState {
     /// The report of the last batch is open (shown after a batch of two or more tweaks, or one
     /// that failed).
     pub show_batch_report: bool,
+    /// "Prove it": the "before" measurement (saved next to the undo history, so it survives the
+    /// restarts that start-up time needs), the "after" one, and whether one is running.
+    pub prove_before: Option<crate::tools::prove::ProveSet>,
+    pub prove_after: Option<crate::tools::prove::ProveSet>,
+    pub prove_running: bool,
+    /// How many readings a measurement takes (tests use fewer).
+    pub prove_plan: crate::tools::prove::Plan,
     /// Laptop or desktop for the preset engine; `None` = measured (`HwProfile`). Tests set it.
     pub laptop_override: Option<bool>,
     /// Settings Guard: applied tweaks whose values are no longer in place (Windows or another
@@ -1228,6 +1239,7 @@ impl AppState {
 
         let ledger_path = backend.default_ledger_path();
         let profile_path = backend.default_profile_path();
+        let prove_before = std::fs::read(prove_file(&ledger_path)).ok().and_then(|b| serde_json::from_slice(&b).ok());
 
         // A7 / F-11: a ledger that cannot be opened must not look like an empty history.
         let (ledger, ledger_notice) = match StateLedger::new(&ledger_path) {
@@ -1359,6 +1371,10 @@ impl AppState {
             last_batch_report: None,
             show_batch_report: false,
             laptop_override: None,
+            prove_before,
+            prove_after: None,
+            prove_running: false,
+            prove_plan: crate::tools::prove::Plan::NORMAL,
             guard_resets: Vec::new(),
             guard_ignored: Default::default(),
             thermal_clock_watch: Default::default(),
@@ -2006,6 +2022,24 @@ impl AppState {
                 self.show_batch_report = report.results.len() >= 2
                     || report.results.iter().any(|(_, o)| !matches!(o, crate::executor::engine::TweakOutcome::Applied { verified: true, .. }));
                 self.last_batch_report = Some(*report);
+            }
+            WorkerEvent::ProveMeasured { after, set } => {
+                self.prove_running = false;
+                if after {
+                    self.prove_after = Some(set);
+                } else {
+                    if let Ok(json) = serde_json::to_vec(&set) {
+                        if let Err(e) = std::fs::write(prove_file(&self.ledger_path), json) {
+                            tracing::warn!("could not save the Prove it measurement: {e}");
+                        }
+                    }
+                    self.prove_before = Some(set);
+                    self.prove_after = None;
+                }
+            }
+            WorkerEvent::ProveFailed(msg) => {
+                self.prove_running = false;
+                self.set_status_spec(StatusMessageSpec::ActionMessage(format!("Prove it: {msg}")));
             }
             WorkerEvent::PreviewNow { gen, texts } => {
                 if gen == self.preview_gen {
@@ -5561,6 +5595,27 @@ impl AppState {
     }
 
     /// Revert all currently selected tweaks back to Windows default values.
+    /// "Prove it": measure now on a worker. `after` = compare with the saved "before"
+    /// measurement (Windows starts count only when they came after it).
+    pub fn prove_measure(&mut self, after: bool) {
+        if self.prove_running || (after && self.prove_before.is_none()) {
+            return;
+        }
+        self.prove_running = true;
+        let boots_after = if after { self.prove_before.as_ref().map(|b| b.taken_at) } else { None };
+        let backend = Arc::clone(&self.backend);
+        let plan = self.prove_plan;
+        spawn_guarded_worker(
+            self.tx_events.clone(),
+            self.waker.clone(),
+            WorkerEvent::ProveFailed,
+            move |tx| {
+                let set = crate::tools::prove::measure(&*backend, plan, boots_after);
+                let _ = tx.send(WorkerEvent::ProveMeasured { after, set });
+            },
+        );
+    }
+
     /// "Reset to Windows defaults": set the selected tweaks to the Windows defaults from the
     /// catalog. Recorded in the history like any change, so it can be undone.
     pub fn reset_selected_to_windows_default(&mut self) {
@@ -7420,4 +7475,9 @@ mod monitor_restart_tests {
         });
         assert_eq!((runs, end.as_deref()), (4, Some("broken 4")));
     }
+}
+
+/// Where the "Prove it" before-measurement is kept: next to the undo history.
+fn prove_file(ledger_path: &std::path::Path) -> std::path::PathBuf {
+    ledger_path.with_file_name("prove_before.json")
 }

@@ -2058,6 +2058,9 @@ impl SystemBackend for FailAtMutationBackend {
     fn capture_latency(&self) -> LatencySnapshot {
         self.inner.capture_latency()
     }
+    fn boot_records(&self) -> Vec<winblast0::tools::prove::BootRecord> {
+        self.inner.boot_records()
+    }
     fn run_latency_benchmark(&self, s: &str) -> LatencyBenchmarkSnapshot {
         self.inner.run_latency_benchmark(s)
     }
@@ -3164,6 +3167,9 @@ impl SystemBackend for PanickingBackend {
     fn capture_latency(&self) -> LatencySnapshot {
         self.inner.capture_latency()
     }
+    fn boot_records(&self) -> Vec<winblast0::tools::prove::BootRecord> {
+        self.inner.boot_records()
+    }
     fn run_latency_benchmark(&self, s: &str) -> LatencyBenchmarkSnapshot {
         if self.panic_latency.load(std::sync::atomic::Ordering::SeqCst) {
             panic!("Injected latency panic in run_latency_benchmark");
@@ -3666,6 +3672,9 @@ impl SystemBackend for SlowScanBackend {
     }
     fn capture_latency(&self) -> LatencySnapshot {
         self.inner.capture_latency()
+    }
+    fn boot_records(&self) -> Vec<winblast0::tools::prove::BootRecord> {
+        self.inner.boot_records()
     }
     fn run_latency_benchmark(&self, s: &str) -> LatencyBenchmarkSnapshot {
         self.inner.run_latency_benchmark(s)

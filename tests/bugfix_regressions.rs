@@ -676,6 +676,9 @@ mod probe_backend {
         fn capture_latency(&self) -> LatencySnapshot {
             self.inner.capture_latency()
         }
+        fn boot_records(&self) -> Vec<winblast0::tools::prove::BootRecord> {
+            self.inner.boot_records()
+        }
         fn run_latency_benchmark(&self, s: &str) -> LatencyBenchmarkSnapshot {
             self.inner.run_latency_benchmark(s)
         }
