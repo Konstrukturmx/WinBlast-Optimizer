@@ -478,6 +478,28 @@ pub fn undo_all_with(ledger: &StateLedger, backend: &dyn SystemBackend) -> Resul
     undo_entries(rows, ledger, backend)
 }
 
+/// Undo chosen history rows by their ledger ids (the agent's "undo change 42"), newest first and
+/// checked together like [`undo_tweaks_by_id_with`]. Rows already undone or that cannot be undone
+/// are not touched; their ids are returned with the ids that are not in the history at all.
+pub fn undo_changes_by_id_with(
+    ledger_ids: &[i64],
+    ledger: &StateLedger,
+    backend: &dyn SystemBackend,
+) -> Result<(usize, Vec<i64>)> {
+    let _lock = mutation_guard();
+    let rows: Vec<LedgerEntry> = ledger
+        .get_history()?
+        .into_iter()
+        .filter(|e| !e.rolled_back && e.is_reversible() && ledger_ids.contains(&e.id))
+        .collect();
+    let found: std::collections::HashSet<i64> = rows.iter().map(|e| e.id).collect();
+    let skipped = ledger_ids.iter().copied().filter(|id| !found.contains(id)).collect();
+    if rows.is_empty() {
+        return Ok((0, skipped));
+    }
+    Ok((undo_entries(rows, ledger, backend)?, skipped))
+}
+
 /// Ledger prefix of a [`RegValuePrior`] JSON payload (action kind `RegistryValue`).
 pub const PRIOR_PREFIX: &str = "prior:";
 
@@ -1436,7 +1458,7 @@ pub fn apply_tweak_with(
 }
 
 /// What happened to one tweak of a batch.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TweakOutcome {
     /// Changed. `verified` = reading it back from Windows shows the new state.
     Applied { actions: usize, verified: bool },
@@ -1449,7 +1471,7 @@ pub enum TweakOutcome {
 }
 
 /// Result of [`apply_batch_with`]: one line per requested tweak, in the order they ran.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct BatchReport {
     /// Ledger batch id shared by every change of this batch.
     pub batch_id: String,

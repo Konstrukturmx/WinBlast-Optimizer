@@ -855,6 +855,148 @@ fn run_restarting(pause: std::time::Duration, mut work: impl FnMut()) -> Option<
 
 /// Spawn a panic-safe background worker thread with RAII `Drop` notification so
 /// in-flight flags can NEVER become permanently stuck on unexpected panics.
+/// Window text for a request through the agent that did not happen.
+fn agent_error_text(e: &crate::agent::client::AgentError, lang: Language) -> String {
+    use crate::agent::client::AgentError as E;
+    use crate::agent::protocol::ErrorCode;
+    let t = |key: &str, args: &[&str]| crate::core::extra_i18n::trf(lang, key, args);
+    match e {
+        E::UacCancelled => t("AgentErrUac", &[]),
+        E::NotRunning => t("AgentErrStart", &[""]),
+        E::StartFailed(why) => t("AgentErrStart", &[why]),
+        E::NotTheAgent(_) => t("AgentErrNotAgent", &[]),
+        E::Refused(ErrorCode::VersionMismatch, _) => t("AgentErrVersion", &[]),
+        // The agent already wrote engine errors in the window's language.
+        E::Refused(ErrorCode::Engine, why) => why.clone(),
+        E::Refused(ErrorCode::ExpertTweak, ids) => t("AgentErrExpert", &[&agent_titles(ids, lang)]),
+        E::Refused(ErrorCode::OtherProfile, ids) => t("AgentErrOtherProfile", &[&agent_titles(ids, lang)]),
+        E::Refused(ErrorCode::NotAdministrator, _) => t("AgentErrNotAdmin", &[]),
+        E::Refused(_, why) => t("AgentErrRefused", &[why]),
+        E::NotInstalled(path) => {
+            let path = crate::core::install::installed_exe().map_or_else(|| path.clone(), |p| p.display().to_string());
+            t("AgentErrNotInstalled", &[&path])
+        }
+        E::Io(why) => t("AgentErrIo", &[why]),
+        E::Unexpected => t("AgentErrIo", &[&e.to_string()]),
+    }
+}
+
+/// Tweak titles in the window's language for a list of ids (`a, b` as the agent sends them).
+fn agent_titles(ids: &str, lang: Language) -> String {
+    let ids: Vec<String> = ids.split(", ").map(str::to_string).collect();
+    titles_of(&ids, lang)
+}
+
+fn titles_of(ids: &[String], lang: Language) -> String {
+    ids.iter()
+        .map(|id| match crate::core::tweak_i18n::localize_tweak(lang, id) {
+            Some(t) => t.title.to_string(),
+            None => crate::core::risk::embedded_title(id).unwrap_or(id).to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The window text for ids that cannot be changed without administrator rights in the window,
+/// or `None` when the route can go ahead.
+fn agent_blocked_text(routes: &[&crate::agent::route::Route], lang: Language) -> Option<String> {
+    let expert: Vec<String> = routes.iter().flat_map(|r| r.expert.iter().cloned()).collect();
+    let other: Vec<String> = routes.iter().flat_map(|r| r.other_profile.iter().cloned()).collect();
+    let t = |key: &str, ids: &[String]| crate::core::extra_i18n::trf(lang, key, &[&titles_of(ids, lang)]);
+    match (expert.is_empty(), other.is_empty()) {
+        (true, true) => None,
+        (false, true) => Some(t("AgentErrExpert", &expert)),
+        (true, false) => Some(t("AgentErrOtherProfile", &other)),
+        (false, false) => Some(format!("{}\n{}", t("AgentErrExpert", &expert), t("AgentErrOtherProfile", &other))),
+    }
+}
+
+/// The per-user undo history the window writes itself (agent under another account).
+fn open_user_ledger(lang: Language) -> Result<StateLedger, String> {
+    let path = crate::core::data_dir::user_ledger_path().ok_or_else(|| crate::core::extra_i18n::trf(lang, "AgentErrIo", &["%LOCALAPPDATA%"]))?;
+    StateLedger::new(&path).map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))
+}
+
+/// 2.0 two processes: Off and apply while the window has no administrator rights. Machine work
+/// goes to the agent; when the agent runs under another account, per-user tweaks are made here
+/// in the per-user ledger (`agent::route`). Nothing at all is changed when some ids cannot be made
+/// in this mode (Expert tweaks, mixed tweaks under another account): the text says which.
+/// Returns the rows undone, the ids without a recorded value, and the apply report.
+fn apply_via_agent(
+    to_apply: &[String],
+    to_revert: &[String],
+    tweaks: &[crate::core::risk::TweakDefinition],
+    backend: &dyn SystemBackend,
+    lang: Language,
+) -> Result<(usize, Vec<String>, Option<crate::executor::engine::BatchReport>), String> {
+    use crate::agent::{client::with_agent, route::route};
+    let same_profile = with_agent(lang, |c| Ok(c.same_profile)).map_err(|e| agent_error_text(&e, lang))?;
+    let (on, off) = (route(to_apply, tweaks, same_profile), route(to_revert, tweaks, same_profile));
+    if let Some(text) = agent_blocked_text(&[&on, &off], lang) {
+        return Err(text);
+    }
+    let (mut count, mut unrecorded, mut report) = (0usize, Vec::new(), None);
+    if !on.agent.is_empty() || !off.agent.is_empty() {
+        with_agent(lang, |c| {
+            if !off.agent.is_empty() {
+                let (n, missing) = c.undo_tweaks(&off.agent)?;
+                count += n;
+                unrecorded.extend(missing);
+            }
+            if !on.agent.is_empty() {
+                report = Some(c.apply(&on.agent)?);
+            }
+            Ok(())
+        })
+        .map_err(|e| agent_error_text(&e, lang))?;
+    }
+    if !on.window.is_empty() || !off.window.is_empty() {
+        let ledger = open_user_ledger(lang)?;
+        if !off.window.is_empty() {
+            let (n, missing) = crate::executor::engine::undo_tweaks_by_id_with(&off.window, &ledger, backend)
+                .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+            count += n;
+            unrecorded.extend(missing);
+        }
+        if !on.window.is_empty() {
+            let mine = crate::executor::engine::apply_batch_with(&on.window, tweaks, &ledger, backend);
+            report = Some(match report.take() {
+                Some(mut r) => {
+                    r.results.extend(mine.results);
+                    r
+                }
+                None => mine,
+            });
+        }
+    }
+    Ok((count, unrecorded, report))
+}
+
+/// "Windows default" while the window has no administrator rights (see [`apply_via_agent`]).
+fn reset_via_agent(
+    ids: &[String],
+    tweaks: &[crate::core::risk::TweakDefinition],
+    backend: &dyn SystemBackend,
+    lang: Language,
+) -> Result<usize, String> {
+    use crate::agent::{client::with_agent, route::route};
+    let same_profile = with_agent(lang, |c| Ok(c.same_profile)).map_err(|e| agent_error_text(&e, lang))?;
+    let r = route(ids, tweaks, same_profile);
+    if let Some(text) = agent_blocked_text(&[&r], lang) {
+        return Err(text);
+    }
+    let mut count = 0;
+    if !r.agent.is_empty() {
+        count += with_agent(lang, |c| c.reset_to_default(&r.agent)).map_err(|e| agent_error_text(&e, lang))?;
+    }
+    if !r.window.is_empty() {
+        let ledger = open_user_ledger(lang)?;
+        count += crate::executor::engine::reset_to_windows_default_with(&r.window, tweaks, &ledger, backend)
+            .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+    }
+    Ok(count)
+}
+
 fn spawn_guarded_worker<F, P>(
     tx: crossbeam_channel::Sender<WorkerEvent>,
     waker: Option<Waker>,
@@ -1022,6 +1164,8 @@ pub struct AppState {
     pub pawnio_auto: bool,
     /// Setting "Expert tweaks": list tweaks that weaken a Windows protection (off by default).
     pub show_expert: bool,
+    /// Settings switch: changes go through the elevated agent when the window is not elevated.
+    pub agent_window: bool,
     /// The automatic install was tried in this run (once per run).
     pub pawnio_auto_tried: bool,
     /// The running PawnIO job was started by WinBlast0, not by a click.
@@ -1397,6 +1541,7 @@ impl AppState {
             pawnio_dismissed: false,
             pawnio_auto: true,
             show_expert: false,
+            agent_window: false,
             pawnio_auto_tried: false,
             pawnio_job_auto: false,
             background: false,
@@ -3740,6 +3885,12 @@ impl AppState {
         self.is_elevated
     }
 
+    /// 2.0 two processes (test switch): apply, undo and reset go through the elevated agent
+    /// because this window runs without administrator rights. Off = today's single process.
+    pub fn via_agent(&self) -> bool {
+        self.agent_window && !self.is_elevated
+    }
+
     /// Relaunch WinBlast0 with administrator privileges.
     pub fn relaunch_as_admin(&mut self) {
         if let Err(e) = crate::core::elevation::relaunch_as_admin() {
@@ -4661,6 +4812,7 @@ impl AppState {
         let backend = Arc::clone(&self.backend);
         let tweaks = Arc::clone(&self.tweaks);
         let ledger_path = self.ledger_path.clone();
+        let via_agent = self.via_agent();
 
         spawn_guarded_worker(
             self.tx_events.clone(),
@@ -4668,23 +4820,34 @@ impl AppState {
             |msg| WorkerEvent::ApplyCompleted(Err(format!("Apply worker panic: {}", msg))),
             move |tx| {
                 let res = (|| -> Result<usize, String> {
-                    let ledger = StateLedger::new(&ledger_path)
-                        .map_err(|e| format!("Failed to open ledger: {}", e))?;
                     let mut count = 0usize;
-                    if !to_revert.is_empty() {
-                        // Off puts back the recorded values only (2.0: one meaning for Off).
-                        let (n, unrecorded) =
-                            crate::executor::engine::undo_tweaks_by_id_with(&to_revert, &ledger, &*backend)
-                                .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+                    let report = if via_agent {
+                        // The elevated agent makes the machine changes and records them (same
+                        // engine); per-user ones may be made here (`apply_via_agent`).
+                        let (n, unrecorded, report) = apply_via_agent(&to_apply, &to_revert, &tweaks, &*backend, lang)?;
                         count += n;
                         if !unrecorded.is_empty() {
                             let _ = tx.send(WorkerEvent::OffUnrecorded(unrecorded));
                         }
-                    }
-                    if !to_apply.is_empty() {
+                        report
+                    } else {
+                        let ledger = StateLedger::new(&ledger_path)
+                            .map_err(|e| format!("Failed to open ledger: {}", e))?;
+                        if !to_revert.is_empty() {
+                            // Off puts back the recorded values only (2.0: one meaning for Off).
+                            let (n, unrecorded) =
+                                crate::executor::engine::undo_tweaks_by_id_with(&to_revert, &ledger, &*backend)
+                                    .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+                            count += n;
+                            if !unrecorded.is_empty() {
+                                let _ = tx.send(WorkerEvent::OffUnrecorded(unrecorded));
+                            }
+                        }
                         // Every tweak is tried and read back; one failure no longer stops the rest.
-                        let report =
-                            crate::executor::engine::apply_batch_with(&to_apply, &tweaks, &ledger, &*backend);
+                        (!to_apply.is_empty())
+                            .then(|| crate::executor::engine::apply_batch_with(&to_apply, &tweaks, &ledger, &*backend))
+                    };
+                    if let Some(report) = report {
                         count += report.total_actions();
                         let failed: Vec<String> = report
                             .failed()
@@ -4892,6 +5055,7 @@ impl AppState {
         let lang = self.language;
         let backend = Arc::clone(&self.backend);
         let ledger_path = self.ledger_path.clone();
+        let via_agent = self.via_agent();
 
         spawn_guarded_worker(
             self.tx_events.clone(),
@@ -4908,8 +5072,16 @@ impl AppState {
                         .into_iter()
                         .find(|e| e.id == entry_id)
                         .ok_or_else(|| format!("Entry #{} not found", entry_id))?;
-                    crate::executor::engine::rollback_entry_with(&entry, &ledger, &*backend)
-                        .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+                    if via_agent {
+                        let (_, skipped) = crate::agent::client::with_agent(lang, |c| c.undo_changes(&[entry_id]))
+                            .map_err(|e| agent_error_text(&e, lang))?;
+                        if !skipped.is_empty() {
+                            return Err(crate::core::extra_i18n::trf(lang, "AgentErrRefused", &[&format!("#{entry_id}")]));
+                        }
+                    } else {
+                        crate::executor::engine::rollback_entry_with(&entry, &ledger, &*backend)
+                            .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))?;
+                    }
 
                     let raw_action = entry
                         .action_type
@@ -5635,14 +5807,19 @@ impl AppState {
         let backend = Arc::clone(&self.backend);
         let tweaks = Arc::clone(&self.tweaks);
         let ledger_path = self.ledger_path.clone();
+        let via_agent = self.via_agent();
         spawn_guarded_worker(
             self.tx_events.clone(),
             self.waker.clone(),
             |msg| WorkerEvent::ApplyCompleted(Err(format!("Reset worker panic: {msg}"))),
             move |tx| {
-                let res = StateLedger::new(&ledger_path)
-                    .and_then(|l| crate::executor::engine::reset_to_windows_default_with(&ids, &tweaks, &l, &*backend))
-                    .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang));
+                let res = if via_agent {
+                    reset_via_agent(&ids, &tweaks, &*backend, lang)
+                } else {
+                    StateLedger::new(&ledger_path)
+                        .and_then(|l| crate::executor::engine::reset_to_windows_default_with(&ids, &tweaks, &l, &*backend))
+                        .map_err(|e| crate::core::wintune_i18n::error_text(&e, lang))
+                };
                 let changed: Vec<_> = tweaks.iter().filter(|t| ids.contains(&t.id)).collect();
                 let outcome = crate::executor::live_effect::refresh(&changed, &*backend);
                 let _ = tx.send(WorkerEvent::ApplyCompleted(res));

@@ -58,6 +58,9 @@ pub struct UserSettings {
     /// Setting "Expert tweaks": show tweaks that weaken a Windows protection in the tweak list
     /// (off by default; applied ones are always shown so they can be undone).
     pub show_expert: bool,
+    /// Setting "Run the window without administrator rights (test)" (2.0, off by default): when
+    /// the window has no administrator rights, changes go through the elevated agent.
+    pub agent_window: bool,
     /// Settings Guard: tweaks the user chose to leave as Windows reset them.
     pub guard_ignored: Vec<String>,
     /// RAM cleaner: ticked areas, excluded programs, automatic mode.
@@ -89,6 +92,7 @@ impl Default for UserSettings {
             motion_safe_default: true,
             pawnio_auto: true,
             show_expert: false,
+            agent_window: false,
             guard_ignored: Vec::new(),
             ram: crate::ram::RamSettings::default(),
         }

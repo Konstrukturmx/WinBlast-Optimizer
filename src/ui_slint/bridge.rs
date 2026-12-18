@@ -33,6 +33,7 @@ pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
     s.pawnio_dismissed = cfg.pawnio_dismissed;
     s.pawnio_auto = cfg.pawnio_auto;
     s.show_expert = cfg.show_expert;
+    s.agent_window = cfg.agent_window;
     s.guard_ignored = cfg.guard_ignored.iter().cloned().collect();
     s.ram_settings = cfg.ram.clone();
     // Windows resets the GPU power limit on restart, and the user's chosen mode should hold

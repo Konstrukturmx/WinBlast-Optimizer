@@ -14,6 +14,18 @@ pub fn take_unused_history() -> Vec<PathBuf> {
 
 pub const LEDGER_FILE: &str = "winblast0_ledger.db";
 
+/// Undo history of per-user changes the window made itself (2.0 two processes, when the elevated
+/// agent runs under another account than the signed-in user).
+pub const USER_LEDGER_FILE: &str = "winblast0_user_ledger.db";
+
+/// `%LOCALAPPDATA%\WinBlast0\winblast0_user_ledger.db`: the per-user undo history. Only the
+/// window without administrator rights writes and reads it, and only for tweaks that write the
+/// user's own settings (`HKCU`), so a file the user can change can only ever restore the user's
+/// own settings. The elevated agent never reads it.
+pub fn user_ledger_path() -> Option<PathBuf> {
+    crate::process::known_local_app_data_dir().map(|p| p.join("WinBlast0").join(USER_LEDGER_FILE))
+}
+
 fn note_unused_history(path: PathBuf) {
     tracing::warn!("undo history not used, other programs could have changed it: {}", path.display());
     let mut list = UNUSED_HISTORY.lock().unwrap_or_else(|p| p.into_inner());

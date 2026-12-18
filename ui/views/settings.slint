@@ -279,6 +279,27 @@ export component SettingsView inherits Rectangle {
                     VerticalLayout {
                         horizontal-stretch: 1;
                         spacing: Scale.px(2px);
+                        SectionTitle { text: Tr.s("AgentWindowSetting"); }
+                        Note { text: Tr.s("AgentWindowSettingDesc"); }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        WbToggle {
+                            on: AppStore.agent-window;
+                            accessible-name: Tr.s("AgentWindowSetting");
+                            clicked => { AppStore.toggle-agent-window(); }
+                        }
+                    }
+                }
+            }
+
+            WbPanel {
+                HorizontalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(10px);
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: Scale.px(2px);
                         SectionTitle { text: Tr.s("AutostartSetting"); }
                         Note { text: Tr.s("AutostartSettingDesc"); }
                         if AppStore.autostart && AppStore.autostart-path != "" : Note {

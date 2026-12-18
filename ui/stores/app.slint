@@ -197,6 +197,9 @@ export global AppStore {
     // Setting "Expert tweaks" (tweaks that weaken a Windows protection).
     in-out property <bool> show-expert;
     callback toggle-expert();
+    // 2.0 test switch: changes through the elevated agent when the window has no admin rights.
+    in-out property <bool> agent-window;
+    callback toggle-agent-window();
     // Setting "Run at start-up": read from Task Scheduler; busy while it is being changed.
     in-out property <bool> autostart;
     in-out property <bool> autostart-busy;

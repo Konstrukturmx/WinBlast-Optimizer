@@ -511,6 +511,10 @@ impl Shell {
         store.on_toggle_expert(move || {
             c.act(|s| s.show_expert = !s.show_expert);
         });
+        let c = ctx.clone();
+        store.on_toggle_agent_window(move || {
+            c.act(|s| s.agent_window = !s.agent_window);
+        });
         let (c, tray) = (ctx.clone(), self.tray.clone());
         store.on_toggle_tray(move || {
             tray.set(!tray.get());
@@ -612,6 +616,7 @@ impl Shell {
             motion_safe_default: true,
             pawnio_auto: s.pawnio_auto,
             show_expert: s.show_expert,
+            agent_window: s.agent_window,
             guard_ignored: s.guard_ignored.iter().cloned().collect(),
             ram: s.ram_settings.clone(),
         }
@@ -625,6 +630,7 @@ impl Shell {
         store.set_tray(self.tray.get());
         store.set_pawnio_auto(s.pawnio_auto);
         store.set_show_expert(s.show_expert);
+        store.set_agent_window(s.agent_window);
         store.set_pawnio_busy(s.pawnio_busy);
         store.set_pawnio_admin(s.is_admin_elevated());
         if self.text.chinese.get() != (lang == Language::Chinese) {

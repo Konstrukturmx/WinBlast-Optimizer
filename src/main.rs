@@ -287,6 +287,12 @@ fn main() {
     if winblast0::cli::is_cli_invocation(&args) {
         std::process::exit(run_cli(&args[1..]));
     }
+    // `winblast0 agent`: the elevated helper of a window without administrator rights (2.0). No
+    // window and no single-instance mutex; its pipe allows one agent per session.
+    if winblast0::agent::is_agent_invocation(&args) {
+        winblast0::core::logging::init();
+        std::process::exit(winblast0::agent::run());
+    }
     winblast0::core::logging::init();
     // A crash of the window thread before the first frame: start again with the software renderer.
     let before = std::panic::take_hook();
