@@ -19,6 +19,7 @@ Short summary of where the project stands. Details: [CHANGELOG.md](CHANGELOG.md)
 - **Not verified yet:** clippy after the last Prove it fix (47d9e13) was interrupted; run the three gates first.
 - **Branches not merged:** `worktree-agent-a8f92faf074cd7ffe` (admin agent and named pipe, 4f62729; its agent reported all gates passing); `worktree-agent-a089dfccc94b377f0` (tray without the window, last commit aaf570a is an untested WIP; based on e341475, needs a rebase onto main).
 - **Left:** named profiles in the tray, one catalog format (rules + wintune), M4 interface (8 pages, top bar, first start, icons, keyboard/screen reader), then release build, full tests, report. Agent briefs saved in `target/briefs/`.
+- **Added to the list (owner, 2026-12-18):** tweak `PreferSystemMemoryContiguous` = 1 (GPU driver class key). Find a source and the exact key path first, add it to the catalog with all 8 languages, `tweak_sandbox_e2e`, and measure it with Prove it.
 - **VM tests written but never run:** `vm_ram_cleaner`, `vm_installer`, `vm_agent`.
 
 - M0 memory: `tests/mem_profile.rs` (opt-in, `cargo test --release --test mem_profile -- --profile`) opens every page on the sandbox and then goes to the tray. On this PC (NVIDIA): GPU renderer 258 MB private, software renderer 42 MB. About 196 MB are graphics driver and wgpu allocations outside the heap; 90 MB already when the window is created, and nothing is released in the tray. The installed 1.9.4 showed 475 MB private in the tray (13 MB of it in RAM).
