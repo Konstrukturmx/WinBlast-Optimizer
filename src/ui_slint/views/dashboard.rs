@@ -189,7 +189,7 @@ impl DashboardView {
 
         // Updater
         let (state, title, detail, progress): (&str, String, String, f32) = match &s.update_status {
-            UpdateStatus::Idle => ("idle", format!("WinBlast0 v{}", env!("CARGO_PKG_VERSION")), String::new(), 0.0),
+            UpdateStatus::Idle => ("idle", format!("WinBlast Optimizer {}", env!("CARGO_PKG_VERSION")), String::new(), 0.0),
             UpdateStatus::Checking => ("checking", s.tr(TextKey::UpdateChecking).into(), String::new(), 0.0),
             UpdateStatus::Available(info) => (
                 "available",

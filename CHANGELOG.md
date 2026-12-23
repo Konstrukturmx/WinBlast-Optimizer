@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Read-only memory checks: RAM below its rated speed (`Win32_PhysicalMemory` Speed vs ConfiguredClockSpeed), one module where more slots exist, page file off or under 1 GB (`Win32_PageFileUsage`), memory compression on or off. Unreadable values say so.
 
 ### Changed
+- **The program is now called WinBlast Optimizer** in its window, tray icon and messages. `winblast0.exe`, the data and program folders and the start-up task keep their names, so updates and the undo history carry over.
 - **Eight pages.** Home, Tweaks, Apps, Gaming, Cooling, Health, History and Settings replace the long sidebar. A page shows its parts as tabs and opens on the one used last. The top bar has the page title, a search over pages, actions and tweaks (Ctrl+K, old page names still find their place) and the administrator state; there is one status bar. Language and theme are only in Settings. Home shows the last changes.
 - **Drawn icons instead of emoji**, in the theme's colours. Emoji looked different on every Windows version. About 190 unused texts are gone from the language files.
 - **Core is its own crate** (`crates/winblast-core`): shared types, settings, texts, the tweak catalog, the updater and the trust checks. The compiler now refuses any use of a higher layer from core. Old `winblast0::core::…` paths still work. The program and the core crate share one version number.

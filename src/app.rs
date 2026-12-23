@@ -2735,7 +2735,7 @@ impl AppState {
                     }
                     Ok(None) => {
                         self.update_status = UpdateStatus::UpToDate;
-                        self.set_status("WinBlast0 is up to date.");
+                        self.set_status("WinBlast Optimizer is up to date.");
                     }
                     Err(e) => {
                         self.update_status = UpdateStatus::Failed(e.clone());

@@ -384,8 +384,8 @@ fn show_already_running() {
     unsafe {
         MessageBoxW(
             None,
-            w!("WinBlast0 is already running. Switch to the open window (check the taskbar and the icons next to the clock)."),
-            w!("WinBlast0"),
+            w!("WinBlast Optimizer is already running. Switch to the open window (check the taskbar and the icons next to the clock)."),
+            w!("WinBlast Optimizer"),
             MB_OK | MB_ICONINFORMATION,
         );
     }

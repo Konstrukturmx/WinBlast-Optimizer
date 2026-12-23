@@ -7,7 +7,7 @@ export struct TrayProfile { id: string, name: string, active: bool }
 
 export component AppTray inherits SystemTrayIcon {
     // Mode and CPU temperature, so the tray shows that the sensors are still read.
-    in property <string> tip: "WinBlast0";
+    in property <string> tip: "WinBlast Optimizer";
     in property <string> open-text;
     in property <string> exit-text;
     in property <string> modes-text;

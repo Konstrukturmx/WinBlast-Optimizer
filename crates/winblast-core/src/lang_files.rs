@@ -191,7 +191,7 @@ mod tests {
         assert_eq!(f.get("s", "l"), None);
         assert_eq!(f.get("t", "k"), None);
         // A key every file has, and the English fallback for a key no file has.
-        assert_eq!(text(Language::German, "ui", "AppTitle"), Some("WinBlast0"));
+        assert_eq!(text(Language::German, "ui", "AppTitle"), Some("WinBlast Optimizer"));
         assert_eq!(text(Language::German, "ui", "NoSuchKey"), None);
     }
 }

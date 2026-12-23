@@ -676,7 +676,7 @@ mod tests {
     fn test_i18n_all_languages_populated() {
         for lang in Language::ALL {
             let title = I18n::translate(lang, TextKey::AppTitle);
-            assert_eq!(title, "WinBlast0");
+            assert_eq!(title, "WinBlast Optimizer");
         }
     }
 

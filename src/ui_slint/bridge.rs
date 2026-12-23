@@ -388,8 +388,8 @@ impl SlintBridge {
         let Ok(s) = self.ctx.state.try_borrow() else { return };
         let mode = s.tr_x(&format!("ThermalMode{}", s.thermal_mode.key()), &[]);
         let tip = match s.live_cpu_temp() {
-            Some(t) => format!("WinBlast0 · {mode} · CPU {t:.0} °C"),
-            None => format!("WinBlast0 · {mode}"),
+            Some(t) => format!("WinBlast Optimizer · {mode} · CPU {t:.0} °C"),
+            None => format!("WinBlast Optimizer · {mode}"),
         };
         if *self.tray_tip.borrow() != tip {
             tray.set_tip(tip.as_str().into());
