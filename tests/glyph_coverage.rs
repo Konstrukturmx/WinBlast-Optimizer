@@ -65,3 +65,39 @@ fn ui_strings_only_use_glyphs_that_render() {
     found.retain(|f| !f.contains("glyph_coverage.rs"));
     assert!(found.is_empty(), "{} unrenderable glyphs:\n{}", found.len(), found.join("\n"));
 }
+
+/// 1.x drew emoji in titles and buttons; they looked different on every Windows version and are
+/// replaced by the drawn icons of ui/components/icon.slint. Plain status marks stay.
+#[test]
+fn no_emoji_in_the_interface() {
+    const MARKS: &[char] = &['✓', '⚠', '✗'];
+    let emoji = |c: char| {
+        !MARKS.contains(&c)
+            && matches!(c as u32, 0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0x231A..=0x23FF | 0x2B00..=0x2BFF | 0xFE0F)
+    };
+    fn files(dir: &Path, ext: &str, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                files(&p, ext, out);
+            } else if p.extension().is_some_and(|x| x == ext) {
+                out.push(p);
+            }
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut all = Vec::new();
+    files(&root.join("ui"), "slint", &mut all);
+    files(&root.join("assets/i18n"), "toml", &mut all);
+    files(&root.join("src/ui_slint"), "rs", &mut all);
+    assert!(all.len() > 50, "only {} files found", all.len());
+    let mut found = Vec::new();
+    for p in all {
+        for (no, line) in std::fs::read_to_string(&p).unwrap().lines().enumerate() {
+            if line.chars().any(emoji) {
+                found.push(format!("{}:{}: {}", p.display(), no + 1, line.trim()));
+            }
+        }
+    }
+    assert!(found.is_empty(), "{} emoji:\n{}", found.len(), found.join("\n"));
+}

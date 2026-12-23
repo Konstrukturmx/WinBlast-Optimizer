@@ -95,11 +95,11 @@ impl UiThemeStyle {
 
     pub const fn label(self) -> &'static str {
         match self {
-            UiThemeStyle::Glassy => "💎 Glassy (Mica / Acrylic)",
-            UiThemeStyle::Minimalistic => "📐 Minimalistic (Flat Swiss)",
-            UiThemeStyle::Classic => "🖥️ Classic (Win2000 Retro)",
-            UiThemeStyle::Compact => "⚡ Compact (High Density)",
-            UiThemeStyle::Materialistic => "🎨 Materialistic (MD3 Expressive)",
+            UiThemeStyle::Glassy => "Glassy (Mica / Acrylic)",
+            UiThemeStyle::Minimalistic => "Minimalistic (Flat Swiss)",
+            UiThemeStyle::Classic => "Classic (Win2000 Retro)",
+            UiThemeStyle::Compact => "Compact (High Density)",
+            UiThemeStyle::Materialistic => "Materialistic (MD3 Expressive)",
         }
     }
 
@@ -215,8 +215,8 @@ pub enum ThemeMode {
 impl ThemeMode {
     pub const fn label(self) -> &'static str {
         match self {
-            ThemeMode::Dark => "🌙 Dark",
-            ThemeMode::Light => "☀️ Light",
+            ThemeMode::Dark => "Dark",
+            ThemeMode::Light => "Light",
         }
     }
 }
@@ -256,10 +256,10 @@ impl ColorScheme {
 
     pub const fn label(self) -> &'static str {
         match self {
-            ColorScheme::CyberIndigo => "🔵 Cyber Indigo",
-            ColorScheme::MidnightStealth => "⚫ Midnight Stealth",
-            ColorScheme::EmeraldMint => "🟢 Emerald Mint",
-            ColorScheme::CrimsonSunset => "🔴 Crimson Sunset",
+            ColorScheme::CyberIndigo => "Cyber Indigo",
+            ColorScheme::MidnightStealth => "Midnight Stealth",
+            ColorScheme::EmeraldMint => "Emerald Mint",
+            ColorScheme::CrimsonSunset => "Crimson Sunset",
         }
     }
 }

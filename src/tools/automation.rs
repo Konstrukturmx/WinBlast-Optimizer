@@ -66,15 +66,6 @@ impl AutoTuneProfile {
         }
     }
 
-    pub fn icon(&self) -> &'static str {
-        match self {
-            Self::GamingLowLatency => "⚡",
-            Self::ProAudioDpc => "🎵",
-            Self::WorkstationStability => "🛡️",
-            Self::LaptopBatterySaving => "🔋",
-        }
-    }
-
     pub fn target_risk_level(&self) -> RiskLevel {
         match self {
             Self::GamingLowLatency => RiskLevel::Moderate,
@@ -729,7 +720,6 @@ mod tests {
                 "Display name must not be empty"
             );
             assert!(!p.description().is_empty(), "Description must not be empty");
-            assert!(!p.icon().is_empty(), "Icon must not be empty");
             assert!(
                 p.target_risk_level() <= RiskLevel::Moderate,
                 "Auto-tune profile {:?} must not exceed Moderate risk level",

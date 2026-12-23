@@ -45,7 +45,7 @@ export component WindowsSetupView inherits Rectangle {
                         Check { on: BackupStore.skip-privacy; label: Tr.s("UnattendSkipPrivacy"); clicked => { BackupStore.toggle-option("privacy"); } }
                         Check { on: BackupStore.include-tweaks; label: Tr.s("UnattendIncludeTweaks"); clicked => { BackupStore.toggle-option("tweaks"); } }
                         Check { on: BackupStore.auto-timezone; label: Tr.s("UnattendAutoTimezone"); clicked => { BackupStore.toggle-option("timezone"); } }
-                        WbButton { variant: "primary"; text: Tr.s("UnattendExportBtn"); clicked => { BackupStore.export-unattend(); } }
+                        WbButton { icon: "file"; variant: "primary"; text: Tr.s("UnattendExportBtn"); clicked => { BackupStore.export-unattend(); } }
                     }
                     if BackupStore.last-export != "" : Text { text: Tr.s("ExportedLabel") + " " + BackupStore.last-export; font-size: Scale.font-xs; color: Theme.success; wrap: word-wrap; }
                 }

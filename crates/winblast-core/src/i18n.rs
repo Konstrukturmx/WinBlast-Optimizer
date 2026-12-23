@@ -73,20 +73,14 @@ impl Language {
 pub enum TextKey {
     // 0..9: Navigation & Header
     AppTitle,
-    AppSubtitle,
     AdminElevated,
-    AdminStandard,
-    EasyMode,
     AdvancedMatrix,
-    HardwareGpu,
     PrivacyShield,
     BackupCenter,
     LatencyTester,
 
     // 10..19: Navigation & Actions
     CoreParking,
-    InstantMode,
-    NormalMode,
     ApplySelected,
     ScanSystem,
     Scanning,
@@ -96,8 +90,6 @@ pub enum TextKey {
     DeselectAll,
 
     // 20..29: Presets & Parking
-    GamingPreset,
-    ProAudioPreset,
     LaptopBatteryPreset,
     UnparkAllCores,
     RestoreStockParking,
@@ -126,9 +118,6 @@ pub enum TextKey {
     DpcJitterPeak,
     AvgPingJitter,
     BeforeTest,
-    AfterTest,
-    LanguageSelector,
-    ThemeSelector,
     GpuTuning,
 
     // 50..53: Vendor Alerts (from v0.4.0)
@@ -138,13 +127,6 @@ pub enum TextKey {
     Hide,
 
     // 54..63: New Navigation Groups & Theming (v0.5.0)
-    NavOptimizationModes,
-    NavHardwareEngines,
-    NavSystemSafety,
-    CpuDiagnostics,
-    ThemeDark,
-    ThemeLight,
-    FooterStatus,
     SearchPlaceholder,
     CategoryAll,
     BeforeAfterImpact,
@@ -175,15 +157,12 @@ pub enum TextKey {
 
     // 84..93: Display Engine & MSI Controls (v0.5.0)
     DisplayEngineTitle,
-    DisplayEngineSub,
     HagsTitle,
-    HagsDesc,
     EnableHags,
     DisableHags,
     HagsActiveStatus,
     HagsDisabledStatus,
     MpoTitle,
-    MpoDesc,
 
     // 94..103: MSI Priority & Vendor Headers (v0.5.0)
     DisableMpoFix,
@@ -191,7 +170,6 @@ pub enum TextKey {
     MpoFixedStatus,
     MpoEnabledStatus,
     PcieMsiTitle,
-    PcieMsiSub,
     AdapterName,
     DevicePnpId,
     InterruptPriority,
@@ -205,7 +183,6 @@ pub enum TextKey {
     MsiEnabledStatus,
     MsiDisabledStatus,
     VendorSiliconTitle,
-    VendorSiliconSub,
     GpuRequiredAlert,
     ProgressBarScanning,
 
@@ -213,11 +190,8 @@ pub enum TextKey {
     ProgressBarApplying,
     ProgressBarOptimized,
     ChangelogTitle,
-    ChangelogToggleShow,
-    ChangelogToggleHide,
     ChangelogClear,
     ChangelogEmpty,
-    SystemHealthSub,
 
     // 122..184: Exhaustive Multi-View, Modal & Control Localization (v0.6.0)
     NavStagedCount,
@@ -238,12 +212,10 @@ pub enum TextKey {
     UnhideAll,
     InspectDiff,
     CompatibleLabel,
-    PerformanceCategory,
     HardwareTitle,
     HardwareSub,
     CpuCardTitle,
     GpuCardTitle,
-    MemoryCardTitle,
     LatencyCardTitle,
     VendorLabel,
     ModelLabel,
@@ -285,8 +257,6 @@ pub enum TextKey {
     DiffModalEmpty,
 
     // 185..240: v0.7.0 Clean & Apps, Startup & Tasks, Hardware Ext, Unattend & Status
-    CleanAppsTab,
-    StartupTasksTab,
     CleanAppsTitle,
     CleanAppsSub,
     StartupTasksTitle,
@@ -315,9 +285,6 @@ pub enum TextKey {
     FilterAll,
     ToggleEnable,
     ToggleDisable,
-    RemoveEntry,
-    SvcStartBtn,
-    SvcStopBtn,
     StateRunning,
     StateStopped,
     StateEnabled,
@@ -338,7 +305,6 @@ pub enum TextKey {
     UnattendSkipPrivacy,
     UnattendIncludeTweaks,
     UnattendExportBtn,
-    LatencyNoResults,
     LatencyRunningText,
     StatusScanningStart,
     LatencyClearBtn,
@@ -422,39 +388,11 @@ pub enum TextKey {
     LatencySnapshotTitle,
 
     // 320..384: v0.9.0 Complete Program-Wide Localization
-    AppWindowTitle,
-    ColorSchemeCyber,
-    ColorSchemeMidnight,
-    ColorSchemeEmerald,
-    ColorSchemeCrimson,
-    CpuUsageBadgePrefix,
-    RamUsageBadgePrefix,
-    WinUnknownOs,
     CoreLabel,
     PCoreLabel,
     ECoreLabel,
-    MaxCoresAcDc,
-    ActiveRailAc,
-    ActiveRailDc,
-    PCoreThresholdLabel,
-    S0ixLabel,
-    S3Label,
-    StandbyModeLabel,
-    UefiLabel,
-    LegacyBiosLabel,
-    UnknownBoardLabel,
-    MediaNvme,
-    MediaSsd,
-    MediaHdd,
-    MediaRemovable,
-    MediaDisk,
-    LocalDiskLabel,
     StartupSrcHkcuRun,
     StartupSrcHklmRun,
-    StartupStatusReady,
-    StartupStatusDisabled,
-    PublisherMicrosoft,
-    PublisherThirdParty,
     DiffActionRegDword,
     DiffActionRegSz,
     DiffActionRegDelete,
@@ -468,31 +406,13 @@ pub enum TextKey {
     DiffActionAppx,
     DiffActionWinFeature,
     DiffDefaultValName,
-    DiffAcDcLabel,
-    DynTotalRamKb,
-    DynTotalRamKbPlusMargin,
-    DynLogicalCores,
-    OptFeatureKindLabel,
-    CapabilityKindLabel,
-    ReversibilityInstant,
-    ReversibilityReboot,
-    ReversibilityLogoff,
-    ReversibilityPackage,
     LedgerActionFallback,
-    LedgerDefaultRestoreDesc,
-    GpuGenericBadge,
-    UtcLabel,
-    MinutesAgo,
     OneDriveKfmDesktop,
     OneDriveKfmDocuments,
     OneDriveKfmPictures,
     OneDriveKfmAccount,
 
     // 385..419: Navigation Bar & Driver Online Scanning (v1.1.0)
-    NavGroupOverview,
-    NavGroupDiagnostics,
-    NavGroupOptimization,
-    NavGroupAccount,
     NavSystemPanel,
     NavHardware,
     NavDriverBios,
@@ -518,7 +438,6 @@ pub enum TextKey {
     NavPrivacyShield,
     NavSupportAbout,
     DriverScanOnline,
-    DriverTestInstallSandbox,
     DriverUpToDate,
     DriverUpdateAvailable,
     DriverDownloadInstall,
@@ -526,7 +445,6 @@ pub enum TextKey {
     DriverInstalledSuccess,
 
     // 420..426: v1.3.0 Theming & UI Enhancements
-    SidebarSearchPlaceholder,
     QuickActionsTitle,
     SelectAllCategory,
     RevertSelected,
@@ -534,14 +452,12 @@ pub enum TextKey {
 
     // 427..443: v1.4.0 Features & Diagnostics
     NavGamePrereqs,
-    NavAutomationCenter,
     DriverSearchPlaceholder,
     DriverFilterAll,
     DriverFilterDisplay,
     DriverFilterNetwork,
     DriverFilterAudio,
     DriverFilterStorage,
-    DriverFilterOther,
     GamePrereqsTitle,
     GamePrereqsSub,
     GamePrereqsInstallAll,
@@ -549,7 +465,6 @@ pub enum TextKey {
     AutomationTitle,
     AutomationSub,
     AutomationOneClick,
-    AutomationHealthCheck,
 
     // 444..465: Dashboard Localized Content & Quick Actions
     DashboardSubtitle,
@@ -593,33 +508,7 @@ pub enum TextKey {
     SortCategory,
     SortRisk,
     SortStatus,
-    SortSize,
-    SortMissingFirst,
-    SortUpdatesFirst,
     NavGamingHub,
-    NavHardwareHub,
-    NavMaintenanceHub,
-    NavDriversHub,
-    NavRepairHub,
-    TabInGameMonitor,
-    TabFpsBench,
-    TabGameProfiles,
-    TabGameOverlay,
-    TabGameSuitability,
-    TabHwSpecs,
-    TabCpuParking,
-    TabThermals,
-    TabDisks,
-    TabDiskCleaner,
-    TabAppx,
-    TabWinGet,
-    TabStartupApps,
-    TabTasks,
-    TabServices,
-    TabDrivers,
-    TabPrereqs,
-    TabWinRepair,
-    TabFaultDiag,
     MatrixPresetsTitle,
     BatchActionsTitle,
     RevertDefaultsBtn,
@@ -633,31 +522,12 @@ pub enum TextKey {
     SortActiveFirst,
     SortInactiveFirst,
     SortSource,
-    GoalSolveBtn,
-    GoalStageBtn,
-    GoalActiveBadge,
-    GoalSelectBtn,
-    GoalPresetGamingTitle,
-    GoalPresetPrivacyTitle,
-    GoalPresetBalancedTitle,
-    GoalMetricTweaks,
-    GoalMetricPerf,
-    GoalMetricPrivacy,
-    GoalMetricCost,
-    GoalMetricReboots,
-    GoalMetricConflicts,
-    GoalStepReboot,
-    GoalStepService,
-    GoalStepInstant,
-    FpsReferenceNotice,
     GamingNotMeasured,
     GamingNoGameDetected,
-    FpsOnePctLow,
     GameProfileHighPriority,
     GameProfileDisableFso,
     GameProfileUnparkCores,
     GamingDetectHint,
-    SuitabilityNeedsData,
     PrereqStateInstalled,
     PrereqStateMissing,
     PrereqStateInstalling,
@@ -681,9 +551,6 @@ pub enum TextKey {
     AboutNew4,
     AboutNew5,
     AboutNew6,
-    HudInProgress,
-    NavPrevBtn,
-    NavNextBtn,
     SearchClearA11y,
     AutoTrimMemoryBtn,
     AutoTuneResultsTitle,
@@ -698,7 +565,6 @@ pub enum TextKey {
     DriverRescanBios,
     DriverCatChipset,
     DriverBackupBtn,
-    FaultClearCbsBtn,
     ThermalThresholdLabel,
     DriverDownloading,
     DriverReadyToInstall,
@@ -710,8 +576,6 @@ pub enum TextKey {
     BiosUefiBootLabel,
     BiosBootActive,
     BiosBootLegacy,
-    AutoRamGainedLabel,
-    AutoProcessesTrimmedLabel,
     // 1.7.0 visual layer: command palette, reduced motion, risk tooltips, toasts
     PaletteOpenTip,
     PalettePlaceholder,
@@ -720,7 +584,6 @@ pub enum TextKey {
     PaletteHint,
     PaletteToggleTheme,
     PaletteToggleMotion,
-    PaletteShowChangelog,
     ReducedMotionLabel,
     ReducedMotionDesc,
     RiskTipSafe,
@@ -732,13 +595,8 @@ pub enum TextKey {
     // 1.7.0 visual layer: previously hard-coded English labels
     RepairRunAllBtn,
     AutomationAssessHealthBtn,
-    TopbarDashboardShort,
-    TopbarMatrixShort,
     TopbarElevatedShort,
     TopbarAdminShort,
-    DropdownLanguageTitle,
-    DropdownStyleTitle,
-    DropdownSchemeTitle,
     DriverScanningCatalogs,
     DriverScanHint,
     SecureBootActive,
@@ -748,7 +606,7 @@ pub enum TextKey {
 }
 
 impl TextKey {
-    pub const COUNT: usize = 631;
+    pub const COUNT: usize = 489;
 }
 
 /// Language-file section of [`TextKey`] texts.
@@ -819,24 +677,18 @@ mod tests {
         for lang in Language::ALL {
             let title = I18n::translate(lang, TextKey::AppTitle);
             assert_eq!(title, "WinBlast0");
-            let sub = I18n::translate(lang, TextKey::AppSubtitle);
-            assert!(!sub.is_empty());
         }
     }
 
     #[test]
     fn test_turkish_translation() {
         assert_eq!(
-            I18n::translate(Language::Turkish, TextKey::EasyMode),
-            "⚡ Kolay Panel"
-        );
-        assert_eq!(
             I18n::translate(Language::Turkish, TextKey::GpuTuning),
-            "🎮 GPU Ayarları"
+            "GPU Ayarları"
         );
         assert_eq!(
             I18n::translate(Language::Turkish, TextKey::ChangelogTitle),
-            "📜 Canlı Değişiklik Günlüğü & İşlem Geçmişi"
+            "Canlı Değişiklik Günlüğü & İşlem Geçmişi"
         );
         assert_eq!(
             I18n::translate(Language::Turkish, TextKey::NavStagedCount),
@@ -867,38 +719,15 @@ mod tests {
                 );
                 assert_eq!(I18n::translate(lang, *key), text);
             }
-            let footer = I18n::translate(lang, TextKey::FooterStatus);
-            assert!(
-                footer.contains(concat!("v", env!("CARGO_PKG_VERSION"))),
-                concat!(
-                    "FooterStatus missing v",
-                    env!("CARGO_PKG_VERSION"),
-                    " for {:?}: {}"
-                ),
-                lang,
-                footer
-            );
-            assert!(
-                !footer.contains("v0.8.0"),
-                "FooterStatus still references v0.8.0 for {:?}: {}",
-                lang,
-                footer
-            );
-            assert!(I18n::translate(lang, TextKey::ColorSchemeCyber).starts_with("🔵 "));
-            assert!(I18n::translate(lang, TextKey::ColorSchemeMidnight).starts_with("⚫ "));
-            assert!(I18n::translate(lang, TextKey::ColorSchemeEmerald).starts_with("🟢 "));
-            assert!(I18n::translate(lang, TextKey::ColorSchemeCrimson).starts_with("🔴 "));
         }
     }
 
     #[test]
     fn test_left_menu_translations_all_8_languages() {
         let left_menu_keys = [
-            TextKey::NavGroupOverview,
             TextKey::NavSystemPanel,
             TextKey::NavHardware,
             TextKey::NavDriverBios,
-            TextKey::NavGroupDiagnostics,
             TextKey::NavPerfTests,
             TextKey::NavFaultDiag,
             TextKey::NavLatency,
@@ -908,7 +737,6 @@ mod tests {
             TextKey::NavGamingStats,
             TextKey::NavFpsBench,
             TextKey::NavNetwork,
-            TextKey::NavGroupOptimization,
             TextKey::NavFpsOptimization,
             TextKey::NavGoalPlanner,
             TextKey::NavGameProfiles,
@@ -920,7 +748,6 @@ mod tests {
             TextKey::NavBackupReport,
             TextKey::NavGpuMsiHags,
             TextKey::NavPrivacyShield,
-            TextKey::NavGroupAccount,
             TextKey::NavSupportAbout,
         ];
 

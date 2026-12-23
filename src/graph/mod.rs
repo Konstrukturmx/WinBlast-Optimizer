@@ -1,12 +1,8 @@
-//! High-performance Graph Algorithms Engine for WinBlast0 1.0.
-//!
-//! Provides Dijkstra's shortest-path execution scheduler, A* goal-driven optimization planner,
-//! and the Raven multi-criteria decision and conflict resolution engine.
+//! Order and conflicts of a batch of tweaks: Dijkstra's shortest path gives the order in which they
+//! are applied, Raven decides which one stays when two exclude each other.
 
-pub mod astar;
 pub mod dijkstra;
 pub mod raven;
 
-pub use astar::{AStarPlanner, OptimizationGoal, OptimizationPlan};
 pub use dijkstra::{DijkstraScheduler, ExecutionOrder, ExecutionStep};
 pub use raven::{ConflictResolution, RavenEngine, TweakCriteria};

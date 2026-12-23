@@ -3,6 +3,7 @@
 // a worker thread with a live log (v1.6.1 froze the window while they ran).
 import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr, Typo } from "../theme.slint";
+import { WbIcon } from "../components/icon.slint";
 import { RepairStore } from "../stores/diagnostics.slint";
 import { WbButton } from "../components/button.slint";
 import { WbConfirmButton } from "../components/confirm_button.slint";
@@ -50,7 +51,7 @@ export component WindowsRepairView inherits Rectangle {
                         spacing: Scale.px(6px);
                         HorizontalLayout {
                             spacing: Scale.px(8px);
-                            Text { text: t.icon; font-size: Scale.font-lg; }
+                            VerticalLayout { alignment: center; WbIcon { name: t.icon; size: Scale.px(18px); icon-color: Theme.accent; } }
                             Text { text: t.title; font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
                         }
                         Text { text: t.command; font-size: Scale.font-2xs; color: Theme.accent; wrap: word-wrap; }

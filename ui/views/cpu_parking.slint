@@ -58,7 +58,7 @@ export component CpuParkingView inherits Rectangle {
                 }
                 WbButton { variant: "secondary"; text: Tr.s("RestoreStockParking"); tooltip: Tr.s("ParkingRestoreTip"); enabled: !ParkingStore.inflight && !ParkingStore.rolling-back; clicked => { ParkingStore.restore-stock(); } }
                 WbImpactDots { heat: ParkingStore.unpark-heat; fan: ParkingStore.unpark-fan; speed: ParkingStore.unpark-speed; }
-                WbButton { variant: "secondary"; text: Tr.s("RefreshCoresBtn"); clicked => { ParkingStore.refresh(); } }
+                WbButton { icon: "scan"; variant: "secondary"; text: Tr.s("RefreshCoresBtn"); clicked => { ParkingStore.refresh(); } }
             }
 
             WbPanel {

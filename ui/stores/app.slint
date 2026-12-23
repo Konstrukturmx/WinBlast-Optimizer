@@ -1,6 +1,7 @@
 // ui/stores/app.slint
-// Shell-level state shared by the top bar, sidebar, progress strip, changelog drawer, footer,
-// dropdown overlay, in-progress HUD and diff modal. Written by src/ui_slint/shell.rs.
+// Shell-level state shared by the top bar, sidebar, status bar, in-progress HUD and diff modal.
+// Written by src/ui_slint/shell.rs.
+import { NavPage, NavTab } from "nav.slint";
 
 export struct ChangelogEntry {
     id: string,
@@ -70,48 +71,27 @@ export struct ThemeCard {
     radius: float,
 }
 
-// One line of the top bar's theme menu. The same looks, names and colours as the Settings
-// gallery, then the shape options (src/ui_slint/shell.rs, `theme_menu_for`).
-export struct ThemeMenuRow {
-    header: bool,
-    // "aurora", "phosphor-amber", "classic-2", "shape-1"; empty for a header.
-    id: string,
-    label: string,
-    selected: bool,
-    enabled: bool,
-    // Colour sample of a look (shape rows have none).
-    sample: bool,
-    bg: color,
-    accent: color,
-    accent2: color,
-}
-
 export global AppStore {
     // ---- Identity / environment ----
     in-out property <string> app-version: "";
     in-out property <bool> is-elevated: false;
-    in-out property <string> os-desc: "";
     in-out property <bool> metrics-available: false;
     in-out property <float> cpu-usage: 0;
     in-out property <float> ram-usage: 0;
 
     // ---- Navigation ----
     in-out property <string> active-view: "dashboard";
-    in-out property <bool> mode-easy: true;
+    // Set in Rust with active-view (src/app_pages.rs): the page that holds the view, its name, the
+    // pages of the sidebar and the tabs of the current page.
+    in-out property <string> active-page: "home";
+    in-out property <string> page-title-key: "PageHome";
+    in-out property <[NavPage]> pages: [];
+    in-out property <[NavTab]> page-tabs: [];
     in-out property <bool> engine-instant: true;
     in-out property <bool> sidebar-open: false;
-    in-out property <string> nav-search: "";
-    in-out property <int> fault-count: 0;
 
-    // ---- Top-bar selectors ----
-    in-out property <string> dropdown: "";          // "" | "language" | "theme"
-    in-out property <string> language-label: "English";
-    in-out property <string> language-code: "en";
+    // ---- Settings: language and look ----
     in-out property <[ChoiceItem]> languages: [];
-    in-out property <bool> theme-dark: true;
-    // Name of the current look (top bar chip).
-    in-out property <string> theme-label: "";
-    in-out property <[ThemeMenuRow]> theme-menu: [];
     in-out property <[ChoiceItem]> theme-styles: [];
     // Settings → Theme gallery (signature looks first, then the classic schemes).
     in-out property <[ThemeCard]> signature-cards: [];
@@ -128,13 +108,12 @@ export global AppStore {
     in-out property <int> staged-count: 0;
     in-out property <int> total-tweaks: 0;
 
-    // ---- Progress strip ----
+    // ---- Status: the bar shows while something runs, the text is in the top bar ----
     in-out property <float> progress-value: 0;
     in-out property <string> progress-tone: "accent";   // "warning" | "success" | "accent"
     in-out property <string> progress-text: "";
 
-    // ---- Changelog drawer ----
-    in-out property <bool> show-changelog: false;
+    // ---- Last changes (Home) ----
     in-out property <[ChangelogEntry]> changelog: [];
     in-out property <bool> can-undo: true;
     in-out property <bool> is-rolling-back: false;
@@ -166,7 +145,7 @@ export global AppStore {
 
     // ---- Callbacks (handled in Rust) ----
     callback navigate(string);
-    callback set-mode-easy(bool);
+    callback open-page(string);
     callback set-engine-instant(bool);
     callback toggle-sidebar();
     callback set-language(int);
@@ -180,7 +159,6 @@ export global AppStore {
     callback nav-prev();
     callback nav-next();
     callback start-scan();
-    callback toggle-changelog();
     callback clear-changelog();
     callback rollback(string);
     callback open-bug-report();
@@ -224,6 +202,4 @@ export global AppStore {
     callback set-ui-font(int);
     callback set-text-mode(string);
     callback set-text-contrast(int);
-    // Accent/diacritic-folding search match used by the sidebar filter (Rust: I18n::fold_search_str).
-    pure callback nav-matches(string /* label */, string /* query */) -> bool;
 }

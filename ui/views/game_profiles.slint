@@ -2,6 +2,7 @@
 // Per-game optimization profiles (port of v1.6.1 game_profiles), applied/reverted via the backend.
 import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr } from "../theme.slint";
+import { WbIcon } from "../components/icon.slint";
 import { GamingStore, ProfileRow } from "../stores/gaming.slint";
 import { WbButton } from "../components/button.slint";
 import { WbPanel } from "../components/toggle.slint";
@@ -26,7 +27,6 @@ export component GameProfilesBody inherits VerticalLayout {
         VerticalLayout {
             padding: Scale.px(16px);
             spacing: Scale.px(4px);
-            Text { text: "🎮"; font-size: Scale.font-lg; horizontal-alignment: center; }
             Text { text: Tr.s("GameProfilesEmptyTitle"); font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; horizontal-alignment: center; wrap: word-wrap; }
             Text { text: Tr.s("GameProfilesEmptyDesc"); font-size: Scale.font-xs; color: Theme.text-muted; horizontal-alignment: center; wrap: word-wrap; }
         }
@@ -40,7 +40,7 @@ export component GameProfilesBody inherits VerticalLayout {
                 spacing: Scale.px(10px);
                 alignment: stretch;
                 cross-axis-alignment: center;
-                Text { text: p.icon; font-size: Scale.font-lg; }
+                WbIcon { name: p.icon; size: Scale.px(20px); icon-color: Theme.accent; }
                 VerticalLayout {
                     min-width: Scale.px(180px);
                     horizontal-stretch: 1;

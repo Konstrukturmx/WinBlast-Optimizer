@@ -1,7 +1,7 @@
 // ui/views/easy_dashboard.slint
 // Easy Mode Dashboard (port of v1.6.1): admin banner, self-updater, health ring + scan,
 // live CPU/RAM waveforms, category breakdown, before/after impact, hardware summary,
-// 1-click presets and quick-launch cards.
+// last changes, 1-click presets and quick-launch cards.
 import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr, Typo } from "../theme.slint";
 import { AppStore } from "../stores/app.slint";
@@ -13,12 +13,14 @@ import { WbPanel } from "../components/toggle.slint";
 import { WbSparkline } from "../components/sparkline.slint";
 import { WbProgressBar } from "../components/progress_bar.slint";
 import { WbGauge, WbTip } from "../components/fx.slint";
+import { WbIcon } from "../components/icon.slint";
+import { WbChangelogRow } from "../components/changelog_row.slint";
 
 component CardTitle inherits HorizontalLayout {
     in property <string> icon;
     in property <string> text;
     spacing: Scale.px(6px);
-    Text { text: root.icon; font-size: Scale.font-sm; vertical-alignment: center; }
+    VerticalLayout { alignment: center; WbIcon { name: root.icon; size: Scale.px(16px); icon-color: Theme.accent; } }
     Text { text: root.text; font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
 }
 
@@ -92,13 +94,13 @@ export component EasyDashboardView inherits Rectangle {
                     padding: Scale.px(12px);
                     spacing: Scale.px(10px);
                     cross-axis-alignment: center;
-                    Text { text: "⚠️"; font-size: Scale.font-lg; }
+                    WbIcon { name: "alert"; size: Scale.px(22px); icon-color: Theme.warning; }
                     VerticalLayout {
                         min-width: root.fit(Scale.px(220px));
                         Text { text: Tr.s("AdminRequiredTitle"); font-size: Scale.font-md; font-weight: 700; color: Theme.warning; wrap: word-wrap; }
                         Text { text: Tr.s("AdminRequiredDesc"); font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                     }
-                    WbButton { variant: "secondary"; text: Tr.s("RelaunchAdminBtn"); clicked => { DashboardStore.relaunch-admin(); } }
+                    WbButton { icon: "shield"; variant: "secondary"; text: Tr.s("RelaunchAdminBtn"); clicked => { DashboardStore.relaunch-admin(); } }
                 }
             }
 
@@ -108,7 +110,7 @@ export component EasyDashboardView inherits Rectangle {
                     padding: Scale.px(10px);
                     spacing: Scale.px(10px);
                     cross-axis-alignment: center;
-                    Text { text: "⚠"; font-size: Scale.font-md; color: Theme.warning; }
+                    WbIcon { name: "alert"; icon-color: Theme.warning; }
                     VerticalLayout {
                         min-width: root.fit(Scale.px(200px));
                         horizontal-stretch: 1;
@@ -126,11 +128,9 @@ export component EasyDashboardView inherits Rectangle {
                     padding: Scale.px(10px);
                     spacing: Scale.px(10px);
                     cross-axis-alignment: center;
-                    Text {
-                        text: DashboardStore.update-state == "available" ? "🚀" : DashboardStore.update-state == "downloading" ? "📥"
-                            : DashboardStore.update-state == "checking" ? "↻" : "⚠";
-                        font-size: Scale.font-md;
-                        color: DashboardStore.update-state == "failed" ? Theme.danger : Theme.accent;
+                    WbIcon {
+                        name: DashboardStore.update-state == "failed" ? "alert" : DashboardStore.update-state == "checking" ? "scan" : "download";
+                        icon-color: DashboardStore.update-state == "failed" ? Theme.danger : Theme.accent;
                     }
                     VerticalLayout {
                         min-width: root.fit(Scale.px(200px));
@@ -170,7 +170,7 @@ export component EasyDashboardView inherits Rectangle {
                             alignment: start;
                             WbChip {
                                 tone: DashboardStore.update-state == "uptodate" ? "success" : "neutral";
-                                text: (DashboardStore.update-state == "uptodate" ? "✓ " : "📦 ") + DashboardStore.update-title + " · " + Tr.s("UpdateCheckBtn");
+                                text: (DashboardStore.update-state == "uptodate" ? "✓ " : "") + DashboardStore.update-title + " · " + Tr.s("UpdateCheckBtn");
                                 clicked => { DashboardStore.check-updates(); }
                             }
                         }
@@ -197,6 +197,7 @@ export component EasyDashboardView inherits Rectangle {
                         }
                     }
                     WbButton {
+                        icon: "scan";
                         variant: "primary";
                         text: DashboardStore.is-scanning ? Tr.s("Scanning") : Tr.s("ScanSystem");
                         enabled: !DashboardStore.is-scanning;
@@ -249,12 +250,27 @@ export component EasyDashboardView inherits Rectangle {
                 }
             }
 
+            // ---- Last changes: the newest rows of the undo history ----
+            WbPanel {
+                VerticalLayout {
+                    padding: Scale.px(12px);
+                    spacing: Scale.px(6px);
+                    HorizontalLayout {
+                        spacing: Scale.px(8px);
+                        CardTitle { icon: "history"; text: Tr.s("LastChanges"); horizontal-stretch: 1; }
+                        WbChip { text: Tr.s("LastChangesAll"); clicked => { AppStore.navigate("backup"); } }
+                    }
+                    if AppStore.changelog.length == 0 : Text { text: Tr.s("ChangelogEmpty"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
+                    for e in AppStore.changelog : WbChangelogRow { entry: e; }
+                }
+            }
+
             // ---- Category breakdown ----
             WbPanel {
                 VerticalLayout {
                     padding: Scale.px(12px);
                     spacing: Scale.px(10px);
-                    CardTitle { icon: "📊"; text: Tr.s("DashboardCatBreakdownTitle"); }
+                    CardTitle { icon: "chart"; text: Tr.s("DashboardCatBreakdownTitle"); }
                     FlexboxLayout {
                         spacing: Scale.px(16px);
                         for c in DashboardStore.categories : VerticalLayout {
@@ -362,7 +378,7 @@ export component EasyDashboardView inherits Rectangle {
                 VerticalLayout {
                     padding: Scale.px(12px);
                     spacing: Scale.px(10px);
-                    CardTitle { icon: "💻"; text: Tr.s("DashboardHwSummaryTitle"); }
+                    CardTitle { icon: "monitor"; text: Tr.s("DashboardHwSummaryTitle"); }
                     FlexboxLayout {
                         spacing: Scale.px(16px);
                         HwCell { min-width: root.fit(Scale.px(180px)); label: Tr.s("DashboardHwCpu"); value: DashboardStore.hw-cpu; sub: DashboardStore.hw-cpu-topology; }
@@ -381,7 +397,7 @@ export component EasyDashboardView inherits Rectangle {
                     FlexboxLayout {
                         spacing: Scale.px(8px);
                         cross-axis-alignment: center;
-                        CardTitle { icon: "⚡"; text: Tr.s("QuickActionsTitle"); min-width: root.fit(Scale.px(180px)); }
+                        CardTitle { icon: "bolt"; text: Tr.s("QuickActionsTitle"); min-width: root.fit(Scale.px(180px)); }
                         // One preset system (checklist E2): presets live on Presets & Automation.
                         WbButton { variant: "secondary"; text: Tr.s("NavPresetsAutomation") + " →"; clicked => { AppStore.navigate("automation"); } }
                     }

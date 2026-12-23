@@ -3,6 +3,7 @@
 // GPU display-driver stack.
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr } from "../theme.slint";
+import { WbIcon } from "../components/icon.slint";
 import { DriverStore } from "../stores/drivers.slint";
 import { WbChip } from "../components/chip.slint";
 import { WbButton } from "../components/button.slint";
@@ -45,7 +46,7 @@ export component DriverBiosView inherits Rectangle {
             }
 
             WbSection {
-                title: "🌐 " + Tr.s("DriverBiosOnlineUpdateTitle");
+                icon: "download"; title: Tr.s("DriverBiosOnlineUpdateTitle");
                 Text { text: DriverStore.devices-scanned; font-size: Scale.font-xs; color: Theme.text-muted; }
                 WbSearchInput {
                     placeholder: Tr.s("DriverSearchPlaceholder");
@@ -60,8 +61,8 @@ export component DriverBiosView inherits Rectangle {
                     WbChip { text: Tr.s("DriverFilterAudio"); active: DriverStore.category == "Audio"; clicked => { DriverStore.set-category("Audio"); } }
                     WbChip { text: Tr.s("DriverFilterStorage"); active: DriverStore.category == "Storage"; clicked => { DriverStore.set-category("Storage"); } }
                     WbChip { text: Tr.s("DriverCatChipset"); active: DriverStore.category == "Chipset"; clicked => { DriverStore.set-category("Chipset"); } }
-                    WbChip { text: "🔌 USB"; active: DriverStore.category == "Usb"; clicked => { DriverStore.set-category("Usb"); } }
-                    WbChip { text: "🔷 Bluetooth"; active: DriverStore.category == "Bluetooth"; clicked => { DriverStore.set-category("Bluetooth"); } }
+                    WbChip { text: "USB"; active: DriverStore.category == "Usb"; clicked => { DriverStore.set-category("Usb"); } }
+                    WbChip { text: "Bluetooth"; active: DriverStore.category == "Bluetooth"; clicked => { DriverStore.set-category("Bluetooth"); } }
                 }
                 if DriverStore.total == 0 : Text {
                     text: DriverStore.scanning ? Tr.s("DriverScanningCatalogs") : Tr.s("DriverScanHint");
@@ -82,7 +83,7 @@ export component DriverBiosView inherits Rectangle {
                                 spacing: Scale.px(10px);
                                 alignment: stretch;
                                 cross-axis-alignment: center;
-                                Text { text: d.icon; font-size: Scale.font-lg; }
+                                WbIcon { name: d.icon; size: Scale.px(18px); }
                                 VerticalLayout {
                                     horizontal-stretch: 1;
                                     min-width: root.fit(Scale.px(220px));
@@ -118,14 +119,14 @@ export component DriverBiosView inherits Rectangle {
                 WbSection {
                     min-width: root.fit(Scale.px(260px));
                     horizontal-stretch: 1;
-                    title: "🎛️ " + Tr.s("DriverBiosMotherboardSection");
+                    icon: "chip"; title: Tr.s("DriverBiosMotherboardSection");
                     Text { text: DriverStore.board-title; font-size: Scale.font-md; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
                     if DriverStore.board-sub != "" : Text { text: DriverStore.board-sub; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                 }
                 WbSection {
                     min-width: root.fit(Scale.px(260px));
                     horizontal-stretch: 1;
-                    title: "💾 " + Tr.s("DriverBiosFirmwareSection");
+                    icon: "chip"; title: Tr.s("DriverBiosFirmwareSection");
                     Text { text: DriverStore.firmware-title; font-size: Scale.font-md; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
                     if DriverStore.firmware-sub != "" : Text { text: DriverStore.firmware-sub; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                     if DriverStore.bios-loaded : WbPill {
@@ -136,7 +137,7 @@ export component DriverBiosView inherits Rectangle {
             }
 
             WbSection {
-                title: "🎮 " + Tr.s("DriverBiosGpuDriversSection");
+                icon: "monitor"; title: Tr.s("DriverBiosGpuDriversSection");
                 if DriverStore.display-drivers.length == 0 && DriverStore.bios-scanning : WbShimmer { lines: 2; }
                 if DriverStore.display-drivers.length == 0 && !DriverStore.bios-scanning : Text { text: "—"; color: Theme.text-muted; }
                 for g in DriverStore.display-drivers : Rectangle {

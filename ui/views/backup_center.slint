@@ -6,6 +6,8 @@ import { Scale, Theme, Tr } from "../theme.slint";
 import { BackupStore } from "../stores/backup.slint";
 import { WbChip } from "../components/chip.slint";
 import { WbButton } from "../components/button.slint";
+import { AppStore } from "../stores/app.slint";
+import { WbConfirmChip } from "../components/confirm_button.slint";
 import { WbPill, WbPanel } from "../components/toggle.slint";
 
 
@@ -27,15 +29,16 @@ export component BackupCenterView inherits Rectangle {
                     FlexboxLayout {
                         spacing: Scale.px(6px);
                         WbButton {
+                            icon: "history";
                             variant: "primary";
                             text: BackupStore.restore-inflight ? Tr.s("BusyWorking") : Tr.s("CreateRestorePointBtn");
                             enabled: !BackupStore.restore-inflight;
                             loading: BackupStore.restore-inflight;
                             clicked => { BackupStore.create-restore-point(); }
                         }
-                        WbButton { variant: "secondary"; text: Tr.s("RefreshRestorePointsBtn"); clicked => { BackupStore.refresh-restore-points(); } }
-                        WbButton { variant: "secondary"; text: Tr.s("ExportProfileBtn"); clicked => { BackupStore.export-profile(); } }
-                        WbButton { variant: "secondary"; text: Tr.s("ImportProfileBtn"); clicked => { BackupStore.import-profile(); } }
+                        WbButton { icon: "scan"; variant: "secondary"; text: Tr.s("RefreshRestorePointsBtn"); clicked => { BackupStore.refresh-restore-points(); } }
+                        WbButton { icon: "file"; variant: "secondary"; text: Tr.s("ExportProfileBtn"); clicked => { BackupStore.export-profile(); } }
+                        WbButton { icon: "file"; variant: "secondary"; text: Tr.s("ImportProfileBtn"); clicked => { BackupStore.import-profile(); } }
                     }
                 }
             }
@@ -65,7 +68,12 @@ export component BackupCenterView inherits Rectangle {
             HorizontalLayout {
                 spacing: Scale.px(8px);
                 Text { text: Tr.s("SqlLedgerTitle"); font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 1; }
-                WbPill { text: BackupStore.active-changes + " " + Tr.s("ActiveChanges"); tone: "accent"; }
+                VerticalLayout {
+                    alignment: center;
+                    WbPill { text: BackupStore.active-changes + " " + Tr.s("ActiveChanges"); tone: "accent"; }
+                }
+                // Deletes the finished (undone / non-reversible) entries for good: second click confirms.
+                WbConfirmChip { text: Tr.s("ChangelogClear"); tone: "danger"; tooltip: Tr.s("ChangelogClearTip"); confirmed => { AppStore.clear-changelog(); } }
             }
             if BackupStore.ledger.length == 0 : Text { text: Tr.s("ChangelogEmpty"); font-size: Scale.font-xs; color: Theme.text-muted; }
             for e in BackupStore.ledger : WbPanel {

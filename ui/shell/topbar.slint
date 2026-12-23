@@ -1,25 +1,69 @@
 // ui/shell/topbar.slint
-// Responsive header bar (port of v1.6.1 top bar): sidebar drawer toggle, brand, language,
-// display mode, theme, Easy/Advanced mode, Instant/Normal engine mode,
-// live CPU/RAM pill, OS edition and elevation badge (click to relaunch as Administrator).
-import { Scale, Theme, Tr, Typo } from "../theme.slint";
+// Header: menu button (narrow windows), page name, search, status and administrator state.
+// Language, looks and the way changes are applied are on the Settings page.
+import { Scale, Theme, Tr } from "../theme.slint";
 import { AppStore } from "../stores/app.slint";
-import { WbChip, WbSegmented } from "../components/chip.slint";
+import { WbChip } from "../components/chip.slint";
+import { WbIcon } from "../components/icon.slint";
 import { WbHeaderStatusPill } from "../components/in_progress_hud.slint";
+
+// Looks like a text field, opens the search (Ctrl+K).
+component SearchField inherits Rectangle {
+    in property <bool> compact;
+    height: Scale.px(30px);
+    border-radius: Scale.px(Theme.input-radius);
+    background: touch.has-hover ? Theme.bg-card-hover : Theme.bg-card;
+    border-width: focus.has-focus ? 2px : Theme.border-width;
+    border-color: focus.has-focus ? Theme.border-focus : Theme.border;
+    animate background { duration: Theme.anim; }
+    accessible-role: button;
+    accessible-label: Tr.s("PaletteOpenTip");
+    accessible-action-default => { AppStore.palette-open = true; }
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                AppStore.palette-open = true;
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { AppStore.palette-open = true; }
+    }
+    HorizontalLayout {
+        padding-left: Scale.px(8px);
+        padding-right: Scale.px(8px);
+        spacing: Scale.px(8px);
+        VerticalLayout {
+            alignment: center;
+            WbIcon { name: "search"; size: Scale.px(15px); icon-color: Theme.text-muted; }
+        }
+        if !root.compact : Text {
+            text: Tr.s("PalettePlaceholder");
+            font-size: Scale.font-xs;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            min-width: 0;
+        }
+        if !root.compact : Text {
+            text: "Ctrl+K";
+            font-size: Scale.font-2xs;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+}
 
 export component AppTopBar inherits Rectangle {
     in property <int> tier; // 0 compact, 1 medium, 2 wide
-    // The live CPU/RAM badge and OS text only fit next to all controls on wide windows.
-    // Set by MainWindow from width change handlers (a binding on our own width forms a layout loop).
-    in property <bool> roomy;
-    // Logical window width. Controls collapse progressively (labels shorten, then the least
-    // used switches move to the sidebar / palette) so nothing ever overlaps the brand.
+    // Logical window width (set by MainWindow from its change handlers; a binding on our own
+    // width would form a layout loop).
     in property <float> avail: 1280;
-    private property <bool> show-engine: root.tier != 0 && root.avail >= 1240;
-    private property <bool> show-mode: root.tier != 0 && root.avail >= 760;
-    private property <bool> short-labels: root.avail < 1500;
-    // Window x of the chip that opened the current dropdown (AppDropdown anchors under it).
-    out property <length> menu-x: 0;
 
     height: Scale.px(44px);
     background: Theme.bg-sidebar;
@@ -33,122 +77,72 @@ export component AppTopBar inherits Rectangle {
     HorizontalLayout {
         padding-left: Scale.px(12px);
         padding-right: Scale.px(12px);
-        padding-top: Scale.px(4px);
-        padding-bottom: Scale.px(4px);
-        spacing: Scale.px(8px);
+        padding-top: Scale.px(7px);
+        padding-bottom: Scale.px(7px);
+        spacing: Scale.px(10px);
 
-        // ---- Brand + non-blocking status indicator ----
+        if root.tier != 2 : menu := Rectangle {
+            width: Scale.px(32px);
+            border-radius: Scale.px(Theme.btn-radius);
+            background: AppStore.sidebar-open ? Theme.accent.with-alpha(0.22) : menu-touch.has-hover ? Theme.bg-card-hover : transparent;
+            border-width: menu-focus.has-focus ? 2px : 0px;
+            border-color: Theme.border-focus;
+            accessible-role: button;
+            accessible-label: Tr.s("MenuOpen");
+            accessible-action-default => { AppStore.toggle-sidebar(); }
+            menu-focus := FocusScope {
+                key-pressed(event) => {
+                    if event.text == Key.Return || event.text == " " {
+                        AppStore.toggle-sidebar();
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            menu-touch := TouchArea { mouse-cursor: pointer; clicked => { AppStore.toggle-sidebar(); } }
+            WbIcon { name: "menu"; icon-color: Theme.text-primary; }
+        }
+        Text {
+            text: Tr.s(AppStore.page-title-key);
+            font-size: Scale.font-lg;
+            font-weight: 800;
+            color: Theme.text-primary;
+            vertical-alignment: center;
+            min-width: self.preferred-width;
+        }
+        SearchField {
+            compact: root.avail < 900;
+            width: root.avail < 900 ? Scale.px(32px) : Scale.px(300px);
+        }
+        // ---- Status: the running task, else how many tweaks are applied ----
         HorizontalLayout {
-            spacing: Scale.px(8px);
-            alignment: start;
             horizontal-stretch: 1;
             min-width: 0;
-            if root.tier != 2 : WbChip {
-                text: "≡";
-                mono: true;
-                active: AppStore.sidebar-open;
-                clicked => { AppStore.toggle-sidebar(); }
-            }
-            Text {
-                text: Tr.s("AppTitle");
-                font-size: Scale.font-lg;
-                font-weight: 800;
-                color: Theme.accent;
-                vertical-alignment: center;
-                // Never squeezed under the controls (it overlapped them at ~1024 px).
-                min-width: self.preferred-width;
-            }
-            if root.tier == 2 && (!AppStore.hud-visible || root.avail >= 1380) : Text {
-                text: Tr.s("AppSubtitle");
-                font-size: Scale.font-xs;
-                color: Theme.text-muted;
-                vertical-alignment: center;
-                overflow: elide;
-                horizontal-stretch: AppStore.hud-visible ? 0 : 1;
-                max-width: AppStore.hud-visible ? Scale.px(190px) : 10000px;
-                min-width: 0;
-            }
+            alignment: AppStore.hud-visible ? end : stretch;
             if AppStore.hud-visible : WbHeaderStatusPill {
                 y: (parent.height - self.height) / 2;
                 compact: root.avail < 1020;
-                horizontal-stretch: root.avail < 1020 ? 0 : 1;
                 max-width: root.avail < 1020 ? Scale.px(96px)
                     : root.avail < 1380 ? Scale.px(220px) : Scale.px(320px);
                 min-width: 0;
             }
-        }
-
-        // ---- Controls group ----
-        HorizontalLayout {
-            spacing: Scale.px(6px);
-            alignment: end;
-            // Compact tier: the search chip is left out (the sidebar drawer has its search box;
-            // Ctrl+K still opens the palette).
-            if root.tier != 0 : WbChip {
-                text: root.avail < 1100 ? "🔍" : "🔍 Ctrl+K";
-                tooltip: Tr.s("PaletteOpenTip");
-                active: AppStore.palette-open;
-                clicked => { AppStore.dropdown = ""; AppStore.palette-open = true; }
-            }
-            lang-chip := WbChip {
-                text: "🌐 " + (root.short-labels ? AppStore.language-code : AppStore.language-label) + " ⌄";
-                active: AppStore.dropdown == "language";
-                clicked => { root.menu-x = self.absolute-position.x; AppStore.dropdown = AppStore.dropdown == "language" ? "" : "language"; }
-            }
-            WbChip {
-                text: root.short-labels ? (AppStore.theme-dark ? "🌙" : "☀️")
-                    : (AppStore.theme-dark ? "🌙 " + Tr.s("ThemeDark") : "☀️ " + Tr.s("ThemeLight"));
-                tooltip: AppStore.theme-dark ? Tr.s("ThemeDark") : Tr.s("ThemeLight");
-                clicked => { AppStore.dropdown = ""; AppStore.toggle-theme-mode(); }
-            }
-            // One menu for every look: signature themes, classic themes and the shape options.
-            WbChip {
-                text: root.avail < 1100 ? "🎨 ⌄" : "🎨 " + AppStore.theme-label + " ⌄";
-                tooltip: Tr.s("ThemeGallery") + ": " + AppStore.theme-label;
-                tone: "accent";
-                active: AppStore.dropdown == "theme";
-                clicked => { root.menu-x = self.absolute-position.x; AppStore.dropdown = AppStore.dropdown == "theme" ? "" : "theme"; }
-            }
-            if root.show-mode : WbSegmented {
-                left-text: root.short-labels ? Tr.s("TopbarDashboardShort") : Tr.s("EasyMode");
-                right-text: root.short-labels ? Tr.s("TopbarMatrixShort") : Tr.s("AdvancedMatrix");
-                left-active: AppStore.mode-easy;
-                left-clicked => { AppStore.set-mode-easy(true); }
-                right-clicked => { AppStore.set-mode-easy(false); }
-            }
-            if root.show-engine : WbSegmented {
-                left-text: Tr.s("HeaderInstant");
-                right-text: Tr.s("HeaderNormal");
-                left-active: AppStore.engine-instant;
-                left-clicked => { AppStore.set-engine-instant(true); }
-                right-clicked => { AppStore.set-engine-instant(false); }
-            }
-            if root.tier == 2 && root.roomy && AppStore.metrics-available : Rectangle {
-                border-radius: Scale.px(Theme.badge-radius);
-                background: Theme.accent.with-alpha(0.12);
-                HorizontalLayout {
-                    padding-left: Scale.px(7px);
-                    padding-right: Scale.px(7px);
-                    Text {
-                        text: "CPU: " + round(AppStore.cpu-usage) + "% • RAM: " + round(AppStore.ram-usage) + "%";
-                        font-family: Typo.mono;
-                        font-size: Scale.font-xs;
-                        color: Theme.accent;
-                        vertical-alignment: center;
-                    }
-                }
-            }
-            if root.tier == 2 && root.roomy && AppStore.os-desc != "" : Text {
-                text: AppStore.os-desc;
+            if !AppStore.hud-visible : Text {
+                text: root.avail < 760 ? "" : AppStore.progress-text;
                 font-size: Scale.font-xs;
                 color: Theme.text-muted;
+                horizontal-alignment: right;
                 vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+                min-width: 0;
             }
+        }
+        VerticalLayout {
+            alignment: center;
             WbChip {
                 tone: AppStore.is-elevated ? "success" : "warning";
-                text: AppStore.is-elevated
-                    ? (root.short-labels ? Tr.s("TopbarElevatedShort") : Tr.s("AdminElevated"))
-                    : (root.short-labels ? Tr.s("TopbarAdminShort") : Tr.s("AdminStandard") + " (↗)");
+                text: AppStore.is-elevated ? Tr.s("TopbarElevatedShort") : Tr.s("TopbarAdminShort");
+                tooltip: AppStore.is-elevated ? Tr.s("AdminElevated") : Tr.s("AdminRequiredDesc");
                 clicked => { if !AppStore.is-elevated { AppStore.relaunch-elevated(); } }
             }
         }

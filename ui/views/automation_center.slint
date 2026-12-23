@@ -62,7 +62,7 @@ export component AutomationCenterView inherits Rectangle {
 
             // ── RAM cleaner ──
             WbSection {
-                title: "🧹 " + Tr.s("RamTitle");
+                icon: "chip"; title: Tr.s("RamTitle");
                 Text { text: Tr.s("RamSub"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                 if AutomationStore.ram-now != "" : Text { text: AutomationStore.ram-now; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                 Text { text: Tr.s("RamAreasTitle"); font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
@@ -93,13 +93,11 @@ export component AutomationCenterView inherits Rectangle {
 
             WbSection {
                 title: Tr.s("RamAutoTitle");
-                FlexboxLayout {
-                    spacing: Scale.px(10px);
-                    alignment: stretch;
-                    cross-axis-alignment: center;
+                HorizontalLayout {
+                    alignment: start;
                     WbToggle { on: AutomationStore.ram-auto; accessible-name: Tr.s("RamAutoTitle"); clicked => { AutomationStore.ram-toggle-auto(); } }
-                    Text { horizontal-stretch: 1; min-width: root.fit(Scale.px(220px)); text: Tr.s("RamAutoDesc"); font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                 }
+                Text { text: Tr.s("RamAutoDesc"); font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                 Text { text: Tr.s("RamLimitMb"); font-size: Scale.font-xs; color: Theme.text-primary; wrap: word-wrap; }
                 FlexboxLayout {
                     spacing: Scale.px(6px);
@@ -180,7 +178,7 @@ export component AutomationCenterView inherits Rectangle {
                 WbSection {
                     min-width: root.fit(Scale.px(280px));
                     horizontal-stretch: 1;
-                    title: "⚡ " + Tr.s("AutoCenterProfilesTitle");
+                    icon: "bolt"; title: Tr.s("AutoCenterProfilesTitle");
                     Text { text: Tr.s("AutoCenterProfilesSubtitle"); font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                     FlexboxLayout {
                         spacing: Scale.px(6px);
@@ -193,7 +191,7 @@ export component AutomationCenterView inherits Rectangle {
                 WbSection {
                     min-width: root.fit(Scale.px(280px));
                     horizontal-stretch: 1;
-                    title: "🩺 " + Tr.s("AutoCenterHealthAssessment");
+                    icon: "health"; title: Tr.s("AutoCenterHealthAssessment");
                     if AutomationStore.has-health : Text { text: AutomationStore.health-grade; font-size: Scale.font-md; font-weight: 700; color: Theme.accent; }
                     if AutomationStore.has-health : Text { text: AutomationStore.health-detail; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
                     if !AutomationStore.has-health : Text { text: Tr.s("AutoCenterHealthPending"); font-size: Scale.font-xs; color: Theme.text-muted; }

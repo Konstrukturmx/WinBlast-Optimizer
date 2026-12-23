@@ -157,11 +157,16 @@ fn render_preview_frames() {
 }
 
 
-/// Every navigation page in its empty / first-open state (no data, no system access).
+/// Every view with sandbox data (the full catalog, scanned; no system access), at a wide and a
+/// narrow window. `WINBLAST_PREVIEW_VIEWS=dashboard,matrix` renders only those views and
+/// `WINBLAST_PREVIEW_LANG=2` another language.
 /// `WINBLAST_PREVIEW_DIR=<dir> cargo test --test ui_render_preview render_all_views -- --ignored`
 #[test]
 #[ignore = "manual visual check; writes images to WINBLAST_PREVIEW_DIR"]
 fn render_all_views() {
+    use winblast0::app::{ActiveView, AppState};
+    use winblast0::backend::SandboxEnv;
+    use winblast0::ui_slint::bridge::SlintBridge;
     let Some(dir) = std::env::var_os("WINBLAST_PREVIEW_DIR").map(std::path::PathBuf::from) else {
         eprintln!("WINBLAST_PREVIEW_DIR not set; nothing rendered");
         return;
@@ -171,15 +176,45 @@ fn render_all_views() {
     window.set_size(PhysicalSize::new(W, H));
     slint::platform::set_platform(Box::new(Headless { window: window.clone(), start: Instant::now() }))
         .expect("platform");
+    let sbx = std::sync::Arc::new(SandboxEnv::new());
+    sbx.seed_all_tweaks(&winblast0::core::risk::load_embedded_rules());
     let ui = MainWindow::new().expect("MainWindow");
-    ui.global::<Tr>().on_lookup(|key, _| winblast0::ui_slint::i18n::lookup(Language::English, key.as_str()));
-    theme::apply(&ui, &ThemePalette::new(ThemeMode::Dark, ColorScheme::default(), UiThemeStyle::default()), true);
-    ui.global::<AppStore>().set_app_version(env!("CARGO_PKG_VERSION").into());
+    let state = Rc::new(std::cell::RefCell::new(AppState::new_with_backend(sbx)));
+    state.borrow_mut().start_scan();
+    let bridge = SlintBridge::new_ephemeral(ui.clone_strong(), state.clone());
     ui.show().expect("show");
-    for (i, (id, ..)) in palette::VIEWS.iter().enumerate() {
-        ui.global::<AppStore>().set_active_view((*id).into());
-        settle_and_save(&window, &dir, &format!("v{i:02}-{id}"), 400);
+    let idle = || {
+        let t = Instant::now();
+        while t.elapsed() < Duration::from_secs(5) {
+            state.borrow_mut().drain_worker_events();
+            if state.borrow().busy_mask() == 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        state.borrow_mut().dismiss_progress_hud();
+        bridge.sync();
+    };
+    idle();
+    let app = ui.global::<AppStore>();
+    if let Some(lang) = std::env::var("WINBLAST_PREVIEW_LANG").ok().and_then(|l| l.parse().ok()) {
+        app.invoke_set_language(lang);
     }
+    let only = std::env::var("WINBLAST_PREVIEW_VIEWS").unwrap_or_default();
+    for width in [W, 560] {
+        window.set_size(PhysicalSize::new(width, H));
+        for (i, view) in ActiveView::ALL_VIEWS.into_iter().enumerate() {
+            if !only.is_empty() && !only.split(',').any(|v| v == view.name()) {
+                continue;
+            }
+            app.invoke_navigate(view.name().into());
+            idle();
+            settle_and_save(&window, &dir, &format!("v{width}-{i:02}-{}", view.name()), 400);
+        }
+    }
+    window.set_size(PhysicalSize::new(W, H));
+    app.set_palette_open(true);
+    settle_and_save(&window, &dir, "search", 600);
 }
 
 /// Every tab of the Windows settings page with sandbox data, in two languages and three widths.
@@ -260,7 +295,7 @@ fn render_wintune_page() {
 #[test]
 #[ignore = "manual visual check; writes images to WINBLAST_PREVIEW_DIR"]
 fn render_themes() {
-    use winblast0::ui_slint::{shell::{theme_cards_for, theme_menu_for}, Fx};
+    use winblast0::ui_slint::{shell::theme_cards_for, Fx};
     let Some(dir) = std::env::var_os("WINBLAST_PREVIEW_DIR").map(std::path::PathBuf::from) else {
         eprintln!("WINBLAST_PREVIEW_DIR not set; nothing rendered");
         return;
@@ -307,10 +342,5 @@ fn render_themes() {
         settle_and_save(&window, &dir, &format!("t{i:02}-{name}-dashboard"), 900);
         app.set_active_view("settings".into());
         settle_and_save(&window, &dir, &format!("t{i:02}-{name}-settings"), 700);
-        let tr = |key: &str| winblast0::ui_slint::i18n::lookup(Language::English, key).to_string();
-        app.set_theme_menu(ModelRc::new(VecModel::from(theme_menu_for(sig, mode, scheme, style, tr))));
-        app.set_dropdown("theme".into());
-        settle_and_save(&window, &dir, &format!("t{i:02}-{name}-menu"), 700);
-        app.set_dropdown("".into());
     }
 }

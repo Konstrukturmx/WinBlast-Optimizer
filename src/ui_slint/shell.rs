@@ -1,4 +1,4 @@
-//! Shell binder: top bar, sidebar, progress strip, changelog, footer, dropdowns, HUD, diff modal.
+//! Shell binder: top bar, sidebar, page tabs, status bar, last changes, looks, HUD, diff modal.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -6,8 +6,9 @@ use std::time::Instant;
 
 use slint::{ComponentHandle, Model, SharedString, VecModel};
 
-use crate::app::{ActiveView, AppMode, AppState, EngineMode};
-use crate::core::i18n::{I18n, Language, TextKey};
+use crate::app::pages::{Page, OLD_VIEWS};
+use crate::app::{ActiveView, AppState, EngineMode};
+use crate::core::i18n::{Language, TextKey};
 use crate::core::settings::UserSettings;
 use crate::core::status_i18n::StatusMessageSpec;
 use crate::core::text_render::{self, RenderMode};
@@ -16,7 +17,7 @@ use crate::scanner::TweakState;
 
 use super::ctx::Ctx;
 use super::models::{new_model, sync_vec};
-use super::{i18n, palette, theme, AppStore, ChangelogEntry, ChoiceItem, DiffRowData, Fx, MainWindow, PaletteItem, Scale, ThemeCard, ThemeMenuRow, ToastItem, Typo};
+use super::{i18n, palette, theme, AppStore, ChangelogEntry, ChoiceItem, DiffRowData, Fx, MainWindow, NavPage, NavTab, PaletteItem, Scale, ThemeCard, ToastItem, Typo};
 
 /// Most toasts kept on screen at once (oldest is dropped first).
 pub const MAX_TOASTS: usize = 3;
@@ -49,7 +50,7 @@ impl TextSettings {
     }
 }
 
-/// Longest toast text in characters; the footer status line keeps the full message.
+/// Longest toast text in characters; the status bar keeps the full message.
 const TOAST_MAX_CHARS: usize = 160;
 
 /// Shorten a toast text to `TOAST_MAX_CHARS` characters on a char boundary, ending in "…".
@@ -94,11 +95,11 @@ pub fn toast_tone(spec: &StatusMessageSpec, text: &str) -> Option<&'static str> 
 }
 
 pub const THEME_STYLES: [(UiThemeStyle, &str); 5] = [
-    (UiThemeStyle::Glassy, "💎 Glassy (Mica / Acrylic)"),
-    (UiThemeStyle::Minimalistic, "📐 Minimalistic (Flat Swiss)"),
-    (UiThemeStyle::Classic, "🖥️ Classic (Win2000 Retro)"),
-    (UiThemeStyle::Compact, "⚡ Compact (High Density)"),
-    (UiThemeStyle::Materialistic, "🎨 Materialistic (MD3 Expressive)"),
+    (UiThemeStyle::Glassy, "Glassy (Mica / Acrylic)"),
+    (UiThemeStyle::Minimalistic, "Minimalistic (Flat Swiss)"),
+    (UiThemeStyle::Classic, "Classic (Win2000 Retro)"),
+    (UiThemeStyle::Compact, "Compact (High Density)"),
+    (UiThemeStyle::Materialistic, "Materialistic (MD3 Expressive)"),
 ];
 
 pub const COLOR_SCHEMES: [ColorScheme; 4] = ColorScheme::ALL;
@@ -188,74 +189,22 @@ pub fn theme_cards_for(
     (out, classic)
 }
 
-/// Id prefix of the shape rows in the theme menu.
-const SHAPE_PREFIX: &str = "shape-";
-
-/// The top bar's theme menu: the gallery's looks in the same order (Phosphor as two rows), then
-/// the shape options, which only classic themes use.
-pub fn theme_menu_for(
-    signature: Option<SignatureTheme>,
-    mode: ThemeMode,
-    scheme: ColorScheme,
-    style: UiThemeStyle,
-    tr: impl Fn(&str) -> String,
-) -> Vec<ThemeMenuRow> {
-    let c = theme::to_slint;
-    let header = |key: &str| ThemeMenuRow { header: true, enabled: true, label: tr(key).into(), ..Default::default() };
-    let look = |p: &ThemePalette, id: String, label: String, selected: bool| ThemeMenuRow {
-        header: false,
-        id: id.into(),
-        label: label.into(),
-        selected,
-        enabled: true,
-        sample: true,
-        bg: c(p.canvas_top),
-        accent: c(p.accent),
-        accent2: c(p.accent2),
-    };
-    let mut out = vec![header("ThemeSignatureRow")];
-    for sig in SignatureTheme::ALL {
-        out.push(look(&ThemePalette::signature(sig), sig.id().to_string(), look_name(Some(sig), scheme, &tr), signature == Some(sig)));
-    }
-    out.push(header("ThemeClassicRow"));
-    for (i, cs) in COLOR_SCHEMES.iter().enumerate() {
-        let selected = signature.is_none() && scheme == *cs;
-        out.push(look(&ThemePalette::new(mode, *cs, style), classic_card_id(i), look_name(None, *cs, &tr), selected));
-    }
-    out.push(header("ThemeShape"));
-    for (i, (st, label)) in THEME_STYLES.iter().enumerate() {
-        out.push(ThemeMenuRow {
-            id: format!("{SHAPE_PREFIX}{i}").into(),
-            label: (*label).into(),
-            selected: signature.is_none() && *st == style,
-            enabled: signature.is_none(),
-            ..Default::default()
-        });
-    }
-    out
-}
-
-/// Name of a look as the gallery shows it (Phosphor with its colour).
-fn look_name(signature: Option<SignatureTheme>, scheme: ColorScheme, tr: &impl Fn(&str) -> String) -> String {
-    match signature {
-        Some(SignatureTheme::PhosphorGreen) => format!("{} · {}", tr("ThemePhosphor"), tr("ThemeGreen")),
-        Some(SignatureTheme::PhosphorAmber) => format!("{} · {}", tr("ThemePhosphor"), tr("ThemeAmber")),
-        Some(sig) => tr(sig.name_key()),
-        None => {
-            let i = COLOR_SCHEMES.iter().position(|x| *x == scheme).unwrap_or(0);
-            tr(CLASSIC_CARD_KEYS[i].0)
-        }
-    }
-}
-
 const LANGUAGE_EN_NAMES: [&str; 8] = [
     "English", "Turkish", "German", "French", "Spanish", "Russian", "Simplified Chinese", "Japanese",
 ];
 
-/// Resolve a view id string ("dashboard", "matrix", ...) to an ActiveView.
+/// Resolve a view id ("dashboard", "matrix", ...) to an ActiveView. The name of a page that 2.0
+/// took out leads to the view that has its switches now.
 pub fn view_from_name(name: &str) -> Option<ActiveView> {
-    ActiveView::ALL_VIEWS.iter().copied().find(|v| v.name() == name)
+    ActiveView::ALL_VIEWS
+        .iter()
+        .copied()
+        .find(|v| v.name() == name)
+        .or_else(|| OLD_VIEWS.iter().find(|(old, ..)| *old == name).map(|(_, _, v)| *v))
 }
+
+/// Changes listed on Home.
+const LAST_CHANGES: usize = 5;
 
 /// UI-side cached state for the shell.
 pub struct Shell {
@@ -265,7 +214,8 @@ pub struct Shell {
     styles: Rc<VecModel<ChoiceItem>>,
     signature_cards: Rc<VecModel<ThemeCard>>,
     classic_cards: Rc<VecModel<ThemeCard>>,
-    theme_menu: Rc<VecModel<ThemeMenuRow>>,
+    pages: Rc<VecModel<NavPage>>,
+    page_tabs: Rc<VecModel<NavTab>>,
     hud_since: Cell<Option<Instant>>,
     applied_theme: Cell<Option<AppliedTheme>>,
     zoom: Rc<Cell<f32>>,
@@ -290,7 +240,8 @@ impl Shell {
         let (styles, s_rc) = new_model();
         let (signature_cards, sig_rc) = new_model();
         let (classic_cards, cl_rc) = new_model();
-        let (theme_menu, tm_rc) = new_model();
+        let (pages, pages_rc) = new_model();
+        let (page_tabs, tabs_rc) = new_model();
         let (palette, p_rc) = new_model();
         let (toasts, t_rc) = new_model();
         let (ui_fonts, uf_rc) = new_model();
@@ -305,7 +256,8 @@ impl Shell {
         store.set_theme_styles(s_rc);
         store.set_signature_cards(sig_rc);
         store.set_classic_cards(cl_rc);
-        store.set_theme_menu(tm_rc);
+        store.set_pages(pages_rc);
+        store.set_page_tabs(tabs_rc);
         store.set_app_version(env!("CARGO_PKG_VERSION").into());
         let zoom = settings.ui_zoom;
         window.global::<Scale>().set_factor(zoom);
@@ -317,7 +269,8 @@ impl Shell {
             styles,
             signature_cards,
             classic_cards,
-            theme_menu,
+            pages,
+            page_tabs,
             hud_since: Cell::new(None),
             applied_theme: Cell::new(None),
             zoom: Rc::new(Cell::new(zoom)),
@@ -344,16 +297,11 @@ impl Shell {
             }
         });
         let c = ctx.clone();
-        store.on_set_mode_easy(move |easy| {
-            c.act(|s| {
-                if easy {
-                    s.mode = AppMode::Easy;
-                    s.navigate(ActiveView::EasyDashboard);
-                } else {
-                    s.mode = AppMode::Advanced;
-                    s.navigate(ActiveView::AdvancedMatrix);
-                }
-            });
+        store.on_open_page(move |id| match Page::from_id(id.as_str()) {
+            Some(page) => {
+                c.act(|s| s.open_page(page));
+            }
+            None => tracing::warn!("open-page: unknown page id {id}"),
         });
         let c = ctx.clone();
         store.on_set_engine_instant(move |instant| {
@@ -391,10 +339,6 @@ impl Shell {
                 c.act(|s| s.set_signature_theme(Some(sig)));
             } else if let Some(cs) = classic_card_scheme(id) {
                 c.act(|s| s.set_color_scheme(cs));
-            } else if let Some((style, _)) =
-                id.strip_prefix(SHAPE_PREFIX).and_then(|i| i.parse::<usize>().ok()).and_then(|i| THEME_STYLES.get(i).copied())
-            {
-                c.act(|s| s.set_theme_style(style));
             }
         });
         let c = ctx.clone();
@@ -441,10 +385,6 @@ impl Shell {
                     s.start_scan();
                 }
             });
-        });
-        let c = ctx.clone();
-        store.on_toggle_changelog(move || {
-            c.act(|s| s.toggle_changelog());
         });
         let (lang, model) = (ctx.lang.clone(), self.palette.clone());
         store.on_palette_search(move |query| {
@@ -557,10 +497,6 @@ impl Shell {
         store.on_confirm_diff(move || {
             c.act(|s| s.confirm_profile_switch());
         });
-        store.on_nav_matches(|label, query| {
-            let q = I18n::fold_search_str(query.trim());
-            q.is_empty() || I18n::fold_search_str(label.as_str()).contains(&q)
-        });
     }
 
     /// Raise a toast when a finished action changed the status (not on the first sync, not for
@@ -657,10 +593,6 @@ impl Shell {
         }
 
         store.set_is_elevated(s.is_admin_elevated());
-        store.set_os_desc(match &s.os_info {
-            Some(os) => format!("Win {} ({})", os.edition, os.build_number).into(),
-            None => SharedString::new(),
-        });
         if let Some(m) = &s.realtime_metrics {
             store.set_metrics_available(true);
             store.set_cpu_usage(m.cpu_usage);
@@ -678,14 +610,29 @@ impl Shell {
             fx.set_view_serial(fx.get_view_serial().wrapping_add(1));
             store.set_active_view(view_name);
         }
-        store.set_mode_easy(s.mode == AppMode::Easy);
+        let page = s.active_view.page();
+        store.set_active_page(page.id().into());
+        store.set_page_title_key(page.label_key().into());
+        let faults = s.fault_report.as_ref().map_or(0, |r| r.total_critical_faults) as i32;
+        sync_vec(
+            &self.pages,
+            Page::ALL
+                .iter()
+                .map(|p| NavPage {
+                    id: p.id().into(),
+                    key: p.label_key().into(),
+                    badge: if *p == Page::Health { faults } else { 0 },
+                })
+                .collect(),
+        );
+        sync_vec(
+            &self.page_tabs,
+            page.tabs().iter().map(|v| NavTab { view: v.name().into(), key: v.label_key().into() }).collect(),
+        );
         store.set_engine_instant(s.engine_mode == EngineMode::Instant);
         store.set_sidebar_open(s.sidebar_open);
-        store.set_fault_count(s.fault_report.as_ref().map_or(0, |r| r.total_critical_faults) as i32);
 
         // Selectors
-        store.set_language_label(lang.label().into());
-        store.set_language_code(lang.code().to_uppercase().into());
         sync_vec(
             &self.languages,
             Language::ALL
@@ -715,7 +662,6 @@ impl Shell {
         );
         store.set_text_mode(self.text.mode.get().id().into());
         store.set_text_contrast(i32::from(self.text.contrast.get()));
-        store.set_theme_dark(s.theme_mode == ThemeMode::Dark);
         sync_vec(
             &self.styles,
             THEME_STYLES
@@ -732,20 +678,17 @@ impl Shell {
         let (sig_cards, classic) = theme_cards(s);
         sync_vec(&self.signature_cards, sig_cards);
         sync_vec(&self.classic_cards, classic);
-        let tr = |key: &str| s.tr_x(key, &[]);
-        store.set_theme_label(look_name(s.signature_theme, s.color_scheme, &tr).into());
-        sync_vec(&self.theme_menu, theme_menu_for(s.signature_theme, s.theme_mode, s.color_scheme, s.theme_style, tr));
 
         // Scan / staging
         store.set_is_scanning(s.is_scanning);
         store.set_staged_count(s.selected_tweaks.len() as i32);
         store.set_total_tweaks(s.tweaks.len() as i32);
 
-        // Progress strip (identical rules to v1.6.1)
+        // Status: the bar shows while something runs; the text says how much is applied.
         let opt_pct = s.optimization_progress();
         let active_count = s.scan_results.iter().filter(|r| r.current_state == TweakState::AlreadyOptimized).count();
         let total_count = s.scan_results.iter().filter(|r| r.current_state != TweakState::NotApplicable).count();
-        let progress_val = if s.is_scanning || s.progress_message.is_some() { s.progress.clamp(0.1, 0.95) } else { opt_pct };
+        let progress_val = if s.is_scanning || s.progress_message.is_some() { s.progress.clamp(0.1, 0.95) } else { 0.0 };
         store.set_progress_value(if progress_val.is_finite() { progress_val } else { 0.0 });
         store.set_progress_tone(
             if s.is_scanning { "warning" } else if opt_pct > 0.65 { "success" } else if opt_pct > 0.35 { "accent" } else { "warning" }.into(),
@@ -763,16 +706,15 @@ impl Shell {
             .into(),
         });
 
-        // Changelog
-        store.set_show_changelog(s.show_changelog);
+        // Last changes (Home)
         store.set_is_rolling_back(s.is_rolling_back);
         store.set_can_undo(s.can_undo());
-        if s.show_changelog {
+        if s.active_view == ActiveView::EasyDashboard {
             sync_vec(
                 &self.changelog,
                 s.ledger_history
                     .iter()
-                    .take(12)
+                    .take(LAST_CHANGES)
                     .map(|e| ChangelogEntry {
                         id: e.id.to_string().into(),
                         timestamp: e.timestamp.format("%m-%d %H:%M:%S").to_string().into(),
@@ -785,7 +727,7 @@ impl Shell {
             );
         }
 
-        // Footer
+        // Status bar
         store.set_status_message(s.status_message.as_str().into());
         self.push_toast_if_new(s);
 
@@ -856,6 +798,8 @@ mod tests {
             assert_eq!(view_from_name(v.name()), Some(v));
         }
         assert_eq!(view_from_name("does-not-exist"), None);
+        assert_eq!(view_from_name("goal_planner"), Some(ActiveView::AutomationCenter));
+        assert_eq!(view_from_name("game_overlay"), Some(ActiveView::AdvancedMatrix));
     }
 
     #[test]

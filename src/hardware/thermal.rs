@@ -37,10 +37,10 @@ pub enum ThermalHealth {
 impl ThermalHealth {
     pub const fn label(self) -> &'static str {
         match self {
-            ThermalHealth::Cool => "❄️ Cool",
-            ThermalHealth::Optimal => "🟢 Optimal",
-            ThermalHealth::Warm => "🟡 Warm",
-            ThermalHealth::Hot => "🔥 Hot",
+            ThermalHealth::Cool => "Cool",
+            ThermalHealth::Optimal => "Optimal",
+            ThermalHealth::Warm => "Warm",
+            ThermalHealth::Hot => "Hot",
         }
     }
 }
@@ -472,9 +472,9 @@ mod tests {
 
     #[test]
     fn test_thermal_health_labels() {
-        assert_eq!(ThermalHealth::Cool.label(), "❄️ Cool");
-        assert_eq!(ThermalHealth::Optimal.label(), "🟢 Optimal");
-        assert_eq!(ThermalHealth::Warm.label(), "🟡 Warm");
-        assert_eq!(ThermalHealth::Hot.label(), "🔥 Hot");
+        assert_eq!(ThermalHealth::Cool.label(), "Cool");
+        assert_eq!(ThermalHealth::Optimal.label(), "Optimal");
+        assert_eq!(ThermalHealth::Warm.label(), "Warm");
+        assert_eq!(ThermalHealth::Hot.label(), "Hot");
     }
 }

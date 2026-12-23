@@ -155,19 +155,18 @@ fn linear_to_srgb_conversion_is_exact_at_the_endpoints() {
 fn navigation_reaches_all_views_through_the_store() {
     let (window, state, bridge) = harness();
     let store = window.global::<AppStore>();
-    assert_eq!(ActiveView::ALL_VIEWS.len(), 29);
+    assert_eq!(ActiveView::ALL_VIEWS.len(), 25);
     for view in ActiveView::ALL_VIEWS {
         store.invoke_navigate(view.name().into());
         bridge.sync();
-        // The FPS page was merged into Gaming (checklist E1).
-        let expected = if view == ActiveView::FpsBenchmark { ActiveView::GamingStats } else { view };
-        assert_eq!(state.borrow().active_view, expected);
-        assert_eq!(store.get_active_view().as_str(), expected.name());
+        assert_eq!(state.borrow().active_view, view);
+        assert_eq!(store.get_active_view().as_str(), view.name());
+        assert_eq!(store.get_active_page().as_str(), view.page().id());
     }
     store.invoke_navigate("no-such-view".into());
     bridge.sync();
     assert_eq!(state.borrow().active_view, ActiveView::SupportAbout);
-    // Prev / Next wrap around.
+    // Ctrl+Tab wraps around.
     store.invoke_nav_next();
     bridge.sync();
     assert_eq!(state.borrow().active_view, ActiveView::SupportAbout.next());
@@ -177,17 +176,25 @@ fn navigation_reaches_all_views_through_the_store() {
 }
 
 #[test]
-fn easy_advanced_and_engine_mode_switches() {
+fn mode_follows_the_page_and_the_apply_mode_switches() {
     let (window, state, bridge) = harness();
     let store = window.global::<AppStore>();
-    store.invoke_set_mode_easy(false);
+    store.invoke_open_page("tweaks".into());
     bridge.sync();
     assert_eq!(state.borrow().mode, AppMode::Advanced);
     assert_eq!(state.borrow().active_view, ActiveView::AdvancedMatrix);
-    assert!(!store.get_mode_easy());
-    store.invoke_set_mode_easy(true);
+    // A page opens on the tab it showed last.
+    store.invoke_navigate("privacy".into());
+    store.invoke_open_page("home".into());
     bridge.sync();
     assert_eq!(state.borrow().active_view, ActiveView::EasyDashboard);
+    assert_eq!(state.borrow().mode, AppMode::Easy);
+    store.invoke_open_page("tweaks".into());
+    bridge.sync();
+    assert_eq!(state.borrow().active_view, ActiveView::PrivacyShield);
+    store.invoke_open_page("no-such-page".into());
+    bridge.sync();
+    assert_eq!(state.borrow().active_view, ActiveView::PrivacyShield);
 
     let before = store.get_engine_instant();
     store.invoke_set_engine_instant(!before);
@@ -254,13 +261,13 @@ fn diff_modal_shows_inspected_tweak_and_closes() {
 }
 
 #[test]
-fn sidebar_search_folds_case_and_diacritics() {
-    let (window, _s, _b) = harness();
-    let store = window.global::<AppStore>();
-    assert!(store.invoke_nav_matches("Türkçe".into(), "turkce".into()));
-    assert!(store.invoke_nav_matches("Hardware".into(), "HARD".into()));
-    assert!(store.invoke_nav_matches("Anything".into(), "   ".into()));
-    assert!(!store.invoke_nav_matches("Hardware".into(), "zzz".into()));
+fn search_folds_case_and_diacritics() {
+    use winblast0::core::i18n::Language;
+    use winblast0::ui_slint::palette::search;
+    let finds = |lang, q: &str, id: &str| search(lang, q).iter().any(|i| i.kind == "view" && i.id == id);
+    assert!(finds(Language::Turkish, "gecmis", "backup"), "\"Geçmiş\" typed without its marks");
+    assert!(finds(Language::English, "HARD", "hardware"));
+    assert!(!finds(Language::English, "zzz", "hardware"));
 }
 
 #[test]
@@ -279,17 +286,12 @@ fn reentrant_callbacks_never_panic_on_borrowed_state() {
 }
 
 #[test]
-fn changelog_toggle_and_rollback_id_validation() {
+fn rollback_id_is_validated() {
     let (window, state, bridge) = harness();
     let store = window.global::<AppStore>();
-    store.invoke_toggle_changelog();
-    bridge.sync();
-    assert!(store.get_show_changelog());
-    assert!(state.borrow().show_changelog);
     store.invoke_rollback("not-a-number".into()); // must be rejected without panicking
-    store.invoke_toggle_changelog();
     bridge.sync();
-    assert!(!store.get_show_changelog());
+    assert!(!state.borrow().is_rolling_back);
 }
 
 #[test]
@@ -304,8 +306,11 @@ fn shell_reports_version_and_progress_text() {
     let store = window.global::<AppStore>();
     assert_eq!(store.get_app_version().as_str(), env!("CARGO_PKG_VERSION"));
     assert!(store.get_progress_text().contains('%'));
+    assert_eq!(store.get_progress_value(), 0.0, "no bar while nothing runs");
+    s.borrow_mut().is_scanning = true;
+    bridge.sync();
     let v = store.get_progress_value();
-    assert!((0.0..=1.0).contains(&v), "{v}");
+    assert!(v > 0.0 && v <= 1.0, "{v}");
     assert!(store.get_total_tweaks() > 200, "embedded catalog must load");
     let _ = UiThemeStyle::default();
     let _ = ColorScheme::default();

@@ -2,6 +2,7 @@
 // Thermal & fan monitor (port of v1.6.1) with honest "no sensors" fallback.
 import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr } from "../theme.slint";
+import { WbIcon } from "../components/icon.slint";
 import { ThermalStore, ThermalModeStore } from "../stores/sensors.slint";
 import { WbButton } from "../components/button.slint";
 import { WbPill, WbPanel, WbToggle } from "../components/toggle.slint";
@@ -22,8 +23,8 @@ component Gauge inherits WbPanel {
         spacing: Scale.px(4px);
         HorizontalLayout {
             spacing: Scale.px(6px);
-            Text { text: root.icon; }
-            Text { text: root.label; font-size: Scale.font-xs; color: Theme.text-secondary; }
+            VerticalLayout { alignment: center; WbIcon { name: root.icon; size: Scale.px(16px); icon-color: Theme.accent; } }
+            Text { text: root.label; font-size: Scale.font-xs; color: Theme.text-secondary; horizontal-stretch: 1; vertical-alignment: center; }
         }
         Text {
             text: root.value;
@@ -177,7 +178,7 @@ export component ThermalMonitorView inherits Rectangle {
                             HorizontalLayout {
                                 padding: Scale.px(8px);
                                 spacing: Scale.px(8px);
-                                Text { text: "💨"; vertical-alignment: center; }
+                                VerticalLayout { alignment: center; WbIcon { name: "fan"; size: Scale.px(16px); } }
                                 Text { text: f.name; font-size: Scale.font-xs; color: Theme.text-secondary; vertical-alignment: center; overflow: elide; min-width: 0; Tooltip { WbTip { text: f.name; } } }
                                 Text { text: f.value; font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; }
                             }
@@ -247,12 +248,12 @@ export component ThermalMonitorView inherits Rectangle {
             FlexboxLayout {
                 spacing: Scale.px(12px);
                 alignment: stretch;
-                Gauge { min-width: root.fit(Scale.px(220px)); icon: "❄️"; label: Tr.s("ThermalCpuPackage"); value: ThermalStore.cpu-temp; detail: ThermalStore.cpu-detail; tone: ThermalStore.cpu-tone; }
-                Gauge { min-width: root.fit(Scale.px(220px)); icon: "🎮"; label: Tr.s("ThermalGpuCore"); value: ThermalStore.gpu-temp; detail: ThermalStore.gpu-detail; tone: ThermalStore.gpu-tone; }
-                Gauge { min-width: root.fit(Scale.px(220px)); icon: "💨"; label: Tr.s("FanGpu"); value: ThermalStore.gpu-fan-text; detail: ThermalStore.gpu-fan-detail; tone: "muted"; }
-                Gauge { min-width: root.fit(Scale.px(220px)); icon: "🌀"; label: Tr.s("FanChassis"); value: ThermalStore.chassis-fan-text; detail: ThermalStore.chassis-fan-detail; tone: "muted"; }
-                Gauge { min-width: root.fit(Scale.px(220px)); icon: "⚡"; label: Tr.s("ClockCpu"); value: ThermalStore.cpu-clock-text; detail: ThermalStore.cpu-clock-detail; tone: "muted"; }
-                Gauge { min-width: root.fit(Scale.px(220px)); icon: "🖥️"; label: Tr.s("ClockGpu"); value: ThermalStore.gpu-clock-text; detail: ThermalStore.gpu-clock-detail; tone: "muted"; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "chip"; label: Tr.s("ThermalCpuPackage"); value: ThermalStore.cpu-temp; detail: ThermalStore.cpu-detail; tone: ThermalStore.cpu-tone; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "monitor"; label: Tr.s("ThermalGpuCore"); value: ThermalStore.gpu-temp; detail: ThermalStore.gpu-detail; tone: ThermalStore.gpu-tone; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "fan"; label: Tr.s("FanGpu"); value: ThermalStore.gpu-fan-text; detail: ThermalStore.gpu-fan-detail; tone: "muted"; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "fan"; label: Tr.s("FanChassis"); value: ThermalStore.chassis-fan-text; detail: ThermalStore.chassis-fan-detail; tone: "muted"; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "clock"; label: Tr.s("ClockCpu"); value: ThermalStore.cpu-clock-text; detail: ThermalStore.cpu-clock-detail; tone: "muted"; }
+                Gauge { min-width: root.fit(Scale.px(220px)); icon: "clock"; label: Tr.s("ClockGpu"); value: ThermalStore.gpu-clock-text; detail: ThermalStore.gpu-clock-detail; tone: "muted"; }
             }
 
             WbPanel {

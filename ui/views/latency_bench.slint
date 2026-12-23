@@ -46,6 +46,7 @@ export component LatencyBenchView inherits Rectangle {
             FlexboxLayout {
                 spacing: Scale.px(6px);
                 WbButton {
+                    icon: "clock";
                     variant: "primary";
                     text: LatencyStore.running ? Tr.s("RunningTest") : Tr.s("RunLatencyTest");
                     enabled: !LatencyStore.running;

@@ -1,21 +1,14 @@
 //! E5: sidebar and page-tab labels must not carry their own emoji. The sidebar draws an icon
 //! next to every label, so an emoji inside the translated text showed twice ("🤖 🤖 Automation").
 
+use winblast0::app::pages::Page;
+use winblast0::app::ActiveView;
 use winblast0::core::i18n::Language;
 use winblast0::ui_slint::i18n::{is_known_key, lookup};
 
-fn nav_keys() -> Vec<String> {
-    let mut keys = Vec::new();
-    for src in [include_str!("../ui/shell/sidebar.slint"), include_str!("../ui/stores/nav.slint")] {
-        let mut rest = src;
-        while let Some(i) = rest.find("key: \"") {
-            rest = &rest[i + 6..];
-            if let Some(end) = rest.find('"') {
-                keys.push(rest[..end].to_string());
-                rest = &rest[end..];
-            }
-        }
-    }
+fn nav_keys() -> Vec<&'static str> {
+    let mut keys: Vec<&str> =
+        Page::ALL.iter().map(|p| p.label_key()).chain(ActiveView::ALL_VIEWS.iter().map(|v| v.label_key())).collect();
     keys.sort();
     keys.dedup();
     keys

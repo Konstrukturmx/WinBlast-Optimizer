@@ -1,0 +1,63 @@
+// ui/components/changelog_row.slint
+// One recorded change with its state and an Undo button (Home, "Last changes").
+import { Scale, Theme, Tr } from "../theme.slint";
+import { AppStore, ChangelogEntry } from "../stores/app.slint";
+import { WbChip } from "chip.slint";
+import { WbTip } from "fx.slint";
+
+export component WbChangelogRow inherits Rectangle {
+    in property <ChangelogEntry> entry;
+    border-radius: Scale.px(Theme.badge-radius);
+    background: Theme.bg-card;
+    min-height: Scale.px(30px);
+    HorizontalLayout {
+        padding-left: Scale.px(8px);
+        padding-right: Scale.px(8px);
+        padding-top: Scale.px(4px);
+        padding-bottom: Scale.px(4px);
+        spacing: Scale.px(8px);
+        Text { text: entry.timestamp; font-size: Scale.font-2xs; color: Theme.text-muted; vertical-alignment: center; overflow: elide; min-width: 0; Tooltip { WbTip { text: entry.timestamp; } } }
+        Rectangle {
+            border-radius: Scale.px(Theme.badge-radius);
+            background: Theme.accent.with-alpha(0.15);
+            HorizontalLayout {
+                padding-left: Scale.px(5px);
+                padding-right: Scale.px(5px);
+                Text { text: entry.action; font-size: Scale.font-2xs; color: Theme.accent; vertical-alignment: center; overflow: elide; min-width: 0; Tooltip { WbTip { text: entry.action; } } }
+            }
+        }
+        Text {
+            text: entry.title;
+            font-size: Scale.font-xs;
+            color: Theme.text-primary;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            min-width: 0;
+        }
+        badge := Rectangle {
+            property <color> tone: entry.rolled-back ? Theme.text-muted : !entry.reversible ? Theme.warning : Theme.success;
+            border-radius: Scale.px(Theme.badge-radius);
+            background: tone.with-alpha(0.16);
+            HorizontalLayout {
+                padding-left: Scale.px(5px);
+                padding-right: Scale.px(5px);
+                Text {
+                    text: entry.rolled-back ? Tr.s("RolledBackBadge") : !entry.reversible ? Tr.s("NonReversibleBadge") : Tr.s("AppliedBadge");
+                    font-size: Scale.font-2xs;
+                    color: badge.tone;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    min-width: 0;
+                    Tooltip { WbTip { text: entry.rolled-back ? Tr.s("RolledBackBadge") : !entry.reversible ? Tr.s("NonReversibleBadge") : Tr.s("AppliedBadge"); } }
+                }
+            }
+        }
+        if !entry.rolled-back && entry.reversible : WbChip {
+            tone: "warning";
+            enabled: AppStore.can-undo;
+            text: AppStore.is-rolling-back ? Tr.s("BusyWorking") : Tr.s("UndoBtn");
+            clicked => { if !AppStore.is-rolling-back { AppStore.rollback(entry.id); } }
+        }
+    }
+}

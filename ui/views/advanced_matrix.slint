@@ -31,7 +31,7 @@ component MatrixHeaderRow inherits Rectangle {
         spacing: Scale.px(8px);
         Text { text: "⌄"; color: Theme.accent; vertical-alignment: center; }
         Text {
-            text: "📂  " + data.category-label + " (" + data.category-count + ")";
+            text: data.category-label + " (" + data.category-count + ")";
             font-size: Scale.font-sm;
             font-weight: 700;
             color: Theme.text-primary;
@@ -111,7 +111,7 @@ component MatrixTweakRow inherits Rectangle {
                     // Wrapped instead of elided: the row already carries the explain tooltip.
                     if data.detail != "" : Text { text: data.detail; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
                 }
-                WbChip { text: "🔍 " + Tr.s("InspectDiff"); y: (parent.height - self.height) / 2; clicked => { MatrixStore.inspect(data.id); } }
+                WbChip { text: Tr.s("InspectDiff"); y: (parent.height - self.height) / 2; clicked => { MatrixStore.inspect(data.id); } }
             }
         }
         if root.tier < 2 : FlexboxLayout {
@@ -124,7 +124,7 @@ component MatrixTweakRow inherits Rectangle {
                 text: data.state-text;
                 tone: data.state-tone;
             }
-            WbChip { text: "🔍 " + Tr.s("InspectDiff"); clicked => { MatrixStore.inspect(data.id); } }
+            WbChip { text: Tr.s("InspectDiff"); clicked => { MatrixStore.inspect(data.id); } }
         }
         if root.tier == 1 && data.detail != "" : Text { text: data.detail; font-size: Scale.font-2xs; color: Theme.text-muted; wrap: word-wrap; }
     }
@@ -152,6 +152,7 @@ export component AdvancedMatrixView inherits Rectangle {
                         WbButton { variant: "secondary"; text: Tr.s("SelectAll"); clicked => { MatrixStore.select-filtered(); } }
                         WbButton { variant: "secondary"; text: Tr.s("DeselectAll"); clicked => { MatrixStore.deselect-filtered(); } }
                         WbButton {
+                            icon: "scan";
                             variant: "secondary";
                             text: MatrixStore.is-scanning ? Tr.s("Scanning") : Tr.s("ScanSystem");
                             enabled: !MatrixStore.is-scanning;
@@ -165,7 +166,7 @@ export component AdvancedMatrixView inherits Rectangle {
                             enabled: !MatrixStore.busy && MatrixStore.selected-count > 0;
                             confirmed => { MatrixStore.revert-defaults(); }
                         }
-                        WbButton { variant: "secondary"; text: Tr.s("PreviewDiff"); clicked => { MatrixStore.toggle-diff-preview(); } }
+                        WbButton { icon: "search"; variant: "secondary"; text: Tr.s("PreviewDiff"); clicked => { MatrixStore.toggle-diff-preview(); } }
                         WbConfirmButton { text: Tr.s("RestartExplorerBtn"); confirmed => { MatrixStore.restart-explorer(); } }
                     }
                 }
@@ -177,7 +178,7 @@ export component AdvancedMatrixView inherits Rectangle {
                     padding: Scale.px(12px);
                     spacing: Scale.px(8px);
                     cross-axis-alignment: center;
-                    SectionTitle { text: "🎯 " + Tr.s("MatrixPresetsTitle"); }
+                    SectionTitle { text: Tr.s("MatrixPresetsTitle"); }
                     // One preset system (checklist E2): presets live on Presets & Automation.
                     WbButton { variant: "secondary"; text: Tr.s("NavPresetsAutomation") + " →"; clicked => { AppStore.navigate("automation"); } }
                 }
@@ -189,8 +190,9 @@ export component AdvancedMatrixView inherits Rectangle {
                     padding: Scale.px(12px);
                     spacing: Scale.px(8px);
                     cross-axis-alignment: center;
-                    SectionTitle { text: "⚡ " + Tr.s("BatchActionsTitle") + " (" + MatrixStore.selected-count + ")"; }
+                    SectionTitle { text: Tr.s("BatchActionsTitle") + " (" + MatrixStore.selected-count + ")"; }
                     WbButton {
+                        icon: "bolt";
                         variant: "primary";
                         text: MatrixStore.is-applying ? Tr.s("BusyWorking")
                             : MatrixStore.selected-count == 0 ? Tr.s("ApplySelected")

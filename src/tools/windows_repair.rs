@@ -12,7 +12,7 @@ pub struct RepairTask {
     pub title: &'static str,
     pub description: &'static str,
     pub command_preview: &'static str,
-    pub icon_glyph: &'static str,
+    pub icon: &'static str,
 }
 
 impl RepairTask {
@@ -23,42 +23,42 @@ impl RepairTask {
                 title: "System File Checker (SFC /Scannow)",
                 description: "Scans all protected Windows system files and repairs corrupted files using cached system copies.",
                 command_preview: "sfc.exe /scannow",
-                icon_glyph: "🛡️",
+                icon: "shield",
             },
             Self {
                 id: "dism",
                 title: "DISM Component Store Repair (RestoreHealth)",
                 description: "Repairs corrupted Windows Component Store packages using official Windows Update recovery sources.",
                 command_preview: "dism.exe /Online /Cleanup-Image /RestoreHealth",
-                icon_glyph: "🔧",
+                icon: "wrench",
             },
             Self {
                 id: "wu_reset",
                 title: "Reset Windows Update Services & Download Cache",
                 description: "Stops update services, purges SoftwareDistribution download cache, and restarts Windows Update components.",
                 command_preview: "net stop wuauserv && del /q SoftwareDistribution && net start wuauserv",
-                icon_glyph: "🔄",
+                icon: "scan",
             },
             Self {
                 id: "dns",
                 title: "Flush DNS Resolver Cache",
                 description: "Clears and resets the Windows DNS resolver cache to resolve domain resolution failures and network latency.",
                 command_preview: "ipconfig.exe /flushdns",
-                icon_glyph: "🌐",
+                icon: "network",
             },
             Self {
                 id: "winsock",
                 title: "Reset Winsock Catalog & TCP/IP Network Stack",
                 description: "Restores the Winsock catalog and TCP/IP protocol configuration to their clean factory defaults.",
                 command_preview: "netsh.exe winsock reset && netsh.exe int ip reset",
-                icon_glyph: "📶",
+                icon: "network",
             },
             Self {
                 id: "icon_cache",
                 title: "Rebuild Shell Icon & Thumbnail Cache",
                 description: "Deletes corrupted IconCache database files and cleanly restarts Windows Explorer.",
                 command_preview: "del %LocalAppData%\\IconCache.db && Restart Explorer",
-                icon_glyph: "🎨",
+                icon: "theme",
             },
         ]
     }

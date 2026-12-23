@@ -142,7 +142,7 @@ impl DiagnosticsView {
                 .iter()
                 .map(|t| RepairRow {
                     id: t.id.into(),
-                    icon: t.icon_glyph.into(),
+                    icon: t.icon.into(),
                     title: t.title.into(),
                     command: format!("{}: {}", s.tr_v(ViewTextKey::RepairCommandLabel), t.command_preview).into(),
                     desc: t.description.into(),

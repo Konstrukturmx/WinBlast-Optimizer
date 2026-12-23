@@ -76,17 +76,17 @@ impl DriverCategory {
     /// Emoji icon for UI display.
     pub fn icon(self) -> &'static str {
         match self {
-            DriverCategory::Display => "🎮",
-            DriverCategory::Network => "📶",
-            DriverCategory::Audio => "🔊",
-            DriverCategory::Storage => "🖴",
-            DriverCategory::Chipset => "⚙️",
-            DriverCategory::Bluetooth => "🔷",
-            DriverCategory::Usb => "🔌",
-            DriverCategory::Biometric => "👆",
-            DriverCategory::Camera => "📷",
-            DriverCategory::Input => "⌨️",
-            DriverCategory::VirtualSandbox => "🧪",
+            DriverCategory::Display => "monitor",
+            DriverCategory::Network => "network",
+            DriverCategory::Audio => "health",
+            DriverCategory::Storage => "disk",
+            DriverCategory::Chipset => "chip",
+            DriverCategory::Bluetooth => "network",
+            DriverCategory::Usb => "bolt",
+            DriverCategory::Biometric => "shield",
+            DriverCategory::Camera => "monitor",
+            DriverCategory::Input => "apps",
+            DriverCategory::VirtualSandbox => "file",
         }
     }
 

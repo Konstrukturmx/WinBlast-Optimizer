@@ -56,7 +56,7 @@ export component GpuTuningView inherits Rectangle {
                 if GpuStore.adapters.length == 0 : Text { text: Tr.s("NoGpuDetected"); font-size: Scale.font-sm; color: Theme.text-muted; }
                 for g in GpuStore.adapters : HorizontalLayout {
                     spacing: Scale.px(8px);
-                    Text { text: "🟢"; vertical-alignment: center; }
+                    Text { text: "●"; color: Theme.success; vertical-alignment: center; }
                     Text {
                         text: "#" + g.index + " " + g.name; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 1; min-width: 0; overflow: elide;
                         Tooltip { WbTip { text: g.name; } }
@@ -187,8 +187,8 @@ export component GpuTuningView inherits Rectangle {
                         Text { text: t.title; font-size: Scale.font-sm; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
                         FlexboxLayout {
                             spacing: Scale.px(6px);
-                            WbPill { text: "🖵 " + t.vendor; tone: "accent"; }
-                            WbPill { text: "⚡ " + t.sub-category; tone: "muted"; }
+                            WbPill { text: t.vendor; tone: "accent"; }
+                            WbPill { text: t.sub-category; tone: "muted"; }
                         }
                         if t.supported : Text { text: t.desc; font-size: Scale.font-xs; color: Theme.text-muted; wrap: word-wrap; }
                         if !t.supported : Text { text: Tr.s("ConditionFailed") + " " + t.required; font-size: Scale.font-xs; color: Theme.warning; wrap: word-wrap; }
@@ -200,7 +200,7 @@ export component GpuTuningView inherits Rectangle {
                             if t.supported && t.not-applicable : WbPill { text: Tr.s("StatusNotApplicable"); }
                             if t.supported && !t.not-applicable : WbToggle { on: t.active; busy: t.in-flight; accessible-name: t.title; clicked => { MatrixStore.switch-clicked(t.id); } }
                             WbChip { text: t.supported ? "< / >" : "ⓘ " + Tr.s("WhatIsThis"); clicked => { MatrixStore.inspect(t.id); } }
-                            WbChip { text: t.supported ? "👁" : Tr.s("Hide"); clicked => { GpuStore.hide-tweak(t.id); } }
+                            WbChip { text: Tr.s("Hide"); clicked => { GpuStore.hide-tweak(t.id); } }
                         }
                     }
                 }

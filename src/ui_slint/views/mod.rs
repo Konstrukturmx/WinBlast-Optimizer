@@ -12,7 +12,6 @@ pub mod gpu;
 pub mod hardware;
 pub mod latency;
 pub mod matrix;
-pub mod planner;
 pub mod privacy;
 pub mod sensors;
 pub mod startup;
@@ -37,7 +36,6 @@ pub struct Views {
     sensors: sensors::SensorsView,
     drivers: drivers::DriversView,
     latency: latency::LatencyView,
-    planner: planner::PlannerView,
     automation: automation::AutomationView,
     diagnostics: diagnostics::DiagnosticsView,
     gaming: gaming::GamingView,
@@ -46,7 +44,7 @@ pub struct Views {
 
 impl Views {
     pub fn new(window: &MainWindow) -> Self {
-        Self { matrix: matrix::MatrixView::new(window), dashboard: dashboard::DashboardView::new(window), clean_apps: clean_apps::CleanAppsView::new(window), startup: startup::StartupView::new(window), backup: backup::BackupView::new(window), privacy: privacy::PrivacyView::new(window), wintune: wintune::WinTuneView::new(window), gpu: gpu::GpuView::new(window), hardware: hardware::HardwareView::new(window), sensors: sensors::SensorsView::new(window), drivers: drivers::DriversView::new(window), latency: latency::LatencyView::new(window), planner: planner::PlannerView::new(window), automation: automation::AutomationView::new(window), diagnostics: diagnostics::DiagnosticsView::new(window), gaming: gaming::GamingView::new(window), about: about::AboutView::new(window) }
+        Self { matrix: matrix::MatrixView::new(window), dashboard: dashboard::DashboardView::new(window), clean_apps: clean_apps::CleanAppsView::new(window), startup: startup::StartupView::new(window), backup: backup::BackupView::new(window), privacy: privacy::PrivacyView::new(window), wintune: wintune::WinTuneView::new(window), gpu: gpu::GpuView::new(window), hardware: hardware::HardwareView::new(window), sensors: sensors::SensorsView::new(window), drivers: drivers::DriversView::new(window), latency: latency::LatencyView::new(window), automation: automation::AutomationView::new(window), diagnostics: diagnostics::DiagnosticsView::new(window), gaming: gaming::GamingView::new(window), about: about::AboutView::new(window) }
     }
 
     pub fn bind(&self, window: &MainWindow, ctx: &Ctx) {
@@ -62,7 +60,6 @@ impl Views {
         self.sensors.bind(window, ctx);
         self.drivers.bind(window, ctx);
         self.latency.bind(window, ctx);
-        self.planner.bind(window, ctx);
         self.automation.bind(window, ctx);
         self.diagnostics.bind(window, ctx);
         self.gaming.bind(window, ctx);
@@ -86,12 +83,11 @@ impl Views {
             ActiveView::DiskHealth => self.sensors.sync_disks(window, s),
             ActiveView::DriverBios => self.drivers.sync(window, s),
             ActiveView::LatencyTester => self.latency.sync(window, s),
-            ActiveView::GoalPlanner => self.planner.sync(window, s),
             ActiveView::AutomationCenter => self.automation.sync(window, s),
             ActiveView::FaultDiagnostics => self.diagnostics.sync_fault(window, s),
             ActiveView::WindowsRepair => self.diagnostics.sync_repair(window, s),
             ActiveView::PerformanceTests => self.diagnostics.sync_perf(window, s),
-            ActiveView::GamingStats | ActiveView::FpsBenchmark | ActiveView::GameProfiles | ActiveView::GameOverlay | ActiveView::GameSuitability => self.gaming.sync_gaming(window, s),
+            ActiveView::GamingStats | ActiveView::GameProfiles => self.gaming.sync_gaming(window, s),
             ActiveView::GamePrerequisites => self.gaming.sync_prereqs(window, s),
             ActiveView::NetworkDiag => self.gaming.sync_network(window, s),
             _ => {}

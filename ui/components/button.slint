@@ -1,11 +1,12 @@
 // ui/components/button.slint
 import { Scale, Theme, Fx } from "../theme.slint";
 import { WbTip } from "fx.slint";
+import { WbIcon } from "icon.slint";
 
 export component WbButton inherits Rectangle {
     in property <string> variant: "primary"; // "primary" | "secondary" | "ghost" | "danger"
     in property <string> text: "";
-    in property <image> icon;
+    in property <string> icon; // a WbIcon name
     in property <bool> enabled: true;
     in property <bool> loading: false;
     in property <string> tooltip: "";
@@ -142,13 +143,9 @@ export component WbButton inherits Rectangle {
             }
         }
 
-        if !root.loading && root.icon.width > 0 : Image {
-            source: root.icon;
-            width: Scale.px(15px);
-            height: Scale.px(15px);
-            image-fit: contain;
-            colorize: root.fg-color;
-            vertical-alignment: center;
+        if !root.loading && root.icon != "" : VerticalLayout {
+            alignment: center;
+            WbIcon { name: root.icon; size: Scale.px(15px); icon-color: root.fg-color; }
         }
 
         if root.text != "" : Text {

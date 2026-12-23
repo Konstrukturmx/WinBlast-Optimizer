@@ -514,27 +514,6 @@ pub trait SystemBackend: Send + Sync + 'static {
         Ok(profile.check_applied())
     }
 
-    /// Live Game Bar / DVR / Game Mode / FSE settings (read-only).
-    fn read_game_overlay(&self) -> crate::tools::game_overlay::GameOverlaySettings {
-        crate::tools::game_overlay::GameOverlaySettings::read_live()
-    }
-
-    /// Change one overlay setting and return the re-read settings (mutating).
-    fn set_game_overlay(
-        &self,
-        setting: crate::tools::game_overlay::OverlaySetting,
-        value: bool,
-    ) -> std::result::Result<crate::tools::game_overlay::GameOverlaySettings, String> {
-        use crate::tools::game_overlay::{GameOverlaySettings, OverlaySetting};
-        let mut s = GameOverlaySettings::read_live();
-        match setting {
-            OverlaySetting::GameBarDisabled => s.set_game_bar_disabled(value)?,
-            OverlaySetting::DvrDisabled => s.set_game_dvr_disabled(value)?,
-            OverlaySetting::GameModeEnabled => s.set_game_mode_enabled(value)?,
-        }
-        Ok(GameOverlaySettings::read_live())
-    }
-
     /// Detect installed gaming runtimes (DirectX, VC++, .NET, Vulkan…; read-only).
     fn scan_game_prereqs(&self) -> Vec<crate::tools::game_prereqs::GamePrerequisiteItem> {
         crate::tools::game_prereqs::scan_game_prereqs()
@@ -4092,31 +4071,6 @@ impl SystemBackend for SandboxEnv {
             self.reg_delete_value("HKLM", &path, "CpuPriorityClass").map_err(|e| e.to_string())?;
         }
         Ok(apply)
-    }
-
-    fn read_game_overlay(&self) -> crate::tools::game_overlay::GameOverlaySettings {
-        std::fs::read(self.temp_dir.path.join("game_overlay.json"))
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
-    }
-
-    fn set_game_overlay(
-        &self,
-        setting: crate::tools::game_overlay::OverlaySetting,
-        value: bool,
-    ) -> std::result::Result<crate::tools::game_overlay::GameOverlaySettings, String> {
-        use crate::tools::game_overlay::OverlaySetting;
-        self.take_injected_error().map_err(|e| e.to_string())?;
-        let mut s = self.read_game_overlay();
-        match setting {
-            OverlaySetting::GameBarDisabled => s.game_bar_disabled = value,
-            OverlaySetting::DvrDisabled => s.game_dvr_background_recording_disabled = value,
-            OverlaySetting::GameModeEnabled => s.game_mode_enabled = value,
-        }
-        let json = serde_json::to_vec(&s).map_err(|e| e.to_string())?;
-        std::fs::write(self.temp_dir.path.join("game_overlay.json"), json).map_err(|e| e.to_string())?;
-        Ok(s)
     }
 
     fn scan_game_prereqs(&self) -> Vec<crate::tools::game_prereqs::GamePrerequisiteItem> {

@@ -3,6 +3,7 @@
 import { Scale, Theme, Tr } from "../theme.slint";
 import { KvRow, TitledRow } from "../stores/common.slint";
 import { WbPanel } from "toggle.slint";
+import { WbIcon } from "icon.slint";
 
 export component WbKvList inherits VerticalLayout {
     in property <[KvRow]> rows;
@@ -38,10 +39,15 @@ export component WbTitledList inherits VerticalLayout {
 
 export component WbSection inherits WbPanel {
     in property <string> title;
+    in property <string> icon; // a WbIcon name, drawn before the title
     VerticalLayout {
         padding: Scale.px(12px);
         spacing: Scale.px(8px);
-        Text { text: root.title; font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: Scale.px(8px);
+            if root.icon != "" : VerticalLayout { alignment: center; WbIcon { name: root.icon; size: Scale.px(16px); icon-color: Theme.accent; } }
+            Text { text: root.title; font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+        }
         @children
     }
 }

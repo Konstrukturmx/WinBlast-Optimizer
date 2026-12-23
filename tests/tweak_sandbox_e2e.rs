@@ -4254,11 +4254,9 @@ fn test_left_menu_translations_all_8_languages_e2e() {
     use winblast0::core::i18n::{I18n, Language, TextKey};
 
     let left_menu_keys = [
-        TextKey::NavGroupOverview,
         TextKey::NavSystemPanel,
         TextKey::NavHardware,
         TextKey::NavDriverBios,
-        TextKey::NavGroupDiagnostics,
         TextKey::NavPerfTests,
         TextKey::NavFaultDiag,
         TextKey::NavLatency,
@@ -4268,7 +4266,6 @@ fn test_left_menu_translations_all_8_languages_e2e() {
         TextKey::NavGamingStats,
         TextKey::NavFpsBench,
         TextKey::NavNetwork,
-        TextKey::NavGroupOptimization,
         TextKey::NavFpsOptimization,
         TextKey::NavGoalPlanner,
         TextKey::NavGameProfiles,
@@ -4280,7 +4277,6 @@ fn test_left_menu_translations_all_8_languages_e2e() {
         TextKey::NavBackupReport,
         TextKey::NavGpuMsiHags,
         TextKey::NavPrivacyShield,
-        TextKey::NavGroupAccount,
         TextKey::NavSupportAbout,
     ];
 
@@ -4738,9 +4734,9 @@ fn test_iso_29119_dashboard_i18n_translations_all_languages() {
 }
 
 #[test]
-fn test_startup_sorting_filtering_and_dropdown_state_transitions() {
+fn test_startup_sorting_and_filtering_state_transitions() {
     use std::sync::Arc;
-    use winblast0::app::{ActiveDropdown, AppState, StartupSortMode, StartupStatusFilter};
+    use winblast0::app::{AppState, StartupSortMode, StartupStatusFilter};
     use winblast0::tools::startup::StartupEntry;
 
     let sbx = SandboxEnv::new();
@@ -4749,15 +4745,7 @@ fn test_startup_sorting_filtering_and_dropdown_state_transitions() {
     // Initial state check
     assert_eq!(state.startup_status_filter, StartupStatusFilter::All);
     assert_eq!(state.startup_sort_mode, StartupSortMode::NameAsc);
-    assert_eq!(state.active_dropdown, ActiveDropdown::None);
 
-    // Active dropdown toggles
-    state.active_dropdown = ActiveDropdown::Language;
-    assert_eq!(state.active_dropdown, ActiveDropdown::Language);
-    state.active_dropdown = ActiveDropdown::ThemeStyle;
-    assert_eq!(state.active_dropdown, ActiveDropdown::ThemeStyle);
-    state.active_dropdown = ActiveDropdown::None;
-    assert_eq!(state.active_dropdown, ActiveDropdown::None);
 
     // Populate sample startup entries
     state.startup_entries = vec![

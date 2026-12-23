@@ -6,6 +6,8 @@
 
 #[path = "app_dns.rs"]
 pub mod dns;
+#[path = "app_pages.rs"]
+pub mod pages;
 #[path = "app_profiles.rs"]
 pub mod profiles;
 #[path = "app_wintune.rs"]
@@ -105,7 +107,6 @@ pub enum ActiveView {
     CoreParking,
     CleanAndApps,
     StartupAndTasks,
-    GoalPlanner,
     // v1.1.0 New Feature Views
     DriverBios,
     PerformanceTests,
@@ -113,11 +114,8 @@ pub enum ActiveView {
     ThermalMonitor,
     DiskHealth,
     GamingStats,
-    FpsBenchmark,
     NetworkDiag,
     GameProfiles,
-    GameOverlay,
-    GameSuitability,
     WindowsRepair,
     SupportAbout,
     GamePrerequisites,
@@ -131,34 +129,31 @@ pub enum ActiveView {
 }
 
 impl ActiveView {
-    pub const ALL_VIEWS: [ActiveView; 29] = [
+    /// Every view, in the order of the pages and their tabs (see [`pages`]).
+    pub const ALL_VIEWS: [ActiveView; 25] = [
         ActiveView::EasyDashboard,
-        ActiveView::HardwareView,
-        ActiveView::DriverBios,
-        ActiveView::PerformanceTests,
-        ActiveView::FaultDiagnostics,
-        ActiveView::LatencyTester,
-        ActiveView::CoreParking,
-        ActiveView::ThermalMonitor,
-        ActiveView::DiskHealth,
-        ActiveView::GamingStats,
-        ActiveView::FpsBenchmark,
-        ActiveView::NetworkDiag,
         ActiveView::AdvancedMatrix,
-        ActiveView::GoalPlanner,
-        ActiveView::GameProfiles,
-        ActiveView::GameOverlay,
-        ActiveView::GameSuitability,
-        ActiveView::GamePrerequisites,
-        ActiveView::AutomationCenter,
+        ActiveView::PrivacyShield,
+        ActiveView::GpuTuning,
+        ActiveView::WinTune,
         ActiveView::CleanAndApps,
         ActiveView::StartupAndTasks,
+        ActiveView::GamingStats,
+        ActiveView::GameProfiles,
+        ActiveView::GamePrerequisites,
+        ActiveView::ThermalMonitor,
+        ActiveView::CoreParking,
+        ActiveView::AutomationCenter,
+        ActiveView::DiskHealth,
         ActiveView::WindowsRepair,
+        ActiveView::FaultDiagnostics,
+        ActiveView::DriverBios,
+        ActiveView::NetworkDiag,
+        ActiveView::PerformanceTests,
+        ActiveView::LatencyTester,
+        ActiveView::HardwareView,
         ActiveView::BackupCenter,
-        ActiveView::GpuTuning,
-        ActiveView::PrivacyShield,
         ActiveView::WindowsSetup,
-        ActiveView::WinTune,
         ActiveView::Settings,
         ActiveView::SupportAbout,
     ];
@@ -189,13 +184,9 @@ impl ActiveView {
             ActiveView::ThermalMonitor => "thermal",
             ActiveView::DiskHealth => "disk_health",
             ActiveView::GamingStats => "gaming_stats",
-            ActiveView::FpsBenchmark => "fps_benchmark",
             ActiveView::NetworkDiag => "network_diag",
             ActiveView::AdvancedMatrix => "matrix",
-            ActiveView::GoalPlanner => "goal_planner",
             ActiveView::GameProfiles => "game_profiles",
-            ActiveView::GameOverlay => "game_overlay",
-            ActiveView::GameSuitability => "game_suitability",
             ActiveView::GamePrerequisites => "game_prereqs",
             ActiveView::AutomationCenter => "automation",
             ActiveView::CleanAndApps => "clean_apps",
@@ -226,43 +217,6 @@ pub enum StartupTasksSubTab {
     StartupApps,
     ScheduledTasks,
     Services,
-}
-
-/// Sub-tabs inside the unified Gaming & Performance Hub.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum GamingSubTab {
-    #[default]
-    LiveMonitor,
-    FpsBenchmark,
-    GameProfiles,
-    GameOverlay,
-    GameSuitability,
-}
-
-/// Sub-tabs inside the unified Hardware & Sensors Hub.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum HardwareSubTab {
-    #[default]
-    Specs,
-    CpuParking,
-    Thermals,
-    Disks,
-}
-
-/// Sub-tabs inside the unified Drivers & Runtimes Hub.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum DriversSubTab {
-    #[default]
-    Drivers,
-    Prerequisites,
-}
-
-/// Sub-tabs inside the unified Repair & Diagnostics Hub.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum RepairSubTab {
-    #[default]
-    WindowsRepair,
-    FaultDiagnostics,
 }
 
 /// Sorting mode for Advanced Matrix view.
@@ -304,17 +258,6 @@ pub enum StartupSortMode {
     StatusActiveFirst,
     StatusInactiveFirst,
     Source,
-}
-
-/// Active floating dropdown menu in the top bar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ActiveDropdown {
-    #[default]
-    None,
-    Language,
-    ThemeStyle,
-    ThemeMode,
-    ColorScheme,
 }
 
 /// Sorting mode for Drivers view.
@@ -751,8 +694,6 @@ pub enum WorkerEvent {
     DiskTrimCompleted(std::result::Result<String, String>),
     /// Game profiles reloaded (after a scan or apply/revert).
     GameProfilesLoaded { profiles: Vec<crate::tools::game_profiles::GameProfile>, message: Option<String> },
-    /// Overlay settings read or changed.
-    GameOverlayLoaded { settings: crate::tools::game_overlay::GameOverlaySettings, error: Option<String> },
     /// Prerequisite scan finished.
     PrereqsScanned(Vec<crate::tools::game_prereqs::GamePrerequisiteItem>),
     /// One prerequisite install finished (finished = last of a batch).
@@ -1039,6 +980,8 @@ pub struct AppState {
     pub mode: AppMode,
     pub engine_mode: EngineMode,
     pub active_view: ActiveView,
+    /// The tab each page showed last.
+    pub last_tabs: pages::LastTabs,
     pub clean_sub_tab: CleanAppsSubTab,
     pub startup_sub_tab: StartupTasksSubTab,
     pub sidebar_open: bool,
@@ -1097,10 +1040,6 @@ pub struct AppState {
     pub ledger_refresh_inflight: bool,
     pub ledger_refresh_again: bool,
     pub profile_path: PathBuf,
-    pub active_goal: crate::graph::astar::OptimizationGoal,
-    pub planned_path: Option<crate::graph::astar::OptimizationPlan>,
-    pub raven_resolutions: Vec<crate::graph::raven::ConflictResolution>,
-    pub scheduled_order: Option<crate::graph::dijkstra::ExecutionOrder>,
     pub is_scanning: bool,
     scan_worker_inflight: bool,
     mutated_during_scan: HashSet<String>,
@@ -1198,7 +1137,6 @@ pub struct AppState {
     pub status_spec: StatusMessageSpec,
     pub status_message: String,
     pub current_epoch: u64,
-    pub show_changelog: bool,
     pub hidden_tweaks: HashSet<String>,
     pub progress: f32,
     pub progress_message: Option<String>,
@@ -1292,9 +1230,7 @@ pub struct AppState {
     pub profiles: profiles::ProfilesPage,
     pub game_probe_inflight: bool,
     pub game_profiles: Vec<crate::tools::game_profiles::GameProfile>,
-    pub game_overlay: crate::tools::game_overlay::GameOverlaySettings,
     pub game_profile_inflight: Option<String>,
-    pub overlay_inflight: bool,
     pub repair_tasks: Vec<crate::tools::windows_repair::RepairTask>,
     pub repair_log: Vec<String>,
     /// Repair task currently running on the worker ("all" while running the whole suite).
@@ -1342,14 +1278,9 @@ pub struct AppState {
     pub clean_sort_mode: CleanSortMode,
     pub startup_sort_mode: StartupSortMode,
     pub startup_status_filter: StartupStatusFilter,
-    pub active_dropdown: ActiveDropdown,
     pub driver_sort_mode: DriverSortMode,
     pub prereqs_sort_mode: PrereqsSortMode,
     pub privacy_sort_mode: PrivacySortMode,
-    pub gaming_sub_tab: GamingSubTab,
-    pub hardware_sub_tab: HardwareSubTab,
-    pub drivers_sub_tab: DriversSubTab,
-    pub repair_sub_tab: RepairSubTab,
     pub current_time_secs: f64,
     /// Busy-operation bitmask (see `busy_mask`) captured when the user dismissed the HUD.
     /// The HUD stays hidden only while no *other* operation starts; it is cleared once idle.
@@ -1450,6 +1381,7 @@ impl AppState {
             mode: AppMode::Easy,
             engine_mode: EngineMode::Normal,
             active_view: ActiveView::EasyDashboard,
+            last_tabs: pages::LastTabs::default(),
             clean_sub_tab: CleanAppsSubTab::DiskCleaner,
             startup_sub_tab: StartupTasksSubTab::StartupApps,
             sidebar_open: false,
@@ -1499,10 +1431,6 @@ impl AppState {
             ledger_refresh_inflight: false,
             ledger_refresh_again: false,
             profile_path,
-            active_goal: crate::graph::astar::OptimizationGoal::ultra_gaming(),
-            planned_path: None,
-            raven_resolutions: Vec::new(),
-            scheduled_order: None,
             is_scanning: true,
             scan_worker_inflight: false,
             mutated_during_scan: HashSet::new(),
@@ -1573,7 +1501,6 @@ impl AppState {
                 &StatusMessageSpec::ScanningStart,
             ),
             current_epoch: 0,
-            show_changelog: false,
             hidden_tweaks: HashSet::new(),
             progress: 0.1,
             progress_message: Some(status_i18n::localize_status(
@@ -1654,8 +1581,6 @@ impl AppState {
             game_probe_inflight: false,
             game_profiles: crate::tools::game_profiles::GameProfile::catalog(),
             game_profile_inflight: None,
-            overlay_inflight: false,
-            game_overlay: crate::tools::game_overlay::GameOverlaySettings::default(),
             repair_tasks: crate::tools::windows_repair::RepairTask::all(),
             repair_running: None,
             repair_log: Vec::new(),
@@ -1697,14 +1622,9 @@ impl AppState {
             clean_sort_mode: CleanSortMode::SizeDesc,
             startup_sort_mode: StartupSortMode::NameAsc,
             startup_status_filter: StartupStatusFilter::All,
-            active_dropdown: ActiveDropdown::None,
             driver_sort_mode: DriverSortMode::UpdatesFirst,
             prereqs_sort_mode: PrereqsSortMode::MissingFirst,
             privacy_sort_mode: PrivacySortMode::UnprotectedFirst,
-            gaming_sub_tab: GamingSubTab::LiveMonitor,
-            hardware_sub_tab: HardwareSubTab::Specs,
-            drivers_sub_tab: DriversSubTab::Drivers,
-            repair_sub_tab: RepairSubTab::WindowsRepair,
             current_time_secs: 0.0,
             hud_dismissed_mask: 0,
         }
@@ -1720,7 +1640,6 @@ impl AppState {
         self.scan_fault_report_async();
         self.check_thermal_caps_async();
         self.refresh_game_profiles();
-        self.refresh_game_overlay();
         self.refresh_latency();
         self.run_telemetry_audit();
         self.check_for_updates();
@@ -2975,7 +2894,7 @@ impl AppState {
                         self.set_status(format!("{}: {id}", self.tr_v(crate::core::view_i18n::ViewTextKey::RepairDonePrefix)));
                     }
                     Err(err) => {
-                        self.repair_log.push(format!("✖ [{id}] Error: {err}"));
+                        self.repair_log.push(format!("✗ [{id}] Error: {err}"));
                         self.set_status(format!("{}: {err}", self.tr_v(crate::core::view_i18n::ViewTextKey::RepairErrPrefix)));
                     }
                 }
@@ -3006,13 +2925,6 @@ impl AppState {
                 if let Some(m) = message {
                     self.refresh_ledger();
                     self.set_status(m);
-                }
-            }
-            WorkerEvent::GameOverlayLoaded { settings, error } => {
-                self.overlay_inflight = false;
-                self.game_overlay = settings;
-                if let Some(e) = error {
-                    self.set_status(format!("Overlay setting failed: {e}"));
                 }
             }
             WorkerEvent::PrereqsScanned(items) => {
@@ -3331,12 +3243,11 @@ impl AppState {
 
     /// Navigate to a view tab and close compact drawer, syncing mode & lazily warming view-specific scans.
     pub fn navigate(&mut self, view: ActiveView) {
-        // The FPS page was merged into Gaming (its figures were invented, C9 / E1).
-        let view = if view == ActiveView::FpsBenchmark { ActiveView::GamingStats } else { view };
         self.record_user_interaction();
         self.sync_search_state();
         self.drop_wintune_questions();
         self.active_view = view;
+        self.last_tabs.remember(view);
         self.sidebar_open = false;
         match view {
             ActiveView::EasyDashboard => self.mode = AppMode::Easy,
@@ -3401,7 +3312,6 @@ impl AppState {
                     self.refresh_ram_facts();
                 }
             }
-            ActiveView::GameOverlay => self.refresh_game_overlay(),
             ActiveView::GameProfiles => self.refresh_game_profiles(),
             ActiveView::GamingStats => self.probe_game_telemetry_async(),
             _ => {}
@@ -3989,11 +3899,6 @@ impl AppState {
         let _ = crate::core::process::open_url_unelevated(
             "https://github.com/Konstrukturmx/WinBlast-Optimizer/issues/new",
         );
-    }
-
-    /// Toggle bottom changelog and transaction ledger drawer.
-    pub fn toggle_changelog(&mut self) {
-        self.show_changelog = !self.show_changelog;
     }
 
     /// Clear transaction history ledger.
@@ -4884,130 +4789,6 @@ impl AppState {
                 let _ = tx.send(WorkerEvent::LiveRefreshed { ids, outcome, skipped });
             },
         );
-    }
-
-    /// Solve the current optimization goal using A* heuristic graph search,
-    /// validate Pareto dominance with Raven, and sequence dependencies via Dijkstra.
-    pub fn solve_current_goal(&mut self) {
-        let planner = crate::graph::astar::AStarPlanner::new();
-        let candidates: Vec<crate::graph::astar::TweakCandidate> = self
-            .tweaks
-            .iter()
-            .filter(|t| self.may_pick_for_user(t))
-            .filter(|t| {
-                if let Some(sr) = self.get_tweak_scan(&t.id) {
-                    sr.current_state != TweakState::AlreadyOptimized
-                        && sr.current_state != TweakState::NotApplicable
-                } else {
-                    true
-                }
-            })
-            .map(|t| {
-                let risk_weight = match t.valuation.stability_risk {
-                    crate::core::risk::RiskLevel::Safe => 0,
-                    crate::core::risk::RiskLevel::Low => 1,
-                    crate::core::risk::RiskLevel::Moderate => 2,
-                    crate::core::risk::RiskLevel::High => 4,
-                    crate::core::risk::RiskLevel::Extreme => 8,
-                };
-                let requires_reboot =
-                    t.valuation.reversibility == crate::core::risk::Reversibility::RequiresReboot;
-                crate::graph::astar::TweakCandidate {
-                    id: t.id.clone(),
-                    category: t.category.clone(),
-                    perf_gain: t.valuation.performance_gain as u32,
-                    privacy_gain: t.valuation.privacy_gain as u32,
-                    risk_weight,
-                    requires_reboot,
-                }
-            })
-            .collect();
-
-        let mut plan = planner.plan(&self.active_goal, &candidates);
-        let chosen: std::collections::HashSet<&str> = plan.selected_tweak_ids.iter().map(String::as_str).collect();
-
-        let raven = crate::graph::raven::RavenEngine::default();
-        let raven_candidates: Vec<crate::graph::raven::TweakCriteria> = self
-            .tweaks
-            .iter()
-            .filter(|t| chosen.contains(t.id.as_str()))
-            .map(|t| {
-                let stab_score = match t.valuation.stability_risk {
-                    crate::core::risk::RiskLevel::Safe => 0.0,
-                    crate::core::risk::RiskLevel::Low => 2.5,
-                    crate::core::risk::RiskLevel::Moderate => 5.0,
-                    crate::core::risk::RiskLevel::High => 8.5,
-                    crate::core::risk::RiskLevel::Extreme => 10.0,
-                };
-                let rev_score = match t.valuation.reversibility {
-                    crate::core::risk::Reversibility::Instant => 10.0,
-                    crate::core::risk::Reversibility::RequiresLogoff => 7.0,
-                    crate::core::risk::Reversibility::RequiresReboot => 4.0,
-                    crate::core::risk::Reversibility::RequiresPackageReinstall => 2.0,
-                };
-                crate::graph::raven::TweakCriteria {
-                    id: t.id.clone(),
-                    title: t.title.clone(),
-                    performance_gain: t.valuation.performance_gain as f32,
-                    privacy_gain: t.valuation.privacy_gain as f32,
-                    stability_risk: stab_score,
-                    reversibility_score: rev_score,
-                    conflicts_with: t.conflicts_with.clone(),
-                }
-            })
-            .collect();
-
-        let (sanitized_ids, resolutions) = raven.resolve_conflicts(&raven_candidates);
-        if !resolutions.is_empty() {
-            // The plan shown and staged is the one without the tweaks that lost a conflict.
-            plan.selected_tweak_ids.retain(|id| sanitized_ids.contains(id));
-            let kept = |f: fn(&crate::graph::astar::TweakCandidate) -> u32| -> u32 {
-                candidates.iter().filter(|c| plan.selected_tweak_ids.contains(&c.id)).map(f).sum()
-            };
-            let (perf, privacy) = (kept(|c| c.perf_gain), kept(|c| c.privacy_gain));
-            let (risk, reboots) = (kept(|c| c.risk_weight), kept(|c| c.requires_reboot as u32));
-            plan.achieved_perf_gain = perf;
-            plan.achieved_privacy_gain = privacy;
-            plan.total_risk_score = risk;
-            plan.reboots_needed = reboots as usize;
-            plan.satisfied_goal =
-                perf >= self.active_goal.min_perf_gain && privacy >= self.active_goal.min_privacy_gain;
-        }
-        self.raven_resolutions = resolutions;
-
-        let scheduler = crate::graph::dijkstra::DijkstraScheduler::new();
-        let tweak_tuples = self.tweaks.iter().map(|t| {
-            let requires_reboot =
-                t.valuation.reversibility == crate::core::risk::Reversibility::RequiresReboot;
-            let touches_services = t
-                .actions
-                .iter()
-                .any(|a| matches!(a, TweakAction::ServiceState { .. }));
-            (
-                t.id.as_str(),
-                t.prerequisites.as_slice(),
-                requires_reboot,
-                touches_services,
-            )
-        });
-
-        let execution_order = scheduler.schedule_execution(tweak_tuples, &sanitized_ids);
-        self.scheduled_order = Some(execution_order);
-        self.planned_path = Some(plan);
-    }
-
-    /// Stage all tweaks recommended by the current A* plan into pending mutations.
-    pub fn stage_planned_goal(&mut self) {
-        if let Some(plan) = &self.planned_path {
-            let count = plan.selected_tweak_ids.len();
-            for id in &plan.selected_tweak_ids {
-                self.selected_tweaks.insert(id.clone());
-                self.staged_transitions
-                    .insert(id.clone(), StagedTransition::StageApply);
-            }
-            self.refresh_pending_actions();
-            self.set_status_spec(StatusMessageSpec::Raw(self.tr_x("PlanStaged", &[&count.to_string()])));
-        }
     }
 
     /// Create a Windows System Restore point asynchronously.
@@ -7210,44 +6991,6 @@ impl AppState {
                     Err(e) => format!("{}: {e}", profile.title),
                 };
                 let _ = tx.send(WorkerEvent::GameProfilesLoaded { profiles: backend.list_game_profiles(), message: Some(message) });
-            },
-        );
-    }
-
-    /// Read overlay settings from the system (worker).
-    pub fn refresh_game_overlay(&mut self) {
-        if self.overlay_inflight {
-            return;
-        }
-        self.overlay_inflight = true;
-        let backend = Arc::clone(&self.backend);
-        spawn_guarded_worker(
-            self.tx_events.clone(),
-            self.waker.clone(),
-            |msg| WorkerEvent::GameOverlayLoaded { settings: Default::default(), error: Some(format!("worker panic: {msg}")) },
-            move |tx| {
-                let _ = tx.send(WorkerEvent::GameOverlayLoaded { settings: backend.read_game_overlay(), error: None });
-            },
-        );
-    }
-
-    /// Change one overlay setting on a worker (v1.6.1's Game Bar toggle never touched Windows).
-    pub fn set_game_overlay_async(&mut self, setting: crate::tools::game_overlay::OverlaySetting, value: bool) {
-        if self.overlay_inflight || self.is_rolling_back {
-            return;
-        }
-        self.overlay_inflight = true;
-        let backend = Arc::clone(&self.backend);
-        spawn_guarded_worker(
-            self.tx_events.clone(),
-            self.waker.clone(),
-            |msg| WorkerEvent::GameOverlayLoaded { settings: Default::default(), error: Some(format!("worker panic: {msg}")) },
-            move |tx| {
-                let ev = match backend.set_game_overlay(setting, value) {
-                    Ok(settings) => WorkerEvent::GameOverlayLoaded { settings, error: None },
-                    Err(e) => WorkerEvent::GameOverlayLoaded { settings: backend.read_game_overlay(), error: Some(e) },
-                };
-                let _ = tx.send(ev);
             },
         );
     }

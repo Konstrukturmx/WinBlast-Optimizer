@@ -13,7 +13,7 @@ use winblast0::app::{ActiveView, AppState, MatrixSortMode};
 use winblast0::backend::SandboxEnv;
 use winblast0::core::risk::load_embedded_rules;
 use winblast0::ui_slint::bridge::SlintBridge;
-use winblast0::ui_slint::{AppStore, AutomationStore, BackupStore, FaultStore, PerfStore, RepairStore, DiskStore, DriverStore, LatencyStore, PlannerStore, GpuStore, HardwareStore, ParkingStore, ThermalStore, PrivacyStore, CleanAppsStore, DashboardStore, MainWindow, MatrixStore, StartupStore, GamingStore, PrereqStore, NetworkStore, AboutStore, WinTuneRow, WinTuneStore};
+use winblast0::ui_slint::{AppStore, AutomationStore, BackupStore, FaultStore, PerfStore, RepairStore, DiskStore, DriverStore, LatencyStore, GpuStore, HardwareStore, ParkingStore, ThermalStore, PrivacyStore, CleanAppsStore, DashboardStore, MainWindow, MatrixStore, StartupStore, GamingStore, PrereqStore, NetworkStore, AboutStore, WinTuneRow, WinTuneStore};
 
 struct Harness {
     #[allow(dead_code)]
@@ -966,32 +966,6 @@ fn latency_run_baseline_compare_and_clear() {
     assert!(!st.get_has_comparison());
 }
 
-// ───────────────────────────── Goal Planner ─────────────────────────────
-
-#[test]
-fn planner_goals_solve_and_stage() {
-    let h = Harness::scanned();
-    h.goto(ActiveView::GoalPlanner);
-    let st = h.window.global::<PlannerStore>();
-    for g in ["gaming", "privacy", "balanced"] {
-        st.invoke_select_goal(g.into());
-        h.bridge.sync();
-        assert_eq!(st.get_active_goal().as_str(), g);
-        assert_eq!(st.get_metrics().row_count(), 6);
-    }
-    st.invoke_select_goal("bogus".into());
-    h.bridge.sync();
-    assert_eq!(st.get_active_goal().as_str(), "balanced");
-    st.invoke_solve();
-    h.bridge.sync();
-    assert!(st.get_has_plan(), "A* must produce a plan for the balanced goal");
-    assert!(st.get_steps().iter().all(|s| !s.title.is_empty() && !s.badge.is_empty()));
-    let before = h.state.borrow().selected_tweaks.len();
-    st.invoke_stage();
-    h.bridge.sync();
-    assert!(h.state.borrow().selected_tweaks.len() >= before);
-}
-
 // ───────────────────────────── Automation Center ─────────────────────────────
 
 #[test]
@@ -1109,19 +1083,14 @@ fn gaming_hub_tabs_profiles_overlay_and_honest_monitor() {
     h.goto(ActiveView::GamingStats);
     h.wait("game probe", |s| !s.game_probe_inflight);
     let g = h.window.global::<GamingStore>();
-    assert_eq!(g.get_sub_tab(), 0);
     assert!(h.state.borrow().game_telemetry.active_game_detected.is_none());
     assert!(!g.get_detected_game().is_empty(), "shows the localized 'no game' text, not a blank");
 
     // Out-of-range sub-tab is ignored.
-    g.invoke_set_sub_tab(99);
-    h.bridge.sync();
-    assert_eq!(g.get_sub_tab(), 0);
 
     // Profiles: switching tab loads them on a worker; toggling flips the real (sandbox) state.
-    g.invoke_set_sub_tab(2);
+    h.goto(ActiveView::GameProfiles);
     h.wait("profiles", |s| s.game_profile_inflight.is_none() && !s.game_profiles.is_empty());
-    assert_eq!(g.get_sub_tab(), 2);
     let first = g.get_profiles().row_data(0).unwrap();
     g.invoke_toggle_profile(first.id.clone());
     assert!(h.state.borrow().game_profile_inflight.is_some(), "apply runs on a worker");
@@ -1132,28 +1101,6 @@ fn gaming_hub_tabs_profiles_overlay_and_honest_monitor() {
     h.bridge.sync();
     assert!(h.state.borrow().game_profile_inflight.is_none());
 
-    // Overlay: the switch really changes the (sandbox) registry state.
-    g.invoke_set_sub_tab(3);
-    h.wait("overlay read", |s| !s.overlay_inflight);
-    let before = g.get_game_bar_disabled();
-    g.invoke_set_overlay("gamebar".into(), !before);
-    h.wait("overlay set", |s| !s.overlay_inflight);
-    assert_eq!(g.get_game_bar_disabled(), !before);
-    g.invoke_set_overlay("bogus".into(), true);
-    h.bridge.sync();
-    assert!(!h.state.borrow().overlay_inflight);
-
-    // Suitability is only scored with real CPU / RAM / GPU data.
-    g.invoke_set_sub_tab(4);
-    h.bridge.sync();
-    let has_data = {
-        let s = h.state.borrow();
-        s.cpu_info.is_some() && s.realtime_metrics.is_some() && !s.gpus.is_empty()
-    };
-    assert_eq!(g.get_suitability_ready(), has_data);
-    if !has_data {
-        assert_eq!(g.get_checks().row_count(), 0);
-    }
 }
 
 #[test]
@@ -1290,39 +1237,32 @@ fn about_shows_real_version_and_style_studio_switches_style() {
 }
 
 #[test]
-fn the_theme_menu_and_the_settings_gallery_are_one_list() {
+fn picking_a_look_selects_its_card_and_only_that_one() {
     use winblast0::core::theme::SignatureTheme;
     let h = Harness::scanned();
     let app = h.window.global::<AppStore>();
-    let rows = || app.get_theme_menu().iter().collect::<Vec<_>>();
-    let picked = |prefix: &str| rows().into_iter().filter(|r| r.selected && r.id.starts_with(prefix) && !r.id.is_empty()).count();
-    // Three headers, five signature looks, four classic looks, five shapes.
-    assert_eq!(rows().iter().filter(|r| r.header).count(), 3);
-    assert_eq!(rows().len(), 3 + 5 + 4 + 5);
-    // Every look of the menu selects its card in Settings, and only that one.
-    for row in rows().into_iter().filter(|r| r.sample) {
-        app.invoke_select_theme(row.id.clone());
+    let cards = || app.get_signature_cards().iter().chain(app.get_classic_cards().iter()).collect::<Vec<_>>();
+    // Four signature cards (Phosphor holds two colours), four classic ones.
+    assert_eq!(cards().len(), 4 + 4);
+    for id in cards().into_iter().map(|c| c.id).filter(|id| *id != "phosphor") {
+        app.invoke_select_theme(id.clone());
         h.bridge.sync();
-        let now: Vec<_> = rows().into_iter().filter(|r| r.sample && r.selected).collect();
-        assert_eq!(now.len(), 1, "{}", row.id);
-        assert_eq!(now[0].id, row.id);
-        assert_eq!(app.get_theme_label(), row.label, "the top bar names the look");
-        let cards: Vec<_> = app.get_signature_cards().iter().chain(app.get_classic_cards().iter()).filter(|c| c.selected).collect();
-        assert_eq!(cards.len(), 1, "{}", row.id);
-        let family = if row.id.starts_with("phosphor") { "phosphor" } else { row.id.as_str() };
-        assert_eq!(cards[0].id, family);
+        let now: Vec<_> = cards().into_iter().filter(|c| c.selected).map(|c| c.id).collect();
+        assert_eq!(now, [id]);
     }
-    // Shapes belong to classic themes.
-    app.invoke_select_theme("shape-3".into());
-    h.bridge.sync();
-    assert_eq!(h.state.borrow().theme_style, winblast0::ui_slint::shell::THEME_STYLES[3].0);
-    assert_eq!(picked("shape-"), 1);
+    for (variant, sig) in [("a", SignatureTheme::PhosphorGreen), ("b", SignatureTheme::PhosphorAmber)] {
+        app.invoke_set_theme_variant("phosphor".into(), variant.into());
+        h.bridge.sync();
+        assert_eq!(h.state.borrow().signature_theme, Some(sig));
+        let now: Vec<_> = cards().into_iter().filter(|c| c.selected).map(|c| c.id).collect();
+        assert_eq!(now, ["phosphor"]);
+    }
+    // Shapes belong to classic themes; the Settings page offers them only there.
     app.invoke_select_theme("paper".into());
     h.bridge.sync();
+    assert!(app.get_signature_active());
     assert_eq!(h.state.borrow().signature_theme, Some(SignatureTheme::PaperInk));
-    assert!(rows().iter().filter(|r| r.id.starts_with("shape-")).all(|r| !r.enabled && !r.selected));
     // Unknown ids change nothing.
-    app.invoke_select_theme("shape-99".into());
     app.invoke_select_theme("nope".into());
     assert_eq!(h.state.borrow().signature_theme, Some(SignatureTheme::PaperInk));
 }

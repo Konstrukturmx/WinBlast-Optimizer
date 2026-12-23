@@ -92,7 +92,7 @@ export component FaultDiagnosticsView inherits Rectangle {
             }
 
             WbSection {
-                title: "🛡️ " + Tr.s("FaultMinidumpSectionTitle");
+                icon: "file"; title: Tr.s("FaultMinidumpSectionTitle");
                 HorizontalLayout { alignment: start; WbButton { variant: "secondary"; text: Tr.s("FaultOpenMinidumpFolder"); clicked => { FaultStore.open-minidump-folder(); } } }
                 if FaultStore.loaded && FaultStore.minidumps.length == 0 : Text { text: Tr.s("FaultMinidumpEmpty"); font-size: Scale.font-sm; color: Theme.text-muted; wrap: word-wrap; }
                 WbTitledList { rows: FaultStore.minidumps; }

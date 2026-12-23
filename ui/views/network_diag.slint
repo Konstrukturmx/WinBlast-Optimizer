@@ -132,7 +132,7 @@ export component NetworkDiagView inherits Rectangle {
             }
             HorizontalLayout {
                 spacing: Scale.px(8px);
-                Text { text: "🌐 " + Tr.s("NetDiagDnsBenchmarkTitle"); font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; horizontal-stretch: 1; wrap: word-wrap; vertical-alignment: center; }
+                Text { text: Tr.s("NetDiagDnsBenchmarkTitle"); font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; horizontal-stretch: 1; wrap: word-wrap; vertical-alignment: center; }
                 WbPill { text: NetworkStore.tracked; tone: "accent"; }
             }
             for d in NetworkStore.probes : WbPanel {

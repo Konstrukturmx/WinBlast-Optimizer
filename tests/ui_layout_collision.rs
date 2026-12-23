@@ -5,8 +5,8 @@
 //!   * no visible text runs off the right edge of the window, and
 //!   * no two visible texts overlap each other inside the same region (shell or content viewport).
 //!
-//! It also checks that every ActiveView is reachable: routed in main.slint, listed in the
-//! sidebar and in the Ctrl+K command palette.
+//! It also checks that every ActiveView is reachable: routed in main.slint, a tab of
+//! a page in the sidebar, and found by the search (Ctrl+K).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -176,11 +176,7 @@ fn check_view(h: &Harness, view: ActiveView, width: f32) -> Vec<String> {
     let mut problems = Vec::new();
     let tag = format!("{}@{}px", view.name(), width);
     let top = region(&h.window, "AppTopBar").map(|r| r.bottom()).unwrap_or(0.0);
-    let bottom = [region(&h.window, "AppProgressStrip"), region(&h.window, "AppFooter")]
-        .into_iter()
-        .flatten()
-        .map(|r| r.y)
-        .fold(HEIGHT, f32::min);
+    let bottom = region(&h.window, "AppStatusBar").map_or(HEIGHT, |r| r.y);
     let texts = visible_texts(&h.window);
 
     for t in &texts {
@@ -278,26 +274,30 @@ fn windows_settings_tabs_fit_at_every_width() {
 
 #[test]
 fn every_view_is_routed_listed_and_searchable() {
+    use slint::Model;
     let main = include_str!("../ui/main.slint");
-    let sidebar = include_str!("../ui/shell/sidebar.slint");
-    let nav = include_str!("../ui/stores/nav.slint");
-    let palette = include_str!("../src/ui_slint/palette.rs");
+    let h = harness();
+    let app = h.window.global::<AppStore>();
     let mut missing = Vec::new();
     for view in ActiveView::ALL_VIEWS {
         let n = view.name();
-        // Merged into Gaming (E1): navigating there opens the Gaming page.
-        if view == ActiveView::FpsBenchmark {
-            continue;
-        }
         if !main.contains(&format!("active-view == \"{n}\"")) {
             missing.push(format!("{n}: not routed in ui/main.slint"));
         }
-        // A view is reachable from the sidebar directly or as a tab of a merged page (E).
-        if !sidebar.contains(&format!("view: \"{n}\"")) && !nav.contains(&format!("view: \"{n}\"")) {
-            missing.push(format!("{n}: neither in the sidebar nor a page tab"));
+        // Its page is in the sidebar, opens from there, and has a tab for the view.
+        let page = view.page();
+        if !app.get_pages().iter().any(|p| p.id == page.id()) {
+            missing.push(format!("{n}: page {} is not in the sidebar", page.id()));
         }
-        if !palette.contains(&format!("(\"{n}\",")) {
-            missing.push(format!("{n}: missing from the command palette"));
+        app.invoke_open_page(page.id().into());
+        h.bridge.sync();
+        assert_eq!(app.get_active_page(), page.id());
+        if !app.get_page_tabs().iter().any(|t| t.view == n) {
+            missing.push(format!("{n}: no tab on page {}", page.id()));
+        }
+        let name = winblast0::ui_slint::i18n::lookup(winblast0::core::i18n::Language::English, view.label_key());
+        if !winblast0::ui_slint::palette::search(winblast0::core::i18n::Language::English, &name).iter().any(|i| i.id == n) {
+            missing.push(format!("{n}: not found by the search"));
         }
     }
     assert!(missing.is_empty(), "unreachable pages:\n{}", missing.join("\n"));

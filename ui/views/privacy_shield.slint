@@ -54,7 +54,7 @@ export component PrivacyShieldView inherits Rectangle {
                     HorizontalLayout {
                         spacing: Scale.px(8px);
                         Text { text: Tr.s("HostsAuditTitle"); font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
-                        WbButton { variant: "secondary"; text: Tr.s("RunAuditBtn"); clicked => { PrivacyStore.run-audit(); } }
+                        WbButton { icon: "scan"; variant: "secondary"; text: Tr.s("RunAuditBtn"); clicked => { PrivacyStore.run-audit(); } }
                     }
                     if PrivacyStore.audit-available : FlexboxLayout {
                         spacing: Scale.px(10px);
@@ -92,6 +92,7 @@ export component PrivacyShieldView inherits Rectangle {
                 WbButton { variant: "secondary"; text: Tr.s("SelectAll"); clicked => { PrivacyStore.select-all(); } }
                 WbButton { variant: "secondary"; text: Tr.s("DeselectAll"); clicked => { PrivacyStore.deselect-all(); } }
                 WbButton {
+                    icon: "bolt";
                     variant: "primary";
                     text: PrivacyStore.is-applying ? Tr.s("BusyWorking")
                         : PrivacyStore.selected-count == 0 ? Tr.s("ApplySelected")

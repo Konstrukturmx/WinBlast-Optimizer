@@ -7,6 +7,7 @@ import { Scale, Theme, Tr, Typo } from "../theme.slint";
 import { AppStore, PaletteItem } from "../stores/app.slint";
 import { MatrixStore } from "../stores/matrix.slint";
 import { WbSearchInput } from "../components/search_input.slint";
+import { WbIcon } from "../components/icon.slint";
 
 export component AppCommandPalette inherits Rectangle {
     callback closed();
@@ -49,8 +50,6 @@ export component AppCommandPalette inherits Rectangle {
             AppStore.toggle-theme-mode();
         } else if item.id == "motion" {
             AppStore.toggle-reduced-motion();
-        } else if item.id == "changelog" {
-            AppStore.toggle-changelog();
         }
     }
 
@@ -153,7 +152,10 @@ export component AppCommandPalette inherits Rectangle {
                                 padding-left: Scale.px(14px);
                                 padding-right: Scale.px(10px);
                                 spacing: Scale.px(10px);
-                                Text { text: item.icon; width: Scale.px(20px); font-size: Scale.font-md; vertical-alignment: center; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    WbIcon { name: item.icon; icon-color: current ? Theme.accent : Theme.text-secondary; }
+                                }
                                 Text {
                                     text: item.label;
                                     font-size: Scale.font-md;

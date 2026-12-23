@@ -4,56 +4,24 @@
 
 use slint::SharedString;
 
+use crate::app::pages::OLD_VIEWS;
+use crate::app::ActiveView;
 use crate::core::i18n::{I18n, Language};
 
 use super::i18n::lookup;
 use super::PaletteItem;
 
-/// (view id, icon, label key, group key). Mirrors the sidebar groups in `ui/shell/sidebar.slint`.
-pub const VIEWS: [(&str, &str, &str, &str); 29] = [
-    ("dashboard", "⚡", "NavSystemPanel", "NavGroupOverview"),
-    ("hardware", "🖥️", "NavHardware", "NavGroupOverview"),
-    ("driver_bios", "💾", "NavDriverBios", "NavGroupOverview"),
-    ("performance_tests", "📈", "NavPerfTests", "NavGroupDiagnostics"),
-    ("fault_diagnostics", "🛡️", "NavFaultDiag", "NavGroupDiagnostics"),
-    ("latency", "⏱️", "NavLatency", "NavGroupDiagnostics"),
-    ("cpu_parking", "🔲", "NavCoreParking", "NavGroupDiagnostics"),
-    ("thermal", "❄️", "NavThermal", "NavGroupDiagnostics"),
-    ("disk_health", "💽", "NavDisks", "NavGroupDiagnostics"),
-    ("gaming_stats", "🎮", "NavGamingStats", "NavGroupDiagnostics"),
-    ("fps_benchmark", "📊", "NavFpsBench", "NavGroupDiagnostics"),
-    ("network_diag", "📶", "NavNetwork", "NavGroupDiagnostics"),
-    ("matrix", "🏁", "NavFpsOptimization", "NavGroupOptimization"),
-    ("automation", "🤖", "NavAutomationCenter", "NavGroupOptimization"),
-    ("game_prereqs", "🎮", "NavGamePrereqs", "NavGroupOptimization"),
-    ("goal_planner", "🎯", "NavGoalPlanner", "NavGroupOptimization"),
-    ("game_profiles", "🕹️", "NavGameProfiles", "NavGroupOptimization"),
-    ("game_overlay", "🖥️", "NavGameOverlay", "NavGroupOptimization"),
-    ("game_suitability", "🎯", "NavGameSuitability", "NavGroupOptimization"),
-    ("clean_apps", "🗑️", "NavCleanApps", "NavGroupOptimization"),
-    ("startup_tasks", "⚙️", "NavStartupTasks", "NavGroupOptimization"),
-    ("windows_repair", "🔧", "NavWindowsRepair", "NavGroupOptimization"),
-    ("backup", "📄", "NavBackupReport", "NavGroupOptimization"),
-    ("gpu", "🎛️", "NavGpuMsiHags", "NavGroupOptimization"),
-    ("privacy", "🛡️", "NavPrivacyShield", "NavGroupOptimization"),
-    ("windows_setup", "🧩", "NavWindowsSetup", "NavGroupOptimization"),
-    ("wintune", "🧰", "NavWinTune", "NavGroupOptimization"),
-    ("settings", "🎨", "NavSettings", "NavGroupAccount"),
-    ("support_about", "✉️", "NavSupportAbout", "NavGroupAccount"),
-];
-
 /// (action id, icon, label key). Executed by `ui/shell/command_palette.slint`.
-pub const ACTIONS: [(&str, &str, &str); 4] = [
-    ("scan", "🔍", "ScanSystem"),
-    ("theme", "🌓", "PaletteToggleTheme"),
-    ("motion", "✨", "PaletteToggleMotion"),
-    ("changelog", "📜", "PaletteShowChangelog"),
+pub const ACTIONS: [(&str, &str, &str); 3] = [
+    ("scan", "scan", "ScanSystem"),
+    ("theme", "theme", "PaletteToggleTheme"),
+    ("motion", "motion", "PaletteToggleMotion"),
 ];
 
 /// Maximum number of view/action rows shown (the tweak-search row comes on top of this).
 pub const MAX_RESULTS: usize = 10;
 
-/// Strip a leading emoji/symbol prefix that some catalog labels carry; the palette has its own icon column.
+/// Strip a leading symbol that some labels carry; the palette has its own icon column.
 fn clean_label(s: &str) -> String {
     s.trim_start_matches(|c: char| !c.is_alphanumeric()).trim().to_string()
 }
@@ -88,23 +56,30 @@ pub fn search(lang: Language, query: &str) -> Vec<PaletteItem> {
     let raw = query.trim();
     let q = I18n::fold_search_str(raw);
     let mut scored: Vec<(u8, usize, PaletteItem)> = Vec::new();
-    for (order, (id, icon, key, group)) in VIEWS.iter().enumerate() {
-        let label = clean_label(&lookup(lang, key));
-        if let Some(r) = rank(&q, &label, id) {
-            let hint = clean_label(&lookup(lang, group));
-            scored.push((r, order, item("view", id, icon, label, hint)));
+    for (order, view) in ActiveView::ALL_VIEWS.into_iter().enumerate() {
+        let label = clean_label(&lookup(lang, view.label_key()));
+        let page = clean_label(&lookup(lang, view.page().label_key()));
+        // Also found by the name of its page, and by the name of a page 2.0 merged into it.
+        let old = OLD_VIEWS.iter().filter(|(.., v)| *v == view && !q.is_empty());
+        let r = std::iter::once(rank(&q, &label, view.name()))
+            .chain([rank(&q, &page, view.page().id()).map(|r| r + 2)])
+            .chain(old.map(|(id, key, _)| rank(&q, &clean_label(&lookup(lang, key)), id).map(|r| r + 2)))
+            .flatten()
+            .min();
+        if let Some(r) = r {
+            scored.push((r, order, item("view", view.name(), view.page().id(), label, page)));
         }
     }
     for (order, (id, icon, key)) in ACTIONS.iter().enumerate() {
         let label = clean_label(&lookup(lang, key));
         if let Some(r) = rank(&q, &label, id) {
             // Actions first when browsing, interleaved by rank when searching.
-            let order = if q.is_empty() { order } else { VIEWS.len() + order };
+            let order = if q.is_empty() { order } else { ActiveView::ALL_VIEWS.len() + order };
             scored.push((r, order, item("action", id, icon, label, "↵".to_string())));
         }
     }
     if q.is_empty() {
-        // Browsing: actions, then views in sidebar order.
+        // Browsing: actions, then views in page order.
         scored.sort_unstable_by_key(|(_, order, it)| (it.kind != "action", *order));
     } else {
         scored.sort_by_key(|(r, order, _)| (*r, *order));
@@ -113,7 +88,7 @@ pub fn search(lang: Language, query: &str) -> Vec<PaletteItem> {
     if !q.is_empty() {
         let label = format!("{} “{}”", lookup(lang, "PaletteSearchTweaks"), raw);
         let hint = clean_label(&lookup(lang, "NavFpsOptimization"));
-        out.push(item("tweaks", raw, "🎛️", label, hint));
+        out.push(item("tweaks", raw, "search", label, hint));
     }
     out
 }
@@ -121,24 +96,40 @@ pub fn search(lang: Language, query: &str) -> Vec<PaletteItem> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::ActiveView;
     use crate::ui_slint::i18n::is_known_key;
     use crate::ui_slint::shell::view_from_name;
 
     #[test]
-    fn every_view_is_listed_once_and_resolves() {
-        assert_eq!(VIEWS.len(), ActiveView::ALL_VIEWS.len());
+    fn every_view_and_page_has_a_name_and_is_found_by_it() {
         for v in ActiveView::ALL_VIEWS {
-            assert_eq!(VIEWS.iter().filter(|(id, ..)| *id == v.name()).count(), 1, "view {} missing or duplicated", v.name());
-        }
-        for (id, _, key, group) in VIEWS {
-            assert!(view_from_name(id).is_some(), "unknown view id {id}");
-            assert!(is_known_key(key), "unknown label key {key}");
-            assert!(is_known_key(group), "unknown group key {group}");
+            assert!(is_known_key(v.label_key()), "unknown label key {}", v.label_key());
+            assert!(is_known_key(v.page().label_key()), "unknown page key {}", v.page().label_key());
+            let r = search(Language::English, &clean_label(&lookup(Language::English, v.label_key())));
+            assert_eq!(r.iter().filter(|i| i.id == v.name()).count(), 1, "{v:?} is not found by its own name");
+            assert_eq!(view_from_name(v.name()), Some(v));
         }
         for (_, _, key) in ACTIONS {
             assert!(is_known_key(key), "unknown action key {key}");
         }
+    }
+
+    /// Pages that 2.0 took out are still found by their old names, in every language.
+    #[test]
+    fn old_page_names_lead_to_the_view_that_replaced_them() {
+        for lang in Language::ALL {
+            for (id, key, view) in OLD_VIEWS {
+                assert!(is_known_key(key), "{key}");
+                let r = search(lang, &clean_label(&lookup(lang, key)));
+                assert!(r.iter().any(|i| i.kind == "view" && i.id == view.name()), "{lang:?} {id}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_page_name_lists_its_tabs() {
+        let r = search(Language::English, "cooling");
+        let views: Vec<&str> = r.iter().filter(|i| i.kind == "view").map(|i| i.id.as_str()).collect();
+        assert_eq!(views, ["thermal", "cpu_parking"]);
     }
 
     #[test]

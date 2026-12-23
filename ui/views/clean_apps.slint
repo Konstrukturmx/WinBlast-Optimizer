@@ -3,6 +3,7 @@
 // (DISM) with OneDrive/Edge safe removal · curated WinGet installer.
 import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr } from "../theme.slint";
+import { WbIcon } from "../components/icon.slint";
 import { CleanAppsStore } from "../stores/clean_apps.slint";
 import { WbChip } from "../components/chip.slint";
 import { WbButton } from "../components/button.slint";
@@ -77,8 +78,9 @@ export component CleanAppsView inherits Rectangle {
                             spacing: Scale.px(6px);
                             WbButton { variant: "secondary"; text: Tr.s("SelectAll"); clicked => { CleanAppsStore.select-all-targets(); } }
                             WbButton { variant: "secondary"; text: Tr.s("DeselectAll"); clicked => { CleanAppsStore.deselect-all-targets(); } }
-                            WbButton { variant: "secondary"; text: Tr.s("ScanCleanupTargets"); enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.scan-targets(); } }
+                            WbButton { icon: "scan"; variant: "secondary"; text: Tr.s("ScanCleanupTargets"); enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.scan-targets(); } }
                             WbButton {
+                                icon: "trash";
                                 variant: "primary";
                                 text: CleanAppsStore.selected-reclaimable == "" ? Tr.s("CleanSelectedNow") : Tr.s("CleanSelectedNow") + " (" + CleanAppsStore.selected-reclaimable + ")";
                                 enabled: !CleanAppsStore.busy;
@@ -140,7 +142,7 @@ export component CleanAppsView inherits Rectangle {
                         spacing: Scale.px(8px);
                         FlexboxLayout {
                             spacing: Scale.px(6px);
-                            WbButton { variant: "secondary"; text: Tr.s("ScanAppsFeatures"); enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.scan-appx(); } }
+                            WbButton { icon: "scan"; variant: "secondary"; text: Tr.s("ScanAppsFeatures"); enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.scan-appx(); } }
                             WbConfirmButton { variant: "danger"; text: Tr.s("RemoveSelectedAppx") + " (" + CleanAppsStore.appx-selected + ")"; enabled: !CleanAppsStore.busy; tooltip: Tr.s("Explain:appx_batch_remove"); confirmed => { CleanAppsStore.remove-appx(); } }
                         }
                         FlexboxLayout {
@@ -173,7 +175,7 @@ export component CleanAppsView inherits Rectangle {
                             width: Scale.px(40px);
                             accessible-role: text;
                             accessible-label: Tr.s("AppxProtectedTip");
-                            Text { text: "🔒"; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                            WbIcon { name: "shield"; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                             Tooltip { WbTip { text: Tr.s("AppxProtectedTip"); } }
                         }
                         if !p.protected : WbToggle { on: p.selected; busy: CleanAppsStore.busy; accessible-name: p.name; y: (parent.height - self.height) / 2; clicked => { CleanAppsStore.toggle-appx(p.family); } }
@@ -236,7 +238,7 @@ export component CleanAppsView inherits Rectangle {
                         FlexboxLayout {
                             spacing: Scale.px(6px);
                             WbButton { variant: "secondary"; text: Tr.s("DeselectAllBtn"); clicked => { CleanAppsStore.deselect-winget(); } }
-                            WbButton { variant: "primary"; text: Tr.s("InstallSelectedWinGet") + " (" + CleanAppsStore.winget-selected + ")"; enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.install-winget(); } }
+                            WbButton { icon: "download"; variant: "primary"; text: Tr.s("InstallSelectedWinGet") + " (" + CleanAppsStore.winget-selected + ")"; enabled: !CleanAppsStore.busy; clicked => { CleanAppsStore.install-winget(); } }
                         }
                         WbSearchInput {
                             placeholder: Tr.s("SearchPlaceholder");

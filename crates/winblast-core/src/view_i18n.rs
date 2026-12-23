@@ -13,22 +13,10 @@ use crate::i18n::Language;
 pub enum ViewTextKey {
     // ── Support / About View ───────────────────────────────────────────────
     AboutTitle,
-    AboutSubtitle,
     AboutRepoLabel,
     AboutOpenGithub,
-    AboutLicense,
-    AboutReleaseNotesTitle,
-    AboutBullet1,
-    AboutBullet2,
-    AboutBullet3,
-    AboutBullet4,
-    AboutBullet5,
-    AboutBullet6,
-    AboutBullet7,
-    AboutBullet8,
     AboutStudioTitle,
     AboutStudioSubtitle,
-    AboutActiveBadge,
 
     // ── Fault Diagnostics View ─────────────────────────────────────────────
     FaultTitle,
@@ -56,7 +44,6 @@ pub enum ViewTextKey {
     PerfBenchmarkingStatus,
     PerfCompositeScoreTitle,
     PerfPoints,
-    PerfHeroDesc,
     PerfCpuLabel,
     PerfRamLabel,
     PerfDiskLabel,
@@ -94,7 +81,6 @@ pub enum ViewTextKey {
     ThermalMaxCore,
     ThermalThrottlingActive,
     ThermalThrottlingNone,
-    ThermalFanRpm,
     ThermalComponentsTitle,
 
     // ── Disk Health View ───────────────────────────────────────────────────
@@ -102,7 +88,6 @@ pub enum ViewTextKey {
     DiskSubtitle,
     DiskRefreshBtn,
     DiskTrimAllBtn,
-    DiskTrimSuccess,
     DiskGlobalTrimActive,
     DiskGlobalTrimDisabled,
     DiskDirectStorageSupported,
@@ -110,49 +95,20 @@ pub enum ViewTextKey {
     DiskPowerOnHours,
     DiskHealthStatus,
 
-    // ── Game Suitability View ──────────────────────────────────────────────
-    SuitabilityTitle,
-    SuitabilitySubtitle,
-    SuitabilityHeroTitle,
-    SuitabilityRating,
-    SuitabilityReadyBadge,
-    SuitabilityLimitedBadge,
-    SuitabilityHardwareMatrixTitle,
-
-    // ── Game Overlay View ──────────────────────────────────────────────────
-    OverlayTitle,
-    OverlaySubtitle,
-    OverlayDisableGameBar,
-    OverlayDisableGameBarDesc,
-    OverlayDisableDvr,
-    OverlayDisableDvrDesc,
-    OverlayGameMode,
-    OverlayGameModeDesc,
-    OverlayActiveState,
-    OverlayDisabledState,
-
     // ── Gaming Stats View ──────────────────────────────────────────────────
-    GamingStatsTitle,
-    GamingStatsSubtitle,
     GamingStatsRefreshBtn,
     GamingStatsActiveProcess,
-    GamingStatsNoGame,
     GamingStatsFpsTelemetry,
-    GamingStatsAvgFps,
-    GamingStatsJitter,
-    GamingStatsOptimizationNote,
 
     // ── Network Diagnostics View ───────────────────────────────────────────
     NetDiagTitle,
     NetDiagSubtitle,
     NetDiagPingBtn,
     NetDiagFlushDnsBtn,
-    NetDiagFlushDnsSuccess,
     NetDiagAdapterLabel,
     NetDiagMtuLabel,
     NetDiagTcpAckLabel,
     NetDiagTcpNoDelayLabel,
-    NetDiagDnsProbesTitle,
 
     HeaderInstant,
     HeaderNormal,
@@ -173,7 +129,6 @@ pub enum ViewTextKey {
     FaultCbsStagedDesc,
     FaultMorePendingFiles,
     FaultRestartPcNow,
-    FaultClearPendingRenames,
     FaultOpenMinidumpFolder,
     FaultDismSectionTitle,
     FaultDismSectionDesc,
@@ -204,10 +159,6 @@ pub enum ViewTextKey {
     DriverBiosMotherboardSection,
     DriverBiosFirmwareSection,
     DriverBiosGpuDriversSection,
-    FpsBenchTitle,
-    FpsBenchSubtitle,
-    FpsBenchAvgFps,
-    FpsBenchInputLatencyReduction,
     AutoCenterProfilesTitle,
     AutoCenterProfilesSubtitle,
     AutoCenterHealthAssessment,
@@ -218,19 +169,9 @@ pub enum ViewTextKey {
     GamePrereqsMissing,
     GameProfilesEmptyTitle,
     GameProfilesEmptyDesc,
-    GamingStatsPriorityHigh,
-    GamingStatsDx12Agility,
     GamingStatsWddmScheduling,
     GamingStatsFooterDesc,
-    GoalPlannerTitle,
-    GoalPlannerSubtitle,
-    GoalPlannerPresetMaxFps,
-    GoalPlannerPresetMaxPrivacy,
-    GoalPlannerPresetBalanced,
-    GoalPlannerSolvePrompt,
-    GoalPlannerScheduleTitle,
 
-    HudBackgroundHint,
     AboutDepthOn,
     AboutDepthOff,
     AboutNew7,
@@ -240,9 +181,6 @@ pub enum ViewTextKey {
     DiskWritesRequiresAdmin,
     NotScannedYet,
     NavSettings,
-    NavBenchmarks,
-    NavSensors,
-    NavRepair,
     NavPresetsAutomation,
     NavGaming,
     NavWindowsSetup,
@@ -250,8 +188,6 @@ pub enum ViewTextKey {
     SettingsSubtitle,
     SettingsLanguage,
     SettingsAppearance,
-    SettingsThemeMode,
-    SettingsColorScheme,
     SettingsZoom,
     SettingsZoomReset,
     SettingsApplyMode,
@@ -328,9 +264,6 @@ mod tests {
             assert!(!tr_view(lang, ViewTextKey::FaultTitle).trim().is_empty());
             assert!(!tr_view(lang, ViewTextKey::PerfTitle).trim().is_empty());
             assert!(!tr_view(lang, ViewTextKey::RepairTitle).trim().is_empty());
-            assert!(!tr_view(lang, ViewTextKey::GamingStatsTitle)
-                .trim()
-                .is_empty());
             assert!(!tr_view(lang, ViewTextKey::NetDiagTitle).trim().is_empty());
         }
     }
