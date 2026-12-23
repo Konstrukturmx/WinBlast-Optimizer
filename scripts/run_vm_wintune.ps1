@@ -59,7 +59,7 @@ try {
             $extra = if ($name -like 'vm_*') { @('--include-ignored', '--test-threads=1', '--skip', 'vm_autostart_desktop') } else { @() }
             # The other unit tests read the source folder, which is not in the VM.
             # [string[]]: a one-item list would otherwise become a string, and splatting a string passes nothing.
-            [string[]]$only = if ($filter) { @($filter) } elseif ($name -eq 'lib_unit.exe') { @('hardware::', 'core::trust', 'core::background', 'core::process', 'core::logging') } else { @() }
+            [string[]]$only = if ($filter) { @($filter) } elseif ($name -eq 'lib_unit.exe') { @('hardware::') } elseif ($name -eq 'core_unit.exe') { @('trust::', 'background::', 'process::', 'logging::') } else { @() }
             & ".\$name" @only @extra --nocapture 2>&1 | ForEach-Object { "$_" }
             "===== $name exit code $LASTEXITCODE"
         }
