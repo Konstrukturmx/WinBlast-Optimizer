@@ -1,6 +1,7 @@
 // ui/components/diff_modal.slint
 // Localized diff preview overlay: before -> after for every pending or inspected mutation
-// (registry DWORD/SZ/binary/composite/dynamic, power cfg, services, tasks, AppX, features).
+// (registry DWORD/SZ/binary/composite/dynamic, power cfg, services, tasks, AppX, features),
+// the result of the last batch, and the confirmation of a named profile switch.
 import { ScrollView } from "std-widgets.slint";
 import { Scale, Theme, Tr } from "../theme.slint";
 import { AppStore, DiffRowData } from "../stores/app.slint";
@@ -35,7 +36,7 @@ export component WbDiffModal inherits Rectangle {
                     horizontal-stretch: 1;
                     vertical-alignment: center;
                 }
-                WbButton { variant: "secondary"; text: Tr.s("CloseBtn"); clicked => { AppStore.close-diff(); } }
+                if AppStore.diff-confirm == "" : WbButton { variant: "secondary"; text: Tr.s("CloseBtn"); clicked => { AppStore.close-diff(); } }
             }
             if AppStore.diff-rows.length == 0 : Text {
                 text: Tr.s("DiffModalEmpty");
@@ -73,6 +74,13 @@ export component WbDiffModal inherits Rectangle {
                         }
                     }
                 }
+            }
+            // A confirmation: nothing changes until "yes".
+            if AppStore.diff-confirm != "" : FlexboxLayout {
+                spacing: Scale.px(8px);
+                alignment: end;
+                WbButton { variant: "secondary"; text: AppStore.diff-cancel; clicked => { AppStore.close-diff(); } }
+                WbButton { variant: "primary"; text: AppStore.diff-confirm; clicked => { AppStore.confirm-diff(); } }
             }
         }
     }

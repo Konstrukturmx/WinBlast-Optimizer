@@ -12,7 +12,7 @@ use crate::core::settings::UserSettings;
 use super::ctx::Ctx;
 use super::shell::Shell;
 use super::views::Views;
-use super::{i18n, AppStore, AppTray, MainWindow, TrayMode};
+use super::{i18n, AppStore, AppTray, MainWindow, TrayMode, TrayProfile};
 
 /// Apply persisted preferences to a fresh AppState (before the first frame).
 pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
@@ -103,7 +103,25 @@ const HIDDEN_START_FALLBACK: std::time::Duration = std::time::Duration::from_sec
 /// The tray icon is looked for this often; a missing one is added again.
 const TRAY_CHECK: std::time::Duration = std::time::Duration::from_secs(3);
 
-type TrayKey = (crate::core::i18n::Language, crate::modes::thermal_modes::ThermalMode, bool, bool);
+/// Language, mode, Automatic, visible, and a hash of the profiles menu.
+type TrayKey = (crate::core::i18n::Language, crate::modes::thermal_modes::ThermalMode, bool, bool, u64);
+
+/// The tray's "Profiles" submenu from the stored profiles (pure; the active one is checked).
+pub fn tray_profile_items(entries: &[crate::backup::named_profiles::TrayEntry]) -> Vec<TrayProfile> {
+    entries
+        .iter()
+        .map(|e| TrayProfile { id: e.id.as_str().into(), name: e.name.as_str().into(), active: e.active })
+        .collect()
+}
+
+fn entries_hash(entries: &[crate::backup::named_profiles::TrayEntry]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for e in entries {
+        (&e.id, &e.name, e.active).hash(&mut h);
+    }
+    h.finish()
+}
 
 /// UI tick while the window is visible.
 const TICK: std::time::Duration = std::time::Duration::from_millis(100);
@@ -376,7 +394,8 @@ impl SlintBridge {
             tray.set_tip(tip.as_str().into());
             *self.tray_tip.borrow_mut() = tip;
         }
-        let key = (s.language, s.thermal_mode, s.thermal_auto, on);
+        let profiles = s.tray_profiles();
+        let key = (s.language, s.thermal_mode, s.thermal_auto, on, entries_hash(&profiles));
         if self.tray_shows.get() == Some(key) {
             return;
         }
@@ -395,6 +414,8 @@ impl SlintBridge {
             })
             .collect();
         tray.set_modes(slint::ModelRc::new(slint::VecModel::from(modes)));
+        tray.set_profiles_text(s.tr_x("TrayProfiles", &[]).into());
+        tray.set_profiles(slint::ModelRc::new(slint::VecModel::from(tray_profile_items(&profiles))));
         // A failed attempt is repeated with the next sync.
         let done = if on { tray.show() } else { tray.hide() };
         self.tray_shows.set(done.is_ok().then_some(key));
@@ -435,6 +456,16 @@ impl SlintBridge {
         tray.on_select_mode(move |i| {
             if let Some(m) = crate::modes::thermal_modes::ThermalMode::from_index(i) {
                 c.act(move |s| s.select_thermal_mode(m));
+            }
+        });
+        // A profile that changes tweaks is never applied from the tray: the window opens on the
+        // confirmation, which lists what changes; only its "yes" applies.
+        let weak = Rc::downgrade(self);
+        tray.on_select_profile(move |id| {
+            let Some(b) = weak.upgrade() else { return };
+            let id = id.to_string();
+            if b.ctx.act(move |s| s.request_profile_switch(&id)) == Some(true) {
+                b.show_window();
             }
         });
         let c = self.ctx.clone();

@@ -3,6 +3,8 @@
 // health assessment that v1.6.1 computed but never exposed).
 import { ChipItem } from "common.slint";
 
+// Named profile: name, what it holds, active = the last switch went to it.
+export struct NamedProfileRow { id: string, name: string, detail: string, active: bool }
 export struct MaintenanceRow { id: string, name: string, desc: string, schedule: string, installed: bool }
 // RAM cleaner rows (texts come from Rust).
 export struct RamAreaRow { id: string, title: string, cost: string, on: bool }
@@ -30,6 +32,24 @@ export global AutomationStore {
     in-out property <string> health-grade;
     in-out property <string> health-detail;
     in-out property <[MaintenanceRow]> maintenance: [];
+
+    // Named profiles
+    in-out property <[NamedProfileRow]> named-profiles: [];
+    in-out property <string> profile-name;
+    in-out property <bool> profile-with-mode;
+    in-out property <string> profile-mode-text;     // "Also switch to the current thermal mode (Cool)"
+    in-out property <string> profile-save-text;     // "Save ticked tweaks (3)"
+    in-out property <string> profile-preset-text;   // "Save preset Gaming as a profile"
+    in-out property <bool> profile-can-save;
+    in-out property <string> profiles-note;
+    in-out property <bool> profiles-busy;
+    callback profile-name-edited(string);
+    callback profile-toggle-mode();
+    callback profile-save-selection();
+    callback profile-save-preset();
+    callback profile-switch(string);
+    callback profile-rename(string);
+    callback profile-delete(string);
 
     // RAM cleaner
     in-out property <[RamAreaRow]> ram-areas: [];
