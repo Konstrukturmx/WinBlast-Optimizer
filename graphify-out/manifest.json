@@ -1175,12 +1175,6 @@
     "ast_hash": "4017592ed1aecee5e1c6f9bc1174915b",
     "semantic_hash": "4017592ed1aecee5e1c6f9bc1174915b"
   },
-  "PROGRESS.md": {
-    "mtime": 1797626145.1668942,
-    "seen": 1797627136.0183854,
-    "ast_hash": "58cebd1f2a39d7b2d3553b6075623fea",
-    "semantic_hash": "58cebd1f2a39d7b2d3553b6075623fea"
-  },
   "tests/mode_heat_bench.rs": {
     "mtime": 1797555051.7544484,
     "seen": 1797627136.0182183,
