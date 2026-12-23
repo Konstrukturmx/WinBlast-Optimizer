@@ -601,3 +601,41 @@ path = "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-0800
 name = "PerfLevelSrc"
 optimized_value = 8738
 default_value = 13107
+
+# -----------------------------------------------------------------------------
+
+# No vendor documents this value. The name is in the NVIDIA driver (nvlddmkm.sys), so the driver
+# looks it up; Windows does not create it. Its effect has not been measured.
+
+[[entry]]
+id = "nvidia_prefer_contiguous_system_memory"
+kind = "toggle"
+source = []
+tested_on = []
+security = "None"
+title = "Prefer Contiguous System Memory (NVIDIA)"
+category = "GPU Tuning"
+gpu_vendor = "NVIDIA"
+sub_category = "Performance"
+description = "Sets PreferSystemMemoryContiguous=1, which should make the NVIDIA driver ask for system memory in unbroken blocks. The driver looks for this value, but NVIDIA does not document it and no effect has been proven."
+easy_mode_included = false
+
+[entry.os_req]
+min_build = 19041
+editions = ["Home", "Pro", "Enterprise", "Education"]
+
+[entry.valuation]
+stability_risk = "Low"
+performance_gain = 0
+privacy_gain = 0
+reversibility = "RequiresReboot"
+broken_features = ["Not documented by NVIDIA: a driver update can change or ignore it"]
+
+[[entry.actions]]
+type = "RegistryDword"
+hive = "HKLM"
+path = "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0000"
+name = "PreferSystemMemoryContiguous"
+optimized_value = 1
+default_value = 0
+absent_is_default = true

@@ -1755,6 +1755,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Intel Adaptive V-Sync deaktivieren"
 fa58802f-b98c-4e98-aa67-067c5a394296 = "NVIDIA Dynamic P-State deaktivieren"
 9e7702be-9e03-4c96-a316-c4e435cb993e = "NVIDIA Async P-States deaktivieren"
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "NVIDIA PowerMizer auf maximale Leistung stellen"
+nvidia_prefer_contiguous_system_memory = "Zusammenhängenden Systemspeicher bevorzugen (NVIDIA)"
 disable_animations = "Fensteranimationen deaktivieren"
 disable_transparency = "Transparenzeffekte deaktivieren"
 disable_ntfs_last_access = "Windows-Hintergrund-Apps global deaktivieren"
@@ -1988,6 +1989,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Setzt AdaptiveVsyncEnable=0 in den Intel
 fa58802f-b98c-4e98-aa67-067c5a394296 = "Setzt DisableDynamicPstate=1, um die NVIDIA-GPU in einen festen Leistungszustand zu sperren und Taktschwankungen zu verhindern. Erhöht die Leistungsaufnahme im Leerlauf."
 9e7702be-9e03-4c96-a316-c4e435cb993e = "Setzt DisableAsyncPstates=1, um asynchrone Leistungszustandswechsel bei NVIDIA zu unterbinden und deterministische Leistung für VR-/Echtzeit-Apps zu liefern."
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Erzwingt den PowerMizer-Modus 'Maximale Leistung' im Netzbetrieb und sperrt PCIe-Bus sowie Speichercontroller ohne Drosselung auf volle Geschwindigkeit."
+nvidia_prefer_contiguous_system_memory = "Setzt PreferSystemMemoryContiguous=1. Der NVIDIA-Treiber soll damit Systemspeicher in zusammenhängenden Blöcken anfordern. Der Treiber sucht nach diesem Wert, aber NVIDIA dokumentiert ihn nicht und eine Wirkung ist nicht belegt."
 disable_animations = "Deaktiviert den visuellen Effekt beim Minimieren und Maximieren von Fenstern und reduziert so wahrgenommene UI-Verzögerungen."
 disable_transparency = "Deaktiviert den Acryl-/Transparenzeffekt auf Taskleiste, Startmenü und Info-Center und entlastet das GPU-Compositing."
 disable_ntfs_last_access = "Verhindert, dass UWP-/Microsoft-Store-Apps im minimierten oder geschlossenen Zustand aufwachen, Netzwerke abfragen und im Hintergrund still CPU/RAM verbrauchen."
@@ -2215,6 +2217,7 @@ a3836587-c461-4beb-9c4c-88493b36c138 = ["Höhere GPU-Chip-Temperaturen bei gerin
 fa58802f-b98c-4e98-aa67-067c5a394296 = ["Erhöht Leistungsaufnahme und Wärmeentwicklung der GPU im Leerlauf"]
 9e7702be-9e03-4c96-a316-c4e435cb993e = ["Kann das Heruntertakten des GPU-Speichers bei der Videowiedergabe verhindern"]
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = ["Höhere GPU-Temperaturen und Lüfterdrehzahl im Leerlauf"]
+nvidia_prefer_contiguous_system_memory = ["Von NVIDIA nicht dokumentiert: Ein Treiber-Update kann den Wert ändern oder ignorieren"]
 disable_transparency = ["Transparentes Erscheinungsbild von Taskleiste und Startmenü"]
 disable_ntfs_last_access = ["Store-Apps synchronisieren im geschlossenen Zustand nicht mehr im Hintergrund"]
 disable_nagle_algorithm = ["Kann die Netzwerkbandbreitennutzung bei kleinen Paketen leicht erhöhen"]
@@ -2489,6 +2492,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Schaltet eine Intel-Grafikfunktion aus, 
 fa58802f-b98c-4e98-aa67-067c5a394296 = "Hält eine NVIDIA-Grafikkarte auf einer festen Geschwindigkeit. Spiele laufen gleichmäßiger, aber die Karte wird wärmer, die Lüfter laufen mehr und der Leerlauf kostet mehr Strom."
 9e7702be-9e03-4c96-a316-c4e435cb993e = "Eine NVIDIA-Grafikkarte wechselt ihren Stromsparmodus nicht mehr zu ungelegenen Zeiten. Die Geschwindigkeit ist berechenbarer, braucht aber etwas mehr Strom."
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Eine NVIDIA-Grafikkarte läuft am Strom immer mit voller Geschwindigkeit. Spiele laufen schneller, aber die Karte wird heißer und die Lüfter lauter."
+nvidia_prefer_contiguous_system_memory = "Bittet den NVIDIA-Treiber, Arbeitsspeicher in einem Stück statt in vielen kleinen Teilen zu nehmen. Ob das etwas bringt, ist nicht belegt."
 disable_animations = "Schaltet die kleine Bewegung beim Verkleinern und Vergrößern von Fenstern aus. Fenster öffnen und schließen sich sofort, alles fühlt sich flotter an."
 disable_transparency = "Taskleiste und Startmenü werden einfarbig statt durchsichtig. Es sieht schlichter aus, der Computer muss aber etwas weniger zeichnen."
 disable_ntfs_last_access = "Store-Apps laufen nicht mehr heimlich im Hintergrund, wenn du sie nicht nutzt. Das spart Speicher und Strom, aber die Apps aktualisieren sich nicht von selbst."

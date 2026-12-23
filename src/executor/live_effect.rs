@@ -219,6 +219,7 @@ const RESTART: &[&str] = &[
     "fa58802f-b98c-4e98-aa67-067c5a394296",
     "9e7702be-9e03-4c96-a316-c4e435cb993e",
     "5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c",
+    "nvidia_prefer_contiguous_system_memory",
     "disable_nagle_algorithm",
     "optimize_tcp_congestion_tuning",
     "reduce_services_pipe_timeout",

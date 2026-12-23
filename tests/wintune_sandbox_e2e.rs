@@ -165,6 +165,7 @@ fn tweak(id: &str, name: &str, v: u32) -> TweakDefinition {
             optimized_value: v,
             default_value: 0,
             only_if_key_exists: false,
+            absent_is_default: false,
         }],
         gpu_vendor: None,
         sub_category: None,
@@ -435,6 +436,7 @@ fn conditional_tweak_action_is_skipped_without_its_key() {
         optimized_value: 1,
         default_value: 0,
         only_if_key_exists: true,
+        absent_is_default: false,
     });
     let s = SandboxEnv::new();
     let l = ledger();

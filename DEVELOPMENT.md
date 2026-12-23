@@ -35,7 +35,7 @@ graph TD
 | `src/hardware/` | CPU, GPU, thermal, disks (`disks.rs` SMART/NVMe, `tbw.rs` SATA unit table), drivers. Reads and sets hardware only; may not use the engine (`tests/layering.rs`) |
 | `src/modes/` | Thermal and fan modes, heat guard (`thermal_modes.rs`) and Calibrate; they record changes in the undo ledger |
 | `src/tools/` | Cleaner, AppX, WinGet, startup, repair, network, benchmarks, automation, Windows Setup file |
-| `assets/catalog/*.toml` | The catalog (catalog 2.0): 215 tweak entries (`toggle`) and 176 Windows settings (`choice`, `power`), built into the exe; format below |
+| `assets/catalog/*.toml` | The catalog (catalog 2.0): 216 tweak entries (`toggle`) and 176 Windows settings (`choice`, `power`), built into the exe; format below |
 | `crates/winblast-text/` | The text engine: outlines and hinting (skrifa), exact-area rasterizer, contrast curve, pixel placement, atlas packer. `cargo test -p winblast-text` |
 | `vendor/i-slint-renderer-femtovg/` | Slint 1.19 GPU renderer, patched in via `[patch.crates-io]`; `winblast_glyphs.rs` routes text through the engine. See `vendor/README.md` before updating Slint |
 | `crates/winblast-core/src/text_render.rs` | UI font catalog and text settings (Settings → Text); Chinese always uses the embedded Noto Sans SC |
@@ -86,7 +86,7 @@ cargo clippy --workspace --all-targets --features vm-tests -- -D warnings
 |---|---|
 | `--lib` | Unit tests, including raw SMART hex-dump fixtures in `tests/fixtures/smart/` |
 | `catalog_2` | Catalog 2.0: every `assets/catalog` file parses strictly and is compiled in; every tweak and setting equals its 1.x copy in `tests/fixtures/catalog_1x` field by field; a broken real file is rejected with file and line; prints the source coverage (`-- --nocapture`) |
-| `tweak_sandbox_e2e` | Apply → scan → re-apply → undo for all 215 tweaks, checked byte-for-byte |
+| `tweak_sandbox_e2e` | Apply → scan → re-apply → undo for all 216 tweaks, checked byte-for-byte |
 | `fuzz_mutation_properties` | proptest reversibility and idempotence (`PROPTEST_CASES=400` for a deeper run) |
 | `edge_cases_unorthodox`, `selection_automation_e2e` | Edge cases, selection and automation flows |
 | `named_profiles` | Named profiles: save/rename/delete, switching A → B undoes only what switches applied, retired ids, Expert refused, laptop skip, newer file left alone |

@@ -1963,6 +1963,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Turns off a feature on Intel graphics th
 fa58802f-b98c-4e98-aa67-067c5a394296 = "Locks an NVIDIA graphics card at one steady speed instead of changing it. Games feel more even, but the card is warmer, the fans run more and it uses more power when idle."
 9e7702be-9e03-4c96-a316-c4e435cb993e = "Stops an NVIDIA graphics card from changing its power mode at odd moments. Speed is more predictable, but it uses a little more power."
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Makes an NVIDIA graphics card run at full speed whenever the laptop is plugged in. Games run faster, but the card gets hotter and the fans get louder."
+nvidia_prefer_contiguous_system_memory = "Asks the NVIDIA driver to take memory in one piece instead of many small ones. It has not been proven to help."
 disable_animations = "Turns off the little movement when windows shrink or grow. Windows open and close instantly, so everything feels snappier."
 disable_transparency = "Makes the taskbar and Start menu solid instead of see-through. It looks plainer, but the computer has a little less to draw."
 disable_ntfs_last_access = "Stops store apps from quietly running in the background when you are not using them. This saves memory and power, but those apps will not update themselves."

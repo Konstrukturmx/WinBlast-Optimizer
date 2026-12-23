@@ -121,8 +121,8 @@ fn test_all_embedded_tweaks_full_sandbox_lifecycle() {
 
     let tweaks = load_embedded_rules();
     assert_eq!(
-        parsed_count, 215,
-        "Expected 215 total embedded tweaks across all catalogs, found {}",
+        parsed_count, 216,
+        "Expected 216 total embedded tweaks across all catalogs, found {}",
         parsed_count
     );
     assert_eq!(
@@ -438,8 +438,8 @@ fn test_catalog_integrity_audit() {
     let tweaks = load_embedded_rules();
     assert_eq!(
         tweaks.len(),
-        215,
-        "Expected 215 tweaks, found {}",
+        216,
+        "Expected 216 tweaks, found {}",
         tweaks.len()
     );
 
@@ -2179,6 +2179,7 @@ fn test_atomic_partial_failure_rollback_and_partially_optimized_lifecycle() {
                 optimized_value: 1,
                 default_value: 0,
                 only_if_key_exists: false,
+                absent_is_default: false,
             },
             TweakAction::RegistryString {
                 hive: "HKCU".into(),
@@ -2197,6 +2198,7 @@ fn test_atomic_partial_failure_rollback_and_partially_optimized_lifecycle() {
                 optimized_value: 99,
                 default_value: 10,
                 only_if_key_exists: false,
+                absent_is_default: false,
             },
         ],
     );
@@ -2255,6 +2257,7 @@ fn test_atomic_partial_failure_rollback_and_partially_optimized_lifecycle() {
                 optimized_value: 42,
                 default_value: 7,
                 only_if_key_exists: false,
+                absent_is_default: false,
             },
             TweakAction::ServiceState {
                 service_name: "RpcSs".into(),
@@ -4157,6 +4160,7 @@ fn test_tools_appx_hosts_and_autounattend_edge_cases() {
                 optimized_value: 0,
                 default_value: 400,
                 only_if_key_exists: false,
+                absent_is_default: false,
             },
             TweakAction::RegistryDword {
                 hive: "HKCU".into(),
@@ -4165,6 +4169,7 @@ fn test_tools_appx_hosts_and_autounattend_edge_cases() {
                 optimized_value: (-15i32) as u32,
                 default_value: (-15i32) as u32,
                 only_if_key_exists: false,
+                absent_is_default: false,
             },
         ],
     );
@@ -4879,6 +4884,7 @@ fn dword_tweak(id: &str, path: &str, name: &str) -> TweakDefinition {
             optimized_value: 1,
             default_value: 0,
             only_if_key_exists: false,
+            absent_is_default: false,
         }],
     )
 }
@@ -5156,4 +5162,26 @@ fn unlisted_feature_is_not_guessed() {
     assert!(apply_tweak_with(&mk(true), &ledger, &sbx).is_err());
     assert_eq!(apply_tweak_with(&mk(false), &ledger, &sbx).unwrap(), 0);
     assert_eq!(ledger.count_history().unwrap(), 0);
+}
+
+/// Windows has no PreferSystemMemoryContiguous value: undo and reset both remove it, never write 0.
+#[test]
+fn contiguous_memory_tweak_leaves_no_value_behind() {
+    let tweaks = load_embedded_rules();
+    let t = tweaks.iter().find(|t| t.id == "nvidia_prefer_contiguous_system_memory").expect("in the catalog");
+    let sbx = SandboxEnv::new();
+    sbx.seed_tweak_defaults_for_tweak(t);
+    let ledger = StateLedger::in_memory().unwrap();
+    let stock = sbx.registry_snapshot();
+    assert!(!stock.keys().any(|k| k.contains("prefersystemmemorycontiguous")), "stock Windows has no such value");
+
+    assert_eq!(apply_tweak_with(t, &ledger, &sbx).unwrap(), 1);
+    assert!(sbx.registry_snapshot().iter().any(|(k, v)| k.ends_with("prefersystemmemorycontiguous") && v == "4:01000000"));
+    assert_eq!(revert_tweak_with(t, &ledger, &sbx).unwrap(), 1);
+    assert_eq!(sbx.registry_snapshot(), stock, "reset");
+
+    apply_tweak_with(t, &ledger, &sbx).unwrap();
+    let last = ledger.get_history().unwrap().into_iter().find(|e| !e.rolled_back && !e.action_type.starts_with("Revert:")).unwrap();
+    rollback_entry_with(&last, &ledger, &sbx).unwrap();
+    assert_eq!(sbx.registry_snapshot(), stock, "undo");
 }

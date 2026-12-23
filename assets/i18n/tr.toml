@@ -1755,6 +1755,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Intel Uyarlamalı V-Sync Özelliğini De
 fa58802f-b98c-4e98-aa67-067c5a394296 = "NVIDIA Dinamik P-State Durumunu Devre Dışı Bırak"
 9e7702be-9e03-4c96-a316-c4e435cb993e = "NVIDIA Async P-State Geçişlerini Devre Dışı Bırak"
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "NVIDIA Maksimum Performans PowerMizer Modunu Etkinleştir"
+nvidia_prefer_contiguous_system_memory = "Bitişik Sistem Belleğini Tercih Et (NVIDIA)"
 disable_animations = "Pencere Animasyonlarını Devre Dışı Bırak"
 disable_transparency = "Saydamlık Efektlerini Devre Dışı Bırak"
 disable_ntfs_last_access = "Windows Arka Plan Uygulamalarını Genel Olarak Devre Dışı Bırak"
@@ -1988,6 +1989,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Kare hızı monitör yenileme hızının
 fa58802f-b98c-4e98-aa67-067c5a394296 = "Saat hızı dalgalanmalarını önlemek amacıyla NVIDIA GPU'yu sabit performans durumuna kilitlemek için DisableDynamicPstate=1 ayarlar. Boşta güç çekimini artırır."
 9e7702be-9e03-4c96-a316-c4e435cb993e = "NVIDIA eşzamansız güç durumu geçişlerini önlemek için DisableAsyncPstates=1 ayarlar ve VR/gerçek zamanlı uygulamalar için öngörülebilir performans sağlar."
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Priz gücünde PowerMizer maksimum performans modunu zorunlu kılar; PCIe veri yolunu ve bellek denetleyicilerini kısmadan tam hıza kilitler."
+nvidia_prefer_contiguous_system_memory = "PreferSystemMemoryContiguous=1 ayarlar; NVIDIA sürücüsünün sistem belleğini kesintisiz bloklar halinde istemesi beklenir. Sürücü bu değeri arar, ancak NVIDIA bunu belgelemez ve bir etkisi kanıtlanmamıştır."
 disable_animations = "Pencereleri simge durumuna küçültürken ve ekranı kaplarken oynatılan görsel animasyon efektini kapatarak hissedilen arayüz gecikmesini azaltır."
 disable_transparency = "Görev çubuğu, Başlat menüsü ve İşlem Merkezindeki akrilik/saydamlık efektini devre dışı bırakarak GPU birleştirme yükünü azaltır."
 disable_ntfs_last_access = "UWP / Microsoft Store uygulamalarının simge durumuna küçültüldüğünde veya kapatıldığında uyanmasını, ağ yoklaması yapmasını ve arka planda sessizce CPU/RAM tüketmesini engeller."
@@ -2215,6 +2217,7 @@ a3836587-c461-4beb-9c4c-88493b36c138 = ["Düşük kullanımda GPU yonga sıcakl�
 fa58802f-b98c-4e98-aa67-067c5a394296 = ["Boşta GPU güç çekimini ve ısıyı artırır"]
 9e7702be-9e03-4c96-a316-c4e435cb993e = ["Video oynatma sırasında GPU bellek saat hızının düşmesini engelleyebilir"]
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = ["Daha yüksek GPU sıcaklıkları ve boşta fan hızı"]
+nvidia_prefer_contiguous_system_memory = ["NVIDIA tarafından belgelenmemiştir: bir sürücü güncellemesi bunu değiştirebilir veya yok sayabilir"]
 disable_transparency = ["Görev çubuğu ve Başlat menüsü saydam görünümü"]
 disable_ntfs_last_access = ["Store uygulamaları kapatıldığında arka planda eşitlemeyi durdurur"]
 disable_nagle_algorithm = ["Küçük paketler için ağ bant genişliği kullanımını hafifçe artırabilir"]
@@ -2489,6 +2492,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Oyun yavaşlayınca ekran zamanlamasın�
 fa58802f-b98c-4e98-aa67-067c5a394296 = "NVIDIA ekran kartını değişen hız yerine tek bir sabit hızda tutar. Oyunlar daha düzgün hisseder ama kart ısınır, fanlar daha çok çalışır ve boştayken daha çok güç harcar."
 9e7702be-9e03-4c96-a316-c4e435cb993e = "NVIDIA ekran kartının güç modunu beklenmedik anlarda değiştirmesini engeller. Hız daha öngörülebilir olur ama biraz daha çok güç harcar."
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Fiş takılıyken NVIDIA ekran kartının tam hızda çalışmasını sağlar. Oyunlar hızlanır ama kart ısınır ve fanlar gürültülü olur."
+nvidia_prefer_contiguous_system_memory = "NVIDIA sürücüsünden belleği çok sayıda küçük parça yerine tek parça halinde almasını ister. Bir faydası olduğu kanıtlanmamıştır."
 disable_animations = "Pencereler küçülürken veya büyürken olan küçük hareketi kapatır. Pencereler anında açılır ve kapanır, her şey daha seri hisseder."
 disable_transparency = "Görev çubuğunu ve Başlat menüsünü şeffaf yerine düz renkli yapar. Daha sade görünür ama bilgisayarın çizeceği iş biraz azalır."
 disable_ntfs_last_access = "Kullanmadığınız Mağaza uygulamalarının arka planda sessizce çalışmasını durdurur. Bellek ve güç tasarrufu sağlar ama bu uygulamalar kendilerini güncellemez."

@@ -33,6 +33,7 @@ fn action_of(op: &SettingOp) -> Option<TweakAction> {
                 optimized_value: *value,
                 default_value: *value,
                 only_if_key_exists: op.flags().only_if_key_exists,
+                absent_is_default: false,
             }
         }
         SettingOp::Text { value, expand, .. } => {

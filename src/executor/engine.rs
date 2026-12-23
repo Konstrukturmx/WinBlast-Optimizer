@@ -1790,6 +1790,7 @@ pub fn revert_tweak_with(
                     name,
                     default_value,
                     only_if_key_exists,
+                    absent_is_default,
                     ..
                 } => {
                     if *only_if_key_exists
@@ -1801,7 +1802,7 @@ pub fn revert_tweak_with(
                     // a reset never creates keys or policies that did not exist (F-6).
                     reverted += apply_registry_value(
                         RegChange { tweak_id: &tweak.id, prefix: "Revert:", hive, path, name, vendor: vendor_ref },
-                        RegDesired::Dword(*default_value),
+                        if *absent_is_default { RegDesired::Delete } else { RegDesired::Dword(*default_value) },
                         true,
                         ledger,
                         backend,
@@ -2931,6 +2932,7 @@ mod tests {
                 optimized_value: 1,
                 default_value: 0,
                 only_if_key_exists: false,
+                absent_is_default: false,
             }],
             gpu_vendor: None,
             sub_category: None,
@@ -3017,6 +3019,7 @@ mod tests {
                 optimized_value: 1,
                 default_value: 0,
                 only_if_key_exists: false,
+                absent_is_default: false,
             }],
         );
         assert!(matches!(
@@ -3034,6 +3037,7 @@ mod tests {
                 optimized_value: 0,
                 default_value: 1,
                 only_if_key_exists: false,
+                absent_is_default: false,
             }],
         );
         assert!(matches!(
@@ -3054,6 +3058,7 @@ mod tests {
                     optimized_value: 1,
                     default_value: 0,
                     only_if_key_exists: false,
+                    absent_is_default: false,
                 },
                 TweakAction::WindowsFeature {
                     feature_name: "NonExistentFeature".into(),
@@ -3187,6 +3192,7 @@ mod tests {
                     optimized_value: 7,
                     default_value: 3,
                     only_if_key_exists: false,
+                    absent_is_default: false,
                 },
             ],
         );
@@ -3395,6 +3401,7 @@ mod tests {
             optimized_value: 42,
             default_value: 0,
             only_if_key_exists: false,
+            absent_is_default: false,
         };
 
         let tweak = TweakDefinition {

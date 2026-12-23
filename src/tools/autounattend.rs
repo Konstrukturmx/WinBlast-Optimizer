@@ -579,6 +579,7 @@ mod tests {
                     optimized_value: 0,
                     default_value: 1,
                     only_if_key_exists: false,
+                    absent_is_default: false,
                 },
                 TweakAction::RegistryString {
                     hive: "HKCU".to_string(),

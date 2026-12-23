@@ -1755,6 +1755,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Intel アダプティブ V-Sync を無�
 fa58802f-b98c-4e98-aa67-067c5a394296 = "NVIDIA 動的 P-State を無効化"
 9e7702be-9e03-4c96-a316-c4e435cb993e = "NVIDIA 非同期 P-State を無効化"
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "NVIDIA PowerMizer 最大パフォーマンスモードを有効化"
+nvidia_prefer_contiguous_system_memory = "連続したシステムメモリを優先（NVIDIA）"
 disable_animations = "ウィンドウアニメーションを無効化"
 disable_transparency = "透明効果を無効化"
 disable_ntfs_last_access = "Windows アプリのバックグラウンド実行をグローバルで無効化"
@@ -1988,6 +1989,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Intel Graphics ディスプレイアダ�
 fa58802f-b98c-4e98-aa67-067c5a394296 = "DisableDynamicPstate=1 を設定して NVIDIA GPU を固定パフォーマンス状態にロックし、クロック周波数の変動を防止します。アイドル時消費電力は増加します。"
 9e7702be-9e03-4c96-a316-c4e435cb993e = "DisableAsyncPstates=1 を設定して NVIDIA の非同期電源状態切り替えを防ぎ、VR やリアルタイムアプリで決定論的なパフォーマンスを提供します。"
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "AC 電源接続時に PowerMizer 最大パフォーマンスモードを強制し、PCIe バスおよびメモリコントローラーをスロットリングなしのフルスピードに固定します。"
+nvidia_prefer_contiguous_system_memory = "PreferSystemMemoryContiguous=1 を設定し、NVIDIA ドライバーがシステムメモリを連続したブロックで要求するようにします。ドライバーはこの値を参照しますが、NVIDIA の文書はなく、効果は確認されていません。"
 disable_animations = "ウィンドウの最小化・最大化時のアニメーション視覚効果を無効にし、体感の UI 遅延を軽減します。"
 disable_transparency = "タスクバー、スタートメニュー、アクションセンターのアクリル/透明効果を無効にし、GPU コンポジット負荷を解放します。"
 disable_ntfs_last_access = "UWP / Microsoft Store アプリが最小化中や終了後にバックグラウンドで勝手に起動・通信して CPU や RAM を消費するのを防ぎます。"
@@ -2215,6 +2217,7 @@ a3836587-c461-4beb-9c4c-88493b36c138 = ["低負荷時の GPU ダイ温度が高�
 fa58802f-b98c-4e98-aa67-067c5a394296 = ["アイドル時の GPU 消費電力と発熱が増加します"]
 9e7702be-9e03-4c96-a316-c4e435cb993e = ["動画再生中に GPU メモリクロックが低下しなくなる場合があります"]
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = ["GPU 温度と待機時ファン回転数が高くなります"]
+nvidia_prefer_contiguous_system_memory = ["NVIDIA の文書にない設定です。ドライバーの更新で変更または無視されることがあります"]
 disable_transparency = ["タスクバーとスタートメニューの半透明表示が無効になります"]
 disable_ntfs_last_access = ["ストアアプリを閉じるとバックグラウンド同期が停止します"]
 disable_nagle_algorithm = ["小さなパケットを扱う際のネットワーク帯域使用量がわずかに増える場合があります"]
@@ -2489,6 +2492,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "ゲームが遅い時に画面のタイ�
 fa58802f-b98c-4e98-aa67-067c5a394296 = "NVIDIAカードを一定の速度に固定します。ゲームは安定しますが、カードは熱くなり、ファンが回り、待機中の電力も増えます。"
 9e7702be-9e03-4c96-a316-c4e435cb993e = "NVIDIAカードが変なタイミングで電源モードを切り替えないようにします。速度が読みやすくなりますが、電力は少し増えます。"
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "電源につないでいる間、NVIDIAカードをフルスピードで動かします。ゲームは速くなりますが、カードは熱くなり、ファンもうるさくなります。"
+nvidia_prefer_contiguous_system_memory = "NVIDIA ドライバーに、メモリを細かく分けず、一つのまとまりで使うよう求めます。効果は確認されていません。"
 disable_animations = "ウィンドウが小さくなったり大きくなったりする時の動きを切ります。すぐに開閉するので、動作がきびきびして感じます。"
 disable_transparency = "タスクバーとスタートメニューを透けない単色にします。見た目はシンプルになりますが、パソコンの描画の負担が少し減ります。"
 disable_ntfs_last_access = "使っていないストアアプリが裏でこっそり動かないようにします。メモリと電力を節約できますが、アプリは自動で更新されなくなります。"

@@ -153,6 +153,7 @@ impl GameProfile {
                 optimized_value: 3,
                 default_value: 2,
                 only_if_key_exists: false,
+                absent_is_default: false,
             }],
             gpu_vendor: None,
             sub_category: None,

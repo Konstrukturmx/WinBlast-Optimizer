@@ -1755,6 +1755,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Desactivar Intel Adaptive V-Sync"
 fa58802f-b98c-4e98-aa67-067c5a394296 = "Desactivar NVIDIA Dynamic P-State"
 9e7702be-9e03-4c96-a316-c4e435cb993e = "Desactivar NVIDIA Async P-States"
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Activar modo de rendimiento máximo PowerMizer en NVIDIA"
+nvidia_prefer_contiguous_system_memory = "Preferir memoria del sistema contigua (NVIDIA)"
 disable_animations = "Desactivar animaciones de ventanas"
 disable_transparency = "Desactivar efectos de transparencia"
 disable_ntfs_last_access = "Desactivar aplicaciones en segundo plano de Windows globalmente"
@@ -1988,6 +1989,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Establece AdaptiveVsyncEnable=0 en las c
 fa58802f-b98c-4e98-aa67-067c5a394296 = "Establece DisableDynamicPstate=1 para fijar la GPU NVIDIA en un estado de rendimiento constante y evitar fluctuaciones de frecuencia. Aumenta el consumo en reposo."
 9e7702be-9e03-4c96-a316-c4e435cb993e = "Establece DisableAsyncPstates=1 para evitar transiciones asíncronas de estado de energía en NVIDIA, brindando rendimiento determinista en VR y aplicaciones en tiempo real."
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Fuerza el modo de máximo rendimiento PowerMizer conectado a corriente alterna, fijando el bus PCIe y los controladores de memoria a máxima velocidad sin reducción."
+nvidia_prefer_contiguous_system_memory = "Establece PreferSystemMemoryContiguous=1, con lo que el controlador NVIDIA debería pedir la memoria del sistema en bloques continuos. El controlador busca este valor, pero NVIDIA no lo documenta y no se ha demostrado ningún efecto."
 disable_animations = "Desactiva el efecto visual al minimizar y maximizar ventanas, reduciendo la sensación de retardo en la interfaz."
 disable_transparency = "Desactiva el efecto acrílico/transparencia en la barra de tareas, el menú Inicio y el Centro de actividades, liberando carga de composición de GPU."
 disable_ntfs_last_access = "Impide que las aplicaciones UWP / Microsoft Store se reactiven, consulten redes y consuman CPU/RAM silenciosamente en segundo plano al estar minimizadas o cerradas."
@@ -2215,6 +2217,7 @@ a3836587-c461-4beb-9c4c-88493b36c138 = ["Temperaturas del chip GPU más altas co
 fa58802f-b98c-4e98-aa67-067c5a394296 = ["Aumenta el consumo de energía y el calor de la GPU en reposo"]
 9e7702be-9e03-4c96-a316-c4e435cb993e = ["Puede impedir que la memoria de la GPU reduzca su reloj durante la reproducción de vídeo"]
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = ["Temperaturas de GPU y velocidad de ventiladores en reposo más elevadas"]
+nvidia_prefer_contiguous_system_memory = ["No documentado por NVIDIA: una actualización del controlador puede cambiarlo o ignorarlo"]
 disable_transparency = ["Apariencia transparente de la barra de tareas y del menú Inicio"]
 disable_ntfs_last_access = ["Las apps de Store dejan de sincronizarse en segundo plano cuando están cerradas"]
 disable_nagle_algorithm = ["Puede aumentar ligeramente el uso de ancho de banda de red para paquetes pequeños"]
@@ -2489,6 +2492,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Apaga una función de los gráficos Inte
 fa58802f-b98c-4e98-aa67-067c5a394296 = "Fija una tarjeta NVIDIA a una velocidad constante. Los juegos van más parejos, pero la tarjeta se calienta, los ventiladores suenan más y gasta más en reposo."
 9e7702be-9e03-4c96-a316-c4e435cb993e = "Evita que una tarjeta NVIDIA cambie de modo de energía en momentos raros. La velocidad es más predecible, pero gasta un poco más."
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Hace que una tarjeta NVIDIA funcione a toda velocidad cuando está enchufada. Los juegos van más rápido, pero la tarjeta se calienta y los ventiladores suenan más."
+nvidia_prefer_contiguous_system_memory = "Pide al controlador NVIDIA que tome la memoria en un solo bloque y no en muchos trozos pequeños. No está demostrado que sirva de algo."
 disable_animations = "Quita el pequeño movimiento al encoger o agrandar ventanas. Las ventanas se abren y cierran al instante y todo se siente más ágil."
 disable_transparency = "Hace que la barra de tareas y el menú Inicio sean sólidos en vez de transparentes. Se ve más simple, pero el equipo dibuja un poco menos."
 disable_ntfs_last_access = "Evita que las apps de la tienda se ejecuten en secreto cuando no las usas. Ahorra memoria y energía, pero esas apps no se actualizarán solas."

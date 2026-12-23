@@ -72,6 +72,7 @@
   "fa58802f-b98c-4e98-aa67-067c5a394296": {"temp": 2, "fan": 2, "perf": 1},
   "9e7702be-9e03-4c96-a316-c4e435cb993e": {"temp": 1, "fan": 1, "perf": 1},
   "5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c": {"temp": 2, "fan": 2, "perf": 2},
+  "nvidia_prefer_contiguous_system_memory": {"temp": 0, "fan": 0, "perf": 0},
   "disable_animations": {"temp": 0, "fan": 0, "perf": 1},
   "disable_transparency": {"temp": -1, "fan": 0, "perf": 1},
   "disable_ntfs_last_access": {"temp": -1, "fan": -1, "perf": 1},

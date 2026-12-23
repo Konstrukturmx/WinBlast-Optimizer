@@ -382,6 +382,7 @@ fn a_numeric_string_value_keeps_its_type() {
             optimized_value: 1,
             default_value: 0,
             only_if_key_exists: false,
+            absent_is_default: false,
         },
     );
     let at_target = sbx.reg_get_raw("HKCU", key, name);

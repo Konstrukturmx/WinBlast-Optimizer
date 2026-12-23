@@ -138,6 +138,7 @@ proptest! {
                 optimized_value: opt_val,
                 default_value: orig_val,
                 only_if_key_exists: false,
+                absent_is_default: false,
             }],
             gpu_vendor: None,
             sub_category: None,
@@ -221,6 +222,7 @@ fn test_compound_mutation_atomic_rollback_on_partial_failure() {
                 optimized_value: 99,
                 default_value: 10,
                 only_if_key_exists: false,
+                absent_is_default: false,
             },
             TweakAction::RegistryDword {
                 hive: "HKLM".to_string(),
@@ -229,6 +231,7 @@ fn test_compound_mutation_atomic_rollback_on_partial_failure() {
                 optimized_value: 199,
                 default_value: 20,
                 only_if_key_exists: false,
+                absent_is_default: false,
             },
         ],
         gpu_vendor: None,

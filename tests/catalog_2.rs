@@ -15,6 +15,8 @@ const RULES_1X: [&str; 12] = [
     "telemetry_os", "ai_privacy_ext", "perf_power_ext", "ux_customization", "system_deep_opt",
     "gaming_latency_ultra",
 ];
+/// Tweaks that are new in 2.0 and so have no 1.x entry to be compared with.
+const NEW_IN_2_0: [&str; 1] = ["nvidia_prefer_contiguous_system_memory"];
 const WINTUNE_1X: [&str; 7] = ["update", "power", "privacy", "notify", "sound", "gaming", "members"];
 
 fn fixture(dir: &str, name: &str) -> String {
@@ -46,7 +48,7 @@ fn every_catalog_file_parses_and_is_built_in() {
         let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
         panic!("catalog rejected:\n{}", lines.join("\n"))
     });
-    assert_eq!((c.tweaks.len(), c.settings.len()), (215, 176));
+    assert_eq!((c.tweaks.len(), c.settings.len()), (216, 176));
     assert_eq!(catalog::embedded().tweaks.len(), c.tweaks.len(), "the built-in catalog loads");
     let mut on_disk: Vec<String> = std::fs::read_dir("assets/catalog")
         .expect("assets/catalog")
@@ -73,10 +75,12 @@ fn catalog_2_holds_the_same_values_as_the_1x_files() {
         old_tweaks.extend(file.tweaks);
     }
     let old_ids: Vec<&str> = old_tweaks.iter().map(|t| t.id.as_str()).collect();
-    let new_ids: Vec<&str> = c.tweaks.iter().map(|t| t.id.as_str()).collect();
+    let (added, moved): (Vec<_>, Vec<_>) = c.tweaks.iter().partition(|t| NEW_IN_2_0.contains(&t.id.as_str()));
+    assert_eq!(added.len(), NEW_IN_2_0.len(), "every new tweak is in the catalog");
+    let new_ids: Vec<&str> = moved.iter().map(|t| t.id.as_str()).collect();
     assert_eq!(old_ids, new_ids, "same tweaks in the same order");
     let mut problems = Vec::new();
-    for (old, new) in old_tweaks.iter().zip(&c.tweaks) {
+    for (old, new) in old_tweaks.iter().zip(moved) {
         diff(&old.id, &serde_json::to_value(old).unwrap(), &serde_json::to_value(new).unwrap(), &mut problems);
     }
 
@@ -96,7 +100,7 @@ fn catalog_2_holds_the_same_values_as_the_1x_files() {
         }
     }
     assert!(problems.is_empty(), "catalog 2.0 changed values:\n{}", problems.join("\n"));
-    println!("{} tweaks and {} settings equal to the 1.x files", c.tweaks.len(), c.settings.len());
+    println!("{} tweaks and {} settings equal to the 1.x files", old_tweaks.len(), c.settings.len());
 }
 
 #[test]

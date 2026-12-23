@@ -2483,12 +2483,19 @@ impl SandboxEnv {
                     path,
                     name,
                     default_value,
+                    absent_is_default,
                     ..
                 } => {
                     let paths = Self::resolve_target_paths_in_state(&st, hive, path, gpu_vendor)
                         .unwrap_or_else(|_| vec![path.to_string()]);
                     for rp in paths {
-                        Self::write_dword_in_state(&mut st, hive, &rp, name, *default_value);
+                        if *absent_is_default {
+                            let k = Self::reg_key(hive, &rp, name);
+                            Self::clear_reg_value_in_state(&mut st, &k);
+                            Self::ensure_tree_path_in_state(&mut st, hive, &rp);
+                        } else {
+                            Self::write_dword_in_state(&mut st, hive, &rp, name, *default_value);
+                        }
                     }
                 }
                 TweakAction::RegistryString {

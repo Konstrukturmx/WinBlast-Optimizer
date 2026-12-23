@@ -1755,6 +1755,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Désactiver Intel Adaptive V-Sync"
 fa58802f-b98c-4e98-aa67-067c5a394296 = "Désactiver NVIDIA Dynamic P-State"
 9e7702be-9e03-4c96-a316-c4e435cb993e = "Désactiver NVIDIA Async P-States"
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Activer les performances maximales NVIDIA PowerMizer"
+nvidia_prefer_contiguous_system_memory = "Préférer la mémoire système contiguë (NVIDIA)"
 disable_animations = "Désactiver les animations des fenêtres"
 disable_transparency = "Désactiver les effets de transparence"
 disable_ntfs_last_access = "Désactiver globalement les applications Windows en arrière-plan"
@@ -1988,6 +1989,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Définit AdaptiveVsyncEnable=0 dans les 
 fa58802f-b98c-4e98-aa67-067c5a394296 = "Définit DisableDynamicPstate=1 pour verrouiller le GPU NVIDIA sur un état de performance fixe et éviter les fluctuations de fréquence. Augmente la consommation au repos."
 9e7702be-9e03-4c96-a316-c4e435cb993e = "Définit DisableAsyncPstates=1 pour empêcher les transitions asynchrones d'état d'alimentation NVIDIA, offrant des performances déterministes pour la VR et les applications temps réel."
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Force le mode Performances maximales PowerMizer sur secteur, verrouillant le bus PCIe et les contrôleurs mémoire à pleine vitesse sans limitation."
+nvidia_prefer_contiguous_system_memory = "Définit PreferSystemMemoryContiguous=1, ce qui devrait amener le pilote NVIDIA à demander la mémoire système en blocs continus. Le pilote recherche cette valeur, mais NVIDIA ne la documente pas et aucun effet n'est prouvé."
 disable_animations = "Désactive l'effet visuel d'animation lors de la réduction et de l'agrandissement des fenêtres, diminuant la latence perçue de l'interface."
 disable_transparency = "Désactive l'effet acrylique/transparence sur la barre des tâches, le menu Démarrer et le centre de notifications, libérant la charge de composition GPU."
 disable_ntfs_last_access = "Empêche les applications UWP / Microsoft Store de se réveiller, d'interroger le réseau et de consommer silencieusement CPU/RAM en arrière-plan lorsqu'elles sont réduites ou fermées."
@@ -2215,6 +2217,7 @@ a3836587-c461-4beb-9c4c-88493b36c138 = ["Températures de la puce GPU plus élev
 fa58802f-b98c-4e98-aa67-067c5a394296 = ["Augmente la consommation et la chaleur du GPU au repos"]
 9e7702be-9e03-4c96-a316-c4e435cb993e = ["Peut empêcher la baisse de fréquence de la mémoire GPU pendant la lecture vidéo"]
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = ["Températures GPU et vitesse des ventilateurs au repos plus élevées"]
+nvidia_prefer_contiguous_system_memory = ["Non documenté par NVIDIA : une mise à jour du pilote peut la modifier ou l'ignorer"]
 disable_transparency = ["Apparence transparente de la barre des tâches et du menu Démarrer"]
 disable_ntfs_last_access = ["Les applications du Store cessent de se synchroniser en arrière-plan une fois fermées"]
 disable_nagle_algorithm = ["Peut augmenter légèrement l'utilisation de la bande passante réseau pour les petits paquets"]
@@ -2489,6 +2492,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "Désactive une fonction des graphiques I
 fa58802f-b98c-4e98-aa67-067c5a394296 = "Bloque une carte NVIDIA à une vitesse fixe. Les jeux sont plus réguliers, mais la carte chauffe, les ventilateurs tournent plus et elle consomme plus au repos."
 9e7702be-9e03-4c96-a316-c4e435cb993e = "Empêche une carte NVIDIA de changer de mode d'énergie à des moments inattendus. La vitesse est plus prévisible, mais consomme un peu plus."
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "Fait tourner une carte NVIDIA à pleine vitesse quand l'ordinateur est branché. Les jeux sont plus rapides, mais la carte chauffe et les ventilateurs sont plus bruyants."
+nvidia_prefer_contiguous_system_memory = "Demande au pilote NVIDIA de prendre la mémoire d'un seul bloc plutôt qu'en petits morceaux. Aucun gain n'est prouvé."
 disable_animations = "Supprime le petit mouvement quand les fenêtres rétrécissent ou grandissent. Elles s'ouvrent et se ferment tout de suite, tout paraît plus vif."
 disable_transparency = "Rend la barre des tâches et le menu Démarrer opaques au lieu de transparents. C'est plus sobre, mais l'ordinateur a un peu moins à dessiner."
 disable_ntfs_last_access = "Empêche les applis du Store de tourner en cachette quand tu ne les utilises pas. Cela économise mémoire et énergie, mais elles ne se mettent plus à jour seules."

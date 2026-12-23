@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn test_all_tweaks_localized_all_7_languages() {
         let tweaks = load_embedded_rules();
-        assert_eq!(tweaks.len(), 215, "Expected 215 embedded catalog tweaks");
+        assert_eq!(tweaks.len(), 216, "Expected 216 embedded catalog tweaks");
 
         for tweak in &tweaks {
             assert!(

@@ -143,6 +143,7 @@ fn evaluate_single_action(
             optimized_value,
             default_value,
             only_if_key_exists,
+            ..
         } => {
             if *only_if_key_exists && !key_present(cached.inner(), hive, path, vendor_ref) {
                 return ActionEval::SkippedPower {
@@ -1045,6 +1046,7 @@ mod tests {
                     optimized_value: 1,
                     default_value: 0,
                     only_if_key_exists: false,
+                    absent_is_default: false,
                 },
                 ScanDetailKind::DwordOptimized { value: 1 },
             ),
@@ -1355,6 +1357,7 @@ mod tests {
                     optimized_value: 1,
                     default_value: 0,
                     only_if_key_exists: false,
+                    absent_is_default: false,
                 },
                 TweakAction::ServiceState {
                     service_name: "DiagTrack".to_string(),

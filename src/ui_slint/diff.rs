@@ -221,12 +221,18 @@ fn rows_for(pending: &[(TweakAction, bool)], s: &AppState) -> Vec<DiffRow> {
                     name,
                     default_value,
                     optimized_value,
+                    absent_is_default,
                     ..
                 } => {
+                    let default = if *absent_is_default {
+                        crate::core::tweak_i18n::localize_ledger_token(s.language, crate::executor::engine::ABSENT_SENTINEL)
+                    } else {
+                        default_value.to_string()
+                    };
                     let (left, right) = directed_pair(
                         s,
                         TextKey::DiffDefaultLabel,
-                        default_value,
+                        default,
                         TextKey::DiffTargetLabel,
                         optimized_value,
                         is_revert,

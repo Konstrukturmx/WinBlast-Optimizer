@@ -161,6 +161,10 @@ pub enum TweakAction {
         /// Skip this action when the key does not exist, instead of creating the key.
         #[serde(default)]
         only_if_key_exists: bool,
+        /// Windows has no such value by default: a reset removes it instead of writing
+        /// default_value, which is then only the number an unset value stands for.
+        #[serde(default)]
+        absent_is_default: bool,
     },
     /// Set, clear, or remove a string (`REG_SZ`/`REG_EXPAND_SZ`) registry value.
     RegistryString {
@@ -641,7 +645,7 @@ mod tests {
         let (user, machine, mixed) = (count(WriteScope::PerUser), count(WriteScope::Machine), count(WriteScope::Mixed));
         println!("catalog {}: per-user only {user}, machine only {machine}, mixed {mixed}", tweaks.len());
         assert_eq!(user + machine + mixed, tweaks.len());
-        assert_eq!((user, machine, mixed), (47, 153, 15));
+        assert_eq!((user, machine, mixed), (47, 154, 15));
         assert_eq!(tweaks.iter().filter(|t| t.per_user_only()).count(), user);
         let t = tweaks.iter().find(|t| t.id == "menu_show_delay").unwrap();
         assert_eq!(t.write_scope(), WriteScope::PerUser, "menu delay is HKCU only");
@@ -656,6 +660,7 @@ mod tests {
             optimized_value: 0,
             default_value: 1,
             only_if_key_exists: false,
+            absent_is_default: false,
         };
         assert_eq!(dword("HKCU").write_scope(), WriteScope::PerUser);
         assert_eq!(dword("hkey_current_user").write_scope(), WriteScope::PerUser);

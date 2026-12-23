@@ -1755,6 +1755,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "禁用 Intel 自适应垂直同步 (Adap
 fa58802f-b98c-4e98-aa67-067c5a394296 = "禁用 NVIDIA 动态 P-State 性能状态切换"
 9e7702be-9e03-4c96-a316-c4e435cb993e = "禁用 NVIDIA 异步 P-State 切换"
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "开启 NVIDIA PowerMizer 最高性能模式"
+nvidia_prefer_contiguous_system_memory = "优先使用连续系统内存（NVIDIA）"
 disable_animations = "禁用窗口动画效果"
 disable_transparency = "禁用系统透明效果"
 disable_ntfs_last_access = "全局禁止 Windows 应用在后台运行"
@@ -1988,6 +1989,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "在 Intel 核显适配器类注册表项
 fa58802f-b98c-4e98-aa67-067c5a394296 = "设置 DisableDynamicPstate=1 将 NVIDIA GPU 锁定在固定性能状态，防止核心频率频繁波动，代价是待机功耗上升。"
 9e7702be-9e03-4c96-a316-c4e435cb993e = "设置 DisableAsyncPstates=1 禁用 NVIDIA 异步电源状态切换，为 VR 和实时应用提供确定性性能。"
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "在接通交流电源时强制启用 PowerMizer 最高性能模式，将 PCIe 总线与显存控制器锁定在全速状态，避免降频。"
+nvidia_prefer_contiguous_system_memory = "设置 PreferSystemMemoryContiguous=1，使 NVIDIA 驱动以连续块的形式申请系统内存。驱动会查找此值，但 NVIDIA 没有相关文档，其效果也未经证实。"
 disable_animations = "禁用窗口最小化和最大化时的动画效果，降低界面操作的主观延迟感。"
 disable_transparency = "禁用任务栏、开始菜单和操作中心的亚克力/透明特效，释放 GPU 合成性能开销。"
 disable_ntfs_last_access = "阻止 UWP / Microsoft Store 应用在最小化或关闭后静默唤醒、轮询网络并占用 CPU 与内存。"
@@ -2215,6 +2217,7 @@ a3836587-c461-4beb-9c4c-88493b36c138 = ["低负载时 GPU 核心温度更高"]
 fa58802f-b98c-4e98-aa67-067c5a394296 = ["增加 GPU 待机功耗与发热量"]
 9e7702be-9e03-4c96-a316-c4e435cb993e = ["可能阻止视频播放期间 GPU 显存降频"]
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = ["GPU 温度和待机风扇转速升高"]
+nvidia_prefer_contiguous_system_memory = ["NVIDIA 没有相关文档：驱动更新可能更改此值或不再读取"]
 disable_transparency = ["任务栏和开始菜单将不再显示半透明磨砂效果"]
 disable_ntfs_last_access = ["商店应用在关闭后将停止后台同步"]
 disable_nagle_algorithm = ["小数据包场景下的网络带宽占用可能略微增加"]
@@ -2489,6 +2492,7 @@ ebfb0ded-5d1a-4cd1-b5c0-4f7018dd6054 = "关闭 Intel 显卡里在游戏变慢时
 fa58802f-b98c-4e98-aa67-067c5a394296 = "把 NVIDIA 显卡固定在一个稳定的速度上。游戏更平稳，但显卡更热，风扇更响，空闲时也更耗电。"
 9e7702be-9e03-4c96-a316-c4e435cb993e = "防止 NVIDIA 显卡在奇怪的时刻切换电源模式。速度更可预测，但会稍微多耗一点电。"
 5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c = "接通电源时让 NVIDIA 显卡全速运行。游戏更快，但显卡更热，风扇更响。"
+nvidia_prefer_contiguous_system_memory = "让 NVIDIA 驱动使用一整块内存，而不是许多小块。是否有好处尚未证实。"
 disable_animations = "关闭窗口缩小或放大时的小动画。窗口会立刻打开和关闭，感觉更利落。"
 disable_transparency = "让任务栏和开始菜单变成不透明的纯色。看起来更朴素，但电脑要绘制的东西少了一点。"
 disable_ntfs_last_access = "不让商店应用在你不用时悄悄在后台运行。可以节省内存和电量，但这些应用不会自己更新。"
