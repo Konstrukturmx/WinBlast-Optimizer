@@ -34,8 +34,7 @@ export component WbSwitch inherits Rectangle {
     }
 
     // Keyboard focus halo
-    Rectangle {
-        visible: focus-scope.has-focus && root.enabled;
+    if focus-scope.has-focus && root.enabled : focus-ring := Rectangle {
         x: -2px;
         y: -2px;
         width: parent.width + 4px;

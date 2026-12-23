@@ -233,6 +233,57 @@ fn no_text_collisions_or_overflow_at_any_width() {
     assert!(problems.is_empty(), "{} layout collisions:\n{}", problems.len(), problems.join("\n"));
 }
 
+/// The dialog of the first start: questions and preview, in every language.
+#[test]
+fn first_start_dialog_fits_in_every_language() {
+    let h = harness();
+    let app = h.window.global::<AppStore>();
+    let mut problems = Vec::new();
+    for lang in 0..8 {
+        app.invoke_set_language(lang);
+        for width in [560.0, 800.0, 1366.0] {
+            h.window.window().set_size(LogicalSize::new(width, HEIGHT));
+            for preview in [false, true] {
+                {
+                    let mut s = h.state.borrow_mut();
+                    s.set_first_start_done(false);
+                    s.first_start.autostart = true;
+                    if preview {
+                        s.first_start_preview();
+                    }
+                }
+                settle(&h);
+                let mut mine = std::collections::HashSet::new();
+                for d in ElementHandle::find_by_element_type_name(&h.window, "FirstStartDialog") {
+                    d.visit_descendants(|e| {
+                        if is_text(&e) {
+                            mine.insert(Rect::of(&e).label);
+                        }
+                        std::ops::ControlFlow::<()>::Continue(())
+                    });
+                }
+                assert!(mine.len() > 5, "the dialog is shown");
+                let card = region(&h.window, "FirstStartDialog").unwrap();
+                // The page behind the dialog has its own checks: keep texts that are only in here.
+                let texts: Vec<Rect> = visible_texts(&h.window).into_iter().filter(|t| mine.contains(&t.label)).collect();
+                for (i, a) in texts.iter().enumerate() {
+                    if a.right() > card.right() + 0.5 {
+                        problems.push(format!("lang {lang}@{width} preview {preview}: '{}' runs off", a.label));
+                    }
+                    for b in &texts[i + 1..] {
+                        if let Some((ox, oy)) = a.overlap(b) {
+                            problems.push(format!("lang {lang}@{width} preview {preview}: '{}' overlaps '{}' by {ox:.0}x{oy:.0}", a.label, b.label));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    problems.sort();
+    problems.dedup();
+    assert!(problems.is_empty(), "{} collisions:\n{}", problems.len(), problems.join("\n"));
+}
+
 /// The settings page with rows on every tab, an expanded row, an error and an import banner.
 #[test]
 fn windows_settings_tabs_fit_at_every_width() {

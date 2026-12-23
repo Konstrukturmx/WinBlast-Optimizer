@@ -49,8 +49,7 @@ export component WbChip inherits Rectangle {
     if root.tooltip != "" : Tooltip { WbTip { text: root.tooltip; } }
 
     // Keyboard focus ring (same as WbButton).
-    Rectangle {
-        visible: focus-scope.has-focus && root.enabled;
+    if focus-scope.has-focus && root.enabled : focus-ring := Rectangle {
         x: -2px;
         y: -2px;
         width: parent.width + 4px;
@@ -170,10 +169,27 @@ export component WbSegmented inherits Rectangle {
             animate background { duration: Theme.anim; }
             accessible-role: button;
             accessible-label: side == 0 ? root.left-text : root.right-text;
+            accessible-checkable: true;
             accessible-checked: on;
+            accessible-action-default => { self.pick(); }
+            function pick() { if side == 0 { root.left-clicked(); } else { root.right-clicked(); } }
+            seg-focus := FocusScope {
+                key-pressed(event) => {
+                    if event.text == Key.Return || event.text == " " {
+                        pick();
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            if seg-focus.has-focus : focus-ring := Rectangle {
+                border-radius: parent.border-radius;
+                border-width: 2px;
+                border-color: Theme.border-focus;
+            }
             seg-touch := TouchArea {
                 mouse-cursor: pointer;
-                clicked => { if side == 0 { root.left-clicked(); } else { root.right-clicked(); } }
+                clicked => { pick(); }
             }
             HorizontalLayout {
                 padding-left: Scale.px(8px);

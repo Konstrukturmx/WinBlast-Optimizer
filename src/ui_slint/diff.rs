@@ -207,6 +207,27 @@ pub fn profile_result_rows(s: &AppState, done: &crate::app::profiles::SwitchDone
     rows
 }
 
+/// The preview of the first start: each action of the planned tweaks under the tweak's title,
+/// with what Windows has now.
+pub fn first_start_rows(s: &AppState) -> Vec<DiffRow> {
+    let mut titles = Vec::new();
+    let mut actions = Vec::new();
+    for t in s.first_start_tweaks() {
+        for a in &t.actions {
+            titles.push(s.tweak_title(&t.id, &t.title).to_string());
+            actions.push((a.clone(), false));
+        }
+    }
+    let mut rows = rows_for(&actions, s);
+    for (i, (row, title)) in rows.iter_mut().zip(titles).enumerate() {
+        row.header = format!("{title}\n{}", row.header);
+        if let Some(now) = s.first_start.now.get(i) {
+            row.now = now.clone();
+        }
+    }
+    rows
+}
+
 fn rows_for(pending: &[(TweakAction, bool)], s: &AppState) -> Vec<DiffRow> {
     let p = &TONES;
     let mut items: Vec<DiffRow> = Vec::new();

@@ -1,0 +1,129 @@
+// ui/shell/first_start.slint
+// First start: three questions, then the list of what would change. Nothing is applied before
+// "Apply", and "Skip" is always there.
+import { ScrollView } from "std-widgets.slint";
+import { Scale, Theme, Tr } from "../theme.slint";
+import { AppStore } from "../stores/app.slint";
+import { FirstStartStore } from "../stores/first_start.slint";
+import { WbButton } from "../components/button.slint";
+import { WbChip } from "../components/chip.slint";
+import { WbToggle } from "../components/toggle.slint";
+import { WbDiffRow } from "../components/diff_modal.slint";
+import { WbShimmer } from "../components/fx.slint";
+
+component Question inherits VerticalLayout {
+    in property <string> text;
+    spacing: Scale.px(6px);
+    Text { text: root.text; font-size: Scale.font-md; font-weight: 700; color: Theme.text-primary; wrap: word-wrap; }
+    @children
+}
+
+component Note inherits Text {
+    font-size: Scale.font-xs;
+    color: Theme.text-secondary;
+    wrap: word-wrap;
+}
+
+export component FirstStartDialog inherits Rectangle {
+    background: Theme.scrim;
+    // Nothing behind the dialog can be clicked.
+    TouchArea {}
+    init => { skip.focus(); }
+
+    Rectangle {
+        width: min(root.width - Scale.px(24px), Scale.px(720px));
+        height: min(root.height - Scale.px(24px), Scale.px(560px));
+        border-radius: Scale.px(Theme.card-radius);
+        background: Theme.bg-primary;
+        border-width: 1.5px;
+        border-color: Theme.border-accent;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: Theme.shadow-lg;
+        accessible-role: groupbox;
+        accessible-label: Tr.s("FirstStartTitle");
+
+        VerticalLayout {
+            padding: Scale.px(16px);
+            spacing: Scale.px(12px);
+            Text {
+                text: FirstStartStore.step == 2 ? Tr.s("FirstStartPreview") : Tr.s("FirstStartTitle");
+                font-size: Scale.font-xl;
+                font-weight: 800;
+                color: Theme.accent;
+                wrap: word-wrap;
+            }
+            Note { text: FirstStartStore.step == 2 ? FirstStartStore.note : Tr.s("FirstStartIntro"); }
+
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: Scale.px(16px);
+                    padding-right: Scale.px(8px);
+                    if FirstStartStore.step != 2 : Question {
+                        text: Tr.s("FirstStartUse");
+                        FlexboxLayout {
+                            spacing: Scale.px(6px);
+                            for key[i] in ["FirstUseGaming", "FirstUseWork", "FirstUseEveryday"] : WbChip {
+                                text: Tr.s(key);
+                                active: FirstStartStore.usage == i;
+                                checkable: true;
+                                checked: self.active;
+                                clicked => { FirstStartStore.set-usage(i); }
+                            }
+                        }
+                    }
+                    if FirstStartStore.step != 2 : Question {
+                        text: Tr.s("FirstStartCare");
+                        FlexboxLayout {
+                            spacing: Scale.px(6px);
+                            for key[i] in ["FirstCareCareful", "FirstCareBalanced"] : WbChip {
+                                text: Tr.s(key);
+                                active: FirstStartStore.care == i;
+                                checkable: true;
+                                checked: self.active;
+                                clicked => { FirstStartStore.set-care(i); }
+                            }
+                        }
+                        Note { text: FirstStartStore.care == 0 ? Tr.s("FirstCareCarefulDesc") : Tr.s("FirstCareBalancedDesc"); }
+                    }
+                    if FirstStartStore.step != 2 : Question {
+                        text: Tr.s("FirstStartSignIn");
+                        HorizontalLayout {
+                            alignment: start;
+                            WbToggle {
+                                on: FirstStartStore.autostart;
+                                accessible-name: Tr.s("FirstStartSignIn");
+                                clicked => { FirstStartStore.set-autostart(!FirstStartStore.autostart); }
+                            }
+                        }
+                        Note { text: Tr.s("AutostartSettingDesc"); }
+                    }
+                    if FirstStartStore.step == 2 && FirstStartStore.waiting : WbShimmer { lines: 4; }
+                    if FirstStartStore.step == 2 && !FirstStartStore.waiting : VerticalLayout {
+                        spacing: Scale.px(8px);
+                        for r in FirstStartStore.rows : WbDiffRow { data: r; }
+                    }
+                }
+            }
+
+            FlexboxLayout {
+                spacing: Scale.px(8px);
+                skip := WbButton { variant: "secondary"; text: Tr.s("FirstStartSkip"); clicked => { FirstStartStore.skip(); } }
+                if FirstStartStore.step == 2 : WbButton { variant: "secondary"; text: Tr.s("FirstStartBack"); clicked => { FirstStartStore.back(); } }
+                if FirstStartStore.step != 2 : WbButton { variant: "primary"; text: Tr.s("FirstStartNext"); clicked => { FirstStartStore.preview(); } }
+                if FirstStartStore.step == 2 && FirstStartStore.rows.length > 0 : WbButton {
+                    icon: "bolt";
+                    variant: "primary";
+                    text: Tr.s("FirstStartApply") + (FirstStartStore.count > 0 ? " (" + FirstStartStore.count + ")" : "");
+                    enabled: !FirstStartStore.waiting && !FirstStartStore.busy;
+                    clicked => {
+                        // The Settings switch does the work (its own task, tray and error text).
+                        if FirstStartStore.autostart && !AppStore.autostart { AppStore.toggle-autostart(); }
+                        FirstStartStore.apply();
+                    }
+                }
+            }
+        }
+    }
+}

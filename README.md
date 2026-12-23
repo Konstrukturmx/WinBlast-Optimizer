@@ -62,7 +62,7 @@ NVMe SMART log page and a vendor-unit table for SATA SSDs give real health %, li
 </td>
 <td valign="top">
 
-### 🌍 8 languages, 17 pages
+### 🌍 8 languages, 8 pages
 English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 and 日本語. 4 signature themes, 4 classic schemes with dark/light, 5 shape styles, zoom and a Reduced motion switch.
 
 </td>

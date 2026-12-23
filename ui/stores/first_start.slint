@@ -1,0 +1,24 @@
+// ui/stores/first_start.slint
+// The questions of the very first start (logic: src/app_first_start.rs).
+import { DiffRowData } from "app.slint";
+
+export global FirstStartStore {
+    // 0 closed, 1 questions, 2 preview
+    in-out property <int> step: 0;
+    in-out property <int> usage: 2;     // 0 gaming, 1 work, 2 everyday
+    in-out property <int> care: 0;      // 0 careful, 1 balanced
+    in-out property <bool> autostart: false;
+    in-out property <bool> waiting: false; // the scan runs
+    in-out property <bool> busy: false;    // another change runs
+    in-out property <int> count: 0;        // tweaks in the preview
+    in-out property <string> note: "";
+    in-out property <[DiffRowData]> rows: [];
+
+    callback set-usage(int);
+    callback set-care(int);
+    callback set-autostart(bool);
+    callback preview();
+    callback back();
+    callback skip();
+    callback apply();
+}

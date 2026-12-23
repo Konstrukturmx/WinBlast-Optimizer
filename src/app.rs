@@ -6,6 +6,8 @@
 
 #[path = "app_dns.rs"]
 pub mod dns;
+#[path = "app_first_start.rs"]
+pub mod first_start;
 #[path = "app_pages.rs"]
 pub mod pages;
 #[path = "app_profiles.rs"]
@@ -579,6 +581,8 @@ pub enum WorkerEvent {
     ProveFailed(String),
     /// Preview: the value now of each pending action (index-aligned with `pending_items`).
     PreviewNow { gen: u64, texts: Vec<String> },
+    /// The same for the preview of the first start.
+    FirstStartNow { gen: u64, texts: Vec<String> },
     /// "Off" found no recorded earlier value for these tweaks and left them as they are.
     OffUnrecorded(Vec<String>),
     /// Settings Guard: the tweaks the undo history says are in effect (read after each scan).
@@ -973,6 +977,19 @@ fn spawn_guarded_worker<F, P>(
     });
 }
 
+/// "Now: ..." for each action: what Windows has at this moment (reads only).
+fn preview_now_texts(backend: &dyn SystemBackend, lang: Language, work: &[(TweakAction, Option<String>)]) -> Vec<String> {
+    let same = crate::core::extra_i18n::trf(lang, "CliPreviewSame", &[]);
+    work.iter()
+        .map(|(a, vendor)| {
+            let now = crate::scanner::evaluate_action_with(backend, a, vendor.as_deref());
+            let text = crate::core::status_i18n::localize_scan_detail(lang, Some(&now.kind), &now.detail);
+            let text = if now.at_target == Some(true) { format!("{text} ({same})") } else { text };
+            crate::core::extra_i18n::trf(lang, "PreviewNow", &[&text])
+        })
+        .collect()
+}
+
 /// Top-level application state.
 pub struct AppState {
     pub backend: Arc<dyn SystemBackend>,
@@ -982,6 +999,8 @@ pub struct AppState {
     pub active_view: ActiveView,
     /// The tab each page showed last.
     pub last_tabs: pages::LastTabs,
+    /// The questions of the very first start.
+    pub first_start: first_start::FirstStart,
     pub clean_sub_tab: CleanAppsSubTab,
     pub startup_sub_tab: StartupTasksSubTab,
     pub sidebar_open: bool,
@@ -1382,6 +1401,7 @@ impl AppState {
             engine_mode: EngineMode::Normal,
             active_view: ActiveView::EasyDashboard,
             last_tabs: pages::LastTabs::default(),
+            first_start: first_start::FirstStart::finished(),
             clean_sub_tab: CleanAppsSubTab::DiskCleaner,
             startup_sub_tab: StartupTasksSubTab::StartupApps,
             sidebar_open: false,
@@ -2031,6 +2051,7 @@ impl AppState {
                         self.record_current_baseline("Post-Optimization");
                     }
                     self.resume_profile_switch();
+                    self.resume_first_start();
                 }
             }
             WorkerEvent::ScanFailed { epoch, error } => {
@@ -2041,6 +2062,7 @@ impl AppState {
                     self.pending_post_baseline = false;
                     self.progress_message = None;
                     self.profiles.waiting = None;
+                    self.fail_first_start();
                     self.set_status_spec(StatusMessageSpec::ScanFailed(error));
                 }
             }
@@ -2122,6 +2144,7 @@ impl AppState {
                     self.preview_now = texts;
                 }
             }
+            WorkerEvent::FirstStartNow { gen, texts } => self.set_first_start_now(gen, texts),
             WorkerEvent::OffUnrecorded(ids) => {
                 let names: Vec<&str> = ids
                     .iter()
@@ -5113,16 +5136,7 @@ impl AppState {
             self.waker.clone(),
             |msg| WorkerEvent::StatusUpdate(format!("Preview reader stopped: {msg}")),
             move |tx| {
-                let same = crate::core::extra_i18n::trf(lang, "CliPreviewSame", &[]);
-                let texts = work
-                    .iter()
-                    .map(|(a, vendor)| {
-                        let now = crate::scanner::evaluate_action_with(&*backend, a, vendor.as_deref());
-                        let text = crate::core::status_i18n::localize_scan_detail(lang, Some(&now.kind), &now.detail);
-                        let text = if now.at_target == Some(true) { format!("{text} ({same})") } else { text };
-                        crate::core::extra_i18n::trf(lang, "PreviewNow", &[&text])
-                    })
-                    .collect();
+                let texts = preview_now_texts(&*backend, lang, &work);
                 let _ = tx.send(WorkerEvent::PreviewNow { gen, texts });
             },
         );
@@ -5232,9 +5246,6 @@ impl AppState {
         );
     }
 
-    /// The one rule for every planner that chooses tweaks for the user (presets, "select all",
-    /// privacy selection, the goal planner): never an Expert tweak, only Easy-mode tweaks in Easy
-    /// mode. Each planner adds its own risk limit and calls `is_tweak_compatible_and_applicable`.
     /// The one preset engine as the window uses it: the profile's picks for this PC, minus what
     /// the user may not be given without asking (Expert, Easy mode) or what does not fit here.
     /// Presets, Auto-Tune and its plan list all show and apply exactly this list.
@@ -5258,6 +5269,9 @@ impl AppState {
         crate::tools::automation::Machine { laptop }
     }
 
+    /// The one rule for every planner that chooses tweaks for the user (presets, "select all",
+    /// privacy selection): never an Expert tweak, only Easy-mode tweaks in Easy
+    /// mode. Each planner adds its own risk limit and calls `is_tweak_compatible_and_applicable`.
     pub(crate) fn may_pick_for_user(&self, t: &TweakDefinition) -> bool {
         !t.is_expert() && (self.mode != AppMode::Easy || t.easy_mode_included)
     }
@@ -7074,12 +7088,17 @@ impl AppState {
         &mut self,
         profile: crate::tools::automation::AutoTuneProfile,
     ) {
+        let ids = self.preset_plan(profile).recommended_tweak_ids;
+        self.apply_profile_tweaks(profile, ids);
+    }
+
+    /// Apply these tweaks of a preset on a worker: restore point, undo history, live refresh.
+    fn apply_profile_tweaks(&mut self, profile: crate::tools::automation::AutoTuneProfile, mut ids: Vec<String>) {
         if self.is_running_automation {
             return;
         }
         self.is_running_automation = true;
-        let mut plan = self.preset_plan(profile);
-        let skipped = self.drop_instant_skips(&mut plan.recommended_tweak_ids);
+        let skipped = self.drop_instant_skips(&mut ids);
         let tweaks = self.tweaks.clone();
         let backend = Arc::clone(&self.backend);
         let ledger_path = self.ledger_path.clone();
@@ -7097,7 +7116,7 @@ impl AppState {
                 }
                 match crate::backup::state_ledger::StateLedger::new(&ledger_path) {
                     Ok(ledger) => {
-                        for tweak in plan.recommended_tweak_ids.iter().filter_map(|id| tweaks.iter().find(|t| &t.id == id)) {
+                        for tweak in ids.iter().filter_map(|id| tweaks.iter().find(|t| &t.id == id)) {
                             match crate::executor::engine::apply_tweak_with(tweak, &ledger, &*backend) {
                                 Ok(_) => applied += 1,
                                 Err(e) => {
@@ -7111,7 +7130,7 @@ impl AppState {
                     Err(e) => failures.push(e.to_string()),
                 }
                 let changed: Vec<_> =
-                    tweaks.iter().filter(|t| plan.recommended_tweak_ids.contains(&t.id)).collect();
+                    tweaks.iter().filter(|t| ids.contains(&t.id)).collect();
                 let outcome = crate::executor::live_effect::refresh(&changed, &*backend);
                 let duration_ms = start.elapsed().as_millis() as u64;
                 let res = crate::tools::automation::AutoTuneResult {
@@ -7123,7 +7142,7 @@ impl AppState {
                 };
                 let _ = tx.send(WorkerEvent::AutoTuneCompleted(Ok(res)));
                 let _ = tx.send(WorkerEvent::LiveRefreshed {
-                    ids: plan.recommended_tweak_ids,
+                    ids,
                     outcome,
                     skipped,
                 });

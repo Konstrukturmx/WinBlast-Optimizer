@@ -7,6 +7,34 @@ import { Scale, Theme, Tr } from "../theme.slint";
 import { AppStore, DiffRowData } from "../stores/app.slint";
 import { WbButton } from "button.slint";
 
+// One change: what it is, what Windows has now, and old -> new.
+export component WbDiffRow inherits Rectangle {
+    in property <DiffRowData> data;
+    border-radius: Scale.px(6px);
+    background: Theme.bg-card;
+    border-width: 1px;
+    border-color: Theme.border;
+    VerticalLayout {
+        padding: Scale.px(8px);
+        spacing: Scale.px(4px);
+        Text { text: data.header; min-width: 0px; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+        if data.now != "" : Text { text: data.now; min-width: 0px; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
+        if data.is-pair : HorizontalLayout {
+            spacing: Scale.px(10px);
+            Text { text: data.left; min-width: 0px; font-size: Scale.font-xs; color: Theme.danger; wrap: word-wrap; horizontal-stretch: 1; }
+            Text { text: "→"; color: Theme.text-muted; vertical-alignment: center; }
+            Text { text: data.right; min-width: 0px; font-size: Scale.font-xs; color: Theme.success; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        if !data.is-pair : Text {
+            text: data.summary;
+            min-width: 0px;
+            font-size: Scale.font-xs;
+            color: data.tone == "success" ? Theme.success : data.tone == "danger" ? Theme.danger : Theme.warning;
+            wrap: word-wrap;
+        }
+    }
+}
+
 export component WbDiffModal inherits Rectangle {
     background: Theme.scrim;
     TouchArea { clicked => { AppStore.close-diff(); } }
@@ -15,7 +43,7 @@ export component WbDiffModal inherits Rectangle {
         width: min(root.width - Scale.px(32px), Scale.px(720px));
         height: min(root.height - Scale.px(48px), Scale.px(420px));
         border-radius: Scale.px(Theme.card-radius);
-        background: Theme.bg-card;
+        background: Theme.bg-primary; // opaque: cards are see-through in some themes
         border-width: 1.5px;
         border-color: Theme.border-accent;
         drop-shadow-blur: 24px;
@@ -49,30 +77,7 @@ export component WbDiffModal inherits Rectangle {
                 VerticalLayout {
                     spacing: Scale.px(8px);
                     alignment: start;
-                    for r in AppStore.diff-rows : Rectangle {
-                        border-radius: Scale.px(6px);
-                        background: Theme.bg-primary;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        VerticalLayout {
-                            padding: Scale.px(8px);
-                            spacing: Scale.px(4px);
-                            Text { text: r.header; font-size: Scale.font-sm; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
-                            if r.now != "" : Text { text: r.now; font-size: Scale.font-xs; color: Theme.text-secondary; wrap: word-wrap; }
-                            if r.is-pair : HorizontalLayout {
-                                spacing: Scale.px(10px);
-                                Text { text: r.left; font-size: Scale.font-xs; color: Theme.danger; wrap: word-wrap; horizontal-stretch: 1; }
-                                Text { text: "→"; color: Theme.text-muted; vertical-alignment: center; }
-                                Text { text: r.right; font-size: Scale.font-xs; color: Theme.success; wrap: word-wrap; horizontal-stretch: 1; }
-                            }
-                            if !r.is-pair : Text {
-                                text: r.summary;
-                                font-size: Scale.font-xs;
-                                color: r.tone == "success" ? Theme.success : r.tone == "danger" ? Theme.danger : Theme.warning;
-                                wrap: word-wrap;
-                            }
-                        }
-                    }
+                    for r in AppStore.diff-rows : WbDiffRow { data: r; }
                 }
             }
             // A confirmation: nothing changes until "yes".

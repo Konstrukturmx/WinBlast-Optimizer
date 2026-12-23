@@ -64,9 +64,11 @@ import { WindowsSetupView } from "views/windows_setup.slint";
 import { WinTuneView } from "views/wintune.slint";
 import { AppTray, TrayMode, TrayProfile } from "shell/tray.slint";
 import { NavPage, NavTab } from "stores/nav.slint";
+import { FirstStartStore } from "stores/first_start.slint";
+import { FirstStartDialog } from "shell/first_start.slint";
 import { WbPageTabs } from "components/page_tabs.slint";
 
-export { NavPage, NavTab, AppTray, TrayMode, TrayProfile, WinTuneStore, WinTuneRow, WinTuneTab, Scale, Theme, Motion, Tr, Typo, Fx, AppStore, ChangelogEntry, DiffRowData, ChoiceItem, PaletteItem, ToastItem, ThemeCard, MatrixStore, MatrixRow, MatrixCategory, DashboardStore, CategoryStat, CleanAppsStore, CleanTargetRow, AppxRow, FeatureRow, WingetRow, StartupStore, StartupRow, BackupStore, RestorePointRow, LedgerRow, PrivacyStore, GpuStore, GpuAdapterRow, GpuTweakRow, HardwareStore, KvRow, TitledRow, ChipItem, MeterCell, ParkingStore, ThermalStore, ThermalModeStore, ModeCard, ModeStep, Impact, ImpactVal, DiskStore, CoreCard, ThermalRow, FanRow, DriveCard, DriverStore, DriverRow, DisplayDriverRow, LatencyStore, LatencyMetric, PingRow, AutomationStore, NamedProfileRow, MaintenanceRow, FaultStore, RepairStore, PerfStore, RepairRow, GamingStore, PrereqStore, NetworkStore, ProfileRow, PrereqRow, DnsRow, AboutStore }
+export { FirstStartStore, NavPage, NavTab, AppTray, TrayMode, TrayProfile, WinTuneStore, WinTuneRow, WinTuneTab, Scale, Theme, Motion, Tr, Typo, Fx, AppStore, ChangelogEntry, DiffRowData, ChoiceItem, PaletteItem, ToastItem, ThemeCard, MatrixStore, MatrixRow, MatrixCategory, DashboardStore, CategoryStat, CleanAppsStore, CleanTargetRow, AppxRow, FeatureRow, WingetRow, StartupStore, StartupRow, BackupStore, RestorePointRow, LedgerRow, PrivacyStore, GpuStore, GpuAdapterRow, GpuTweakRow, HardwareStore, KvRow, TitledRow, ChipItem, MeterCell, ParkingStore, ThermalStore, ThermalModeStore, ModeCard, ModeStep, Impact, ImpactVal, DiskStore, CoreCard, ThermalRow, FanRow, DriveCard, DriverStore, DriverRow, DisplayDriverRow, LatencyStore, LatencyMetric, PingRow, AutomationStore, NamedProfileRow, MaintenanceRow, FaultStore, RepairStore, PerfStore, RepairRow, GamingStore, PrereqStore, NetworkStore, ProfileRow, PrereqRow, DnsRow, AboutStore }
 
 export component MainWindow inherits Window {
     title: "WinBlast0 v" + AppStore.app-version + " — Windows System Optimizer";
@@ -94,7 +96,13 @@ export component MainWindow inherits Window {
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(event) => {
-            if event.modifiers.control && (event.text == "k" || event.text == "K") {
+            // The first-start dialog: only Esc (back, then skip) and the zoom keys.
+            if FirstStartStore.step != 0 && event.text == Key.Escape {
+                if FirstStartStore.step == 2 { FirstStartStore.back(); } else { FirstStartStore.skip(); }
+                return accept;
+            }
+            if FirstStartStore.step != 0 && !event.modifiers.control { return reject; }
+            if FirstStartStore.step == 0 && event.modifiers.control && (event.text == "k" || event.text == "K") {
                 AppStore.palette-open = !AppStore.palette-open;
                 return accept;
             }
@@ -108,7 +116,7 @@ export component MainWindow inherits Window {
             if event.modifiers.control && (event.text == "+" || event.text == "=") { AppStore.set-zoom(AppStore.zoom + 0.1); return accept; }
             if event.modifiers.control && event.text == "-" { AppStore.set-zoom(AppStore.zoom - 0.1); return accept; }
             if event.modifiers.control && event.text == "0" { AppStore.set-zoom(1.0); return accept; }
-            if event.modifiers.control && event.text == Key.Tab {
+            if FirstStartStore.step == 0 && event.modifiers.control && event.text == Key.Tab {
                 if event.modifiers.shift { AppStore.nav-prev(); } else { AppStore.nav-next(); }
                 return accept;
             }
@@ -176,6 +184,7 @@ export component MainWindow inherits Window {
             }
         }
         if AppStore.diff-visible : WbDiffModal {}
+        if FirstStartStore.step != 0 : FirstStartDialog {}
         toasts := AppToasts {
             width: min(Scale.px(380px), root.width - Scale.px(32px));
             x: root.width - self.width - Scale.px(16px);

@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use slint::{ComponentHandle, Model, SharedString, VecModel};
 
+use crate::app::first_start::{Care, Step, Usage};
 use crate::app::pages::{Page, OLD_VIEWS};
 use crate::app::{ActiveView, AppState, EngineMode};
 use crate::core::i18n::{Language, TextKey};
@@ -17,7 +18,7 @@ use crate::scanner::TweakState;
 
 use super::ctx::Ctx;
 use super::models::{new_model, sync_vec};
-use super::{i18n, palette, theme, AppStore, ChangelogEntry, ChoiceItem, DiffRowData, Fx, MainWindow, NavPage, NavTab, PaletteItem, Scale, ThemeCard, ToastItem, Typo};
+use super::{i18n, palette, theme, AppStore, ChangelogEntry, ChoiceItem, DiffRowData, FirstStartStore, Fx, MainWindow, NavPage, NavTab, PaletteItem, Scale, ThemeCard, ToastItem, Typo};
 
 /// Most toasts kept on screen at once (oldest is dropped first).
 pub const MAX_TOASTS: usize = 3;
@@ -210,6 +211,7 @@ const LAST_CHANGES: usize = 5;
 pub struct Shell {
     changelog: Rc<VecModel<ChangelogEntry>>,
     diff_rows: Rc<VecModel<DiffRowData>>,
+    first_rows: Rc<VecModel<DiffRowData>>,
     languages: Rc<VecModel<ChoiceItem>>,
     styles: Rc<VecModel<ChoiceItem>>,
     signature_cards: Rc<VecModel<ThemeCard>>,
@@ -236,6 +238,8 @@ impl Shell {
         let store = window.global::<AppStore>();
         let (changelog, c_rc) = new_model();
         let (diff_rows, d_rc) = new_model();
+        let (first_rows, first_rc) = new_model();
+        window.global::<FirstStartStore>().set_rows(first_rc);
         let (languages, l_rc) = new_model();
         let (styles, s_rc) = new_model();
         let (signature_cards, sig_rc) = new_model();
@@ -265,6 +269,7 @@ impl Shell {
         Self {
             changelog,
             diff_rows,
+            first_rows,
             languages,
             styles,
             signature_cards,
@@ -497,6 +502,79 @@ impl Shell {
         store.on_confirm_diff(move || {
             c.act(|s| s.confirm_profile_switch());
         });
+        self.bind_first_start(window, ctx);
+    }
+
+    fn bind_first_start(&self, window: &MainWindow, ctx: &Ctx) {
+        let store = window.global::<FirstStartStore>();
+        let c = ctx.clone();
+        store.on_set_usage(move |i| {
+            if let Some(u) = Usage::ALL.get(i as usize) {
+                c.act(|s| s.first_start.usage = *u);
+            }
+        });
+        let c = ctx.clone();
+        store.on_set_care(move |i| {
+            if let Some(care) = Care::ALL.get(i as usize) {
+                c.act(|s| s.first_start.care = *care);
+            }
+        });
+        let c = ctx.clone();
+        store.on_set_autostart(move |on| {
+            c.act(|s| s.first_start.autostart = on);
+        });
+        let c = ctx.clone();
+        store.on_preview(move || {
+            c.act(|s| s.first_start_preview());
+        });
+        let c = ctx.clone();
+        store.on_back(move || {
+            c.act(|s| s.first_start_back());
+        });
+        let c = ctx.clone();
+        store.on_skip(move || {
+            c.act(|s| s.first_start_skip());
+        });
+        let c = ctx.clone();
+        store.on_apply(move || {
+            c.act(|s| s.first_start_apply());
+        });
+    }
+
+    fn sync_first_start(&self, window: &MainWindow, s: &AppState) {
+        let store = window.global::<FirstStartStore>();
+        let f = &s.first_start;
+        store.set_usage(Usage::ALL.iter().position(|u| *u == f.usage).unwrap_or(0) as i32);
+        store.set_care(Care::ALL.iter().position(|c| *c == f.care).unwrap_or(0) as i32);
+        store.set_autostart(f.autostart);
+        store.set_waiting(f.waiting);
+        store.set_busy(s.is_running_automation);
+        store.set_count(f.plan.len() as i32);
+        let mut rows = Vec::new();
+        if f.step == Step::Preview && !f.waiting {
+            if f.autostart {
+                rows.push(DiffRowData {
+                    header: s.tr_x("AutostartSetting", &[]).into(),
+                    summary: s.tr_x("AutostartSettingDesc", &[]).into(),
+                    tone: "success".into(),
+                    ..Default::default()
+                });
+            }
+            rows.extend(super::diff::first_start_rows(s).into_iter().map(diff_row));
+        }
+        store.set_note(
+            if f.waiting {
+                s.tr_x("FirstStartReading", &[])
+            } else if f.plan.is_empty() {
+                s.tr_x("FirstStartNothing", &[])
+            } else {
+                s.tr_x("FirstStartNote", &[&f.plan.len().to_string()])
+            }
+            .into(),
+        );
+        sync_vec(&self.first_rows, rows);
+        // Last: the dialog is built when the step changes.
+        store.set_step(f.step as i32);
     }
 
     /// Raise a toast when a finished action changed the status (not on the first sync, not for
@@ -561,6 +639,7 @@ impl Shell {
             agent_window: s.agent_window,
             guard_ignored: s.guard_ignored.iter().cloned().collect(),
             ram: s.ram_settings.clone(),
+            first_start_done: s.first_start.done,
         }
         .sanitized()
     }
@@ -763,19 +842,22 @@ impl Shell {
             store.set_diff_title(title.into());
             sync_vec(
                 &self.diff_rows,
-                rows.into_iter()
-                    .map(|r| DiffRowData {
-                        header: r.header.into(),
-                        left: r.left.into(),
-                        right: r.right.into(),
-                        summary: r.summary.into(),
-                        tone: r.tone.as_str().into(),
-                        is_pair: r.is_pair,
-                        now: r.now.into(),
-                    })
-                    .collect(),
+                rows.into_iter().map(diff_row).collect(),
             );
         }
+        self.sync_first_start(window, s);
+    }
+}
+
+fn diff_row(r: super::diff::DiffRow) -> DiffRowData {
+    DiffRowData {
+        header: r.header.into(),
+        left: r.left.into(),
+        right: r.right.into(),
+        summary: r.summary.into(),
+        tone: r.tone.as_str().into(),
+        is_pair: r.is_pair,
+        now: r.now.into(),
     }
 }
 

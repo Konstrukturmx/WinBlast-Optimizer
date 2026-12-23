@@ -215,6 +215,14 @@ fn render_all_views() {
     window.set_size(PhysicalSize::new(W, H));
     app.set_palette_open(true);
     settle_and_save(&window, &dir, "search", 600);
+    app.set_palette_open(false);
+    state.borrow_mut().set_first_start_done(false);
+    bridge.sync();
+    settle_and_save(&window, &dir, "start-1", 400);
+    state.borrow_mut().first_start_preview();
+    std::thread::sleep(Duration::from_millis(500));
+    idle();
+    settle_and_save(&window, &dir, "start-2", 400);
 }
 
 /// Every tab of the Windows settings page with sandbox data, in two languages and three widths.

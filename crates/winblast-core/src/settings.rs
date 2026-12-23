@@ -65,6 +65,14 @@ pub struct UserSettings {
     pub guard_ignored: Vec<String>,
     /// RAM cleaner: ticked areas, excluded programs, automatic mode.
     pub ram: crate::ram::RamSettings,
+    /// The questions of the first start were answered or skipped (2.0). A settings file without
+    /// this value comes from an older version: that user has started WinBlast before.
+    #[serde(default = "seen")]
+    pub first_start_done: bool,
+}
+
+fn seen() -> bool {
+    true
 }
 
 impl Default for UserSettings {
@@ -95,6 +103,7 @@ impl Default for UserSettings {
             agent_window: false,
             guard_ignored: Vec::new(),
             ram: crate::ram::RamSettings::default(),
+            first_start_done: false,
         }
     }
 }
@@ -167,6 +176,7 @@ impl UserSettings {
         let Ok(serde_json::Value::Object(mut merged)) = serde_json::to_value(Self::default()) else {
             return Self::default();
         };
+        merged.insert("first_start_done".into(), true.into());
         for (key, value) in input {
             if !merged.contains_key(&key) {
                 continue;
@@ -226,6 +236,18 @@ mod tests {
         assert_eq!(s.thermal_mode, 0);
         assert_eq!(s.color_scheme, ColorScheme::default());
         assert_eq!(s.ui_zoom, 1.0);
+    }
+
+    /// Only a PC without a settings file gets the questions of the first start.
+    #[test]
+    fn an_existing_settings_file_counts_as_started_before() {
+        assert!(!UserSettings::default().first_start_done);
+        assert!(UserSettings::from_json_bytes(b"{}").first_start_done);
+        // Also when another value of the old file cannot be read.
+        assert!(UserSettings::from_json_bytes(br#"{"ui_zoom":"big","tray":true}"#).first_start_done);
+        // Closed before an answer: the questions come again.
+        let open = serde_json::to_vec(&UserSettings::default()).unwrap();
+        assert!(!UserSettings::from_json_bytes(&open).first_start_done);
     }
 
     #[test]

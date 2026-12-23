@@ -30,8 +30,7 @@ export component WbToggle inherits Rectangle {
     forward-focus: focus-scope;
 
     // Keyboard focus ring (same as WbButton).
-    Rectangle {
-        visible: focus-scope.has-focus && root.interactive;
+    if focus-scope.has-focus && root.interactive : focus-ring := Rectangle {
         x: -2px;
         y: -2px;
         width: parent.width + 4px;

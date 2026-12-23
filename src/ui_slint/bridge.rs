@@ -36,6 +36,7 @@ pub fn apply_settings(s: &mut AppState, cfg: &UserSettings) {
     s.agent_window = cfg.agent_window;
     s.guard_ignored = cfg.guard_ignored.iter().cloned().collect();
     s.ram_settings = cfg.ram.clone();
+    s.set_first_start_done(cfg.first_start_done);
     // Windows resets the GPU power limit on restart, and the user's chosen mode should hold
     // after a reboot: re-apply the levers of a non-default mode once at launch (no tweak
     // changes; recorded originals stay as they are).
@@ -136,7 +137,7 @@ impl SlintBridge {
 
     /// Test/headless constructor: never writes the settings file.
     pub fn new_ephemeral(window: MainWindow, state: Rc<RefCell<AppState>>) -> Rc<Self> {
-        Self::build(window, state, UserSettings::default(), false)
+        Self::build(window, state, UserSettings { first_start_done: true, ..Default::default() }, false)
     }
 
     fn build(window: MainWindow, state: Rc<RefCell<AppState>>, settings: UserSettings, persist: bool) -> Rc<Self> {

@@ -70,6 +70,9 @@ export component WbButton inherits Rectangle {
     accessible-role: button;
     accessible-label: root.text;
     accessible-enabled: root.interactive;
+    accessible-action-default => { if root.interactive { root.clicked(); } }
+    // An icon or the spinner must not make the button wider than its neighbours.
+    horizontal-stretch: 0;
 
     forward-focus: focus-scope;
 
@@ -85,8 +88,7 @@ export component WbButton inherits Rectangle {
     if root.tooltip != "" : Tooltip { WbTip { text: root.tooltip; } }
 
     // Keyboard focus ring
-    Rectangle {
-        visible: focus-scope.has-focus && root.interactive;
+    if focus-scope.has-focus && root.interactive : focus-ring := Rectangle {
         x: -2px;
         y: -2px;
         width: parent.width + 4px;
@@ -117,29 +119,32 @@ export component WbButton inherits Rectangle {
         spacing: Scale.space-sm;
         alignment: center;
 
-        if root.loading : Rectangle {
-            width: Scale.px(14px);
-            height: Scale.px(14px);
-            background: transparent;
-
-            // Smooth pulsing arc-ring spinner driven by frame clock
+        if root.loading : VerticalLayout {
+            alignment: center;
             Rectangle {
-                width: parent.width;
-                height: parent.height;
-                border-radius: parent.width / 2;
-                border-width: Scale.px(2px);
-                border-color: root.fg-color.with-alpha(0.25);
+                width: Scale.px(14px);
+                height: Scale.px(14px);
                 background: transparent;
-            }
 
-            Rectangle {
-                private property <angle> theta: root.spin-phase * 360deg;
-                x: (parent.width - self.width) / 2 + cos(self.theta) * (parent.width / 2 - Scale.px(2px));
-                y: (parent.height - self.height) / 2 + sin(self.theta) * (parent.height / 2 - Scale.px(2px));
-                width: Scale.px(4px);
-                height: Scale.px(4px);
-                border-radius: Scale.radius-pill;
-                background: root.fg-color;
+                // Smooth pulsing arc-ring spinner driven by frame clock
+                Rectangle {
+                    width: parent.width;
+                    height: parent.height;
+                    border-radius: parent.width / 2;
+                    border-width: Scale.px(2px);
+                    border-color: root.fg-color.with-alpha(0.25);
+                    background: transparent;
+                }
+
+                Rectangle {
+                    private property <angle> theta: root.spin-phase * 360deg;
+                    x: (parent.width - self.width) / 2 + cos(self.theta) * (parent.width / 2 - Scale.px(2px));
+                    y: (parent.height - self.height) / 2 + sin(self.theta) * (parent.height / 2 - Scale.px(2px));
+                    width: Scale.px(4px);
+                    height: Scale.px(4px);
+                    border-radius: Scale.radius-pill;
+                    background: root.fg-color;
+                }
             }
         }
 

@@ -51,8 +51,7 @@ component NavButton inherits Rectangle {
     }
 
     // Keyboard focus ring
-    Rectangle {
-        visible: nav-focus.has-focus;
+    if nav-focus.has-focus : focus-ring := Rectangle {
         border-radius: root.border-radius;
         border-width: 2px;
         border-color: Theme.border-focus;

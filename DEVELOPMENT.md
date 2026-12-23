@@ -22,9 +22,9 @@ graph TD
 
 | Path | What lives there |
 |---|---|
-| `ui/` | Slint markup: `shell/` (window, sidebar, header), `views/` (one file per page or tab), `components/`, `stores/` (globals such as `nav.slint`), `tokens/` (theme), `fonts/` (embedded Inter and JetBrains Mono) |
+| `ui/` | Slint markup: `shell/` (top bar, sidebar, status bar, search, first start), `views/` (one file per page or tab), `components/`, `stores/` (globals such as `nav.slint`), `tokens/` (theme), `fonts/` (embedded Inter and JetBrains Mono) |
 | `src/ui_slint/` | The bridge between Slint and `AppState`: `bridge.rs` (UI tick, settings, screenshot tour), `shell.rs`, `views/<page>.rs` binders, `i18n.rs` |
-| `src/app.rs` | `AppState`, navigation (`ActiveView`, 28 views on 17 pages) and worker events |
+| `src/app.rs` | `AppState`, navigation (`ActiveView`, 25 views on 8 pages; `src/app_pages.rs` says which view is a tab of which page, `src/app_first_start.rs` holds the questions of the first start) and worker events |
 | `src/backend.rs` | `SystemBackend` trait with `RealBackend` and `SandboxEnv` |
 | `crates/winblast-core/` | Lowest layer, its own crate since 2.0 (re-exported as `winblast0::core`, so `crate::core::…` paths still work): `model.rs` (shared plain types and pure helpers), text keys and lookups (`i18n.rs` `TextKey`, `view_i18n.rs`, `extra_i18n.rs`, `status_i18n.rs`, `tweak_i18n`, `wintune_i18n.rs`, `tweak_explain.rs`) over the language files read by `lang_files.rs`, `process.rs` (`SilentCommand`/`TimedCommand` with timeouts, System32 resolution), `updater.rs` (signed updates), settings, elevation |
 | `src/cli.rs` | The command line (`winblast0 cli scan\|apply\|undo\|export\|help`): one function `run(args, backend, ledger_path, lang, out, err) -> exit code`, so it is tested with `SandboxEnv` in `tests/cli.rs`. `main.rs` routes the first argument `cli` to it before the single-instance check and attaches to the parent console (`AttachConsole`), because the release exe has the Windows subsystem. Texts are `Cli…` keys in `[extra]` (8 languages); `--json` carries ids and English names only. Apply uses `apply_batch_with`, undo uses `undo_tweak_with` per tweak (newest change first), `--dry-run` reads with `scanner::evaluate_action_with` and never opens a ledger. Exit codes 0 / 1 failed / 2 usage / 3 needs administrator (`SystemBackend::is_elevated`, no UAC prompt) |
@@ -98,11 +98,15 @@ cargo clippy --workspace --all-targets --features vm-tests -- -D warnings
 | `tray_background -- --startup`, `window_snapshot -- --desktop` | **Desktop, opt-in** (real window and tray icon on the sandbox backend): hidden start, Automatic in the tray, icon after an Explorer restart, the window destroyed in the tray and made again at its old place and page |
 | `mem_profile -- --profile` (with `--release`) | **Desktop, opt-in**: private memory of every page and of three trips to the tray and back. `WINBLAST_TRAY_WINDOW=keep` keeps the window in the tray as 1.9.x did, to compare |
 | `vm_aggressive` | **VM only** (`--features vm-tests`, `WINBLAST_VM_AGGRESSIVE=1`): real-registry byte-exact round trips, hard-kill crash recovery, concurrency stress, ledger corruption |
+| `first_start` | The questions of the first start: shown once, nothing changes before Apply, exactly the previewed tweaks are applied |
+| `keyboard_path` | Scan, choose, preview, apply and undo with key events only; every focused control has a ring and a name for screen readers |
 | `installer_sandbox` | Install and uninstall of WinBlast itself (`tools/installer.rs`) in the sandbox: uninstall entry, idempotence, exact removal, unsigned file refused, undo-all first, keep or delete data |
 | `vm_installer` | **VM only**: the same against real Program Files, HKLM, the Start menu and Task Scheduler, and the installed copy uninstalling itself (`uninstall /quiet`) |
 
 ### Screenshots
 `WINBLAST_SCREENSHOT_DIR=<dir>` makes the app open each view, wait for its read-only data and save it as a BMP, then quit. `WINBLAST_SCREENSHOT_VIEWS=dashboard,matrix,…` picks views; `WINBLAST_SCREENSHOT_WAIT=8` sets the wait in seconds. `WINBLAST_SCREENSHOT_HOVER=x,y` parks the pointer (logical px) to capture hover states; `WINBLAST_TEXT_RENDER=sharp|crisp|smooth|classic`, `WINBLAST_UI_FONT=<family>` and `WINBLAST_SETTINGS_PATH=<file>` change the text settings, font or language for one run without touching the saved settings. The tour only navigates and moves the pointer; it never presses a button.
+
+The pictures in `docs/screenshots/` still show the 1.9 sidebar; `dashboard`, `tweaks`, `hardware`, `disk-health`, `privacy`, `backup-undo` and `settings` must be taken again for 2.0. `render_all_views` in `tests/ui_render_preview.rs` draws every view with sandbox data for a quick look (not for the README: its numbers are made up).
 
 ---
 
