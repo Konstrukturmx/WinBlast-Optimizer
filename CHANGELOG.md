@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Read-only memory checks: RAM below its rated speed (`Win32_PhysicalMemory` Speed vs ConfiguredClockSpeed), one module where more slots exist, page file off or under 1 GB (`Win32_PageFileUsage`), memory compression on or off. Unreadable values say so.
 
 ### Changed
+- **The program file is 30 % smaller**: 67.1 MB instead of 96.6 MB (measured, unsigned release build). The window code is built for size; drawing and text stay built for speed. Memory (about 220 MB with the window open, 88 to 95 MB in the tray) and start-up did not change.
 - **The program is now called WinBlast Optimizer** in its window, tray icon and messages. `winblast0.exe`, the data and program folders and the start-up task keep their names, so updates and the undo history carry over.
 - **Eight pages.** Home, Tweaks, Apps, Gaming, Cooling, Health, History and Settings replace the long sidebar. A page shows its parts as tabs and opens on the one used last. The top bar has the page title, a search over pages, actions and tweaks (Ctrl+K, old page names still find their place) and the administrator state; there is one status bar. Language and theme are only in Settings. Home shows the last changes.
 - **Drawn icons instead of emoji**, in the theme's colours. Emoji looked different on every Windows version. About 190 unused texts are gone from the language files.

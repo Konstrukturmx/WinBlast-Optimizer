@@ -141,10 +141,12 @@ lto = "thin"
 codegen-units = 1
 strip = true
 
-# The generated UI makes this crate 50 MB of Rust: one codegen unit takes 585 s on one thread,
-# 16 take 236 s for an 8 MB larger exe. Thin LTO still inlines across the units.
+# The generated UI is most of the exe. Measured 2026-12-23: opt-level 3 with 16 units 96.6 MB,
+# "s" with 16 units 70.8 MB, "s" with one unit 67.1 MB (13 min). Memory and start-up stay the
+# same; drawing and text are in other crates, which keep opt-level 3.
 [profile.release.package.winblast0]
-codegen-units = 16
+opt-level = "s"
+codegen-units = 1
 
 # Line numbers in panics are all the tests need; full debug info makes builds and links slow.
 [profile.dev]
