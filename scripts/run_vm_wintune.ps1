@@ -8,6 +8,8 @@ param(
     [string]$User = 'test',
     # Only tests whose name contains this.
     [string]$Filter = "",
+    # Of the main part only the programs whose name contains this; the desktop part always runs.
+    [string]$Program = "",
     [switch]$KeepChanges
 )
 $ErrorActionPreference = 'Stop'
@@ -27,9 +29,9 @@ $vm = Get-VM -Name $VMName
 # The VM's memory is dynamic: when this PC is short of memory it gets less than it needs, and tests
 # become very slow or hang. What it has now counts as available.
 $forVm = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB + $vm.MemoryAssigned
-if ($forVm -lt 5GB) {
+if ($forVm -lt 4GB) {
     Stop-Transcript | Out-Null
-    throw ('Only {0:N1} GB of memory is free for the VM; the tests need 5 GB. Close large programs and run this again. Nothing was changed.' -f ($forVm / 1GB))
+    throw ('Only {0:N1} GB of memory is free for the VM; the tests need 4 GB. Close large programs and run this again. Nothing was changed.' -f ($forVm / 1GB))
 }
 if ($vm.State -ne 'Running') { Start-VM -Name $VMName; Write-Host 'Starting the VM...' }
 . (Join-Path $root 'scripts\vm_credential.ps1')
@@ -67,6 +69,7 @@ try {
             if ($name -like 'winblast0*') { continue }
             # Needs the signed-in user's normal (not elevated) token: runs in the desktop part.
             if ($name -eq 'vm_agent.exe') { continue }
+            if ($using:Program -and $name -notlike "*$using:Program*") { continue }
             "===== $name"
             # Only the VM programs run their system tests; the others run as on any PC. The
             # desktop start-up test needs the signed-in user and runs below.

@@ -153,7 +153,14 @@ fn a_broken_real_file_is_rejected_with_its_file_and_line() {
 
 #[test]
 fn the_window_says_when_an_entry_was_not_tested_on_real_windows() {
-    assert_eq!(catalog::tested_text(Language::English, "menu_show_delay"), "Not tested on a real Windows yet");
-    assert_eq!(catalog::tested_text(Language::English, "uac_level"), "Not tested on a real Windows yet");
-    assert_ne!(catalog::tested_text(Language::German, "menu_show_delay"), "Not tested on a real Windows yet");
+    // Windows 11 only, so the Windows 10 VM could not run it.
+    assert_eq!(catalog::tested_text(Language::English, "notepad_ai"), "Not tested on a real Windows yet");
+    assert_ne!(catalog::tested_text(Language::German, "notepad_ai"), "Not tested on a real Windows yet");
+    // Applied, read back and undone in the recorded VM run of 2026-12-24 (CHANGELOG.md).
+    assert_eq!(catalog::tested_text(Language::English, "menu_show_delay"), "Tested on Windows builds: 19044");
+    assert_eq!(catalog::tested_text(Language::English, "uac_level"), "Tested on Windows builds: 19044");
+    for (id, facts) in &parse(EMBEDDED).expect("catalog").facts {
+        let says_untested = catalog::tested_text(Language::English, id) == "Not tested on a real Windows yet";
+        assert_eq!(says_untested, facts.tested_on.is_empty(), "{id}");
+    }
 }

@@ -1,7 +1,7 @@
 # Graph Report - WinBlast0  (2026-12-24)
 
 ## Corpus Check
-- 236 files · ~421,058 words
+- 236 files · ~421,168 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 177 file(s) not represented in the graph (top: .slint 80, .toml 47, .tsv 12)
 - WARNING: 177 of 467 files seen (38%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
@@ -12,7 +12,7 @@
 - Token cost: 427,573 input · 14,275 output
 
 ## Graph Freshness
-- Built from commit: `bdf7dab6`
+- Built from commit: `4bab07f9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -342,14 +342,14 @@
 
 ## Import Cycles
 - 1-file cycle: `src/app.rs -> src/app.rs`
-- 1-file cycle: `src/modes/thermal_modes.rs -> src/modes/thermal_modes.rs`
 - 1-file cycle: `src/ui_slint/views/dashboard.rs -> src/ui_slint/views/dashboard.rs`
+- 1-file cycle: `src/modes/thermal_modes.rs -> src/modes/thermal_modes.rs`
 - 1-file cycle: `src/tools/ram_cleaner.rs -> src/tools/ram_cleaner.rs`
-- 1-file cycle: `crates/winblast-core/src/autostart.rs -> crates/winblast-core/src/autostart.rs`
 - 1-file cycle: `src/ui_slint/bridge.rs -> src/ui_slint/bridge.rs`
 - 1-file cycle: `src/hardware/latency.rs -> src/hardware/latency.rs`
 - 1-file cycle: `src/ui_slint/views/latency.rs -> src/ui_slint/views/latency.rs`
 - 1-file cycle: `src/ui_slint/views/sensors.rs -> src/ui_slint/views/sensors.rs`
+- 1-file cycle: `crates/winblast-core/src/autostart.rs -> crates/winblast-core/src/autostart.rs`
 - 2-file cycle: `crates/winblast-core/src/i18n.rs -> crates/winblast-core/src/lang_files.rs -> crates/winblast-core/src/i18n.rs`
 - 2-file cycle: `src/backend.rs -> src/backup/restore_point.rs -> src/backend.rs`
 - 2-file cycle: `crates/winblast-text/src/engine.rs -> crates/winblast-text/src/lib.rs -> crates/winblast-text/src/engine.rs`
@@ -1456,7 +1456,7 @@ Nodes (4): i-slint-renderer-femtovg, winblast0, winblast-core, winblast-text
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `AppState` connect `approxeq / BackdropBlur` to `WorkerEvent`, `app.rs`, `SystemBackend`, `tools/automation.rs`, `TweakState`, `StateLedger`, `CompositeAlphaMode / PhysicalWindowSize`, `ui_views.rs`, `.set_status_spec`, `rc`, `SlintBridge`, `matrix.rs`, `parking.rs`, `thermal_modes.rs`, `src/engine.rs / chinese_font_and_grafted_symbols_rasterize()`, `shell.rs`, `disks.rs`, `Admin agent (two-process 2.0 foundation)`, `bugfix_regressions.rs`, `backup/named_profiles.rs`, `tbw.rs / controller_variants_without_phison_firmware_are_not_guessed()`, `ui_render_preview.rs`, `HMODULE / nvml.rs`, `features_apps.rs`, `Lever`, `thermal.rs`, `settings_guard.rs`, `ActiveView`, `app_wintune.rs`, `.tr_x`, `DetectedGpu`, `.solve_current_goal() / .auto_mode_probe()`, `game_prereqs.rs`, `gaming.rs`, `autounattend.rs`, `wintune.rs`, `AppxRow / cleanappsstore`, `views/automation.rs`, `Page`, `sensors.rs`, `fan_modes_background.rs`, `FreqCalibration`, `selection_automation_e2e.rs`, `run_thermal_mode`, `app_dns.rs`, `arc`, `ui_parity.rs`, `views/startup.rs`, `diff.rs`, `BatchReport`, `HibernationStatus`, `dashboard.rs`, `GameProfile`, `StartupEntry`, `keyboard_path.rs`, `DriverCategory`, `clean_apps.rs`, `Views`, `componenthandle`, `views/latency.rs`, `prove.rs`, `LiveGameTelemetry`, `drivers.rs`, `DiskSubsystemReport`, `instant_mode.rs`, `backup.rs`, `LatencySnapshot`, `network_diag.rs`, `first_start.rs`, `telemetry_scanner.rs`, `run_parking_action`, `net_latency.rs`, `PlatformSecurityInfo`, `extra_i18n.rs`, `.apply_selected`, `Cx`, `ScrollBarStyle`, `SystemMetrics`, `performance_tests.rs`, `RestorePoint`, `WindowsOptionalFeature`, `Item`, `LiveScheduledTaskInfo`, `CpuInfo`, `CleanTargetScan`, `Offer`, `LiveServiceInfo`, `CleanTargetKind`?**
-  _High betweenness centrality (0.142) - this node is a cross-community bridge._
+  _High betweenness centrality (0.135) - this node is a cross-community bridge._
 - **Are the 36 inferred relationships involving `AppState` (e.g. with `DnsPage` and `FirstStart`) actually correct?**
   _`AppState` has 36 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `AboutBuiltWith`, `AboutNew1`, `AboutNew2` to the rest of the system?**
@@ -1464,7 +1464,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `TextKey` be split into smaller, more focused modules?**
   _Cohesion score 0.004073319755600814 - nodes in this community are weakly interconnected._
 - **Why does `SystemBackend` connect `SystemBackend` to `approxeq / BackdropBlur`, `app.rs`, `tools/automation.rs`, `SlowScanBackend`, `TweakState`, `executor/engine.rs`, `SandboxEnv`, `CompositeAlphaMode / PhysicalWindowSize`, `wintune_scanner.rs`, `SlintBridge`, `parking.rs`, `thermal_modes.rs`, `installer.rs`, `backend.rs`, `src/engine.rs / chinese_font_and_grafted_symbols_rasterize()`, `ram_cleaner.rs`, `ProbeBackend`, `apply_setting`, `src/cli.rs`, `.take_injected_error`, `server.rs`, `RealBackend`, `Admin agent (two-process 2.0 foundation)`, `bugfix_regressions.rs`, `backup/named_profiles.rs`, `SandboxState`, `SandboxOp`, `power.rs`, `HMODULE / nvml.rs`, `features_apps.rs`, `restore_originals`, `Lever`, `thermal.rs`, `agent_pipe.rs`, `app_wintune.rs`, `DetectedGpu`, `.solve_current_goal() / .auto_mode_probe()`, `game_prereqs.rs`, `ps_runner.rs`, `wintune_engine.rs`, `fan_modes_background.rs`, `AppState`, `run_thermal_mode`, `app_dns.rs`, `trf`, `AppxCache`, `BatchReport`, `HibernationStatus`, `GameProfile`, `live_effect.rs`, `installer_sandbox.rs`, `StartupEntry`, `decode_hex`, `service_scanner.rs`, `calibrate.rs`, `dns_sandbox_e2e.rs`, `TaskCache`, `LiveStep`, `prove.rs`, `Lpc`, `LiveGameTelemetry`, `run_clean`, `DiskSubsystemReport`, `vm_installer.rs`, `LatencySnapshot`, `VendorKind`, `fallback_scheme_name`, `network_diag.rs`, `run_uninstall`, `telemetry_scanner.rs`, `run_parking_action`, `net_latency.rs`, `run_area`, `PlatformSecurityInfo`, `dns_engine.rs`, `.apply_selected`, `InstallLayout`, `ledger_upgrade.rs`, `ScrollBarStyle`, `performance_tests.rs`, `RestorePoint`, `WindowsOptionalFeature`, `LiveScheduledTaskInfo`, `BootRecord`, `CpuInfo`, `CleanTargetScan`, `.reg_delete_value`, `FailAtMutationBackend`, `LiveServiceInfo`, `Handle`, `CleanTargetKind`, `.ram_foreground_pid`?**
-  _High betweenness centrality (0.131) - this node is a cross-community bridge._
+  _High betweenness centrality (0.105) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `SystemBackend` (e.g. with `unblock_telemetry_hosts_with()` and `remove_maintenance_task_recorded()`) actually correct?**
   _`SystemBackend` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `ViewTextKey` be split into smaller, more focused modules?**
