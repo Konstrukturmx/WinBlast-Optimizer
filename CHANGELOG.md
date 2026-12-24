@@ -4,7 +4,7 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
-## [v2.0.0] - not released yet
+## [v2.0.0] - 2026-12-24
 
 ### Added
 - **First start.** A PC without a settings file gets three questions: what it is for (gaming, work, everyday), how careful to be, and whether WinBlast starts at sign-in. The answers pick a preset of the one preset engine; "careful" keeps only tweaks rated safe that switch no feature off. Then the dialog lists every value that would change, with what Windows has now. Nothing changes before *Apply*, exactly the listed tweaks are applied through the undo history, and *Skip* is always there. Everyone with a settings file is not asked. Tests: `tests/first_start.rs`, `ui_layout_collision::first_start_dialog_fits_in_every_language`.

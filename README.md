@@ -7,6 +7,7 @@
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v2.0.0)-1%2F69%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/ea6334259a4b86174b93c9a5d17eccac3e12c4406eaa155c649ad75b9682ffde)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
@@ -108,7 +109,7 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 
 **Tested:** on Windows 10 21H2 (build 19044, Hyper-V VM), 149 tweaks and 138 Windows settings were applied, read back and undone exactly, and the released 1.9.4 updated itself to this file. On Windows 11 26H2 (build 26300) only scanning, previews, sensors, the window and the tray were checked; **applying and undoing was not tested on Windows 11 for this version**. Not tested on a real laptop.
 
-**Download check (v2.0.0):** `winblast0.exe` (67,152,800 bytes) — SHA-256 `EA6334259A4B86174B93C9A5D17ECCAC3E12C4406EAA155C649AD75B9682FFDE`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`). VirusTotal: not scanned yet.
+**Download check (v2.0.0):** `winblast0.exe` (67,152,800 bytes) — SHA-256 `EA6334259A4B86174B93C9A5D17ECCAC3E12C4406EAA155C649AD75B9682FFDE`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`). [VirusTotal: 1 / 69 engines flag it](https://www.virustotal.com/gui/file/ea6334259a4b86174b93c9a5d17eccac3e12c4406eaa155c649ad75b9682ffde) (Gridinsoft, generic heuristic `Trojan.Heur!.00014023`, the same false positive as 1.9.0 to 1.9.4; the other 68 report it clean, 5 do not scan this file type; scanned 2026-12-24).
 
 ## 🆕 What's new in 1.9.4
 
