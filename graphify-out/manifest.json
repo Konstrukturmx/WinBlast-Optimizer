@@ -228,15 +228,15 @@
     "semantic_hash": ""
   },
   "DEVELOPMENT.md": {
-    "mtime": 1798120065.0890853,
-    "seen": 1798120071.4437184,
-    "ast_hash": "8f3434b1207da2bc92b2354e87f11d88",
+    "mtime": 1798123459.9776785,
+    "seen": 1798124233.115813,
+    "ast_hash": "f57736604e84828c064b5d9278a169c7",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798122898.0378752,
-    "seen": 1798122901.8605149,
-    "ast_hash": "00a2bd3e78f4417f038de294379b4c8b",
+    "mtime": 1798123459.7087471,
+    "seen": 1798124233.1158147,
+    "ast_hash": "6ccb8c7a7613bafc0c695faa449c33c4",
     "semantic_hash": ""
   },
   "src/graph/dijkstra.rs": {
@@ -696,27 +696,27 @@
     "semantic_hash": "71ee5cbc680d8d5bd8a3dcd3f8f3fac5"
   },
   "docs/screenshots/backup-undo.png": {
-    "mtime": 1797536145.2392454,
-    "seen": 1797622397.3661644,
-    "ast_hash": "db06c734f11d08eff73a0229e4508484",
+    "mtime": 1798123457.5810826,
+    "seen": 1798124233.1158552,
+    "ast_hash": "1ef6840cd8da61a69867a5cb86bd3303",
     "semantic_hash": ""
   },
   "docs/screenshots/dashboard.png": {
-    "mtime": 1797536145.0510135,
-    "seen": 1797622397.3661664,
-    "ast_hash": "87ec80732a73807aa1ea1f4b6f3271f7",
+    "mtime": 1798123453.2612646,
+    "seen": 1798124233.1158593,
+    "ast_hash": "d020fc22a10bb8b2b18b8524fa88f1fc",
     "semantic_hash": ""
   },
   "docs/screenshots/disk-health.png": {
-    "mtime": 1797536145.2061946,
-    "seen": 1797622397.3661678,
-    "ast_hash": "aa845550fbc0bec403a3b6ba9ea41dda",
+    "mtime": 1798123456.155681,
+    "seen": 1798124233.1158607,
+    "ast_hash": "e746caced3c8ef3769b84c6f0c532739",
     "semantic_hash": ""
   },
   "docs/screenshots/hardware.png": {
-    "mtime": 1797536145.1671546,
-    "seen": 1797622397.366169,
-    "ast_hash": "9e5eac5e42f041a21b8605c72cfb6546",
+    "mtime": 1798123454.741772,
+    "seen": 1798124233.1158624,
+    "ast_hash": "3dc765183cc7286cfd995f849af72018",
     "semantic_hash": ""
   },
   "docs/screenshots/icon.png": {
@@ -726,21 +726,21 @@
     "semantic_hash": ""
   },
   "docs/screenshots/privacy.png": {
-    "mtime": 1797536145.1286025,
-    "seen": 1797622397.366172,
-    "ast_hash": "f298fc78c15f6e6a3a28234a853c1c2a",
+    "mtime": 1798123456.8785574,
+    "seen": 1798124233.1158652,
+    "ast_hash": "b4ba6672974617c13753d32df0663091",
     "semantic_hash": ""
   },
   "docs/screenshots/settings.png": {
-    "mtime": 1797536145.2793145,
-    "seen": 1797622397.3661735,
-    "ast_hash": "fc61d15af6656e36576d1c5fe6800892",
+    "mtime": 1798123458.9406216,
+    "seen": 1798124233.1158683,
+    "ast_hash": "16598b1c6a9a07f163ed14960a8188be",
     "semantic_hash": ""
   },
   "docs/screenshots/tweaks.png": {
-    "mtime": 1797536145.0855587,
-    "seen": 1797622397.3661747,
-    "ast_hash": "8c8fe654bfcedcc9a2ade9306228f33c",
+    "mtime": 1798123454.0078,
+    "seen": 1798124233.11587,
+    "ast_hash": "02d6d3f11d2d693a9c0bb0a20cad0cda",
     "semantic_hash": ""
   },
   "crates/winblast-text/Cargo.toml": {
@@ -1050,10 +1050,10 @@
     "semantic_hash": "5ed293f61664e527bdc31f597a4c257c"
   },
   "src/hardware/d3dkmt.rs": {
-    "mtime": 1797559171.4798892,
-    "seen": 1797627136.0152378,
-    "ast_hash": "ecdeff2c34b1933136ddd0e0d641d747",
-    "semantic_hash": "ecdeff2c34b1933136ddd0e0d641d747"
+    "mtime": 1798123499.3115213,
+    "seen": 1798124233.115578,
+    "ast_hash": "1bac8fd1f8f98a0f8980bd2c0820eb13",
+    "semantic_hash": ""
   },
   "src/hardware/fans.rs": {
     "mtime": 1797062067.2872188,
@@ -1068,10 +1068,10 @@
     "semantic_hash": "9d0df16808dba941e364feefc7582928"
   },
   "src/hardware/pdh.rs": {
-    "mtime": 1796716534.6827807,
-    "seen": 1797627136.0153713,
-    "ast_hash": "69382fe8e5bb8c018d086b52b4a091aa",
-    "semantic_hash": "69382fe8e5bb8c018d086b52b4a091aa"
+    "mtime": 1798123499.5786095,
+    "seen": 1798124233.1156034,
+    "ast_hash": "53283265575e926f5f5625b31dfcf84c",
+    "semantic_hash": ""
   },
   "src/hardware/wmi_lite.rs": {
     "mtime": 1797063478.7491302,
@@ -1743,6 +1743,18 @@
     "mtime": 1798120049.6393077,
     "seen": 1798120071.4434118,
     "ast_hash": "320572131ede4429d7efb4f66ee21fc5",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/cooling.png": {
+    "mtime": 1798123455.5123887,
+    "seen": 1798124233.115857,
+    "ast_hash": "c5d4e23e30ea3d682ebec013ac3b829e",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/ram-cleaner.png": {
+    "mtime": 1798123458.2935224,
+    "seen": 1798124233.115867,
+    "ast_hash": "cb03f755d9b5160103069d23a03e00b2",
     "semantic_hash": ""
   }
 }

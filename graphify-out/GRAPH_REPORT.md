@@ -1,18 +1,18 @@
 # Graph Report - WinBlast0  (2026-12-24)
 
 ## Corpus Check
-- 237 files · ~423,281 words
+- 237 files · ~424,156 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 177 file(s) not represented in the graph (top: .slint 80, .toml 47, .tsv 12)
-- WARNING: 177 of 468 files seen (38%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- WARNING: 177 of 470 files seen (38%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 9132 nodes · 20013 edges · 406 communities (268 shown, 138 thin omitted)
+- 9132 nodes · 20013 edges · 403 communities (270 shown, 133 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 1466 edges (avg confidence: 0.8)
 - Token cost: 427,573 input · 14,275 output
 
 ## Graph Freshness
-- Built from commit: `cfd9172c`
+- Built from commit: `59f926ad`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -98,7 +98,7 @@
 - HMODULE / nvml.rs
 - features_apps.rs
 - rgba8pixel / sharedpixelbuffer
-- restore_originals
+- MaintenanceTaskKind
 - Lever
 - client.rs
 - pdh_cstatus_new_data / pdh_cstatus_valid_data
@@ -112,7 +112,8 @@
 - autostart.rs
 - tests/cli.rs
 - agent_pipe.rs
-- T
+- ActiveView
+- FreqCalibration
 - signature.rs
 - wmi_lite.rs
 - WinBlastError
@@ -203,11 +204,11 @@
 - checklist-1.7.0.md: improvement checklist
 - GpuPowerLimits
 - pawnio.rs
-- execute_clean_targets
+- mode_heat_bench.rs
 - hardware/mod.rs
 - UpdateStatus
 - auto_decide
-- views/latency.rs
+- sync_vec
 - query_nt_processor_performance_into
 - Page
 - CpuInfo
@@ -229,10 +230,10 @@
 - TextureImporter
 - run_clean
 - winhance_parity.rs
-- HeatGuard
+- Option B: Close the security holes
 - instant_mode.rs
 - Slint Software License
-- delete_dir_contents
+- SystemHealthAssessment
 - raven.rs
 - app_dns.rs
 - LatencySnapshot
@@ -243,7 +244,7 @@
 - first_start.rs
 - WinTuneFilter
 - Backdrop
-- LiveGameTelemetry
+- restore_point.rs
 - run_parking_action
 - Phase 7: Gaming & Performance
 - pathbuf
@@ -254,19 +255,18 @@
 - .get
 - decode_pmlog
 - extra_i18n.rs
-- Admin agent (two-process 2.0 foundation)
+- WinBlast0 Developer & Architecture Guide
 - view_i18n.rs
-- CleanAppsSubTab
+- vm_aggressive run 3: 8 passed, 0 failed, 187.87 s
 - CleanCategoryItem
 - svc_mutator.rs
 - FeatureInstallState
 - Cx
-- Source
 - fuzz_mutation_properties.rs
 - ThemePalette
 - LiveGameTelemetry
 - Winhance Optimize vs WinBlast 1.7.2: missing settings
-- ui_slint/theme.rs
+- componenthandle
 - PhysicalDiskInfo
 - PrivacyItemData
 - Protection
@@ -282,7 +282,6 @@
 - report_lines
 - S
 - snapshot
-- .set_status_spec
 - CleanExecutionReport
 - the_cooling_mode_owns_its_levers
 - ClockWatch
@@ -336,18 +335,18 @@
 
 ## Import Cycles
 - 1-file cycle: `src/app.rs -> src/app.rs`
-- 1-file cycle: `src/ui_slint/views/dashboard.rs -> src/ui_slint/views/dashboard.rs`
 - 1-file cycle: `src/modes/thermal_modes.rs -> src/modes/thermal_modes.rs`
 - 1-file cycle: `src/tools/ram_cleaner.rs -> src/tools/ram_cleaner.rs`
 - 1-file cycle: `crates/winblast-core/src/autostart.rs -> crates/winblast-core/src/autostart.rs`
+- 1-file cycle: `src/ui_slint/views/dashboard.rs -> src/ui_slint/views/dashboard.rs`
 - 1-file cycle: `src/hardware/latency.rs -> src/hardware/latency.rs`
 - 1-file cycle: `src/ui_slint/views/latency.rs -> src/ui_slint/views/latency.rs`
 - 1-file cycle: `src/ui_slint/bridge.rs -> src/ui_slint/bridge.rs`
 - 1-file cycle: `src/ui_slint/views/sensors.rs -> src/ui_slint/views/sensors.rs`
-- 2-file cycle: `crates/winblast-core/src/i18n.rs -> crates/winblast-core/src/lang_files.rs -> crates/winblast-core/src/i18n.rs`
 - 2-file cycle: `src/backend.rs -> src/backup/restore_point.rs -> src/backend.rs`
-- 2-file cycle: `src/ui_slint/palette.rs -> src/ui_slint/shell.rs -> src/ui_slint/palette.rs`
+- 2-file cycle: `crates/winblast-core/src/i18n.rs -> crates/winblast-core/src/lang_files.rs -> crates/winblast-core/src/i18n.rs`
 - 2-file cycle: `crates/winblast-text/src/engine.rs -> crates/winblast-text/src/lib.rs -> crates/winblast-text/src/engine.rs`
+- 2-file cycle: `src/ui_slint/palette.rs -> src/ui_slint/shell.rs -> src/ui_slint/palette.rs`
 - 2-file cycle: `vendor/i-slint-renderer-femtovg/lib.rs -> vendor/i-slint-renderer-femtovg/wgpu.rs -> vendor/i-slint-renderer-femtovg/lib.rs`
 - 2-file cycle: `vendor/i-slint-renderer-femtovg/itemrenderer.rs -> vendor/i-slint-renderer-femtovg/lib.rs -> vendor/i-slint-renderer-femtovg/itemrenderer.rs`
 - 2-file cycle: `vendor/i-slint-renderer-femtovg/images.rs -> vendor/i-slint-renderer-femtovg/itemrenderer.rs -> vendor/i-slint-renderer-femtovg/images.rs`
@@ -367,7 +366,7 @@
 - **Release signing and updater chain** — development_making_a_release, development_update_manifest, development_update_keys, development_updater_priority_1, security_pinned_updates [INFERRED 0.85]
 - **VM aggressive test proofs of rollback and security fixes** — docs_improvement_options_vm_aggressive_tests, docs_vm_test_1_7_0_run3_summary_vm_crash_mid_apply_recovers_from_ledger, docs_vm_test_1_7_0_run3_summary_vm_foreign_prior_types_survive_round_trip, docs_vm_test_1_7_0_run3_summary_vm_planted_rules_file_is_not_loaded [INFERRED 0.85]
 
-## Communities (406 total, 138 thin omitted)
+## Communities (403 total, 133 thin omitted)
 
 ### Community 0 - "TextKey"
 Cohesion: 0.00
@@ -378,24 +377,24 @@ Cohesion: 0.01
 Nodes (181): ViewTextKey, AboutDepthOff, AboutDepthOn, AboutNew7, AboutNew8, AboutNew9, AboutOpenGithub, AboutRepoLabel (+173 more)
 
 ### Community 2 - "WorkerEvent"
-Cohesion: 0.03
-Nodes (83): read_active_scheme_prior(), record_history_row(), spawn_guarded_worker(), ThermalOutcome, WorkerEvent, AppxAndFeaturesLoaded, AppxBatchRemoved, AppxScanFailed (+75 more)
+Cohesion: 0.02
+Nodes (97): PowerActionKind, Hibernation, Scheme, UsbPower, read_active_scheme_prior(), record_history_row(), spawn_guarded_worker(), ThermalOutcome (+89 more)
 
 ### Community 3 - "approxeq / BackdropBlur"
 Cohesion: 0.03
-Nodes (12): AppState, prove_file(), BiosInfoLoaded, DiskReportLoaded, DriverScanCompleted, GameTelemetryProbed, PawnioDone, PawnioRemoved (+4 more)
+Nodes (11): AppState, prove_file(), ApplyCompleted, BaselineReset, BatchReported, DiskReportLoaded, LatencyBenchmarkCompleted, OffUnrecorded (+3 more)
 
 ### Community 4 - "app.rs"
 Cohesion: 0.03
-Nodes (62): D1 TimedCommand per-tool timeouts, taskkill /T, D2 spawn_guarded_worker for update threads, MonitorStopped, D3 Async refresh_ledger, 500-row page, D5 reg_read_denied: Unknown needs admin, D6 Single-instance named mutex guard, Package D: Robustness and responsiveness, a_crashed_monitor_starts_again_and_gives_up_after_the_fourth_crash(), agent_blocked_text() (+54 more)
+Nodes (63): D1 TimedCommand per-tool timeouts, taskkill /T, D2 spawn_guarded_worker for update threads, MonitorStopped, D3 Async refresh_ledger, 500-row page, D5 reg_read_denied: Unknown needs admin, D6 Single-instance named mutex guard, Package D: Robustness and responsiveness, a_crashed_monitor_starts_again_and_gives_up_after_the_fourth_crash(), agent_blocked_text() (+55 more)
 
 ### Community 5 - "StatusMessageSpec"
 Cohesion: 0.02
 Nodes (100): StatusMessageSpec, ActionMessage, AppxFeatureScanFailed, AppxFeatureScanned, AppxFeatureScanning, AppxUninstalled, AppxUninstallFailed, BaselineResetCompleted (+92 more)
 
 ### Community 8 - "tools/automation.rs"
-Cohesion: 0.05
-Nodes (45): RamOldTaskRemoved, assess_system_health(), AutoTunePlan, AutoTuneProfile, GamingLowLatency, LaptopBatterySaving, ProAudioDpc, WorkstationStability (+37 more)
+Cohesion: 0.15
+Nodes (16): AutoTunePlan, AutoTuneProfile, GamingLowLatency, LaptopBatterySaving, ProAudioDpc, WorkstationStability, AutoTuneResult, create_auto_tune_plan() (+8 more)
 
 ### Community 9 - "win.rs"
 Cohesion: 0.05
@@ -406,8 +405,8 @@ Cohesion: 0.04
 Nodes (3): PanickingBackend, SlowScanBackend, test_epoch_and_stale_scan_fencing_preserves_instant_mutation()
 
 ### Community 11 - ".tr_x"
-Cohesion: 0.12
-Nodes (4): AppState, ModeChoice, Auto, Mode
+Cohesion: 0.10
+Nodes (6): AppState, ModeChoice, Auto, Mode, ExplorerRestarted, LedgerLoaded
 
 ### Community 12 - "StateLedger"
 Cohesion: 0.06
@@ -418,7 +417,7 @@ Cohesion: 0.05
 Nodes (69): decode_hex(), decode_hex_rejects_non_ascii_without_panicking(), encode_hex(), escape_pipe(), format_pipe_reg_target(), is_list_of(), list_items(), list_items_are_edited_without_touching_the_rest() (+61 more)
 
 ### Community 14 - "wgpu.rs"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (3): FemtoVGWGPURenderer, FemtoVGWGPURendererExt, wgpu_take_snapshot_pixels()
 
 ### Community 15 - "GLItemRenderer<'a, R>"
@@ -434,8 +433,8 @@ Cohesion: 0.11
 Nodes (33): parse_catalog(), a_failure_halfway_restores_everything(), a_value_windows_ignores_is_reported_and_undone(), all_kinds(), BALANCED, build_battery_and_lid_gates(), conditional_keys_are_never_created(), CPU_SUB (+25 more)
 
 ### Community 19 - "ui_views.rs"
-Cohesion: 0.06
-Nodes (76): AboutView, REPO_NAME, REPO_URL, DiagnosticsView, ISSUES_URL, open_external(), about_shows_real_version_and_style_studio_switches_style(), after_a_batch_each_tweak_gets_a_result_line() (+68 more)
+Cohesion: 0.07
+Nodes (73): DiagnosticsView, ISSUES_URL, open_external(), about_shows_real_version_and_style_studio_switches_style(), after_a_batch_each_tweak_gets_a_result_line(), automation_page_saves_and_lists_named_profiles(), automation_profiles_autotune_trim_health_and_maintenance(), backup_ledger_undo_reverts_an_applied_tweak() (+65 more)
 
 ### Community 20 - "trust.rs"
 Cohesion: 0.05
@@ -482,16 +481,16 @@ Cohesion: 0.09
 Nodes (30): RawEntry, BuildRange, Kind, Choice, Power, LEDGER_PREFIX, PolicyRef, PowerRef (+22 more)
 
 ### Community 31 - "rc"
-Cohesion: 0.07
-Nodes (13): main(), MB, run(), snapshot(), windows_left(), LIMIT, main(), run() (+5 more)
+Cohesion: 0.06
+Nodes (15): Ctx, main(), MB, run(), snapshot(), windows_left(), LIMIT, main() (+7 more)
 
 ### Community 32 - "SlintBridge"
 Cohesion: 0.07
 Nodes (19): TrayEntry, set_calibration(), apply_settings(), DESTROY_ON_HIDE, entries_hash(), HIDDEN_START_FALLBACK, release_window_in_tray(), SAVE_RETRY (+11 more)
 
 ### Community 33 - "sync_vec"
-Cohesion: 0.04
-Nodes (30): MatrixSortMode, Category, Default, NameAsc, NameDesc, Risk, Status, new_model() (+22 more)
+Cohesion: 0.07
+Nodes (23): MatrixQuery, MatrixSortMode, Category, Default, NameAsc, NameDesc, Risk, Status (+15 more)
 
 ### Community 34 - "parking.rs"
 Cohesion: 0.06
@@ -499,7 +498,7 @@ Nodes (31): apply_parking_snapshot(), BALANCED_SCHEME, build_core_statuses(), ca
 
 ### Community 35 - "thermal_modes.rs"
 Cohesion: 0.06
-Nodes (37): trusted_cpu_temp(), a_boosting_cpu_counts_by_how_busy_it_is_and_short_boosts_fade(), a_clock_that_drops_under_load_is_throttling_after_the_hold_time(), ACTION_KIND, ASUS_THROTTLE_POLICY, clocks(), ClockVerdict, decide_respects_ceiling_and_heat() (+29 more)
+Nodes (51): a_boosting_cpu_counts_by_how_busy_it_is_and_short_boosts_fade(), a_clock_that_drops_under_load_is_throttling_after_the_hold_time(), ACTION_KIND, apply_lever(), apply_levers(), ASUS_THROTTLE_POLICY, automatic_cycling_never_grows_the_ledger(), class1_variants_recorded_when_present() (+43 more)
 
 ### Community 36 - "gpu_sensors.rs"
 Cohesion: 0.04
@@ -510,8 +509,8 @@ Cohesion: 0.08
 Nodes (29): entry_values(), entry_values_name_the_installed_file(), EntryValue, Number, Text, HIVE, install(), InstallReport (+21 more)
 
 ### Community 38 - "cleaner.rs"
-Cohesion: 0.11
-Nodes (9): ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION, ERROR_USER_MAPPED_FILE, FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_REPARSE_POINT, is_strictly_under(), path_components(), user_temp_is_safe() (+1 more)
+Cohesion: 0.09
+Nodes (25): checked_user_temp(), CleanTargetResult, ComStaGuard, delete_dir_contents(), dir_meta_if_real(), empty_recycle_bin(), ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION (+17 more)
 
 ### Community 39 - "backend.rs"
 Cohesion: 0.11
@@ -550,19 +549,19 @@ Cohesion: 0.12
 Nodes (33): Command line (winblast0.exe cli), CLI exit codes 0/1/2/3, Command line usage, CLI_ARG, cmd_apply(), cmd_export(), cmd_scan(), cmd_undo() (+25 more)
 
 ### Community 50 - "fans.rs"
-Cohesion: 0.12
-Nodes (32): asus(), ASUS_FANS, asus_rpm(), asus_status_word(), block(), chassis(), chassis_fans(), f64_at() (+24 more)
+Cohesion: 0.08
+Nodes (45): Adapter, asus(), ASUS_FANS, asus_rpm(), asus_status_word(), block(), chassis(), chassis_fans() (+37 more)
 
 ### Community 51 - "OpenGLBackend"
-Cohesion: 0.05
-Nodes (13): GraphicsBackend, .NAME, FemtoVGRenderer<OpenGLBackend>, GLWindowSurface, Screen, Snapshot, OpenGLBackend, .NAME (+5 more)
+Cohesion: 0.06
+Nodes (10): FemtoVGRenderer<OpenGLBackend>, GLWindowSurface, Screen, Snapshot, OpenGLBackend, .NAME, OpenGLInterface, SnapshotTargetGuard (+2 more)
 
 ### Community 52 - ".take_injected_error"
 Cohesion: 0.08
 Nodes (5): CreateRestorePoint, SetHags, SetMpo, NetAction, FlushDns
 
 ### Community 53 - "disks.rs"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (41): ata_fixture_goodram_cx400_g2_unknown_unit_is_not_available(), ata_receive_drive_data(), DiskPerformanceSnapshot, DiskSubsystemReport, DriveSmartData, extract_null_terminated_str(), HandleGuard, hex_fixture() (+33 more)
 
 ### Community 54 - "server.rs"
@@ -579,35 +578,35 @@ Nodes (6): broadcast_shell_settings_changed(), EnvBlockGuard, HandleCloser, requ
 
 ### Community 58 - "Admin agent (two-process 2.0 foundation)"
 Cohesion: 0.07
-Nodes (36): Adding a declarative tweak, AppState, Architecture overview (UI to Backend flow), Coding & Safety Guidelines, Command injection prevention, Desktop opt-in tests (tray_background, window_snapshot, mem_profile), WinBlast0 Developer & Architecture Guide, Executor (+28 more)
+Nodes (34): user_ledger_path(), Admin agent (two-process 2.0 foundation), Agent client checks (same user, same session, own exe, admin), Agent named pipe with security descriptor, Agent protocol (length-prefixed JSON, PROTOCOL_VERSION 2), Agent routing by profile (same / other profile), Settings switch: run window without admin (agent_window), Coding & Safety Guidelines (+26 more)
 
 ### Community 59 - "vm_aggressive.rs"
-Cohesion: 0.11
-Nodes (37): vm_aggressive run 3: 8 passed, 0 failed, 187.87 s, vm_concurrent_apply_rollback_stress, vm_foreign_prior_types_survive_round_trip, vm_ledger_corruption_is_survivable, vm_real_catalog_apply_rollback_is_byte_exact, vm_scan_fingerprint, diff(), guard() (+29 more)
+Cohesion: 0.13
+Nodes (31): diff(), guard(), hive(), key_values(), Maker, PARKING_SETTINGS, powercfg_q(), probe() (+23 more)
 
 ### Community 60 - "bugfix_regressions.rs"
 Cohesion: 0.07
 Nodes (36): apply_tweak_with(), plain_original(), undo_tweak_with(), undo_tweaks_by_id_with(), a_failed_appx_removal_leaves_no_row(), a_failed_service_restore_is_not_hidden_by_an_unreadable_read(), a_failed_task_restore_is_not_hidden_by_an_unreadable_read(), a_numeric_string_value_keeps_its_type() (+28 more)
 
 ### Community 61 - "backup/named_profiles.rs"
-Cohesion: 0.07
-Nodes (29): a_newer_or_broken_file_is_reported_not_read(), a_switch_undoes_only_what_earlier_switches_applied(), clean_name(), FILE_NAME, NAME_MAX, NamedProfile, names_are_trimmed_and_limited(), ProfileError (+21 more)
+Cohesion: 0.10
+Nodes (22): a_newer_or_broken_file_is_reported_not_read(), a_switch_undoes_only_what_earlier_switches_applied(), clean_name(), FILE_NAME, NAME_MAX, NamedProfile, names_are_trimmed_and_limited(), ProfileError (+14 more)
 
 ### Community 62 - "dijkstra.rs"
 Cohesion: 0.25
 Nodes (10): DijkstraScheduler, equal_cost_keeps_catalog_order_and_odd_input_is_survived(), ExecutionOrder, ExecutionStep, NodeCost, only_the_cycle_is_broken_and_the_rest_keeps_its_order(), test_dijkstra_cycle_resolution(), test_dijkstra_dependency_order() (+2 more)
 
 ### Community 63 - "src/engine.rs"
-Cohesion: 0.10
-Nodes (23): chinese_font_and_grafted_symbols_rasterize(), contrast_darkens_thin_strokes(), coords_key(), crisp_mode_puts_vertical_stems_on_full_pixels(), darkest_row(), draw(), every_bundled_font_draws_turkish_text_in_every_mode(), flat_bottomed_letters_sit_on_the_baseline_row() (+15 more)
+Cohesion: 0.09
+Nodes (26): chinese_font_and_grafted_symbols_rasterize(), contrast_darkens_thin_strokes(), coords_key(), crisp_mode_puts_vertical_stems_on_full_pixels(), darkest_row(), draw(), every_bundled_font_draws_turkish_text_in_every_mode(), flat_bottomed_letters_sit_on_the_baseline_row() (+18 more)
 
 ### Community 64 - "Texture"
 Cohesion: 0.10
 Nodes (15): Texture, TextureCache, blur_and_colorize(), CanvasRc, FemtovgBoxShadowCache, GLItemRenderer, ItemGraphicsCache, ItemGraphicsCacheEntry (+7 more)
 
 ### Community 65 - "WinBlast Optimizer Changelog"
-Cohesion: 0.08
-Nodes (41): Clean and Apps suite, autounattend.xml generator, CPU core parking engine, Core parking revert fix, Core parking range unlock, DNS catalog and latency tester, WinBlast Optimizer Changelog, EGM adversarial hardening (+33 more)
+Cohesion: 0.10
+Nodes (34): Clean and Apps suite, autounattend.xml generator, CPU core parking engine, Core parking revert fix, Core parking range unlock, WinBlast Optimizer Changelog, EGM adversarial hardening, WinBlastError hierarchy (+26 more)
 
 ### Community 66 - "catalog.rs"
 Cohesion: 0.12
@@ -626,12 +625,12 @@ Cohesion: 0.11
 Nodes (21): Gap area: Notifications (17, 13 missing), Gap area: Privacy & Security (97, 14 missing), Gap area: Power (51, 36 missing), Gap area: Sound (7, 5 missing), Gap area: Windows Update (12 Winhance, 8 missing), Winhance gap list, Notification toggles NT, Power settings by powercfg GUID (+13 more)
 
 ### Community 70 - "IMPROVEMENT_OPTIONS.md: 1.7.0 deep analysis"
-Cohesion: 0.09
-Nodes (39): B1 dev-rules feature gates on-disk rules loader, B2 Updater: pinned Authenticode signer, HTTPS-only, admin-only staging, B4 resolve_program maps 30 tools to System32, B5 Hosts file swapped via ReplaceFileW, per-entry undo, Package B: Security, IMPROVEMENT_OPTIONS.md: 1.7.0 deep analysis, Release builds load only embedded catalog, F-1: Planted rules file replaces tweak catalog (+31 more)
+Cohesion: 0.13
+Nodes (28): A1 Write-ahead ledger (user_version 2, synchronous=FULL), Package A: Rollback you can trust, IMPROVEMENT_OPTIONS.md: 1.7.0 deep analysis, F-11: Ledger robustness (0-byte, foreign schema, .ok()), F-12: Scans wrong when not elevated, F-13: Rollback leaves empty registry keys, F-14: Concurrent toggles lose an update, F-15: Applying twice makes optimized value the original (+20 more)
 
 ### Community 71 - "tbw.rs / controller_variants_without_phison_firmware_are_not_guessed()"
-Cohesion: 0.07
-Nodes (31): AutoGovernor, .DOWN_S, .HEAT_S, .UP_S, AutoInput, Load, Temperature, CALIBRATION (+23 more)
+Cohesion: 0.06
+Nodes (35): trusted_cpu_temp(), AutoGovernor, .DOWN_S, .HEAT_S, .UP_S, AutoInput, Load, Temperature (+27 more)
 
 ### Community 72 - "HwProfile"
 Cohesion: 0.14
@@ -669,13 +668,13 @@ Nodes (39): AI_BLOAT_PREFIXES, check_onedrive_kfm_active(), classify_appx_packag
 Cohesion: 0.05
 Nodes (73): aida_text_prefers_the_package(), amd_p0_mhz(), core_temp_handles_delta_and_fahrenheit(), core_temp_layout(), core_temp_max(), CpuId, cpuid(), CpuTemp (+65 more)
 
-### Community 81 - "restore_originals"
-Cohesion: 0.10
-Nodes (33): apply_lever(), apply_levers(), automatic_cycling_never_grows_the_ledger(), change_lever(), class1_variants_recorded_when_present(), failed_write_is_reported_and_stays_undoable(), gpu_fan_runs_full_only_in_max_and_goes_back_exactly(), lever_of() (+25 more)
+### Community 81 - "MaintenanceTaskKind"
+Cohesion: 0.14
+Nodes (13): install_maintenance_task(), is_maintenance_task_installed(), maintenance_command(), maintenance_commands_fit_into_schtasks(), MaintenanceTaskKind, DailyMemoryPurge, TelemetryGuard, WeeklyTempCleaner (+5 more)
 
 ### Community 82 - "Lever"
-Cohesion: 0.10
-Nodes (25): apply_lever_with(), calibration(), capabilities(), capabilities_follow_the_hardware(), Capability, NoEffect, Unsupported, Works (+17 more)
+Cohesion: 0.08
+Nodes (32): apply_lever_with(), capabilities(), capabilities_follow_the_hardware(), Capability, NoEffect, Unsupported, Works, change_lever() (+24 more)
 
 ### Community 83 - "client.rs"
 Cohesion: 0.14
@@ -698,12 +697,12 @@ Cohesion: 0.13
 Nodes (29): a_standard_user_is_refused_even_as_the_session_user(), another_exe_session_or_user_is_refused(), check_client(), check_server(), ClientFacts, exe_paths_compare_without_case_prefix_or_slash_differences(), expected(), facts_that_could_not_be_read_are_refused() (+21 more)
 
 ### Community 88 - "thermal.rs"
-Cohesion: 0.12
-Nodes (24): wear_is_only_read_where_it_means_wear(), a_counter_missing_at_sign_in_is_looked_for_again(), ComponentThermal, cpu_zone(), GpuReading, health(), hybrid_gpus_keep_the_integrated_adapter(), Kept (+16 more)
+Cohesion: 0.11
+Nodes (26): Clocks, wear_is_only_read_where_it_means_wear(), a_counter_missing_at_sign_in_is_looked_for_again(), ComponentThermal, cpu_zone(), GpuReading, health(), hybrid_gpus_keep_the_integrated_adapter() (+18 more)
 
 ### Community 89 - "nvml.rs"
 Cohesion: 0.18
-Nodes (20): available(), Dev, err(), Fan, fan_control(), FanSpeedInfo, first(), Gpu (+12 more)
+Nodes (21): read_gpu(), available(), Dev, err(), Fan, fan_control(), FanSpeedInfo, first() (+13 more)
 
 ### Community 90 - "laptop_fans.rs"
 Cohesion: 0.13
@@ -725,6 +724,14 @@ Nodes (45): a_failing_tweak_does_not_stop_the_batch(), an_unknown_id_fails_but_t
 Cohesion: 0.17
 Nodes (30): Expected, a_full_scan_fits_in_one_reply(), a_large_first_message_is_refused_before_the_checks(), apply_read_back_and_undo_byte_for_byte_through_the_pipe(), clients_from_another_exe_session_or_user_are_refused(), concurrent_clients_are_serialised_by_the_mutation_lock(), config(), connect() (+22 more)
 
+### Community 95 - "ActiveView"
+Cohesion: 0.06
+Nodes (28): ActiveView, AdvancedMatrix, .ALL_VIEWS, AutomationCenter, BackupCenter, CleanAndApps, CoreParking, DiskHealth (+20 more)
+
+### Community 96 - "FreqCalibration"
+Cohesion: 0.15
+Nodes (14): CALIBRATION, calibration(), calibration_used_only_on_the_same_processor(), CalibrationFit, every_profile_gets_rising_caps_above_base(), freq_cap_hw(), freq_cap_mhz(), freq_caps_step_up_with_the_mode() (+6 more)
+
 ### Community 97 - "signature.rs"
 Cohesion: 0.17
 Nodes (13): CERT_E_CHAINING, forged_signature_with_the_release_certificate(), only_a_missing_certificate_is_looked_up_online(), read(), read_with(), Signature, signer_name(), signer_thumbprint() (+5 more)
@@ -742,8 +749,8 @@ Cohesion: 0.12
 Nodes (20): apply_language(), install(), is_known_key(), lookup(), a_page_name_lists_its_tabs(), ACTIONS, clean_label(), empty_query_lists_actions_first_without_tweak_row() (+12 more)
 
 ### Community 101 - "deserialize"
-Cohesion: 0.16
-Nodes (4): test_windows_info_detect_host(), WindowsInfo, BiosSystemInfo, DisplayDriverInfo
+Cohesion: 0.12
+Nodes (5): test_windows_info_detect_host(), WindowsInfo, BiosSystemInfo, DisplayDriverInfo, LiveGameTelemetry
 
 ### Community 102 - "pawnio_setup.rs"
 Cohesion: 0.09
@@ -778,23 +785,23 @@ Cohesion: 0.11
 Nodes (28): catalog_undetected(), detect_directx_legacy(), detect_dotnet_desktop_8(), detect_dotnet_desktop_9(), detect_dotnet_framework_481(), detect_openal(), detect_vcredist_2015_2022_x64(), detect_vcredist_2015_2022_x86() (+20 more)
 
 ### Community 110 - "RenderMode"
-Cohesion: 0.11
-Nodes (18): config(), CONTRAST, DEFAULT_CONTRAST, GENERATION, generation(), MODE, RenderMode, .ALL (+10 more)
+Cohesion: 0.20
+Nodes (10): current(), config(), CONTRAST, DEFAULT_CONTRAST, GENERATION, generation(), MODE, set_config() (+2 more)
 
 ### Community 111 - ".select_all_filtered_startup() / .select_all_filtered_tasks()"
 Cohesion: 0.19
 Nodes (13): find_adapter(), FIND_DEFAULT, guid_ok(), LEDGER_ID, only_plain_https_templates_and_real_adapter_ids_pass(), parse(), powershell_output_is_understood(), READ (+5 more)
 
 ### Community 112 - "ps_runner.rs"
-Cohesion: 0.08
-Nodes (30): APPX_NOT_INSTALLED_EXIT, appx_removal_script(), appx_script_reports_nothing_removed(), block_telemetry_hosts(), block_telemetry_hosts_in_content(), empty_appx_name_is_not_installed(), find_exact_marker_line(), HOSTS_BLOCK_FOOTER (+22 more)
+Cohesion: 0.15
+Nodes (20): APPX_NOT_INSTALLED_EXIT, appx_removal_script(), appx_script_reports_nothing_removed(), block_telemetry_hosts(), block_telemetry_hosts_in_content(), empty_appx_name_is_not_installed(), find_exact_marker_line(), HOSTS_BLOCK_FOOTER (+12 more)
 
 ### Community 113 - "pdh.rs"
 Cohesion: 0.11
 Nodes (8): decikelvin_to_c(), engine_name_drops_the_process(), engine_of(), GpuLoad, missing_counter_is_none_and_reading_never_panics(), PdhCounter, ThermalZones, zone_temperature_conversion_rejects_nonsense()
 
 ### Community 114 - ".sample"
-Cohesion: 0.21
+Cohesion: 0.23
 Nodes (9): active_logical_core_count(), LiveCpuSample, NtCpuSampler, query_processor_group_bases(), sample_live_cpu_and_parking(), sanitize_usages(), SystemMonitor, test_monitor_cold_main_thread_never_sleeps_or_spikes() (+1 more)
 
 ### Community 115 - "autounattend.rs"
@@ -826,8 +833,8 @@ Cohesion: 0.25
 Nodes (10): files(), font(), inter_covers_all_non_cjk_ui_letters(), missing(), mono_covers_ascii_and_turkish(), root(), TURKISH, ui_letters() (+2 more)
 
 ### Community 122 - "Page"
-Cohesion: 0.04
-Nodes (43): ActiveView, AdvancedMatrix, .ALL_VIEWS, AutomationCenter, BackupCenter, CleanAndApps, CoreParking, DiskHealth (+35 more)
+Cohesion: 0.09
+Nodes (16): ActiveView, AppState, every_view_is_a_tab_of_its_page_and_of_no_other(), LastTabs, OLD_VIEWS, Page, .ALL, Apps (+8 more)
 
 ### Community 123 - "sensors.rs"
 Cohesion: 0.14
@@ -871,15 +878,15 @@ Nodes (13): escapes_and_fallback(), every_language_file_parses(), file(), LangFi
 
 ### Community 133 - "d3dkmt.rs"
 Cohesion: 0.13
-Nodes (23): Adapter, adapter_clocks(), adapter_clocks_never_invent_values(), AdapterClock, AdapterInfo, AdapterPerfData, AdapterRegistryInfo, adapters() (+15 more)
+Nodes (22): adapter_clocks(), adapter_clocks_never_invent_values(), AdapterClock, AdapterInfo, AdapterPerfData, AdapterRegistryInfo, adapters(), clock_conversion_rejects_unreported_and_impossible_values() (+14 more)
 
 ### Community 134 - "raster.rs"
 Cohesion: 0.21
 Nodes (13): coverage_equals_exact_area_for_fractional_square(), flattened_circle_area_matches_pi_r_squared(), Flattener, hole_with_opposite_winding_is_empty_and_overlap_is_clamped(), pixel_aligned_square_is_fully_covered_inside_and_empty_outside(), Point, points_outside_the_bitmap_are_clamped_without_panicking(), polygon() (+5 more)
 
 ### Community 135 - "i-slint-renderer-femtovg 1.19.1 (vendored)"
-Cohesion: 0.13
-Nodes (18): Vendored Slint femtovg renderer, winblast-text text engine crate, Slint FemtoVG Renderer README, Not semver: pin with =x.y.z, Slint FemtoVG GPU renderer (OpenGL/WGPU), Internal crate: use slint crate instead, Slint FemtoVG Renderer, Cargo.toml patch (path dep on winblast-text) (+10 more)
+Cohesion: 0.09
+Nodes (24): AppState, Architecture overview (UI to Backend flow), Slint 1.19 UI (ui/), ui_slint bridge and per-view binders, Vendored Slint femtovg renderer, winblast-text text engine crate, New text engine and Settings Text, What is new in 1.7.1 (+16 more)
 
 ### Community 136 - "v1.7.0-bugfixes.md"
 Cohesion: 0.13
@@ -890,8 +897,8 @@ Cohesion: 0.23
 Nodes (9): apply(), DnsError, Failed, Problem, DnsOutcome, restore(), write(), rollback_entries_since() (+1 more)
 
 ### Community 138 - "SQLite WAL state ledger"
-Cohesion: 0.13
-Nodes (20): Dual SMART and NT kernel disk telemetry, Property-based mutation fuzzing harness, NVMe SMART fix and SATA TBW table, One meaning for Off, Only real data rule, Signed .winpreset sharing, Rune GPU GUI framework, Settings Guard (+12 more)
+Cohesion: 0.11
+Nodes (24): Dual SMART and NT kernel disk telemetry, Property-based mutation fuzzing harness, Undo history version 3, NVMe SMART fix and SATA TBW table, One meaning for Off, Only real data rule, Signed .winpreset sharing, Rune GPU GUI framework (+16 more)
 
 ### Community 139 - "trf"
 Cohesion: 0.11
@@ -906,8 +913,8 @@ Cohesion: 0.18
 Nodes (14): diff_modal_shows_inspected_tweak_and_closes(), every_slint_translation_key_exists_in_the_catalogs(), every_theme_combination_reaches_slint(), harness(), hud_follows_background_work_and_can_be_dismissed(), language_switch_relocalizes_live_without_restart(), mode_follows_the_page_and_the_apply_mode_switches(), navigation_reaches_all_views_through_the_store() (+6 more)
 
 ### Community 142 - "LatencyMetric / latencystore"
-Cohesion: 0.13
-Nodes (6): image_tracks_source(), init_offscreen_platform(), OffscreenPlatform, OffscreenWindow, poll_once(), solid_image()
+Cohesion: 0.12
+Nodes (7): image_tracks_source(), init_offscreen_platform(), OffscreenPlatform, OffscreenWindow, poll_once(), solid_image(), Output
 
 ### Community 143 - "vm_wintune.rs"
 Cohesion: 0.18
@@ -926,7 +933,7 @@ Cohesion: 0.08
 Nodes (26): decode_oem_bytes(), canonical_task_path(), ComGuard, csv_listing_lookup_is_language_neutral(), decode_task_xml(), decode_task_xml_handles_utf16_and_utf8(), find_task_in_csv_listing(), get_task_enabled() (+18 more)
 
 ### Community 147 - "diff.rs"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (25): preset_key(), ProfilesPage, SwitchDone, SwitchPlan, BatchUndo, diff_pair_card(), diff_single_card(), diff_view() (+17 more)
 
 ### Community 148 - "SettingOp"
@@ -934,8 +941,8 @@ Cohesion: 0.15
 Nodes (12): OpFlags, SettingOp, Absent, Bit, Dword, Entry, Flag, Protection (+4 more)
 
 ### Community 149 - "Embedded UI fonts README"
-Cohesion: 0.08
-Nodes (15): 8 languages, 17 pages, themes, New text engine and Settings Text, What is new in 1.7.1, add_cjk_glyphs.py append of 128 chars (v1.7.2), AtkinsonHyperlegibleNext-UI.ttf (no Cyrillic), Embedded UI fonts README, IBMPlexSans-UI.ttf, Inter-UI.ttf (Inter Variable) (+7 more)
+Cohesion: 0.09
+Nodes (13): 8 languages, 17 pages, themes, add_cjk_glyphs.py append of 128 chars (v1.7.2), AtkinsonHyperlegibleNext-UI.ttf (no Cyrillic), Embedded UI fonts README, IBMPlexSans-UI.ttf, Inter-UI.ttf (Inter Variable), JetBrainsMono-UI.ttf, NotoSans-UI.ttf (+5 more)
 
 ### Community 150 - "src/i18n.rs"
 Cohesion: 0.23
@@ -947,10 +954,10 @@ Nodes (16): apply_and_verify(), apply_batch_inner(), apply_batch_with(), apply_t
 
 ### Community 152 - "WinBlast0 README"
 Cohesion: 0.09
-Nodes (27): Instant Mode, v1.8.0 (2026-12-01), v1.8.1 (2026-12-02), Windows settings page, Chinese UI fix (Noto Sans SC embedded), text-engine README: before and after, Own text engine (sharp vs classic rendering), Screenshot tour env vars (WINBLAST_SCREENSHOT_DIR, WINBLAST_TEXT_RENDER) (+19 more)
+Nodes (26): Agent start via UAC from installed copy only, Installer/uninstaller inside winblast0.exe, Chinese UI fix (Noto Sans SC embedded), text-engine README: before and after, Own text engine (sharp vs classic rendering), Screenshot tour env vars (WINBLAST_SCREENSHOT_DIR, WINBLAST_TEXT_RENDER), Text engine: before and after (2026-11-25, this PC, 125 % display scaling), scripts/add_cjk_glyphs.py appends glyphs to Chinese font (+18 more)
 
 ### Community 153 - "images.rs"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (5): base_image_flags(), image_buffer_to_image_source(), Texture<R>, TextureCache<R>, TextureCacheKey
 
 ### Community 154 - "Reply"
@@ -990,8 +997,8 @@ Cohesion: 0.09
 Nodes (8): is_known_numeric_reg_sz(), test_known_numeric_reg_sz(), FILE_ATTRIBUTE_REPARSE_POINT, HkcuTestEnvGuard, TempTestEnvGuard, test_ntfs_junction_and_readonly_cleanup_sandbox(), test_real_win32_registry_types_numeric_sz_binary_and_tree_roundtrip(), wintune_real_readers_are_consistent()
 
 ### Community 164 - "What WinBlast0 does to stay safe"
-Cohesion: 0.09
-Nodes (23): Undo history version 3, Undo you can trust (write-ahead ledger), Tweak catalog assets/rules/*.toml, About the signature (self-signed cert), Audited tweaks (215 vs 226 count), Disk health (NVMe SMART, SATA table), Write-ahead undo ledger, Locked down (signed exe, built-in catalog) (+15 more)
+Cohesion: 0.12
+Nodes (17): Tweak catalog assets/rules/*.toml, Audited tweaks (215 vs 226 count), Disk health (NVMe SMART, SATA table), Locked down (signed exe, built-in catalog), Only real data (N/A or Requires admin), WinBlast0 Windows optimizer, Security and privacy, Built-in catalog only (+9 more)
 
 ### Community 165 - "Wintune settings catalog (assets/wintune/*.toml)"
 Cohesion: 0.33
@@ -1002,8 +1009,8 @@ Cohesion: 0.21
 Nodes (17): AutostartState, Off, On, disable(), enable(), needs_new_path(), only_a_missing_program_needs_a_new_path(), parse_version() (+9 more)
 
 ### Community 167 - "clocks.rs"
-Cohesion: 0.16
-Nodes (14): Clocks, CpuClock, CpuCounters, effective_clock_is_base_times_performance(), effective_mhz(), GpuClock, GpuClockSource, NvidiaDriver (+6 more)
+Cohesion: 0.18
+Nodes (11): CpuClock, CpuCounters, effective_clock_is_base_times_performance(), effective_mhz(), GpuClock, GpuClockSource, NvidiaDriver, WindowsGraphicsKernel (+3 more)
 
 ### Community 168 - "RiskLevel"
 Cohesion: 0.17
@@ -1026,7 +1033,7 @@ Cohesion: 0.19
 Nodes (14): dependents(), evaluate_service_start_with_kind(), evaluate_service_value(), evaluate_service_value_with_kind(), get_service_start_type(), probe_service_start_type(), ServiceStart, NotInstalled (+6 more)
 
 ### Community 173 - "keyboard_path.rs"
-Cohesion: 0.20
+Cohesion: 0.19
 Nodes (4): buttons_answer_the_default_action_of_screen_readers(), Harness, RINGS, scan_preview_apply_and_undo_with_the_keyboard()
 
 ### Community 174 - "driver_update.rs"
@@ -1050,12 +1057,12 @@ Cohesion: 0.31
 Nodes (7): as_the_same_user_everything_else_goes_to_the_agent(), expert_tweaks_never_go_to_the_agent(), ids(), Route, route(), under_another_account_per_user_tweaks_stay_in_the_window_and_mixed_ones_are_refused(), every_planned_notification_and_sound_setting_is_in_the_catalog()
 
 ### Community 179 - "clean_apps.rs"
-Cohesion: 0.20
-Nodes (5): CleanAppsView, folded(), format_mb(), target_id(), target_label()
+Cohesion: 0.15
+Nodes (9): CleanAppsSubTab, AppxFeatures, DiskCleaner, WinGetInstaller, CleanAppsView, folded(), format_mb(), target_id() (+1 more)
 
 ### Community 180 - "v1.9.1 (2026-12-12)"
-Cohesion: 0.14
-Nodes (20): Automatic fan mode, Base clock fallbacks on older PCs, Boost limit lever, Calibrate caps per PC, Real CPU temperature (cpu_temp.rs), Cooling and fan modes, Hardware check first and sensor engine, Laptop fan speed readers (+12 more)
+Cohesion: 0.12
+Nodes (24): Automatic fan mode, Base clock fallbacks on older PCs, Boost limit lever, Calibrate caps per PC, Real CPU temperature (cpu_temp.rs), Cooling and fan modes, Hardware check first and sensor engine, Instant Mode (+16 more)
 
 ### Community 181 - "SettingError"
 Cohesion: 0.12
@@ -1070,8 +1077,8 @@ Cohesion: 0.14
 Nodes (9): classic_schemes_have_distinct_backdrops(), SurfaceSpec, UiThemeStyle, .ALL, Classic, Compact, Glassy, Materialistic (+1 more)
 
 ### Community 184 - "checklist-1.7.0.md: improvement checklist"
-Cohesion: 0.11
-Nodes (19): A1 Write-ahead ledger (user_version 2, synchronous=FULL), C2 Real RAM latency and disk read benchmarks, C4 DNS apply picks adapter by route metric, C6 Language-independent parsing (CIM, PDH, task state numbers), C8 Not scanned yet state, loaded flags, checklist-1.7.0.md: improvement checklist, E4 Settings page ui/views/settings.slint, E5 tests/nav_labels.rs sidebar label test (+11 more)
+Cohesion: 0.14
+Nodes (14): C2 Real RAM latency and disk read benchmarks, C4 DNS apply picks adapter by route metric, C6 Language-independent parsing (CIM, PDH, task state numbers), C8 Not scanned yet state, loaded flags, checklist-1.7.0.md: improvement checklist, E4 Settings page ui/views/settings.slint, E5 tests/nav_labels.rs sidebar label test, E7 Old view ids still route (nav.slint page-of/tabs-of) (+6 more)
 
 ### Community 185 - "GpuPowerLimits"
 Cohesion: 0.25
@@ -1081,12 +1088,12 @@ Nodes (8): GpuPowerLimits, gpu_target_watts(), gpu_targets_clamped(), nvidia_smi
 Cohesion: 0.12
 Nodes (15): CloseFn, EcLock, ExecFn, Hr, load_lib(), LoadFn, Module, NamedLock (+7 more)
 
-### Community 187 - "execute_clean_targets"
-Cohesion: 0.25
-Nodes (9): checked_user_temp(), CleanTargetResult, ComStaGuard, empty_recycle_bin(), execute_clean_targets(), init_com_sta(), query_recycle_bin(), resolve_target_paths() (+1 more)
+### Community 187 - "mode_heat_bench.rs"
+Cohesion: 0.19
+Nodes (10): avg(), env_u64(), freq_cap_sweep(), LIMIT_C, LIMIT_S, load_run(), mode_heat_bench(), ModeResult (+2 more)
 
 ### Community 188 - "hardware/mod.rs"
-Cohesion: 0.18
+Cohesion: 0.19
 Nodes (10): base_clock_is_found_on_this_pc(), base_mhz(), classify_efficiency_records(), ClockSource, implausible_clocks_are_not_taken(), plausible_mhz(), query_win32_core_topology(), test_classify_efficiency_records_hybrid_and_non_ht_and_uniform() (+2 more)
 
 ### Community 189 - "UpdateStatus"
@@ -1097,9 +1104,9 @@ Nodes (8): UpdateStatus, Available, Checking, Downloading, Failed, Idle, ReadyTo
 Cohesion: 0.18
 Nodes (14): auto_cfg(), auto_decide(), AutoDecision, Enough, NothingTicked, NotMeasured, Off, Paused (+6 more)
 
-### Community 191 - "views/latency.rs"
-Cohesion: 0.25
-Nodes (6): an_answer_after_none_is_better(), better(), comparison(), jitter_text(), LatencyView, ping_text()
+### Community 191 - "sync_vec"
+Cohesion: 0.06
+Nodes (14): new_model(), sync_vec(), sync_vec_grows_shrinks_and_updates(), BackupView, dns_category(), dns_status(), GamingView, an_answer_after_none_is_better() (+6 more)
 
 ### Community 192 - "query_nt_processor_performance_into"
 Cohesion: 0.36
@@ -1110,12 +1117,12 @@ Cohesion: 0.29
 Nodes (7): Page, Gaming, Notify, Power, Privacy, Sound, Update
 
 ### Community 195 - "cpuid / cpu.rs"
-Cohesion: 0.20
-Nodes (16): Elevated agent and named pipe (2.0 two processes), Agent security fixes (Expert refusal, admin-only, pipe deadlines), Automatic mode uses clocks for load and throttling, CPU and GPU clocks on Sensors page, winblast-core crate split, Expert tweaks (weaken a Windows protection), Install and uninstall from the program itself, Texts in language files (assets/i18n) (+8 more)
+Cohesion: 0.22
+Nodes (15): Elevated agent and named pipe (2.0 two processes), Agent security fixes (Expert refusal, admin-only, pipe deadlines), Automatic mode uses clocks for load and throttling, CPU and GPU clocks on Sensors page, winblast-core crate split, Expert tweaks (weaken a Windows protection), Install and uninstall from the program itself, Texts in language files (assets/i18n) (+7 more)
 
 ### Community 196 - "text_render.rs"
-Cohesion: 0.15
-Nodes (16): apply(), CJK_SC_FAMILY, current(), DEFAULT_TEXT_CONTRAST, DEFAULT_TEXT_RENDERING, DEFAULT_UI_FONT, effective_family(), env_override() (+8 more)
+Cohesion: 0.10
+Nodes (21): apply(), CJK_SC_FAMILY, DEFAULT_TEXT_CONTRAST, DEFAULT_TEXT_RENDERING, DEFAULT_UI_FONT, effective_family(), env_override(), font_index() (+13 more)
 
 ### Community 197 - "Plan: close the Winhance Optimize gaps (proposed for v1.8.0)"
 Cohesion: 0.12
@@ -1146,8 +1153,8 @@ Cohesion: 0.22
 Nodes (13): backup_driver(), download_and_install_driver_with_progress(), DriverError, BackupFailed, DownloadFailed, InstallFailed, Other, ScanFailed (+5 more)
 
 ### Community 204 - "WGPUBackend"
-Cohesion: 0.06
-Nodes (18): BeginRendering, Acquired, Skipped, WindowSurface, composite_alpha_mode(), femtovg::renderer::WGPURenderOutput, FemtoVGRenderer<WGPUBackend>, TextureWindowSurface (+10 more)
+Cohesion: 0.05
+Nodes (19): BeginRendering, Acquired, Skipped, GraphicsBackend, .NAME, WindowSurface, composite_alpha_mode(), femtovg::renderer::WGPURenderOutput (+11 more)
 
 ### Community 205 - "motion_guard.rs"
 Cohesion: 0.15
@@ -1166,8 +1173,8 @@ Cohesion: 0.26
 Nodes (14): accented_languages_are_not_transliterated(), DATA, every_catalog_tweak_has_explanation_and_impact(), every_ledger_action_id_has_explanation(), Explain, get(), Impact, impact() (+6 more)
 
 ### Community 209 - "Package G: Tests"
-Cohesion: 0.15
-Nodes (13): G2 Sandbox lifecycle compares exact values (registry_snapshot), G3 fuzz_mutation_properties honours PROPTEST_CASES, Package G: Tests, Release checklist (still v1.7.0, local only), R3 VM suite run 3 green, R4 Signed release build (thumbprint 070A70E0...404D, DigiCert timestamp), Hyper-V VM Windows 10 MSIX packaging environment, checkpoint clean-test, Option E: Test-suite hardening (+5 more)
+Cohesion: 0.25
+Nodes (8): G2 Sandbox lifecycle compares exact values (registry_snapshot), G3 fuzz_mutation_properties honours PROPTEST_CASES, Package G: Tests, Hyper-V VM Windows 10 MSIX packaging environment, checkpoint clean-test, Option E: Test-suite hardening, tests/vm_aggressive.rs aggressive VM suite, VM proof on Windows 10 21H2: 283 options byte-exact; Windows 11/laptop unverified, tests/vm_wintune.rs and scripts/run_vm_wintune.ps1
 
 ### Community 210 - "TextureImporter"
 Cohesion: 0.31
@@ -1181,9 +1188,9 @@ Nodes (12): a_clean_measures_every_area_and_skips_protected_programs(), a_second
 Cohesion: 0.17
 Nodes (8): tests/winhance_parity.rs lists 145 IDs, every_planned_item_is_built(), NOT_WRITTEN, PLAN, Where, Dns, S, T
 
-### Community 213 - "HeatGuard"
-Cohesion: 0.29
-Nodes (6): HeatGuard, .COOL_C, .HOT_C, .HOT_HOLD_S, .RECOVER_S, .STEP_S
+### Community 213 - "Option B: Close the security holes"
+Cohesion: 0.16
+Nodes (16): B1 dev-rules feature gates on-disk rules loader, B2 Updater: pinned Authenticode signer, HTTPS-only, admin-only staging, B4 resolve_program maps 30 tools to System32, B5 Hosts file swapped via ReplaceFileW, per-entry undo, Package B: Security, Release builds load only embedded catalog, F-1: Planted rules file replaces tweak catalog, F-10: Weekly SYSTEM task deletes %TEMP% recursively (+8 more)
 
 ### Community 214 - "instant_mode.rs"
 Cohesion: 0.36
@@ -1193,9 +1200,9 @@ Nodes (12): a_service_that_does_not_stop_is_reported_and_labelled(), auto_tune_s
 Cohesion: 0.13
 Nodes (14): 1. Grant of Rights, 2. License Conditions, 3. Limitations, 4. Audit Rights, 5. Termination, 6. Assignment, 7. Severability, 8. Governing Law (+6 more)
 
-### Community 216 - "delete_dir_contents"
-Cohesion: 0.48
-Nodes (7): delete_dir_contents(), dir_meta_if_real(), is_reparse_point(), measure_dir(), record_dir_io_error(), should_skip_entry(), test_delete_dir_preserves_dot_net_and_reparse_safe()
+### Community 216 - "SystemHealthAssessment"
+Cohesion: 0.13
+Nodes (13): assess_system_health(), HealthSeverity, Critical, Info, Warning, OverallHealthGrade, Good, NeedsOptimization (+5 more)
 
 ### Community 217 - "raven.rs"
 Cohesion: 0.31
@@ -1229,6 +1236,10 @@ Nodes (5): WinTuneFilter, All, Changed, Differs, Restart
 Cohesion: 0.15
 Nodes (11): accent_stays_distinct_from_danger_and_success(), Backdrop, AuroraRibbons, Glows, Horizon, Mist, NeonGrid, Paper (+3 more)
 
+### Community 227 - "restore_point.rs"
+Cohesion: 0.19
+Nodes (7): ensure_preflight_restore_point(), ensure_preflight_restore_point_with(), list_restore_points(), parse_restore_point_time(), protection_enabled(), test_ensure_preflight_restore_point_sandbox(), test_parse_restore_point_time_formats()
+
 ### Community 228 - "run_parking_action"
 Cohesion: 0.36
 Nodes (4): ParkingAction, RestoreStock, UnparkAll, run_parking_action()
@@ -1242,7 +1253,7 @@ Cohesion: 0.27
 Nodes (10): ABOVE_HARDWARE, agent_does_not_use_the_window(), breaks_in(), breaks_in_min(), core_does_not_use_the_modules_above_it(), hardware_does_not_use_the_engine_or_the_window(), non_test_code(), rust_files() (+2 more)
 
 ### Community 231 - "net_latency.rs"
-Cohesion: 0.19
+Cohesion: 0.17
 Nodes (10): DpcJitterResult, LatencyBenchmarkSnapshot, measure_dpc_jitter(), PING_TARGETS, PingTarget, probe_network_target(), run_full_latency_benchmark(), TargetPingResult (+2 more)
 
 ### Community 232 - "CleanReport"
@@ -1269,17 +1280,17 @@ Nodes (13): decode_pmlog(), fan_pct(), fan_rpm(), igcl_temps_by_sensor_type(), p
 Cohesion: 0.29
 Nodes (9): fill(), fill_does_not_expand_placeholders_inside_arguments(), keys_unique_texts_nonempty_placeholders_consistent(), lookup_and_fill(), placeholders(), SECTION, tr_extra(), the_texts_are_in_every_language_and_every_key_the_code_uses_exists() (+1 more)
 
-### Community 238 - "Admin agent (two-process 2.0 foundation)"
-Cohesion: 0.14
-Nodes (17): user_ledger_path(), Admin agent (two-process 2.0 foundation), Agent client checks (same user, same session, own exe, admin), Agent named pipe with security descriptor, Agent protocol (length-prefixed JSON, PROTOCOL_VERSION 2), Agent routing by profile (same / other profile), Agent start via UAC from installed copy only, Settings switch: run window without admin (agent_window) (+9 more)
+### Community 238 - "WinBlast0 Developer & Architecture Guide"
+Cohesion: 0.18
+Nodes (12): Adding a declarative tweak, Desktop opt-in tests (tray_background, window_snapshot, mem_profile), WinBlast0 Developer & Architecture Guide, lang_files.rs language file loader, Default sandbox tests (do not change the machine), SandboxEnv in-memory Windows model, Screenshot tour (WINBLAST_SCREENSHOT_DIR), Testing suites (+4 more)
 
 ### Community 239 - "view_i18n.rs"
 Cohesion: 0.38
 Nodes (4): SECTION, table(), test_view_translations_all_8_languages_complete(), tr_view()
 
-### Community 240 - "CleanAppsSubTab"
-Cohesion: 0.50
-Nodes (4): CleanAppsSubTab, AppxFeatures, DiskCleaner, WinGetInstaller
+### Community 240 - "vm_aggressive run 3: 8 passed, 0 failed, 187.87 s"
+Cohesion: 0.18
+Nodes (11): Release checklist (still v1.7.0, local only), R3 VM suite run 3 green, R4 Signed release build (thumbprint 070A70E0...404D, DigiCert timestamp), VM run 3 summary, 16 suites exit=0 (tweak_sandbox_e2e, ui_layout_collision, ui_views, ...), vm_aggressive run 3: 8 passed, 0 failed, 187.87 s, vm_concurrent_apply_rollback_stress, vm_foreign_prior_types_survive_round_trip (+3 more)
 
 ### Community 242 - "svc_mutator.rs"
 Cohesion: 0.47
@@ -1292,10 +1303,6 @@ Nodes (6): FeatureInstallState, Disabled, DisablePending, Enabled, EnablePending
 ### Community 244 - "Cx"
 Cohesion: 0.30
 Nodes (8): decode_tool_output(), icon_cache_files(), last_lines(), progress_lines_are_dropped(), RepairTask, run_tool(), summary(), utf16_output_is_decoded()
-
-### Community 245 - "Source"
-Cohesion: 0.17
-Nodes (12): ChassisReader, Source, Acer, Asus, Dell, Ec, Hp, Hwinfo (+4 more)
 
 ### Community 246 - "fuzz_mutation_properties.rs"
 Cohesion: 0.13
@@ -1312,6 +1319,10 @@ Nodes (7): SignatureTheme, .ALL, Aurora, NeonGrid, PaperInk, PhosphorAmber, Phos
 ### Community 249 - "Winhance Optimize vs WinBlast 1.7.2: missing settings"
 Cohesion: 0.18
 Nodes (11): 1. Windows Update, 2. Power, 3. Privacy & Security, 4. Notifications, 5. Sound, 6. Gaming & Performance, 7. WinBlast bugs found while comparing (confirmed in code; tweaks not run), 8. Structural gaps (+3 more)
+
+### Community 250 - "componenthandle"
+Cohesion: 0.17
+Nodes (5): apply(), to_slint(), AboutView, REPO_NAME, REPO_URL
 
 ### Community 251 - "PhysicalDiskInfo"
 Cohesion: 0.29
@@ -1334,8 +1345,8 @@ Cohesion: 0.31
 Nodes (5): allocations_never_overlap_and_stay_inside(), PADDING, Shelf, ShelfPacker, too_big_fails_and_reset_frees_space()
 
 ### Community 257 - "v1.9.4 (2026-12-17)"
-Cohesion: 0.25
-Nodes (11): Data folder permissions checked, Reduced motion default and animation safety net, In-app self-updater, Software renderer fallback for old GPUs, Undo recorded before it changes anything, Undo is more careful, Signed release manifest required for updates, In-app update fix (no version read of running exe) (+3 more)
+Cohesion: 0.12
+Nodes (21): Data folder permissions checked, DNS catalog and latency tester, Administrator elevation guard, Fault diagnostics remediation, Game prerequisites cascade installer, Run at start-up starts a protected copy, Reduced motion default and animation safety net, In-app self-updater (+13 more)
 
 ### Community 258 - "ScrollBarStyle"
 Cohesion: 0.20
@@ -1368,10 +1379,6 @@ Nodes (9): fmt_bytes(), fmt_delta(), measured_change(), nothing_to_clean_is_a_va
 ### Community 265 - "S"
 Cohesion: 0.22
 Nodes (7): ColorScheme, .ALL, CrimsonSunset, CyberIndigo, EmeraldMint, MidnightStealth, SchemeSpec
-
-### Community 267 - ".set_status_spec"
-Cohesion: 0.06
-Nodes (15): MatrixQuery, ApplyCompleted, BaselineReset, BatchReported, LatencyBenchmarkCompleted, OffUnrecorded, RestorePointCreated, RollbackCompleted (+7 more)
 
 ### Community 269 - "the_cooling_mode_owns_its_levers"
 Cohesion: 0.31
@@ -1434,7 +1441,7 @@ Cohesion: 0.60
 Nodes (4): endpoints_are_fixed_and_curve_is_monotonic(), lut(), MAX_GAMMA, zero_contrast_is_identity_and_more_contrast_is_darker()
 
 ### Community 301 - "CleanTargetKind"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (10): CleanTargetKind, .ALL, DeliveryOptimizationCache, Prefetch, RecycleBin, ThumbnailCache, UserTemp, WerAndCrashDumps (+2 more)
 
 ### Community 306 - "El"
@@ -1444,21 +1451,21 @@ Nodes (4): i-slint-renderer-femtovg, winblast0, winblast-core, winblast-text
 ## Knowledge Gaps
 - **1588 isolated node(s):** `AboutBuiltWith`, `AboutNew1`, `AboutNew2`, `AboutNew3`, `AboutNew4` (+1583 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3171 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **138 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **133 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AppState` connect `approxeq / BackdropBlur` to `WorkerEvent`, `app.rs`, `SystemBackend`, `tools/automation.rs`, `.tr_x`, `StateLedger`, `CompositeAlphaMode / PhysicalWindowSize`, `ui_views.rs`, `tools/startup.rs`, `rc`, `SlintBridge`, `sync_vec`, `parking.rs`, `thermal_modes.rs`, `shell.rs`, `disks.rs`, `Admin agent (two-process 2.0 foundation)`, `bugfix_regressions.rs`, `tbw.rs / controller_variants_without_phison_firmware_are_not_guessed()`, `hardware/gpu.rs`, `tests/named_profiles.rs`, `ui_render_preview.rs`, `HMODULE / nvml.rs`, `features_apps.rs`, `Lever`, `thermal.rs`, `settings_guard.rs`, `T`, `deserialize`, `pawnio_setup.rs`, `.solve_current_goal() / .auto_mode_probe()`, `game_prereqs.rs`, `autounattend.rs`, `app_wintune.rs`, `AppxRow / cleanappsstore`, `views/automation.rs`, `Page`, `sensors.rs`, `fan_modes_background.rs`, `AppState`, `selection_automation_e2e.rs`, `trf`, `ui_parity.rs`, `views/startup.rs`, `diff.rs`, `BatchReport`, `HibernationStatus`, `dashboard.rs`, `GameProfile`, `LiveStep`, `clocks.rs`, `drivers.rs`, `keyboard_path.rs`, `DriverCategory`, `clean_apps.rs`, `UpdateStatus`, `views/latency.rs`, `CpuInfo`, `InstalledAppxPackage`, `prove.rs`, `HeatGuard`, `instant_mode.rs`, `app_dns.rs`, `LatencySnapshot`, `network_diag.rs`, `RestorePoint`, `first_start.rs`, `LiveGameTelemetry`, `run_parking_action`, `net_latency.rs`, `sys_inventory.rs`, `CleanAppsSubTab`, `Cx`, `ScrollBarStyle`, `SystemMetrics`, `performance_tests.rs`, `.set_status_spec`, `CleanExecutionReport`, `ClockWatch`, `PowerSchemeInfo`, `LiveScheduledTaskInfo`, `CleanTargetScan`, `CleanTargetKind`?**
-  _High betweenness centrality (0.157) - this node is a cross-community bridge._
+- **Why does `AppState` connect `approxeq / BackdropBlur` to `WorkerEvent`, `app.rs`, `SystemBackend`, `tools/automation.rs`, `.tr_x`, `StateLedger`, `CompositeAlphaMode / PhysicalWindowSize`, `ui_views.rs`, `tools/startup.rs`, `rc`, `SlintBridge`, `sync_vec`, `parking.rs`, `thermal_modes.rs`, `shell.rs`, `disks.rs`, `bugfix_regressions.rs`, `tbw.rs / controller_variants_without_phison_firmware_are_not_guessed()`, `hardware/gpu.rs`, `tests/named_profiles.rs`, `ui_render_preview.rs`, `HMODULE / nvml.rs`, `features_apps.rs`, `MaintenanceTaskKind`, `Lever`, `thermal.rs`, `settings_guard.rs`, `ActiveView`, `FreqCalibration`, `deserialize`, `pawnio_setup.rs`, `.solve_current_goal() / .auto_mode_probe()`, `game_prereqs.rs`, `autounattend.rs`, `app_wintune.rs`, `AppxRow / cleanappsstore`, `views/automation.rs`, `Page`, `sensors.rs`, `fan_modes_background.rs`, `AppState`, `selection_automation_e2e.rs`, `i-slint-renderer-femtovg 1.19.1 (vendored)`, `trf`, `ui_parity.rs`, `views/startup.rs`, `diff.rs`, `BatchReport`, `HibernationStatus`, `dashboard.rs`, `GameProfile`, `LiveStep`, `drivers.rs`, `keyboard_path.rs`, `DriverCategory`, `clean_apps.rs`, `UpdateStatus`, `sync_vec`, `CpuInfo`, `InstalledAppxPackage`, `prove.rs`, `instant_mode.rs`, `SystemHealthAssessment`, `app_dns.rs`, `LatencySnapshot`, `network_diag.rs`, `RestorePoint`, `first_start.rs`, `run_parking_action`, `net_latency.rs`, `sys_inventory.rs`, `Cx`, `ScrollBarStyle`, `SystemMetrics`, `performance_tests.rs`, `CleanExecutionReport`, `ClockWatch`, `PowerSchemeInfo`, `LiveScheduledTaskInfo`, `CleanTargetScan`, `CleanTargetKind`?**
+  _High betweenness centrality (0.139) - this node is a cross-community bridge._
 - **Are the 36 inferred relationships involving `AppState` (e.g. with `DnsPage` and `FirstStart`) actually correct?**
   _`AppState` has 36 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `AboutBuiltWith`, `AboutNew1`, `AboutNew2` to the rest of the system?**
   _1588 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `TextKey` be split into smaller, more focused modules?**
   _Cohesion score 0.004073319755600814 - nodes in this community are weakly interconnected._
-- **Why does `SystemBackend` connect `SystemBackend` to `WorkerEvent`, `approxeq / BackdropBlur`, `app.rs`, `ui_views.rs / about_shows_real_version_and_style_studio_switches_style()`, `tools/automation.rs`, `SlowScanBackend`, `StateLedger`, `executor/engine.rs`, `SandboxEnv`, `CompositeAlphaMode / PhysicalWindowSize`, `wintune_scanner.rs`, `SlintBridge`, `parking.rs`, `thermal_modes.rs`, `installer.rs`, `backend.rs`, `ram_cleaner.rs`, `ProbeBackend`, `apply_setting`, `src/cli.rs`, `.take_injected_error`, `disks.rs`, `server.rs`, `RealBackend`, `Admin agent (two-process 2.0 foundation)`, `bugfix_regressions.rs`, `backup/named_profiles.rs`, `SandboxState`, `SandboxOp`, `power.rs`, `hardware/gpu.rs`, `HMODULE / nvml.rs`, `features_apps.rs`, `restore_originals`, `Lever`, `thermal.rs`, `settings_guard.rs`, `agent_pipe.rs`, `deserialize`, `.solve_current_goal() / .auto_mode_probe()`, `game_prereqs.rs`, `ps_runner.rs`, `wintune_engine.rs`, `AppState`, `vm_installer.rs`, `dns_engine.rs`, `trf`, `AppxCache`, `task_scanner.rs`, `BatchReport`, `HibernationStatus`, `GameProfile`, `LiveStep`, `installer_sandbox.rs`, `clocks.rs`, `service_scanner.rs`, `calibrate.rs`, `dns_sandbox_e2e.rs`, `GpuPowerLimits`, `CpuInfo`, `InstalledAppxPackage`, `prove.rs`, `Lpc`, `DriverError`, `run_clean`, `app_dns.rs`, `LatencySnapshot`, `VendorKind`, `network_diag.rs`, `RestorePoint`, `LiveGameTelemetry`, `run_parking_action`, `net_latency.rs`, `sys_inventory.rs`, `fuzz_mutation_properties.rs`, `.set_optional_feature`, `ScrollBarStyle`, `performance_tests.rs`, `snapshot`, `the_cooling_mode_owns_its_levers`, `PowerSchemeInfo`, `LiveScheduledTaskInfo`, `CleanTargetScan`, `.restore_task_xml`, `Handle`, `CleanTargetKind`, `.ram_foreground_pid`?**
-  _High betweenness centrality (0.109) - this node is a cross-community bridge._
+- **Why does `SystemBackend` connect `SystemBackend` to `WorkerEvent`, `approxeq / BackdropBlur`, `app.rs`, `ui_views.rs / about_shows_real_version_and_style_studio_switches_style()`, `SlowScanBackend`, `StateLedger`, `executor/engine.rs`, `SandboxEnv`, `CompositeAlphaMode / PhysicalWindowSize`, `wintune_scanner.rs`, `SlintBridge`, `parking.rs`, `thermal_modes.rs`, `installer.rs`, `backend.rs`, `ram_cleaner.rs`, `ProbeBackend`, `apply_setting`, `src/cli.rs`, `.take_injected_error`, `disks.rs`, `server.rs`, `RealBackend`, `Admin agent (two-process 2.0 foundation)`, `bugfix_regressions.rs`, `SandboxState`, `SandboxOp`, `power.rs`, `hardware/gpu.rs`, `HMODULE / nvml.rs`, `features_apps.rs`, `MaintenanceTaskKind`, `Lever`, `thermal.rs`, `settings_guard.rs`, `agent_pipe.rs`, `deserialize`, `.solve_current_goal() / .auto_mode_probe()`, `game_prereqs.rs`, `ps_runner.rs`, `wintune_engine.rs`, `AppState`, `vm_installer.rs`, `dns_engine.rs`, `trf`, `AppxCache`, `task_scanner.rs`, `BatchReport`, `HibernationStatus`, `GameProfile`, `LiveStep`, `installer_sandbox.rs`, `service_scanner.rs`, `calibrate.rs`, `dns_sandbox_e2e.rs`, `GpuPowerLimits`, `CpuInfo`, `InstalledAppxPackage`, `prove.rs`, `Lpc`, `DriverError`, `run_clean`, `SystemHealthAssessment`, `app_dns.rs`, `LatencySnapshot`, `VendorKind`, `network_diag.rs`, `RestorePoint`, `restore_point.rs`, `run_parking_action`, `net_latency.rs`, `sys_inventory.rs`, `fuzz_mutation_properties.rs`, `.set_optional_feature`, `ScrollBarStyle`, `performance_tests.rs`, `snapshot`, `the_cooling_mode_owns_its_levers`, `PowerSchemeInfo`, `LiveScheduledTaskInfo`, `CleanTargetScan`, `.restore_task_xml`, `Handle`, `CleanTargetKind`, `.ram_foreground_pid`?**
+  _High betweenness centrality (0.114) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `SystemBackend` (e.g. with `unblock_telemetry_hosts_with()` and `remove_maintenance_task_recorded()`) actually correct?**
   _`SystemBackend` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `ViewTextKey` be split into smaller, more focused modules?**

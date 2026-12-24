@@ -105,7 +105,7 @@ pub struct AdapterClock {
 
 /// Hz to MHz; `None` for 0 (not reported) and for values no graphics chip runs at.
 fn hz_to_mhz(hz: u64) -> Option<f32> {
-    (50_000_000..=10_000_000_000).contains(&hz).then(|| (hz / 1_000) as f32 / 1_000.0)
+    (50_000_000..=10_000_000_000).contains(&hz).then_some((hz / 1_000) as f32 / 1_000.0)
 }
 
 /// Clock of the first engine (node 0, the 3D engine on every driver seen so far) of each hardware
