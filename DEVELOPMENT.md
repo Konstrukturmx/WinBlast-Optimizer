@@ -108,7 +108,7 @@ cargo clippy --workspace --all-targets --features vm-tests -- -D warnings
 ### Screenshots
 `WINBLAST_SCREENSHOT_DIR=<dir>` makes the app open each view, wait for its read-only data and save it as a BMP, then quit. `WINBLAST_SCREENSHOT_VIEWS=dashboard,matrix,…` picks views; `WINBLAST_SCREENSHOT_WAIT=8` sets the wait in seconds. `WINBLAST_SCREENSHOT_HOVER=x,y` parks the pointer (logical px) to capture hover states; `WINBLAST_TEXT_RENDER=sharp|crisp|smooth|classic`, `WINBLAST_UI_FONT=<family>` and `WINBLAST_SETTINGS_PATH=<file>` change the text settings, font or language for one run without touching the saved settings. The tour only navigates and moves the pointer; it never presses a button.
 
-The pictures in `docs/screenshots/` still show the 1.9 sidebar; `dashboard`, `tweaks`, `hardware`, `disk-health`, `privacy`, `backup-undo` and `settings` must be taken again for 2.0. `render_all_views` in `tests/ui_render_preview.rs` draws every view with sandbox data for a quick look (not for the README: its numbers are made up).
+The pictures in `docs/screenshots/` are from the signed 2.0.0 exe (2026-12-24), scaled to 1600 px wide. **Run as administrator, a release build does its normal launch work during the tour:** if "Run at start-up" is on and its copy in Program Files is older, that copy is replaced by the running version. `render_all_views` in `tests/ui_render_preview.rs` draws every view with sandbox data for a quick look (not for the README: its numbers are made up).
 
 ---
 
