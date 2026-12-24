@@ -116,7 +116,7 @@ The pictures in `docs/screenshots/` still show the 1.9 sidebar; `dashboard`, `tw
 
 1. `cargo build --release`, then `scripts/sign_binary.ps1 -Thumbprint … -Target …`.
 2. After signing (it changes the file): `cargo run --example update_manifest -- sign <private key file> <winblast0.exe> <version> <output folder>`. From 1.9.2 on, WinBlast0 installs an update only with this `winblast0-update.json`.
-3. Check both together: `WINBLAST_SIGNED_EXE=<exe> cargo test --lib -- the_built_release_passes --ignored`.
+3. Check both together: `WINBLAST_SIGNED_EXE=<exe> cargo test --workspace --lib -- the_built_release_passes --ignored`. It must say `1 passed`: the test is in the core crate, so without `--workspace` nothing runs and it still looks green.
 4. Attach exactly one `.exe` (1.9.1 and older install the first one they find), `winblast0-update.json`, the source zip and the `.sha256` files.
 5. Download `winblast0.exe` and `winblast0-update.json` from `releases/latest/download/` into one folder and run step 3 on that copy.
 
