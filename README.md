@@ -1,30 +1,29 @@
 <div align="center">
 
-<img src="docs/screenshots/icon.png" alt="WinBlast0 icon" width="96" />
+<img src="docs/screenshots/icon.png" alt="WinBlast Optimizer icon" width="96" />
 
-# WinBlast0
+# WinBlast Optimizer
 
 **A Windows optimizer that measures before it changes anything, and can undo everything it changes.**
 
 [![Latest release](https://img.shields.io/github/v/release/Konstrukturmx/WinBlast-Optimizer?style=for-the-badge&color=6366f1&label=release)](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal%20(v1.9.4)-1%2F67%20(heuristic)-eab308?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/5d73e5d25ffd14a35b63913e60a87b728fd16f5bb28f873c73bd318302fb6709)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-prerequisites)
 [![Rust](https://img.shields.io/badge/Rust-Slint%201.19-DEA584?style=for-the-badge&logo=rust&logoColor=white)](#-build-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v1.9.4**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-194) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
+[**⬇ Download v2.0.0**](https://github.com/Konstrukturmx/WinBlast-Optimizer/releases/latest) &nbsp;·&nbsp; [What's new](#-whats-new-in-200) &nbsp;·&nbsp; [Prerequisites](#-prerequisites) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Security](SECURITY.md)
 
 <br/>
 
 <img src="docs/screenshots/dashboard.png" alt="WinBlast0 dashboard: system health ring, live CPU and RAM, category breakdown and before/after impact" width="100%" />
 
-<sub>Screenshots are from a real PC (Ryzen 5 7600, RTX 5070, Windows 11 build 26300). Nothing in them is simulated.</sub>
+<sub>Screenshots are from a real PC (Ryzen 5 7600, RTX 5070, Windows 11 build 26300). Nothing in them is simulated. They still show version 1.9; 2.0 has a new layout.</sub>
 
 </div>
 
 ---
 
-## ✨ Why WinBlast0
+## ✨ Why WinBlast Optimizer
 
 <table>
 <tr>
@@ -51,7 +50,7 @@ Privacy, telemetry, gaming, latency, power, network, storage and UI tweaks. Each
 <td valign="top">
 
 ### 🔒 Locked down
-The tweak catalog is built into the signed exe. Updates are HTTPS-only and install only if signed by the release certificate. Windows tools run from System32 by full path.
+The tweak catalog is built into the signed exe. Updates are HTTPS-only and install only with a manifest signed by a release key that names exactly that file. Windows tools run from System32 by full path.
 
 </td>
 <td valign="top">
@@ -89,6 +88,27 @@ English, Türkçe, Deutsch, Français, Español, Русский, 简体中文 an
 </table>
 
 ---
+
+## 🆕 What's new in 2.0.0
+
+- **Eight pages instead of the long sidebar**: Home, Tweaks, Apps, Gaming, Cooling, Health, History and Settings, with a search over pages, actions and tweaks (Ctrl+K). The program is now called **WinBlast Optimizer**; `winblast0.exe`, its data folders and your undo history stay the same.
+- **First start**: on a PC without WinBlast settings, three questions suggest a set of tweaks and list every value that would change. Nothing changes before *Apply*, and *Skip* is always there. If you update and never changed a WinBlast setting, you may see it once too.
+- **Undo is clearer**: *Off* puts back the value from before WinBlast changed it; *Reset to Windows defaults* is separate and can be undone too. Each tweak says beforehand whether it can be undone. After an update or another program puts old values back, Home tells you and offers *Restore*.
+- **See it before, check it after**: the preview shows the value Windows has now next to the new one, each applied tweak is read back, and one that fails no longer stops the rest. **Prove it** measures timer latency, memory, running programs and start-up time before and after, and says "no measurable change" when there is none.
+- **RAM cleaner** (replaces "Trim memory"): you choose the memory areas, and every result is measured before and after. The automatic mode is off by default.
+- **Named profiles in the tray**, such as Work and Gaming. The window lists what a switch would change and asks before it changes any tweak.
+- **CPU and GPU clocks** on the Sensors page. Automatic cooling uses them to notice load and heat throttling.
+- **Install and uninstall from Settings**, or keep using the portable exe. There is also a **command line**: `winblast0 cli scan | apply | undo | export`.
+- **Expert tweaks**: nine tweaks that weaken a Windows protection are hidden until you switch them on in Settings, and no preset picks them.
+- **Smaller and lighter**: the program file is about 67 MB instead of 92 MB, and next to the clock it used about 90 MB of memory instead of about 260 MB on the test PC.
+- **Removed**: the Goal Planner, FPS Benchmark, Game Overlay and Game Suitability pages, and 12 tweaks that did nothing on current Windows or repeated another one. Changes they made can still be undone from the history.
+- More in the [changelog](CHANGELOG.md).
+
+**Updating:** 1.9.4 updates itself. **1.9.2 and 1.9.3 can't update themselves** because of a fault in those versions: download 2.0.0 once by hand; it updates itself from then on.
+
+**Tested:** on Windows 10 21H2 (build 19044, Hyper-V VM), 149 tweaks and 138 Windows settings were applied, read back and undone exactly, and the released 1.9.4 updated itself to this file. On Windows 11 26H2 (build 26300) only scanning, previews, sensors, the window and the tray were checked; **applying and undoing was not tested on Windows 11 for this version**. Not tested on a real laptop.
+
+**Download check (v2.0.0):** `winblast0.exe` (67,152,800 bytes) — SHA-256 `EA6334259A4B86174B93C9A5D17ECCAC3E12C4406EAA155C649AD75B9682FFDE`, signed by CN=Konstrukturmx (thumbprint `070A70E017B5BB8F7A345688C82D8A578DAC404D`). VirusTotal: not scanned yet.
 
 ## 🆕 What's new in 1.9.4
 
@@ -199,7 +219,7 @@ The full list is in the [changelog](CHANGELOG.md).
 
 | | Requirement | Notes |
 |---|---|---|
-| 🪟 | **Windows 10 22H2 or Windows 11, 64-bit** | Tested on Windows 10 19045 (Hyper-V VM) and Windows 11 26300. Tweaks that don't apply to your build are marked *N/A*. |
+| 🪟 | **Windows 10 22H2 or Windows 11, 64-bit** | 2.0.0 was tested on Windows 10 build 19044 (Hyper-V VM); on Windows 11 build 26300 everything except applying and undoing. Tweaks that don't apply to your build are marked *N/A*. |
 | 🛡️ | **Administrator account** | Needed to change system settings and to read SMART data. Without admin rights WinBlast0 opens in inspection mode and shows *Requires admin*. |
 | 🎨 | **Any GPU with DirectX 12 / Vulkan** *(optional)* | Used for smooth rendering. It also runs without a GPU (VMs, Remote Desktop) using software rendering. |
 | 🧩 | **Nothing else to install** | Single portable `.exe`; the C runtime is linked in. PowerShell 5.1, `powercfg`, `schtasks` and `curl` ship with Windows. |
@@ -220,7 +240,7 @@ The full list is in the [changelog](CHANGELOG.md).
    ```
 3. Run it. Accept the UAC prompt for full functionality.
 4. Press **Scan System**. Nothing changes until you apply something; in *Normal* mode switches are staged until you press **Apply**.
-5. Before larger changes, use **Backup & Undo → Create Restore Point**. Every applied tweak can be undone there or from its own row.
+5. Before larger changes, use **History → Create Restore Point**. Every applied tweak can be undone there or from its own row.
 
 WinBlast0 keeps its data in `C:\ProgramData\WinBlast0` (undo ledger, update staging) and your settings in `%LOCALAPPDATA%\WinBlast0`. "Run at start-up" adds a copy in `C:\Program Files\WinBlast0`.
 
@@ -255,11 +275,11 @@ Exit codes: 0 done, 1 a tweak failed (the others still ran), 2 wrong usage, 3 ne
 git clone https://github.com/Konstrukturmx/WinBlast-Optimizer.git
 cd WinBlast-Optimizer
 cargo build --release          # target\release\winblast0.exe
-cargo test --workspace --all-targets   # 632 tests, none of them change your system
+cargo test --workspace --all-targets   # 842 tests, none of them change your system
 ```
 
 - Tests run against `SandboxEnv`, an in-memory Windows model. Tests that change a real system are behind `--features vm-tests` and run only in a disposable VM.
-- `cargo clippy --all-targets -- -D warnings` must stay clean.
+- `cargo clippy --workspace --all-targets -- -D warnings` must stay clean.
 - Architecture, conventions and how to add a tweak: [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ---
@@ -267,14 +287,14 @@ cargo test --workspace --all-targets   # 632 tests, none of them change your sys
 ## 🔐 Security & privacy
 
 - No telemetry, no accounts, no analytics. The only network calls are the ones listed under Prerequisites.
-- Updates come only from this repository's releases, over HTTPS, and must be signed by the release certificate.
+- Updates come only from this repository's releases, over HTTPS, and need a manifest signed with a release key that names exactly the downloaded file.
 - Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ---
 
 ## 📜 License & credits
 
-WinBlast0 is released under the [MIT License](LICENSE).
-UI built with [Slint](https://slint.dev) under the Slint Royalty-Free Desktop License. Fonts: [Inter](https://rsms.me/inter/) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL OFL 1.1, see `ui/fonts/`). SATA wear-attribute units follow the [smartmontools](https://www.smartmontools.org/) drive database. CPU temperature through [PawnIO](https://pawnio.eu) by namazso: its unmodified 2.2.0 installer ([driver source](https://github.com/namazso/PawnIO), [installer source](https://github.com/namazso/PawnIO.Setup)) is included under GPL-2.0 (`assets/pawnio/COPYING.GPL-2.0`) and runs only when you click Install; its signed modules in `assets/pawnio/` are from [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.12 under LGPL-2.1 (`assets/pawnio/COPYING.LGPL-2.1`).
+WinBlast Optimizer is released under the [MIT License](LICENSE).
+UI built with [Slint](https://slint.dev) under the Slint Royalty-Free Desktop License. Fonts: [Inter](https://rsms.me/inter/) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL OFL 1.1, see `ui/fonts/`). SATA wear-attribute units follow the [smartmontools](https://www.smartmontools.org/) drive database. CPU temperature through [PawnIO](https://pawnio.eu) by namazso: its unmodified 2.2.0 installer ([driver source](https://github.com/namazso/PawnIO), [installer source](https://github.com/namazso/PawnIO.Setup)) is included under GPL-2.0 (`assets/pawnio/COPYING.GPL-2.0`) and runs by itself on the first start as administrator unless **Settings → PawnIO driver** is off; its signed modules in `assets/pawnio/` are from [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.12 under LGPL-2.1 (`assets/pawnio/COPYING.LGPL-2.1`).
 
 <div align="center"><sub>Use at your own risk: back up and create a restore point before making system changes.</sub></div>
