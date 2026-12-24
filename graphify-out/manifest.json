@@ -222,15 +222,15 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1798053837.2815392,
-    "seen": 1798060707.3625503,
-    "ast_hash": "8c9cac1ef258c75fba12e8a3615182fb",
+    "mtime": 1798060720.7669566,
+    "seen": 1798081458.5009763,
+    "ast_hash": "7ac08fa6a8687412f41f57e4d0fee50c",
     "semantic_hash": ""
   },
   "DEVELOPMENT.md": {
-    "mtime": 1798053837.2860703,
-    "seen": 1798060707.3625517,
-    "ast_hash": "f906a918945dd2c3f622e18c247bf758",
+    "mtime": 1798079553.9872751,
+    "seen": 1798081458.5009782,
+    "ast_hash": "a122c31b613806ffa35d4228d1f91e14",
     "semantic_hash": ""
   },
   "README.md": {
@@ -642,9 +642,9 @@
     "semantic_hash": "a752c679297c9b83f2c91de53f2f9213"
   },
   "tests/vm_aggressive.rs": {
-    "mtime": 1798053837.472358,
-    "seen": 1798060707.3625243,
-    "ast_hash": "15817c29929811baad4426285ae89787",
+    "mtime": 1798079551.9818175,
+    "seen": 1798081458.5009456,
+    "ast_hash": "4eab6c36168b20487c2d6f9b3e3d2b5e",
     "semantic_hash": ""
   },
   "docs/IMPROVEMENT_OPTIONS.md": {
@@ -990,16 +990,16 @@
     "semantic_hash": "1d8a05bb5828638976e83b61428a1177"
   },
   "scripts/run_vm_wintune.ps1": {
-    "mtime": 1798053837.361995,
-    "seen": 1798060707.3622558,
-    "ast_hash": "17a53b1588b1041ea40f33933eec8403",
+    "mtime": 1798079565.3677628,
+    "seen": 1798081458.5005786,
+    "ast_hash": "a065c94f1937922f866622463414cee2",
     "semantic_hash": ""
   },
   "tests/vm_wintune.rs": {
-    "mtime": 1797553809.917551,
-    "seen": 1797627136.0183625,
-    "ast_hash": "0c9280e1a4893da99ee4f888f36d608d",
-    "semantic_hash": "0c9280e1a4893da99ee4f888f36d608d"
+    "mtime": 1798079552.6742551,
+    "seen": 1798081458.5009513,
+    "ast_hash": "80e314c4a2adbde1623e654e24f921eb",
+    "semantic_hash": ""
   },
   "src/app_dns.rs": {
     "mtime": 1796145276.625839,
@@ -1176,10 +1176,10 @@
     "semantic_hash": "a6ad57f9bb8e336984f7a8c450b03c6c"
   },
   "src/hardware/pawnio_setup.rs": {
-    "mtime": 1797492949.9693274,
-    "seen": 1797627136.0153697,
-    "ast_hash": "083f516dcc01de60c83092bace9cc001",
-    "semantic_hash": "083f516dcc01de60c83092bace9cc001"
+    "mtime": 1798079550.6890998,
+    "seen": 1798081458.5007174,
+    "ast_hash": "e600376638645265196c3c0b878ee731",
+    "semantic_hash": ""
   },
   "src/hardware/profile.rs": {
     "mtime": 1796805638.559848,
@@ -1662,10 +1662,10 @@
     "semantic_hash": "db728b046d17b4b01c2a9ce2406ca5e1"
   },
   "tests/vm_agent.rs": {
-    "mtime": 1797612018.4641457,
-    "seen": 1797627136.0183563,
-    "ast_hash": "89ddfca4fa48a99f998c82de6a85455d",
-    "semantic_hash": "89ddfca4fa48a99f998c82de6a85455d"
+    "mtime": 1798079551.316629,
+    "seen": 1798081458.5009437,
+    "ast_hash": "3bc872be3513b16c16f872343f48d98d",
+    "semantic_hash": ""
   },
   "src/app_profiles.rs": {
     "mtime": 1797623156.5135672,

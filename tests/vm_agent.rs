@@ -1,11 +1,13 @@
 //! The real elevated agent against real Windows (2.0 two processes). Guarded three times: the
 //! "vm-tests" feature, WINBLAST_VM_AGGRESSIVE=1 and a VM BIOS. Run only in a disposable VM with
-//! classic UAC (not Administrator Protection), elevated, one test at a time:
+//! classic UAC (not Administrator Protection), elevated, one test at a time, and in the session of
+//! the signed-in user (scripts/run_vm_wintune.ps1 starts it there):
 //!   WINBLAST_VM_AGGRESSIVE=1 cargo test --features vm-tests --test vm_agent -- --test-threads=1 --nocapture
 //!
 //! The test program plays both parts, because the agent only talks to its own exe: it starts a
-//! copy of itself elevated as the agent (`child_agent`), then a copy with a basic-user token
-//! (`runas /trustlevel:0x20000`) as the window (`child_window`). A copy under another file name
+//! copy of itself elevated as the agent (`child_agent`), then a copy with the user's normal UAC
+//! token (a scheduled task with `/RL LIMITED`) as the window (`child_window`). `runas /trustlevel`
+//! is no use here: Windows still reports its token as elevated. A copy under another file name
 //! must be refused. The part each child plays is in a file next to the exe.
 #![cfg(feature = "vm-tests")]
 
@@ -68,7 +70,9 @@ fn child_agent() {
     if role() != "agent" {
         return;
     }
-    std::process::exit(winblast0::agent::run());
+    let code = winblast0::agent::run();
+    report(&format!("agent ended with {code}, elevated {}", winblast0::core::elevation::is_elevated()));
+    std::process::exit(code);
 }
 
 /// Child: a window without administrator rights. Applies and undoes a tweak through the agent.
@@ -179,10 +183,17 @@ fn wait_for_result(exe: &Path, within: Duration) -> String {
     "no result".into()
 }
 
-/// Start `exe --exact <test>` with a basic-user (non-elevated) token through runas.
+/// Start `exe --exact <test>` with the signed-in user's non-elevated token, as Explorer would:
+/// through a scheduled task without "highest privileges".
 fn run_unelevated(exe: &Path, test: &str) {
+    const TASK: &str = "WbAgentTestLimited";
     let line = format!("\"{}\" --exact {test} --nocapture", exe.display());
-    SilentCommand::new("runas.exe").args(["/trustlevel:0x20000", &line]).status().unwrap();
+    let schtasks = |args: &[&str]| assert!(SilentCommand::new("schtasks.exe").args(args).status().unwrap().success(), "schtasks {args:?}");
+    schtasks(&["/Create", "/F", "/TN", TASK, "/TR", &line, "/SC", "ONCE", "/ST", "00:00", "/RL", "LIMITED", "/IT"]);
+    schtasks(&["/Run", "/TN", TASK]);
+    // The task starts in the background; deleting it does not end a program it has started.
+    std::thread::sleep(Duration::from_secs(3));
+    schtasks(&["/Delete", "/F", "/TN", TASK]);
 }
 
 #[test]
@@ -236,12 +247,13 @@ fn the_agent_refuses_to_start_without_admin_rights() {
         return;
     }
     let exe = exe();
+    let _ = std::fs::remove_file(result_file(&exe));
     std::fs::write(role_file(&exe), "agent").unwrap();
     // Without elevation `agent::run` returns 2 at once and opens no pipe.
-    let line = format!("\"{}\" --exact child_agent --nocapture", exe.display());
-    SilentCommand::new("runas.exe").args(["/trustlevel:0x20000", &line]).status().unwrap();
-    std::thread::sleep(Duration::from_secs(5));
+    run_unelevated(&exe, "child_agent");
+    let ended = wait_for_result(&exe, Duration::from_secs(30));
     let _ = std::fs::remove_file(role_file(&exe));
+    assert_eq!(ended, "agent ended with 2, elevated false");
     let name = winblast0::agent::pipe_name().unwrap();
     assert!(matches!(AgentClient::connect(&name, Language::English), Err(AgentError::NotRunning)));
 }

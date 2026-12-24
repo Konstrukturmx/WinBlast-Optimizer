@@ -178,6 +178,7 @@ fn vm_real_catalog_apply_rollback_is_byte_exact() {
     let (mut ran, mut skipped, mut na) = (0, 0, 0);
     let mut fail = Vec::new();
     let mut warn = Vec::new();
+    let mut proven: Vec<&str> = Vec::new();
     for t in &tweaks {
         if only.as_deref().is_some_and(|o| !t.id.contains(o)) {
             continue;
@@ -192,6 +193,7 @@ fn vm_real_catalog_apply_rollback_is_byte_exact() {
             continue;
         }
         ran += 1;
+        let failures_before = fail.len();
         let before = probe(t, &b);
         let (path, ledger) = temp_ledger("cat");
         let started = Instant::now();
@@ -283,6 +285,10 @@ fn vm_real_catalog_apply_rollback_is_byte_exact() {
                 fail.push(format!("[{}] final rollback not exact\n{}\n{}", t.id, errs.join("\n"), d3.join("\n")));
             }
         }
+        // Really changed something, read back as applied, and undone byte for byte.
+        if fail.len() == failures_before && applied != before {
+            proven.push(&t.id);
+        }
         if started.elapsed() > Duration::from_secs(60) {
             warn.push(format!("[{}] slow: {:?}", t.id, started.elapsed()));
         }
@@ -290,6 +296,8 @@ fn vm_real_catalog_apply_rollback_is_byte_exact() {
         let _ = std::fs::remove_file(&path);
     }
     eprintln!("catalog: {} tweaks, ran {ran}, not applicable {na}, skipped (AppX/feature) {skipped}", tweaks.len());
+    // For the catalog's `tested_on`.
+    eprintln!("TESTED_ON {}: {}", os.build_number, proven.join(" "));
     eprintln!("WARNINGS ({}):\n{}", warn.len(), warn.join("\n"));
     assert!(fail.is_empty(), "FAILURES ({}):\n{}", fail.len(), fail.join("\n"));
 }

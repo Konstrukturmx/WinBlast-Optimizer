@@ -241,8 +241,11 @@ mod tests {
     #[test]
     fn the_shipped_setup_carries_the_expected_certificate_name() {
         // The VM run of 1.9.4 refused the real setup because this name was wrong.
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/pawnio/PawnIO_setup.exe");
+        // The bytes inside this program, not the source folder: the VM has only the program.
+        let path = std::env::temp_dir().join(format!("wb-pawnio-{}.exe", uuid::Uuid::new_v4()));
+        std::fs::write(&path, SETUP).unwrap();
         let sig = crate::core::signature::read(&path);
+        let _ = std::fs::remove_file(&path);
         assert!(sig.is_intact(), "{sig:?}");
         assert!(sig.signer.eq_ignore_ascii_case(PUBLISHER), "certificate name {:?}", sig.signer);
     }

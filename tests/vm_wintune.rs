@@ -134,7 +134,9 @@ fn vm_every_choice_option_is_written_read_back_and_undone() {
     let b = RealBackend;
     let mut problems = Vec::new();
     let mut tested = 0;
+    let mut proven: Vec<&str> = Vec::new();
     for def in catalog().iter().filter(|d| d.kind == Kind::Choice && !d.read_only) {
+        let problems_before = problems.len();
         let start = scan_setting(def, &b);
         println!("[{}] start: {:?} {:?}", def.id, start.state, start.blocked);
         if matches!(start.state, SettingState::NotApplicable(_) | SettingState::Unreadable(_))
@@ -212,10 +214,14 @@ fn vm_every_choice_option_is_written_read_back_and_undone() {
         if open != 0 {
             problems.push(format!("{}: {open} undo rows left", def.id));
         }
+        if problems.len() == problems_before {
+            proven.push(&def.id);
+        }
         drop(l);
         let _ = std::fs::remove_file(path);
     }
     println!("options tested: {tested}");
+    println!("TESTED_ON {}: {}", b.detect_os().unwrap().build_number, proven.join(" "));
     assert!(tested > 0);
     assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
 }
@@ -230,7 +236,9 @@ fn vm_every_power_setting_is_written_read_back_and_undone() {
     let whole_before = run("powercfg", &["/qh"]);
     let mut problems = Vec::new();
     let (mut tested, mut skipped) = (0, Vec::new());
+    let mut proven: Vec<&str> = Vec::new();
     for def in catalog().iter().filter(|d| d.kind == Kind::Power) {
+        let problems_before = problems.len();
         let r = def.power.as_ref().unwrap();
         let state = scan_setting(def, &b).state;
         let SettingState::Power { ac: Some(ac), dc: Some(dc) } = state else {
@@ -302,10 +310,14 @@ fn vm_every_power_setting_is_written_read_back_and_undone() {
                 problems.push(format!("{}: variant {g} not restored", def.id));
             }
         }
+        if problems.len() == problems_before {
+            proven.push(&def.id);
+        }
         drop(l);
         let _ = std::fs::remove_file(path);
     }
     println!("power settings tested: {tested}; skipped: {}", skipped.len());
+    println!("TESTED_ON {}: {}", b.detect_os().unwrap().build_number, proven.join(" "));
     for s in &skipped {
         println!("  skipped {s}");
     }
