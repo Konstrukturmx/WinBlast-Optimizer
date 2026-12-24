@@ -4,7 +4,7 @@ All notable changes to **WinBlast Optimizer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
-## [Unreleased] - 2.0 work
+## [v2.0.0] - not released yet
 
 ### Added
 - **First start.** A PC without a settings file gets three questions: what it is for (gaming, work, everyday), how careful to be, and whether WinBlast starts at sign-in. The answers pick a preset of the one preset engine; "careful" keeps only tweaks rated safe that switch no feature off. Then the dialog lists every value that would change, with what Windows has now. Nothing changes before *Apply*, exactly the listed tweaks are applied through the undo history, and *Skip* is always there. Everyone with a settings file is not asked. Tests: `tests/first_start.rs`, `ui_layout_collision::first_start_dialog_fits_in_every_language`.
@@ -48,6 +48,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The tray keeps only the icon.** Until 1.9.x the hidden window kept its graphics device (and the tray icon had a hidden window with a device of its own), so WinBlast0 used about 260 MB of private memory on the developer PC while it sat next to the clock. Now the window and every hidden native window are destroyed with their graphics devices when WinBlast0 goes to the tray, and the free heap memory is given back to Windows. "Open" makes a new window at the old place and size (maximized if it was), on the same page and with the same settings; the program state, Automatic, the heat guard and the update check keep running in between. Measured with `tests/mem_profile.rs` on the developer PC: 263 MB before, 87-94 MB now with the GPU renderer (the graphics driver loaded at start-up stays), 23 MB with the software renderer; the window draws again about 1 s after "Open". `WINBLAST_TRAY_WINDOW=keep` keeps the window as before, to compare or should a graphics driver not cope with a new window.
 - The window icon is loaded once and shared, so opening the window from the tray again and again no longer uses up icon handles.
 - Tests: `tray_background -- --startup` checks that no native window is left in the tray (hidden start, minimized, closed with the X) and that the new window comes back at the old place and page; `window_snapshot -- --desktop` draws pages with a window made anew after the tray; new unit tests for the window placement and the heap release.
+
+- **About page**: "What's new in 2.0.0" in all 8 languages.
 
 ### Checked in the Windows 10 VM (2026-12-24)
 - Passed: real-registry round trips of 161 tweaks (28 not applicable, 27 app and feature removals skipped), every settings option and power setting the VM offers, crash recovery, install and uninstall, RAM cleaner, fan modes, tray window.

@@ -362,7 +362,7 @@ fn every_new_text_exists_in_all_languages() {
         "LeverGpuFanTip", "TraySetting", "TraySettingDesc", "TrayOpen", "TrayExit", "PlanStaged",
         "ConfirmSuffix", "ChangelogClearTip", "AppxProtectedTip",
         "DriverWhqlSigned", "DriverUnverified", "DriverVerifyUpdate",
-        "AutostartSetting", "AutostartSettingDesc", "AutostartFailed", "PingOffline", "DiskTrimUnknown", "AboutWhatsNew181", "AboutNew181a", "AboutNew181b", "AboutNew181c",
+        "AutostartSetting", "AutostartSettingDesc", "AutostartFailed", "PingOffline", "DiskTrimUnknown", "AboutWhatsNew200", "AboutNew200a", "AboutNew200b", "AboutNew200c", "AboutWhatsNew181", "AboutNew181a", "AboutNew181b", "AboutNew181c",
     ] {
         for lang in Language::ALL {
             assert!(tr_extra(lang, key).is_some_and(|t| !t.trim().is_empty()), "{key} {lang:?}");
