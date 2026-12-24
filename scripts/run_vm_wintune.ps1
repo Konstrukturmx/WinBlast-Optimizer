@@ -24,6 +24,13 @@ if (-not $exes) { throw 'No test programs in target\vm' }
 $app = Join-Path $root 'target\vm\winblast0.exe'
 $signed = (Test-Path $app) -and [bool](Get-AuthenticodeSignature $app).SignerCertificate
 $vm = Get-VM -Name $VMName
+# The VM's memory is dynamic: when this PC is short of memory it gets less than it needs, and tests
+# become very slow or hang. What it has now counts as available.
+$forVm = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB + $vm.MemoryAssigned
+if ($forVm -lt 5GB) {
+    Stop-Transcript | Out-Null
+    throw ('Only {0:N1} GB of memory is free for the VM; the tests need 5 GB. Close large programs and run this again. Nothing was changed.' -f ($forVm / 1GB))
+}
 if ($vm.State -ne 'Running') { Start-VM -Name $VMName; Write-Host 'Starting the VM...' }
 . (Join-Path $root 'scripts\vm_credential.ps1')
 $cred = Get-VmCredential $User
@@ -67,7 +74,16 @@ try {
             # The other unit tests read the source folder, which is not in the VM.
             # [string[]]: a one-item list would otherwise become a string, and splatting a string passes nothing.
             [string[]]$only = if ($filter) { @($filter) } elseif ($name -eq 'lib_unit.exe') { @('hardware::') } elseif ($name -eq 'core_unit.exe') { @('trust::', 'background::', 'process::', 'logging::') } else { @() }
+            # A program that hangs must not stop the run: it is ended after 20 minutes.
+            $watch = Start-Job -ArgumentList ($name -replace '\.exe$') {
+                param($program)
+                Start-Sleep 1200
+                Stop-Process -Name $program -Force
+            }
+            $started = Get-Date
             & ".\$name" @only @extra --nocapture 2>&1 | ForEach-Object { "$_" }
+            if (((Get-Date) - $started).TotalSeconds -ge 1200) { "ENDED after 20 minutes: $name did not finish" }
+            Remove-Job $watch -Force
             "===== $name exit code $LASTEXITCODE"
         }
     } | Tee-Object -FilePath $log

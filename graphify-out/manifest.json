@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1798060720.7669566,
-    "seen": 1798081458.5009763,
-    "ast_hash": "7ac08fa6a8687412f41f57e4d0fee50c",
+    "mtime": 1798086601.5354233,
+    "seen": 1798086608.7481604,
+    "ast_hash": "2eb2667113102f55ab1975f0b44173dd",
     "semantic_hash": ""
   },
   "DEVELOPMENT.md": {
@@ -990,9 +990,9 @@
     "semantic_hash": "1d8a05bb5828638976e83b61428a1177"
   },
   "scripts/run_vm_wintune.ps1": {
-    "mtime": 1798079565.3677628,
-    "seen": 1798081458.5005786,
-    "ast_hash": "a065c94f1937922f866622463414cee2",
+    "mtime": 1798086535.9733806,
+    "seen": 1798086608.7478569,
+    "ast_hash": "928d865bbf404913ee1c386be4b803ed",
     "semantic_hash": ""
   },
   "tests/vm_wintune.rs": {
@@ -1608,10 +1608,10 @@
     "semantic_hash": "f4d0eaece09406d3ea02342c293fd896"
   },
   "tests/vm_ram_cleaner.rs": {
-    "mtime": 1797586877.3047438,
-    "seen": 1797627136.0183613,
-    "ast_hash": "cf03423a572cb9607b8e896e9af169bc",
-    "semantic_hash": "cf03423a572cb9607b8e896e9af169bc"
+    "mtime": 1798086585.0927515,
+    "seen": 1798086608.748137,
+    "ast_hash": "1e9404e54e072265701f97bb81faf5a5",
+    "semantic_hash": ""
   },
   "src/agent/checks.rs": {
     "mtime": 1797612018.433573,

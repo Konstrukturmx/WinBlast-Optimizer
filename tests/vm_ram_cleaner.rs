@@ -32,12 +32,25 @@ fn guard() -> bool {
     true
 }
 
-/// Fill the standby list: read a fresh 256 MB file twice (the second read comes from the cache).
+/// Fill the standby list: read a fresh file twice (the second read comes from the cache). At most
+/// 256 MB and a quarter of the free memory, in 1 MB pieces: one 256 MB write never got through the
+/// Windows write cache in a VM with 22 MB free, and the test hung.
 fn fill_standby() {
+    use std::io::{Read, Write};
+    let free = RealBackend.ram_snapshot().available.expect("available memory");
+    let megabytes = ((free / 4) >> 20).min(256);
+    assert!(megabytes >= 32, "the VM has only {} MB of free memory", free >> 20);
     let path = std::env::temp_dir().join("winblast_vm_ram_fill.bin");
-    std::fs::write(&path, vec![0x5Au8; 256 << 20]).unwrap();
+    let mut piece = vec![0x5Au8; 1 << 20];
+    let mut file = std::fs::File::create(&path).unwrap();
+    for _ in 0..megabytes {
+        file.write_all(&piece).unwrap();
+    }
+    file.sync_all().unwrap();
+    drop(file);
     for _ in 0..2 {
-        let _ = std::fs::read(&path).unwrap();
+        let mut file = std::fs::File::open(&path).unwrap();
+        while file.read(&mut piece).unwrap() > 0 {}
     }
     let _ = std::fs::remove_file(&path);
 }
